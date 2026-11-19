@@ -87,6 +87,9 @@ async function inspeccionarBd(ruta: string) {
         "SELECT hash, created_at FROM copia.__drizzle_migrations ORDER BY created_at DESC LIMIT 1",
       )
     ).rows[0];
+    const escudos = await lector.execute(
+      "SELECT 1 FROM copia.sqlite_master WHERE type = 'table' AND name = 'rfgf_escudos'",
+    );
     const referencias = await lector.execute(`
       SELECT escudo AS clave FROM copia.equipos WHERE escudo IS NOT NULL
       UNION SELECT foto FROM copia.jugadores_temporada WHERE foto IS NOT NULL
@@ -94,6 +97,13 @@ async function inspeccionarBd(ruta: string) {
       UNION SELECT logo FROM copia.patrocinadores WHERE logo IS NOT NULL
       UNION SELECT json_extract(valor, '$') FROM copia.ajustes
         WHERE id IN ('club.escudo', 'cartel.logo_xunta', 'cartel.logo_rfgf')
+      ${
+        escudos.rows.length
+          ? `
+      UNION SELECT original FROM copia.rfgf_escudos WHERE original IS NOT NULL
+      UNION SELECT propuesto FROM copia.rfgf_escudos WHERE propuesto IS NOT NULL`
+          : ""
+      }
     `);
     return {
       errores,

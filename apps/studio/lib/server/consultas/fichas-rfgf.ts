@@ -1,6 +1,7 @@
 import { esEquipoPropio } from "@santiso/domain";
 import { otrosClubesDeJugador } from "@/lib/server/rfgf/anteriores";
 import "server-only";
+import { soloAdmin } from "@/lib/server/acceso/permisos";
 
 import { schema } from "@santiso/db";
 import { claveEquipo, claveNombre, normalizarNombreEquipo, type Categoria } from "@santiso/domain";
@@ -138,6 +139,7 @@ export interface FichaDeEquipo {
     nombre: string;
     categoria: Categoria;
     escudoUrl: string | null;
+    escudoPorRevisar: boolean;
     propio: boolean;
     color: string | null;
     color2: string | null;
@@ -301,6 +303,7 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
       nombre: schema.equipos.nombre,
       categoria: schema.equipos.categoria,
       escudo: schema.equipos.escudo,
+      estadoEscudo: schema.rfgfEscudos.estado,
       propio: schema.equipos.esPropio,
       color: schema.equipos.color,
       color2: schema.equipos.color2,
@@ -310,6 +313,7 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
     })
     .from(schema.equipos)
     .leftJoin(schema.rfgfClubes, eq(schema.rfgfClubes.codigo, schema.equipos.clubCodigo))
+    .leftJoin(schema.rfgfEscudos, eq(schema.rfgfEscudos.clubCodigo, schema.equipos.clubCodigo))
     .where(eq(schema.equipos.id, equipoId));
   if (!equipo) return null;
 
@@ -475,6 +479,11 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
       nombre: equipo.nombre,
       categoria: equipo.categoria,
       escudoUrl: escudoUrl(equipo.escudo),
+      escudoPorRevisar:
+        !equipo.escudo &&
+        !equipo.propio &&
+        equipo.estadoEscudo === "propuesto" &&
+        !(await soloAdmin()),
       propio: equipo.propio,
       color: equipo.color,
       color2: equipo.color2,

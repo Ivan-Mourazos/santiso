@@ -7,7 +7,8 @@ import sharp from "sharp";
 import { exito, fallo, type Resultado } from "@/lib/resultado";
 import { exigirSesion } from "@/lib/server/db";
 
-export type CarpetaMedia = "escudos" | "jugadores" | "staff" | "sponsors" | "cartel";
+export type CarpetaMedia =
+  "escudos" | "jugadores" | "staff" | "sponsors" | "cartel" | "escudos-federacion";
 
 const TIPOS_MEDIA: Readonly<Record<string, string>> = {
   ".webp": "image/webp",

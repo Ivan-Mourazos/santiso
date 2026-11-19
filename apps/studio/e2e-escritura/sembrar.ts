@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { abrirDb, migrarBd, schema, urlArchivo } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
+import sharp from "sharp";
 import { DIR_ESCRITURA } from "./datos";
 
 // Función y no `await` de nivel superior: `apps/studio` no es `"type": "module"` y tsx lo
@@ -16,6 +17,39 @@ async function sembrar() {
 
   const { db, cerrar } = await abrirDb(urlArchivo(path.join(DIR_ESCRITURA, "santiso.db")));
   await migrarBd(db);
+
+  const media = path.join(DIR_ESCRITURA, "media");
+  for (const carpeta of ["escudos-federacion", "escudos"]) {
+    mkdirSync(path.join(media, carpeta), { recursive: true });
+  }
+  const imagenEscudo = sharp({
+    create: { width: 100, height: 110, channels: 3, background: "#a22" },
+  });
+  const original = "escudos-federacion/revision-e2e.jpg";
+  const propuesto = "escudos/revision-e2e.webp";
+  await imagenEscudo.clone().jpeg().toFile(path.join(media, original));
+  await imagenEscudo.webp().toFile(path.join(media, propuesto));
+  for (const [codigo, nombre] of [
+    ["8001", "Escudo Escritorio Ficticio"],
+    ["8002", "Escudo Móvil Ficticio"],
+  ] as const) {
+    await db
+      .insert(schema.rfgfClubes)
+      .values({ codigo, nombre, clave: claveNombre(nombre), leidoEn: "2026-11-20" });
+    await db.insert(schema.equipos).values(
+      (["Senior", "Veteranos"] as const).map((categoria) => ({
+        id: `escudo-${codigo}-${categoria}`,
+        nombre,
+        clave: claveNombre(nombre),
+        categoria,
+        clubCodigo: codigo,
+        escudo3d: true,
+      })),
+    );
+    await db
+      .insert(schema.rfgfEscudos)
+      .values({ clubCodigo: codigo, estado: "propuesto", original, propuesto });
+  }
 
   const [anterior, activa] = await db
     .insert(schema.temporadas)

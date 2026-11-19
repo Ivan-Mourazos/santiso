@@ -73,7 +73,7 @@ Todas comparten: formulario + vista previa + formato (4:5 / 9:16) + texto para I
 | M1.2 | Actas en lote | — | (Varias actas de una vez) | **eliminada 15/11** |
 | M1.3 | Jornada desde foto | — | (Lectura con IA) | **eliminada 15/11** |
 | M1.4 | Calendario completo (PDF) | — | (Subir PDF) | **eliminada 15/11**: el calendario se trae en M2 |
-| M2 | Federación (admin) | `federacion` | «Volver a traer»: ponerse al día, calendario completo, horarios, jornada o partido, clasificación, jugadores (uno o cuatro); debajo, qué hay traído, temporadas pasadas y enlaces | **hecho 15/11** |
+| M2 | Federación (admin) | `federacion` | «Escudos para revisar»; «Volver a traer» datos de competición; jornadas, temporadas pasadas y enlaces | **hecho 15/11** |
 | M3 | Amistosos y torneos | `calendario` | Crear y editar partidos que no están en futgal.es (antes «Calendario»); sin traer horarios | **hecho 15/11**: renombrada |
 
 ### Vestuario

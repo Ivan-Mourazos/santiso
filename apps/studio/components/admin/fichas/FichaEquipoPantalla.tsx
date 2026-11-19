@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- escudos de la media local */
 import { sinConexion } from "@/lib/resultado";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
 import { cargarFichaDeEquipo } from "@/lib/server/acciones/fichas-rfgf";
 import type { FichaDeEquipo } from "@/lib/server/consultas/fichas-rfgf";
@@ -110,6 +111,11 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
           </div>
         </div>
       </header>
+      {f.equipo.escudoPorRevisar && (
+        <p className={styles.chip}>
+          <Link href="/admin/federacion#escudos">Escudo pendiente de revisión en Federación</Link>
+        </p>
+      )}
 
       <section className={styles.bloque} aria-label="Club">
         <h3>Club</h3>

@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // Los paquetes internos exportan TypeScript sin compilar (`exports` → `src/*.ts`).
   // El indicador de Next tapaba el menú lateral; los errores se siguen mostrando.
   devIndicators: false,
-  transpilePackages: ["@santiso/db", "@santiso/domain"],
+  transpilePackages: ["@santiso/actas", "@santiso/db", "@santiso/domain"],
   experimental: {
     // El navegador ya no comprime: manda la imagen original (hasta 15 MB, ver
     // `leerImagenDeFormulario`). El límite cuenta la sobrecarga de multipart, de ahí el margen.

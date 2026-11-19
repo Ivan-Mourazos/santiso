@@ -6,6 +6,10 @@ export interface DescargadorRfgf {
   pdf(url: string): Promise<Uint8Array>;
 }
 
+export interface DescargadorEscudos extends Pick<DescargadorRfgf, "html"> {
+  imagen(url: string): Promise<Uint8Array>;
+}
+
 /** Se identifica con su nombre: son consultas puntuales de un club, no un navegador. */
 const AGENTE = "UDSantisoStudio/1.0 (uso interno del club; consultas puntuales)";
 /** Pausa entre consultas: no hay prisa y así no se carga la web de la federación. */
@@ -21,7 +25,7 @@ const esDeLaFederacion = (url: URL) =>
  * Descargas de futgal.es con la sesión que la web exige (una cookie que da en la primera
  * visita) y una pausa entre consulta y consulta. Solo sale hacia la federación.
  */
-export function crearDescargador(): DescargadorRfgf {
+export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
   const galletas = new Map<string, string>();
   let ultima = 0;
 
@@ -46,6 +50,7 @@ export function crearDescargador(): DescargadorRfgf {
       if (corte > 0) galletas.set(par.slice(0, corte).trim(), par.slice(corte + 1).trim());
     }
     if (respuesta.status >= 300 && respuesta.status < 400) {
+      await respuesta.body?.cancel();
       const destino = respuesta.headers.get("location");
       if (!destino || saltos >= MAXIMO_SALTOS) throw new Error("Redirección sin salida.");
       return pedir(new URL(destino, url).href, saltos + 1);
@@ -61,6 +66,31 @@ export function crearDescargador(): DescargadorRfgf {
   }
 
   return {
+    async imagen(url) {
+      const respuesta = await pedir(url);
+      const maximo = 2 * 1024 * 1024;
+      if (!respuesta.headers.get("content-type")?.toLowerCase().startsWith("image/")) {
+        await respuesta.body?.cancel();
+        throw new Error("La federación no devolvió una imagen.");
+      }
+      const lector = respuesta.body?.getReader();
+      const trozos: Uint8Array[] = [];
+      let total = 0;
+      if (lector) {
+        while (true) {
+          const { done, value } = await lector.read();
+          if (done) break;
+          total += value.length;
+          if (total > maximo) {
+            await lector.cancel();
+            throw new Error("El escudo de la federación supera los 2 MB.");
+          }
+          trozos.push(value);
+        }
+      }
+      if (!total) throw new Error("La federación devolvió una imagen vacía.");
+      return Buffer.concat(trozos, total);
+    },
     async html(url) {
       let bytes = await cuerpo(url);
       // La primera visita solo abre la sesión y devuelve una página casi vacía: se repite.

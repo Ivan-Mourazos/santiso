@@ -239,6 +239,13 @@
       "when": 1794807458824,
       "tag": "0033_quitar-fotos-partido",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1795130908523,
+      "tag": "0034_escudos-ia",
+      "breakpoints": true
     }
   ]
 }

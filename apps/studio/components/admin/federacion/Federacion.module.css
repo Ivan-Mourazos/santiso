@@ -3,6 +3,66 @@
   gap: 16px;
   padding-bottom: 32px;
 }
+.revisionEscudos,
+.fichaEscudo {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.revisionEscudos {
+  padding: 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel-face);
+}
+.fichaEscudo {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 10px;
+  overflow-wrap: break-word;
+}
+.revisionEscudos h3,
+.fichaEscudo h4 {
+  margin: 0;
+}
+.botonesEscudo {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.botonesEscudo > :where(div) {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.botonesEscudo > button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.botonesEscudo input {
+  min-height: 44px;
+  font-size: max(1rem, 1em);
+}
+.comparacionEscudos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12.5rem));
+  gap: 10px;
+}
+.comparacionEscudos figure {
+  margin: 0;
+  text-align: center;
+  font-size: var(--ui-text-sm);
+}
+.comparacionEscudos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 6px;
+  border-radius: var(--ui-radius);
+  background: white;
+}
 .cabecera {
   display: grid;
   gap: 6px;

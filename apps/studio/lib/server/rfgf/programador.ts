@@ -1,12 +1,20 @@
 import "server-only";
 
 import { tocaPasadaDiaria } from "@/lib/rfgf/plan";
-import { comoSistema } from "@/lib/server/db";
+import { comoSistema, obtenerDb } from "@/lib/server/db";
+import { temporadaActiva } from "@/lib/server/temporada";
 import { crearDescargador } from "./descargador";
 import { traerClubesSiToca } from "./clubes";
 import { avanzarHistorico } from "./historico";
 import { avanzarRepasoActas } from "./repaso-actas";
 import { sincronizarTodo, ultimaComprobacion } from "./sincronizar";
+import {
+  codigoTemporadaEscudos,
+  descargarEscudos,
+  generarSiguienteEscudo,
+  recuperarEscudosHuerfanos,
+} from "./escudos";
+import { generadorCodex } from "./generador-escudos";
 
 /** Cada cuánto se mira el reloj para ver si ya toca la comprobación del día. */
 const CADA_MS = 10 * 60_000;
@@ -28,12 +36,14 @@ declare global {
  */
 export function iniciarProgramadorRfgf() {
   if (process.env.STUDIO_RFGF_AUTO !== "1" || globalThis.santisoProgramadorRfgf) return;
+  let comprobando = false;
   const comprobar = async () => {
+    const descargador = crearDescargador();
     try {
       // No viene de ninguna petición: se ejecuta como el propio servidor.
       const resumenes = await comoSistema(async () => {
         if (!tocaPasadaDiaria(new Date(), await ultimaComprobacion())) return [];
-        return sincronizarTodo(crearDescargador(), new Date());
+        return sincronizarTodo(descargador, new Date());
       });
       for (const r of resumenes) {
         if (r.actas || r.resultados || r.horarios.length || r.revisar.length || r.errores.length) {
@@ -49,7 +59,7 @@ export function iniciarProgramadorRfgf() {
     // (jugadores del club y alineaciones); cuando eso está al día, las temporadas pasadas.
     let repasadas = 0;
     try {
-      const repaso = await comoSistema(() => avanzarRepasoActas(crearDescargador(), new Date()));
+      const repaso = await comoSistema(() => avanzarRepasoActas(descargador, new Date()));
       repasadas = repaso.paginas;
       if (repaso.jugadores || repaso.alineaciones || repaso.errores.length) {
         console.info(
@@ -61,14 +71,14 @@ export function iniciarProgramadorRfgf() {
     }
     if (!repasadas) {
       try {
-        await comoSistema(() => avanzarHistorico(crearDescargador(), new Date()));
+        await comoSistema(() => avanzarHistorico(descargador, new Date()));
       } catch (error) {
         console.error("[rfgf] El repaso de temporadas pasadas falló.", error);
       }
     }
     // Y una vez por semana, el listado de clubes (una sola petición): datos y colores de cada rival.
     try {
-      const clubes = await comoSistema(() => traerClubesSiToca(crearDescargador(), new Date()));
+      const clubes = await comoSistema(() => traerClubesSiToca(descargador, new Date()));
       if (clubes?.clubes) {
         console.info(
           `[rfgf] Clubes: ${clubes.clubes} leídos, ${clubes.enlazados} equipos enlazados, ${clubes.colores} con colores, ${clubes.dudosos.length} por elegir`,
@@ -77,8 +87,26 @@ export function iniciarProgramadorRfgf() {
     } catch (error) {
       console.error("[rfgf] El listado de clubes falló.", error);
     }
+
+    const { db } = await obtenerDb();
+    await recuperarEscudosHuerfanos(db);
+    const temporada = await temporadaActiva();
+    const codigo = temporada && codigoTemporadaEscudos(temporada.nombre);
+    if (codigo) await descargarEscudos(db, descargador, codigo);
+    if (process.env.STUDIO_ESCUDOS_IA === "1") await generarSiguienteEscudo(db, generadorCodex);
   };
-  globalThis.santisoProgramadorRfgf = setInterval(() => void comprobar(), CADA_MS);
+  const pasar = async () => {
+    if (comprobando) return;
+    comprobando = true;
+    try {
+      await comoSistema(comprobar);
+    } catch (error) {
+      console.error("[rfgf] Falló el repaso de escudos.", error);
+    } finally {
+      comprobando = false;
+    }
+  };
+  globalThis.santisoProgramadorRfgf = setInterval(() => void pasar(), CADA_MS);
   // La primera, al minuto de arrancar: que el servidor esté ya atendiendo.
-  setTimeout(() => void comprobar(), 60_000);
+  setTimeout(() => void pasar(), 60_000);
 }

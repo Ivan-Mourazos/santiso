@@ -24,6 +24,12 @@ export default defineConfig({
     url: `${URL_BASE}/api/estado`,
     reuseExistingServer: false,
     timeout: 300_000,
-    env: { SANTISO_DATA_DIR: DIR_ESCRITURA, SANTISO_E2E_DIR: DIR_ESCRITURA },
+    env: {
+      SANTISO_DATA_DIR: DIR_ESCRITURA,
+      SANTISO_E2E_DIR: DIR_ESCRITURA,
+      STUDIO_RFGF_AUTO: "0",
+      STUDIO_ESCUDOS_IA: "0",
+      STUDIO_COPIA_DIARIA: "0",
+    },
   },
 });

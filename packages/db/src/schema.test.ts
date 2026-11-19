@@ -47,6 +47,30 @@ async function sembrar() {
   };
 }
 
+describe("escudos federativos", () => {
+  it("guarda una fila por club, con estados e intentos válidos", async () => {
+    const { db } = conexion;
+    await db.insert(s.rfgfClubes).values({
+      codigo: "1122",
+      nombre: "Club de prueba",
+      clave: "club de prueba",
+      leidoEn: "2026-11-20",
+    });
+    const fila = { clubCodigo: "1122", original: "escudos-federacion/original.jpg" };
+    await db.insert(s.rfgfEscudos).values(fila);
+    expect((await db.select().from(s.rfgfEscudos))[0]).toMatchObject({
+      ...fila,
+      estado: "pendiente",
+      intentos: 0,
+      propuesto: null,
+    });
+    await rechaza(db.insert(s.rfgfEscudos).values(fila));
+    await rechaza(db.insert(s.rfgfEscudos).values({ clubCodigo: "inexistente" }));
+    await rechaza(db.update(s.rfgfEscudos).set({ intentos: 4 }));
+    await rechaza(db.update(s.rfgfEscudos).set({ estado: "inventado" as "pendiente" }));
+  });
+});
+
 describe("carteles guardados por partido", () => {
   it("limita pasos y formatos, conserva JSON y borra en cascada", async () => {
     const { db } = conexion;

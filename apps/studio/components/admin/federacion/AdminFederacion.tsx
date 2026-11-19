@@ -28,6 +28,7 @@ import type { Resultado } from "@/lib/resultado";
 import type { EstadoFederacion, PartidoFederacion } from "@/lib/server/rfgf/estado";
 import type { ResultadoClasificacionRfgf } from "@/lib/server/rfgf/demanda";
 import { ArchivoPartidos } from "./ArchivoPartidos";
+import { EscudosFederacion } from "./EscudosFederacion";
 import TraerCalendario from "./TraerCalendario";
 import s from "./Federacion.module.css";
 
@@ -132,19 +133,22 @@ function Opcion({
   );
 }
 
-/**
- * El sitio para volver a traer de la federación lo que haga falta, de lo más grande a lo más
- * pequeño: ponerse al día, calendario, horarios, una jornada o un partido, la clasificación y
- * los jugadores. Lo normal llega solo cada noche desde las 21:00. Nada se mete a mano: manda la
- * federación (los amistosos y torneos se crean en su propia pantalla).
- */
-export default function AdminFederacion({
-  categoria,
-  showToast,
-}: {
+interface PropsFederacion {
   categoria: string;
   showToast: (msg: string, type?: "success" | "error") => void;
-}) {
+}
+
+export default function AdminFederacion(props: PropsFederacion) {
+  return (
+    <div className={s.panel}>
+      <EscudosFederacion showToast={props.showToast} />
+      <VolverATraer {...props} />
+    </div>
+  );
+}
+
+/** Controles para repasar los datos federativos de una competición. */
+function VolverATraer({ categoria, showToast }: PropsFederacion) {
   const [competiciones, setCompeticiones] = useState<CompeticionRfgf[] | null>(null);
   const { params } = useStudio();
   // Al llegar desde crear una competición, viene elegida en la dirección.
