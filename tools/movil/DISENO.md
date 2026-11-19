@@ -4,12 +4,14 @@ Acordado entre Claude (coordinador), Astra (Codex) y Argon (Gemini). Antecedente
 `..\_consulta-despliegue\` (propuestas, síntesis y críticas). Este documento manda.
 
 ## Problema
+
 La copia del móvil (`next start` en 127.0.0.1:3100, publicada por `tailscale serve`) se actualizaba
 compilando encima de lo que servía, se arrancaba desde un `.cmd` de Inicio que luego no se dejaba parar
 («Acceso denegado») y el agente no podía hacerlo solo (Windows Redirection Guard en las junctions de
 `node_modules` de otra sesión; el clasificador bloquea `schtasks /create`).
 
 ## Piezas
+
 ```
 Proyectos_Mou\
 ├── santiso\                         repo de desarrollo (main)
@@ -27,6 +29,7 @@ Proyectos_Mou\
 ```
 
 ## Supervisor (`supervisor.ps1`, Windows PowerShell 5.1)
+
 - Lo lanza una **tarea programada ONLOGON** del usuario de Iván, RunLevel Limited, oculta,
   `ExecutionTimeLimit` 0, `MultipleInstances IgnoreNew`, reinicio tras fallo (3 veces, 1 min).
 - Mutex con nombre `Local\SantisoMovilSupervisor`: una sola instancia.
@@ -50,6 +53,7 @@ Proyectos_Mou\
 - HTTP siempre con `Invoke-WebRequest -UseBasicParsing` (PS 5.1 en tarea oculta).
 
 ## Despliegue (una solicitud)
+
 1. Reclamar `solicitudes\<uuid>.json` (renombrar a `.procesando`), validar formato y que `sha` es
    ancestro de `main` en el repo. Escribir fase en `control.json` y `estado.json`.
 2. **Slot inactivo** (el que no es el confirmado): borrar su `.env.local`; `git checkout --force --detach <sha>`;
@@ -74,10 +78,12 @@ Proyectos_Mou\
    solo: recibo `fallo_con_migracion` y estado `intervencion`.
 
 ## Agente
+
 `tools\movil\solicitar.ps1 -Sha <sha>` (o escribir el JSON a mano): crea la solicitud con escritura
 atómica (`.tmp` + rename) y espera el recibo con el mismo id, mostrando el log. No necesita push.
 
 ## Instalación única (`instalar.cmd`, doble clic de Iván)
+
 Crea `santiso-movil`, copia `supervisor.ps1`, genera `produccion.env` desde
 `santiso-estable\apps\studio\.env.local` (quitando las dos variables de programadores), crea los
 worktrees `slots\a` y `slots\b` en el SHA de `estable`, instala y compila el slot `a`, registra la tarea,
