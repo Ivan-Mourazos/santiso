@@ -182,7 +182,15 @@ export async function generarSiguienteEscudo(
   let descripcion: string | null = null;
   let error: string | null = null;
   try {
-    const generado = await generador.generar(rutaMedia(fila.original, raiz), fila.nota);
+    const [club] = await db
+      .select({ nombre: clubes.nombre })
+      .from(clubes)
+      .where(eq(clubes.codigo, fila.clubCodigo));
+    if (!club) throw new Error("El club ya no figura en la federación.");
+    const generado = await generador.generar(rutaMedia(fila.original, raiz), {
+      club: club.nombre,
+      nota: fila.nota,
+    });
     const limpia = await prepararEscudoGenerado(generado.imagen);
     propuesto = await guardarImagen(limpia, "escudos", raiz);
     descripcion = generado.descripcion;

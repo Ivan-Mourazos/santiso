@@ -56,7 +56,7 @@ it("exige host federativo, MIME de imagen y un máximo de 2 MB durante la descar
   expect(fetchSimulado).toHaveBeenCalledTimes(2);
 });
 
-it("envía los dos pasos y la nota por stdin y limpia la carpeta de un CLI simulado", async () => {
+it("envía los dos pasos, el nombre oficial y la nota por stdin y limpia la carpeta temporal", async () => {
   const directorio = path.join(raiz, "CLI ficticio");
   await mkdir(directorio);
   const js = path.join(directorio, "codex.js");
@@ -79,7 +79,10 @@ it("envía los dos pasos y la nota por stdin y limpia la carpeta de un CLI simul
   const original = path.join(raiz, "referencia.png");
   const bytes = await png();
   await writeFile(original, bytes);
-  const r = await generadorCodex.generar(original, "Corrige la cinta");
+  const r = await generadorCodex.generar(original, {
+    club: "Victoria F.C.",
+    nota: "Corrige la cinta",
+  });
   const { cwd, args, orden } = JSON.parse(r.descripcion);
   expect(r.imagen).toEqual(bytes);
   expect(args).toEqual([
@@ -94,14 +97,15 @@ it("envía los dos pasos y la nota por stdin y limpia la carpeta de un CLI simul
   expect(orden).toContain("descripcion.json");
   expect(orden).toContain("image_gen");
   expect(orden).toContain("#FFFFFF");
+  expect(orden).toContain(
+    'El nombre oficial del club en la federación es "Victoria F.C.". Úsalo solo para resolver letras dudosas o siglas del escudo; no añadas texto que no se vea en la imagen.',
+  );
   expect(orden).toContain('"Corrige la cinta"');
   await expect(access(cwd)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-async function club(codigo: string) {
-  await conexion.db
-    .insert(clubes)
-    .values({ codigo, nombre: codigo, clave: codigo, leidoEn: "2026-11-20" });
+async function club(codigo: string, nombre = codigo) {
+  await conexion.db.insert(clubes).values({ codigo, nombre, clave: codigo, leidoEn: "2026-11-20" });
 }
 
 async function equipo(nombre: string, datos: Partial<typeof equipos.$inferInsert> = {}) {
@@ -167,9 +171,9 @@ it("selecciona dos clubes distintos, descarga bytes intactos y registra una ause
   expect(await clubesSinOriginal(db)).toEqual(["02", "03"]);
 });
 
-async function encolar(codigo: string) {
+async function encolar(codigo: string, nombre?: string) {
   const { db } = conexion;
-  await club(codigo);
+  await club(codigo, nombre);
   await equipo(`Rival ${codigo}`, { clubCodigo: codigo, escudo3d: true });
   const original = `escudos-federacion/${codigo}.png`;
   await mkdir(path.join(raiz, "escudos-federacion"), { recursive: true });
@@ -183,7 +187,7 @@ async function encolar(codigo: string) {
 
 it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar otros escudos", async () => {
   const { db } = conexion;
-  const primero = await encolar("11");
+  const primero = await encolar("11", "Victoria F.C.");
   await equipo("Veteranos", { clubCodigo: "11", categoria: "Veteranos" });
   await equipo("Lo tenía", { clubCodigo: "11", escudo: "escudos/viejo.webp", escudo3d: true });
   await equipo("Propio", { clubCodigo: "11", esPropio: true });
@@ -199,7 +203,10 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
   const generacion = generarSiguienteEscudo(db, { generar }, raiz);
   await iniciado.promise;
   await generarSiguienteEscudo(db, { generar }, raiz);
-  expect(generar).toHaveBeenCalledExactlyOnceWith(path.join(raiz, primero.original!), primero.nota);
+  expect(generar).toHaveBeenCalledExactlyOnceWith(path.join(raiz, primero.original!), {
+    club: "Victoria F.C.",
+    nota: primero.nota,
+  });
   espera.resolve(salida);
   await generacion;
 
