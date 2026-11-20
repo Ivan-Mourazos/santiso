@@ -13,11 +13,12 @@ import {
   escudosParaRevisar,
   generarSiguienteEscudo,
   recuperarEscudosHuerfanos,
+  reiniciarPausaEscudos,
   revisarEscudo,
 } from "./escudos";
 import { quitarFondoBlanco } from "./fondo-escudo";
 import { crearDescargador } from "./descargador";
-import { generadorCodex } from "./generador-escudos";
+import { finDelLimite, generadorCodex, LimiteCodex } from "./generador-escudos";
 
 vi.mock("@/lib/server/db", () => ({ exigirSesion: async () => {} }));
 
@@ -90,6 +91,8 @@ it("envía los dos pasos, el nombre oficial y la nota por stdin y limpia la carp
     "--skip-git-repo-check",
     "--sandbox",
     "workspace-write",
+    "-c",
+    'model_reasoning_effort="medium"',
     "-i",
     "original.png",
     "-",
@@ -272,6 +275,33 @@ it("recupera un huérfano y pasa a error tras tres fallos, incluido un fondo que
   expect(await sharp(await readFile(path.join(raiz, rival!.escudo!))).metadata()).toMatchObject({
     format: "webp",
   });
+});
+
+it("con la cuota de ChatGPT agotada no cuenta el intento y espera hasta la hora indicada", async () => {
+  const { db } = conexion;
+  reiniciarPausaEscudos();
+  await encolar("44");
+  const ahora = new Date(2026, 10, 20, 11, 20);
+  const hasta = finDelLimite("ERROR: You've hit your usage limit. try again at 11:51 AM.", ahora);
+  expect([hasta.getHours(), hasta.getMinutes()]).toEqual([11, 52]);
+  expect(finDelLimite("try again at 1:05 PM", ahora).getHours()).toBe(13);
+  expect(finDelLimite("sin hora", ahora).getTime()).toBe(ahora.getTime() + 3_600_000);
+
+  const generar = vi
+    .fn()
+    .mockRejectedValueOnce(new LimiteCodex(hasta))
+    .mockResolvedValue({ imagen: await png(), descripcion: "{}" });
+  const leer = async () => (await db.select().from(escudos))[0]!;
+  await generarSiguienteEscudo(db, { generar }, raiz, ahora.getTime());
+  expect(await leer()).toMatchObject({ estado: "pendiente", intentos: 0 });
+  expect((await leer()).error).toMatch(/Cuota de ChatGPT agotada/);
+  // Antes de la hora no se vuelve a lanzar Codex.
+  await generarSiguienteEscudo(db, { generar }, raiz, hasta.getTime() - 1);
+  expect(generar).toHaveBeenCalledTimes(1);
+  await generarSiguienteEscudo(db, { generar }, raiz, hasta.getTime());
+  expect(generar).toHaveBeenCalledTimes(2);
+  expect(await leer()).toMatchObject({ estado: "propuesto", intentos: 0, error: null });
+  reiniciarPausaEscudos();
 });
 
 it("quita el blanco exterior, conserva el interior blanco y desmezcla el borde de un círculo rojo", () => {

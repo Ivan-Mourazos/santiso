@@ -13,7 +13,7 @@ import { guardarImagen, resolverRutaMedia, type CarpetaMedia } from "@/lib/serve
 import { exito, fallo } from "@/lib/resultado";
 import type { DescargadorEscudos } from "./descargador";
 import { prepararEscudoGenerado } from "./fondo-escudo";
-import type { GeneradorEscudos } from "./generador-escudos";
+import { LimiteCodex, type GeneradorEscudos } from "./generador-escudos";
 
 const { equipos, rfgfEscudos: escudos, rfgfClubes: clubes } = schema;
 const PAGINA = "https://www.futgal.es/pnfg/NPcd/NFG_VisCompeticiones_Club";
@@ -97,7 +97,8 @@ export async function descargarEscudos(
       const direccion = direccionEscudo(await d.html(url.href));
       if (!direccion) throw new Error("La federación no publica un escudo para este club.");
       const bytes = await d.imagen(direccion);
-      const { format } = await sharp(bytes, { limitInputPixels: 1024 * 1024 }).metadata();
+      // Algunos clubes suben escudos grandes (más de 1 MP): se aceptan hasta 4096 × 4096.
+      const { format } = await sharp(bytes, { limitInputPixels: 4096 * 4096 }).metadata();
       if (!format || !["jpeg", "png", "webp", "gif", "avif"].includes(format)) {
         throw new Error("Formato de escudo federativo no admitido.");
       }
@@ -148,11 +149,19 @@ export async function recuperarEscudosHuerfanos(db: Db) {
   }
 }
 
+/** Con la cuota de ChatGPT agotada no se lanza Codex hasta esta hora (ms). */
+let pausaHasta = 0;
+export const reiniciarPausaEscudos = () => {
+  pausaHasta = 0;
+};
+
 export async function generarSiguienteEscudo(
   db: Db,
   generador: GeneradorEscudos,
   raiz = DIR_MEDIA,
+  ahora = Date.now(),
 ) {
+  if (ahora < pausaHasta) return;
   const activo = alias(escudos, "escudo_activo");
   const candidato = db
     .select({ codigo: escudos.clubCodigo })
@@ -181,6 +190,7 @@ export async function generarSiguienteEscudo(
   let propuesto: string | null = null;
   let descripcion: string | null = null;
   let error: string | null = null;
+  let limite = false;
   try {
     const [club] = await db
       .select({ nombre: clubes.nombre })
@@ -196,8 +206,13 @@ export async function generarSiguienteEscudo(
     descripcion = generado.descripcion;
   } catch (causa) {
     error = mensaje(causa, "No se pudo generar o guardar el escudo.");
+    // Cuota agotada: no es culpa del escudo, no cuenta como intento y se espera a que vuelva.
+    if (causa instanceof LimiteCodex) {
+      limite = true;
+      pausaHasta = causa.hasta.getTime();
+    }
   }
-  const intentos = fila.intentos + Number(error !== null);
+  const intentos = fila.intentos + Number(error !== null && !limite);
   let guardado = false;
   try {
     const [actualizada] = await db

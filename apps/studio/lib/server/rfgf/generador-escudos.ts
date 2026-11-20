@@ -23,6 +23,37 @@ export interface GeneradorEscudos {
 const TIEMPO_MS = 10 * 60_000;
 const SIN_CODEX = "Codex no está instalado o no tiene una sesión válida.";
 const SIN_HERRAMIENTA = "Codex está sin herramienta de imágenes.";
+/** Razonamiento de Codex: cada escudo gasta cuota de ChatGPT y con «high» se agotaba en una hora. */
+const esfuerzo = () =>
+  /^(minimal|low|medium|high)$/.test(process.env.STUDIO_CODEX_ESFUERZO ?? "")
+    ? process.env.STUDIO_CODEX_ESFUERZO!
+    : "medium";
+
+/** La cuenta de ChatGPT agotó su cuota: no es fallo del escudo, hay que esperar hasta `hasta`. */
+export class LimiteCodex extends Error {
+  constructor(readonly hasta: Date) {
+    super(
+      `Cuota de ChatGPT agotada; se reanuda a las ${hasta.toLocaleTimeString("es-ES", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Europe/Madrid",
+      })}.`,
+    );
+  }
+}
+
+/** Lee «try again at 11:51 AM» (hora local); sin hora reconocible, una hora de espera. */
+export function finDelLimite(salida: string, ahora = new Date()): Date {
+  const hora = /try again at (\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(salida);
+  if (!hora) return new Date(ahora.getTime() + 60 * 60_000);
+  let h = Number(hora[1]);
+  if (hora[3]) h = (h % 12) + (hora[3].toUpperCase() === "PM" ? 12 : 0);
+  const fin = new Date(ahora);
+  fin.setHours(h, Number(hora[2]), 0, 0);
+  if (fin <= ahora) fin.setDate(fin.getDate() + 1);
+  // Un minuto de margen para que la cuota esté disponible de verdad.
+  return new Date(fin.getTime() + 60_000);
+}
 
 function orden({ club, nota }: ContextoEscudo) {
   return [
@@ -89,7 +120,18 @@ async function ejecutar(cwd: string, original: string, contexto: ContextoEscudo)
   const { bin, args } = await comandoCodex();
   const proceso = spawn(
     bin,
-    [...args, "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-i", original, "-"],
+    [
+      ...args,
+      "exec",
+      "--skip-git-repo-check",
+      "--sandbox",
+      "workspace-write",
+      "-c",
+      `model_reasoning_effort="${esfuerzo()}"`,
+      "-i",
+      original,
+      "-",
+    ],
     { cwd, windowsHide: true, detached: process.platform !== "win32" },
   );
   await new Promise<void>((resolve, reject) => {
@@ -130,6 +172,7 @@ async function ejecutar(cwd: string, original: string, contexto: ContextoEscudo)
     proceso.once("close", (codigo) => {
       clearTimeout(reloj);
       if (vencido) reject(new Error("Tiempo agotado al generar el escudo."));
+      else if (/usage limit/i.test(salida)) reject(new LimiteCodex(finDelLimite(salida)));
       else if (/^\s*SIN_HERRAMIENTA\s*$/m.test(salida)) reject(new Error(SIN_HERRAMIENTA));
       else if (codigo === 0) resolve();
       else if (/401|403|unauthorized|not logged in|authentication|login/i.test(salida)) {
