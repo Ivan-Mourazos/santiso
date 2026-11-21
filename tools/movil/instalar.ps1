@@ -66,7 +66,8 @@ if (!(Test-Path "$Raiz\control.json")) {
     GuardarJson "$Raiz\control.json" @{ confirmado=@{slot='a';sha=$sha}; anterior=$null; fase=$null; id=$null; detalle=''; resultado=''; intervencion=$false }
 }
 $usuario=[Security.Principal.WindowsIdentity]::GetCurrent().Name
-$accion=New-ScheduledTaskAction -Execute (Get-Command powershell.exe).Source -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $(Comillas "$Raiz\supervisor.ps1") -Raiz $(Comillas $Raiz) -Repo $(Comillas $Repo)"
+# conhost --headless: con Windows Terminal como consola por defecto, -WindowStyle Hidden deja una ventana vacía y cerrarla mata al supervisor.
+$accion=New-ScheduledTaskAction -Execute "$env:windir\System32\conhost.exe" -Argument "--headless $(Comillas (Get-Command powershell.exe).Source) -NoProfile -ExecutionPolicy Bypass -File $(Comillas "$Raiz\supervisor.ps1") -Raiz $(Comillas $Raiz) -Repo $(Comillas $Repo)"
 $trigger=New-ScheduledTaskTrigger -AtLogOn -User $usuario
 $principal=New-ScheduledTaskPrincipal -UserId $usuario -LogonType Interactive -RunLevel Limited
 $opciones=New-ScheduledTaskSettingsSet -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
