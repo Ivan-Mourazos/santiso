@@ -93,7 +93,7 @@ export function iniciarProgramadorRfgf() {
     const temporada = await temporadaActiva();
     const codigo = temporada && codigoTemporadaEscudos(temporada.nombre);
     if (codigo) await descargarEscudos(db, descargador, codigo);
-    if (process.env.STUDIO_ESCUDOS_IA === "1") await generarSiguienteEscudo(db, generadorCodex);
+    await generarSiguienteEscudo(db, process.env.STUDIO_ESCUDOS_IA === "1" ? generadorCodex : null);
   };
   const pasar = async () => {
     if (comprobando) return;

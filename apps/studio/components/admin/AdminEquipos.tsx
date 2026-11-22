@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
@@ -25,6 +26,7 @@ type Dialogo =
   | { tipo: "baja"; id: string; modo: "quitar" | "eliminar" };
 
 export default function AdminEquipos({ categoria, showToast }: Props) {
+  const { params, setParams } = useStudio();
   const contexto = useCompeticiones(categoria, true);
   const [catalogo, setCatalogo] = useState<EquipoCatalogo[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -33,7 +35,7 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
   const [texto, setTexto] = useState("");
   const [sinEscudo, setSinEscudo] = useState(false);
   const [masFiltros, setMasFiltros] = useState(false);
-  const [dialogo, setDialogo] = useState<Dialogo | null>(null);
+  const [dialogoLocal, setDialogo] = useState<Dialogo | null>(null);
   const generacion = useRef(0);
   const competicion = contexto.competicionesEnCategoria.find(
     (c) => c.id === contexto.selectedCompetitionId,
@@ -79,10 +81,19 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
     () => filtrarEquipos(base, { texto, soloSinEscudo: sinEscudo }),
     [base, texto, sinEscudo],
   );
+  const idEnlazado = params.get("editarEquipo");
+  const equipoEnlazado =
+    idEnlazado && catalogo.find((e) => e.id === idEnlazado && e.categoria === categoria);
+  const dialogo: Dialogo | null =
+    dialogoLocal ?? (equipoEnlazado ? { tipo: "editor", equipo: equipoEnlazado } : null);
+  function cerrarEditor() {
+    setDialogo(null);
+    if (idEnlazado) setParams({ editarEquipo: null }, true);
+  }
   const equipoBaja =
     dialogo?.tipo === "baja" ? catalogo.find((e) => e.id === dialogo.id) : undefined;
   function terminado(mensaje: string) {
-    setDialogo(null);
+    cerrarEditor();
     showToast(mensaje);
     void recargar(true);
   }
@@ -144,11 +155,7 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
           >
             Esta competición
           </button>
-          <button
-            type="button"
-            aria-pressed={verBiblioteca}
-            onClick={() => setBiblioteca(true)}
-          >
+          <button type="button" aria-pressed={verBiblioteca} onClick={() => setBiblioteca(true)}>
             Biblioteca de {categoria}
           </button>
         </div>
@@ -209,9 +216,13 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
               }
               action={
                 verBiblioteca ? (
-                  <Button onClick={() => setDialogo({ tipo: "editor", equipo: null })}>Crear primer equipo</Button>
+                  <Button onClick={() => setDialogo({ tipo: "editor", equipo: null })}>
+                    Crear primer equipo
+                  </Button>
                 ) : (
-                  <Button onClick={() => setDialogo({ tipo: "incorporar" })}>Añadir desde biblioteca</Button>
+                  <Button onClick={() => setDialogo({ tipo: "incorporar" })}>
+                    Añadir desde biblioteca
+                  </Button>
                 )
               }
             />
@@ -254,7 +265,11 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
                           alt={`Escudo de ${equipo.nombre}`}
                         />
                       ) : (
-                        <span className={`${styles.escudo} ${fila.imagen}`} role="img" aria-label="Sin escudo" />
+                        <span
+                          className={`${styles.escudo} ${fila.imagen}`}
+                          role="img"
+                          aria-label="Sin escudo"
+                        />
                       )}
                     </td>
                     <td>
@@ -301,7 +316,7 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
             competicionId: !dialogo.equipo && !verBiblioteca ? competicion?.id : undefined,
             competicionNombre: competicion?.nombre,
           }}
-          onCerrar={() => setDialogo(null)}
+          onCerrar={cerrarEditor}
           onGuardado={() => terminado("Equipo guardado")}
           bajas={
             dialogo.equipo
@@ -313,7 +328,10 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
                     quitar: enEsta
                       ? {
                           etiqueta: `Quitar ${e.nombre} de ${competicion!.nombre}`,
-                          onClick: () => setDialogo({ tipo: "baja", id: e.id, modo: "quitar" }),
+                          onClick: () => {
+                            if (idEnlazado) setParams({ editarEquipo: null }, true);
+                            setDialogo({ tipo: "baja", id: e.id, modo: "quitar" });
+                          },
                         }
                       : undefined,
                     eliminar: {
@@ -322,7 +340,10 @@ export default function AdminEquipos({ categoria, showToast }: Props) {
                           ? `Revisar baja de ${e.nombre}`
                           : `Eliminar ${e.nombre} de biblioteca`,
                       texto: e.numeroPartidos > 0 ? "Baja" : "Eliminar",
-                      onClick: () => setDialogo({ tipo: "baja", id: e.id, modo: "eliminar" }),
+                      onClick: () => {
+                        if (idEnlazado) setParams({ editarEquipo: null }, true);
+                        setDialogo({ tipo: "baja", id: e.id, modo: "eliminar" });
+                      },
                     },
                   };
                 })()

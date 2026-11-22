@@ -5,13 +5,15 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { codigoDeTemporada } from "@santiso/actas";
 import { DIR_MEDIA, schema, type Db } from "@santiso/db";
-import { and, asc, eq, exists, inArray, isNotNull, isNull, notExists, or } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import sharp from "sharp";
 import { exigirSesion } from "@/lib/server/db";
 import { guardarImagen, resolverRutaMedia, type CarpetaMedia } from "@/lib/server/media";
 import { exito, fallo } from "@/lib/resultado";
 import type { DescargadorEscudos } from "./descargador";
+import { dibujarEscudoGenerico } from "./escudo-generico";
+import { nombreParaEscudo, parecidoParaEscudo } from "./escudos-hermanos";
 import { prepararEscudoGenerado } from "./fondo-escudo";
 import { LimiteCodex, type GeneradorEscudos } from "./generador-escudos";
 
@@ -20,7 +22,11 @@ const PAGINA = "https://www.futgal.es/pnfg/NPcd/NFG_VisCompeticiones_Club";
 const CARPETA_ORIGINALES: CarpetaMedia = "escudos-federacion";
 const rivalSinEscudo = and(eq(equipos.esPropio, false), isNull(equipos.escudo));
 const estadosVisibles = ["pendiente", "generando", "propuesto", "error"] as const;
-type EstadoVisible = (typeof estadosVisibles)[number];
+const SIN_ORIGINAL = "La federación no publica un escudo para este club.";
+const GENERICO = '{"tipo":"generico"}';
+const HERMANO = "hermano:";
+const HERMANO_RECHAZADO = "hermano rechazado";
+const ausenciaConfirmada = and(isNull(escudos.original), eq(escudos.error, SIN_ORIGINAL));
 type Escudo = typeof escudos.$inferSelect;
 
 export function codigoTemporadaEscudos(nombre: string) {
@@ -46,6 +52,87 @@ function faltanEscudos(db: Db) {
       .from(equipos)
       .where(and(eq(equipos.clubCodigo, escudos.clubCodigo), rivalSinEscudo)),
   );
+}
+
+async function resolverEscudosHermanos(db: Db) {
+  const filas = await db
+    .select({
+      id: equipos.id,
+      codigo: equipos.clubCodigo,
+      nombre: equipos.nombre,
+      escudo: equipos.escudo,
+      escudo3d: equipos.escudo3d,
+      propio: equipos.esPropio,
+      nombreClub: clubes.nombre,
+      localidad: clubes.localidad,
+      direccion: clubes.direccion,
+      fundacion: clubes.fechaFundacion,
+      estado: escudos.estado,
+      descripcion: escudos.descripcion,
+    })
+    .from(equipos)
+    .leftJoin(clubes, eq(clubes.codigo, equipos.clubCodigo))
+    .leftJoin(escudos, eq(escudos.clubCodigo, equipos.clubCodigo))
+    .orderBy(asc(equipos.nombre), asc(equipos.id));
+  const conNombre = filas.map((fila) => ({
+    ...fila,
+    claves: [fila.nombreClub, fila.nombre]
+      .flatMap((nombre) => (nombre ? [nombreParaEscudo(nombre)] : []))
+      .filter(Boolean),
+  }));
+  const donantes = conNombre.filter((fila) => fila.escudo);
+  const propuestos = new Set<string>();
+  for (const fila of conNombre) {
+    if (!fila.codigo || fila.escudo || fila.propio) continue;
+    const mismoClub = donantes.find((d) => d.codigo === fila.codigo);
+    const puedeProponer = !fila.estado || fila.estado === "pendiente" || fila.estado === "error";
+    // La cola conserva las decisiones explícitas. Un equipo nuevo del mismo club sí hereda su imagen.
+    if (
+      !mismoClub &&
+      (!puedeProponer || fila.descripcion === HERMANO_RECHAZADO || propuestos.has(fila.codigo))
+    )
+      continue;
+    const exactos = donantes.filter((d) => d.claves.some((clave) => fila.claves.includes(clave)));
+    const exacto = new Set(exactos.map((d) => d.escudo)).size === 1 ? exactos[0] : undefined;
+    const seguro = mismoClub ?? exacto;
+    if (seguro) {
+      await db
+        .update(equipos)
+        .set({ escudo: seguro.escudo, escudo3d: seguro.escudo3d })
+        .where(and(eq(equipos.id, fila.id), eq(equipos.clubCodigo, fila.codigo), rivalSinEscudo));
+      continue;
+    }
+    const candidato =
+      exactos[0] ??
+      donantes.find(
+        (d) =>
+          fila.localidad &&
+          d.localidad === fila.localidad &&
+          ((fila.direccion && d.direccion === fila.direccion) ||
+            (fila.fundacion && d.fundacion === fila.fundacion)),
+      ) ??
+      donantes.find((d) =>
+        d.claves.some((clave) => fila.claves.some((otra) => parecidoParaEscudo(clave, otra))),
+      );
+    if (!candidato) continue;
+    const propuesta = {
+      estado: "propuesto" as const,
+      propuesto: candidato.escudo,
+      descripcion: HERMANO + candidato.nombre,
+    };
+    await db
+      .insert(escudos)
+      .values({ clubCodigo: fila.codigo, ...propuesta })
+      .onConflictDoUpdate({
+        target: escudos.clubCodigo,
+        set: propuesta,
+        setWhere: and(
+          inArray(escudos.estado, ["pendiente", "error"]),
+          or(isNull(escudos.descripcion), ne(escudos.descripcion, HERMANO_RECHAZADO)),
+        ),
+      });
+    propuestos.add(fila.codigo);
+  }
 }
 
 export async function clubesSinOriginal(db: Db) {
@@ -84,6 +171,7 @@ export async function descargarEscudos(
   raiz = DIR_MEDIA,
 ) {
   await exigirSesion();
+  await resolverEscudosHermanos(db);
   for (const clubCodigo of await clubesSinOriginal(db)) {
     const url = new URL(PAGINA);
     url.search = new URLSearchParams({
@@ -95,7 +183,7 @@ export async function descargarEscudos(
     let error: string | null = null;
     try {
       const direccion = direccionEscudo(await d.html(url.href));
-      if (!direccion) throw new Error("La federación no publica un escudo para este club.");
+      if (!direccion) throw new Error(SIN_ORIGINAL);
       const bytes = await d.imagen(direccion);
       // Algunos clubes suben escudos grandes (más de 1 MP): se aceptan hasta 4096 × 4096.
       const { format } = await sharp(bytes, { limitInputPixels: 4096 * 4096 }).metadata();
@@ -144,7 +232,7 @@ export async function recuperarEscudosHuerfanos(db: Db) {
     if (fila.generadorPid !== process.pid && procesoVivo(fila.generadorPid)) continue;
     await db
       .update(escudos)
-      .set({ estado: "pendiente", generadorPid: null })
+      .set({ estado: fila.error === SIN_ORIGINAL ? "error" : "pendiente", generadorPid: null })
       .where(and(mismaVersion(fila), eq(escudos.estado, "generando")));
   }
 }
@@ -157,22 +245,33 @@ export const reiniciarPausaEscudos = () => {
 
 export async function generarSiguienteEscudo(
   db: Db,
-  generador: GeneradorEscudos,
+  generador: GeneradorEscudos | null,
   raiz = DIR_MEDIA,
   ahora = Date.now(),
 ) {
-  if (ahora < pausaHasta) return;
+  await resolverEscudosHermanos(db);
+  const puedeUsarIa = generador && ahora >= pausaHasta;
   const activo = alias(escudos, "escudo_activo");
   const candidato = db
     .select({ codigo: escudos.clubCodigo })
     .from(escudos)
-    .where(and(eq(escudos.estado, "pendiente"), isNotNull(escudos.original), faltanEscudos(db)))
+    .where(
+      and(
+        or(
+          and(eq(escudos.estado, "error"), ausenciaConfirmada),
+          puedeUsarIa
+            ? and(eq(escudos.estado, "pendiente"), isNotNull(escudos.original))
+            : undefined,
+        ),
+        faltanEscudos(db),
+      ),
+    )
     .orderBy(asc(escudos.actualizadoEn), asc(escudos.clubCodigo))
     .limit(1);
   // La reserva y la comprobación del candado ocurren en una sola escritura, incluso entre procesos.
   const [fila] = await db
     .update(escudos)
-    .set({ estado: "generando", generadorPid: process.pid, error: null })
+    .set({ estado: "generando", generadorPid: process.pid })
     .where(
       and(
         inArray(escudos.clubCodigo, candidato),
@@ -185,7 +284,7 @@ export async function generarSiguienteEscudo(
       ),
     )
     .returning();
-  if (!fila?.original) return;
+  if (!fila) return;
 
   let propuesto: string | null = null;
   let descripcion: string | null = null;
@@ -193,17 +292,39 @@ export async function generarSiguienteEscudo(
   let limite = false;
   try {
     const [club] = await db
-      .select({ nombre: clubes.nombre })
+      .select({ nombre: clubes.nombre, camiseta: clubes.camiseta })
       .from(clubes)
       .where(eq(clubes.codigo, fila.clubCodigo));
     if (!club) throw new Error("El club ya no figura en la federación.");
-    const generado = await generador.generar(rutaMedia(fila.original, raiz), {
-      club: club.nombre,
-      nota: fila.nota,
-    });
-    const limpia = await prepararEscudoGenerado(generado.imagen);
-    propuesto = await guardarImagen(limpia, "escudos", raiz);
-    descripcion = generado.descripcion;
+    if (fila.original && generador) {
+      const generado = await generador.generar(rutaMedia(fila.original, raiz), {
+        club: club.nombre,
+        nota: fila.nota,
+      });
+      const limpia = await prepararEscudoGenerado(generado.imagen);
+      propuesto = await guardarImagen(limpia, "escudos", raiz);
+      descripcion = generado.descripcion;
+    } else {
+      const [equipo] = await db
+        .select({ color: equipos.color, color2: equipos.color2 })
+        .from(equipos)
+        .where(
+          and(
+            eq(equipos.clubCodigo, fila.clubCodigo),
+            eq(equipos.esPropio, false),
+            isNotNull(equipos.color),
+          ),
+        )
+        .orderBy(asc(equipos.colorFederacion), asc(equipos.nombre), asc(equipos.id))
+        .limit(1);
+      const imagen = await dibujarEscudoGenerico({
+        color: equipo?.color ?? null,
+        color2: equipo?.color2 ?? null,
+        ...club,
+      });
+      propuesto = await guardarImagen(imagen, "escudos", raiz);
+      descripcion = GENERICO;
+    }
   } catch (causa) {
     error = mensaje(causa, "No se pudo generar o guardar el escudo.");
     // Cuota agotada: no es culpa del escudo, no cuenta como intento y se espera a que vuelva.
@@ -212,16 +333,16 @@ export async function generarSiguienteEscudo(
       pausaHasta = causa.hasta.getTime();
     }
   }
-  const intentos = fila.intentos + Number(error !== null && !limite);
+  const intentos = Math.min(3, fila.intentos + Number(error !== null && !limite));
   let guardado = false;
   try {
     const [actualizada] = await db
       .update(escudos)
       .set({
-        estado: error ? (intentos >= 3 ? "error" : "pendiente") : "propuesto",
+        estado: error ? (!fila.original || intentos >= 3 ? "error" : "pendiente") : "propuesto",
         generadorPid: null,
         propuesto,
-        descripcion,
+        descripcion: descripcion ?? fila.descripcion,
         intentos,
         error,
       })
@@ -239,10 +360,13 @@ const mismaVersion = (fila: Pick<Escudo, "clubCodigo" | "actualizadoEn">) =>
 export interface EscudoParaRevisar {
   clubCodigo: string;
   club: string;
-  equipos: { nombre: string; categoria: string }[];
+  equipos: { id: string; nombre: string; categoria: string }[];
+  generico: boolean;
+  hermano: string | null;
+  sinOriginal: boolean;
   original: string | null;
   propuesto: string | null;
-  estado: EstadoVisible;
+  estado: Escudo["estado"];
   intentos: number;
   nota: string | null;
   error: string | null;
@@ -254,6 +378,7 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
     .select({
       codigo: escudos.clubCodigo,
       club: clubes.nombre,
+      equipoId: equipos.id,
       equipo: equipos.nombre,
       categoria: equipos.categoria,
       original: escudos.original,
@@ -261,6 +386,7 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
       estado: escudos.estado,
       intentos: escudos.intentos,
       nota: escudos.nota,
+      descripcion: escudos.descripcion,
       error: escudos.error,
       actualizadoEn: escudos.actualizadoEn,
     })
@@ -268,17 +394,27 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
     .innerJoin(clubes, eq(clubes.codigo, escudos.clubCodigo))
     .innerJoin(equipos, eq(equipos.clubCodigo, escudos.clubCodigo))
     .where(
-      and(inArray(escudos.estado, estadosVisibles), eq(equipos.esPropio, false), faltanEscudos(db)),
+      and(
+        eq(equipos.esPropio, false),
+        or(inArray(escudos.estado, ["aceptado", "rechazado"]), faltanEscudos(db)),
+      ),
     )
     .orderBy(asc(clubes.nombre), asc(equipos.nombre), asc(equipos.categoria));
   const fichas = new Map<string, EscudoParaRevisar>();
-  for (const { codigo, equipo, categoria, ...fila } of filas) {
+  for (const { codigo, equipoId, equipo, categoria, descripcion, ...fila } of filas) {
     let ficha = fichas.get(codigo);
     if (!ficha) {
-      ficha = { ...fila, clubCodigo: codigo, equipos: [], estado: fila.estado as EstadoVisible };
+      ficha = {
+        ...fila,
+        clubCodigo: codigo,
+        equipos: [],
+        generico: descripcion === GENERICO,
+        hermano: descripcion?.startsWith(HERMANO) ? descripcion.slice(HERMANO.length) : null,
+        sinOriginal: !fila.original && fila.error === SIN_ORIGINAL,
+      };
       fichas.set(codigo, ficha);
     }
-    ficha.equipos.push({ nombre: equipo, categoria });
+    ficha.equipos.push({ id: equipoId, nombre: equipo, categoria });
   }
   return [...fichas.values()];
 }
@@ -296,22 +432,36 @@ export async function revisarEscudo(
   const [fila] = await db
     .select()
     .from(escudos)
-    .where(and(mismaVersion(version), inArray(escudos.estado, estadosVisibles)));
+    .where(
+      and(
+        mismaVersion(version),
+        inArray(
+          escudos.estado,
+          decision === "repetir" ? [...estadosVisibles, "rechazado"] : estadosVisibles,
+        ),
+      ),
+    );
   if (!fila || fila.estado === "generando") return cambio();
   const vigente = and(mismaVersion(fila), eq(escudos.estado, fila.estado));
   if (decision === "repetir" || decision === "descartar") {
+    const rechazaHermano = fila.descripcion?.startsWith(HERMANO);
+    const sinOriginal = fila.error === SIN_ORIGINAL;
     const [actualizada] = await db
       .update(escudos)
       .set(
-        decision === "descartar"
+        decision === "descartar" && !rechazaHermano
           ? { estado: "rechazado" }
           : {
-              estado: "pendiente",
+              estado: rechazaHermano && sinOriginal ? "error" : "pendiente",
               intentos: 0,
               nota,
-              error: null,
+              error: rechazaHermano && sinOriginal ? SIN_ORIGINAL : null,
               propuesto: null,
-              descripcion: null,
+              descripcion: rechazaHermano
+                ? HERMANO_RECHAZADO
+                : fila.descripcion === HERMANO_RECHAZADO
+                  ? HERMANO_RECHAZADO
+                  : null,
             },
       )
       .where(vigente)
@@ -339,7 +489,21 @@ export async function revisarEscudo(
       if (!actualizada) return cambio();
       await tx
         .update(equipos)
-        .set({ escudo: asignada, escudo3d: false })
+        .set({
+          escudo: asignada,
+          escudo3d:
+            !usarOriginal && fila.descripcion?.startsWith(HERMANO)
+              ? Boolean(
+                  (
+                    await tx
+                      .select({ escudo3d: equipos.escudo3d })
+                      .from(equipos)
+                      .where(eq(equipos.escudo, asignada))
+                      .limit(1)
+                  )[0]?.escudo3d,
+                )
+              : false,
+        })
         .where(and(eq(equipos.clubCodigo, fila.clubCodigo), rivalSinEscudo));
       return exito(null);
     });
