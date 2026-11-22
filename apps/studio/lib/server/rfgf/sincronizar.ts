@@ -104,6 +104,18 @@ export function horaLocal(ahora: Date): string {
   return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}T${dos(ahora.getHours())}:${dos(ahora.getMinutes())}`;
 }
 
+/** 90 minutos de juego más 30 para el descanso, el añadido y pequeños retrasos. */
+const MARGEN_FIN_PARTIDO_MS = 2 * 60 * 60_000;
+
+/** Compara horas de pared, igual que el resto de la planificación de la federación. */
+export function puedeHaberTerminado(fecha: string | null, ahora: Date): boolean {
+  if (!fecha) return true;
+  const ahoraLocal = horaLocal(ahora);
+  // Si solo se conoce el día, se espera al día siguiente.
+  if (fecha.length === 10) return fecha < ahoraLocal.slice(0, 10);
+  return Date.parse(`${ahoraLocal}Z`) - Date.parse(`${fecha}Z`) >= MARGEN_FIN_PARTIDO_MS;
+}
+
 /** Un partido con los equipos de cada lado, para apuntar a quién pertenece cada evento. */
 export type PartidoConEquipos = PartidoLocal & {
   equipos: { local: string; visitante: string };
@@ -197,6 +209,7 @@ export async function tratarJornada(
   resumen: ResumenRfgf,
   /** A mano la publicación oficial también corrige un resultado anterior. */
   actualizarResultados = false,
+  ahora = new Date(),
 ): Promise<number> {
   const leida = await parsearJornadaPdf(await descargador.pdf(urlJornadaPdf(grupo, jornada)));
   // Una ronda de copa no va numerada: ahí responde el cruce, que debe ser de esta jornada.
@@ -219,6 +232,7 @@ export async function tratarJornada(
     if (partido.conMarcador && !actualizarResultados) continue;
 
     if (enPdf.marcador) {
+      if (!puedeHaberTerminado(partido.fecha, ahora)) continue;
       const [local, visitante] = enPdf.marcador;
       if (partido.golesLocal === local && partido.golesVisitante === visitante) continue;
       const guardado = await guardarMarcador(partido.id, String(local), String(visitante));
@@ -359,6 +373,7 @@ export async function tratarActa(
   salida: { aviso: string },
   /** Corrección explícita: sustituye también lo ya guardado. */
   forzar = false,
+  ahora = new Date(),
 ) {
   const cruce = `${enLaWeb.local} – ${enLaWeb.visitante}`;
   const partido = partidoDeActa(enLaWeb.local, enLaWeb.visitante, candidatos);
@@ -366,6 +381,7 @@ export async function tratarActa(
     resumen.revisar.push(`${cruce}: no encuentro ese partido en la jornada.`);
     return anotar(codActa, competicion.id, null, "revisar", "No se encontró el partido.");
   }
+  if (!puedeHaberTerminado(partido.fecha, ahora)) return;
   // Nada que traer: no se descarga el PDF.
   if (!forzar && !leFaltaAlgo(partido) && partido.conEventos) {
     return anotar(
@@ -573,8 +589,9 @@ async function sincronizarCompeticionSinCandado(
     }
   }
 
+  const yaPudieronAcabar = (p: PartidoConEquipos) => puedeHaberTerminado(p.fecha, ahora);
   const jornadasPdf = new Set([
-    ...jornadasPendientes(partidos, horaLocal(ahora), desde),
+    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora), desde),
     ...(mirarHorarios ? jornadasPorJugar(partidos, horaLocal(ahora)) : []),
     // Con la misma cadencia, el árbitro de lo ya jugado que aún no lo tenga.
     ...(mirarHorarios
@@ -601,6 +618,7 @@ async function sincronizarCompeticionSinCandado(
         descargador,
         resumen,
         corregir.has(jornada),
+        ahora,
       );
     } catch (error) {
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
@@ -613,8 +631,8 @@ async function sincronizarCompeticionSinCandado(
   // Además de lo pendiente, con la cadencia de los horarios se van completando las jornadas
   // ya jugadas cuyos goles y tarjetas aún no estén en las tablas de la liga.
   const jornadasActas = new Set([
-    ...jornadasPendientes(partidos, horaLocal(ahora), desde),
-    ...(mirarHorarios ? jornadasSinEventos(partidos, horaLocal(ahora)) : []),
+    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora), desde),
+    ...(mirarHorarios ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora)) : []),
   ]);
   for (const jornada of jornadasActas) {
     await tratarActasJornada(
@@ -624,6 +642,8 @@ async function sincronizarCompeticionSinCandado(
       partidos,
       descargador,
       resumen,
+      false,
+      ahora,
     );
   }
 
@@ -722,6 +742,7 @@ export async function tratarActasJornada(
     for (const acta of enLaWeb) {
       if (hechas.has(acta.codActa)) continue;
       const partido = partidoDeActa(acta.local, acta.visitante, candidatos);
+      if (partido && !puedeHaberTerminado(partido.fecha, ahora)) continue;
       if (
         reintentarProblemas &&
         (!partido || !(partido.conMarcador || (partido.fecha && partido.fecha <= horaLocal(ahora))))
@@ -739,6 +760,7 @@ export async function tratarActasJornada(
           resumen,
           salida,
           reintentarProblemas && Boolean(partido?.conEventos),
+          ahora,
         );
         leidas += 1;
         // El aviso se pone o se quita según haya ido esta vez.

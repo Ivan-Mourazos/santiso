@@ -636,6 +636,14 @@ async function sembrar() {
     enlace:
       "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=1&codcompeticion=1&codgrupo=1",
   });
+  // Un cruce sin el Santiso en la misma jornada federada.
+  await db.insert(schema.partidos).values({
+    id: "federacion-ajeno-e2e",
+    jornadaId: "vestiario-j1",
+    equipoLocalId: "escudo-8001-Senior",
+    equipoVisitanteId: "escudo-8002-Senior",
+    fecha: "2099-06-07T18:00",
+  });
   await db.insert(schema.rfgfPartidos).values({
     partidoId: "vestiario-sin-nada",
     fecha: "2099-06-07T17:00",

@@ -194,11 +194,21 @@
   color: var(--ui-muted);
   font-size: var(--ui-text-sm);
 }
-/* Lo que se hace con nuestro partido: botones del mismo tamaño, de dos en dos. */
+/* Acciones del partido. El aviso ocupa todo el ancho de la ficha. */
 .acciones {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--ui-space-2);
+}
+.acciones > div {
+  flex-basis: 100%;
+}
+.acciones > div:not(:has(button)) {
+  flex-basis: 0;
+}
+.acciones > a,
+.acciones > button {
+  flex: 1 1 auto;
 }
 .acciones > a,
 .acciones > button {

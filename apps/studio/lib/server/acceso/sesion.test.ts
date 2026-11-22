@@ -72,6 +72,11 @@ describe("acceso con usuario y contraseña", () => {
     await expect(servidor.obtenerDb()).rejects.toThrow(/usuario y contraseña/);
     expect(await sesion.usuarioActual()).toBeNull();
     expect(await temporadas.cargarTemporadas()).toMatchObject({ ok: false });
+    const { traerActaRfgf } = await import("@/lib/server/acciones/rfgf");
+    expect(await traerActaRfgf("competicion", "partido")).toEqual({
+      ok: false,
+      error: "Hay que entrar con usuario y contraseña.",
+    });
     expect((await sesion.respuestaSinSesion())?.status).toBe(401);
     // Tampoco se guarda nada en disco: las acciones se pueden llamar desde la página de entrada.
     const { guardarImagen } = await import("@/lib/server/media");
@@ -125,6 +130,11 @@ describe("acceso con usuario y contraseña", () => {
     await acceso.entrar("dani", "mister-2026");
     expect(await temporadas.cargarTemporadas()).toMatchObject({ ok: true });
     expect(await temporadas.crearTemporada("2026/27")).toEqual({
+      ok: false,
+      error: "Solo el administrador puede hacer eso.",
+    });
+    const { traerActaRfgf } = await import("@/lib/server/acciones/rfgf");
+    expect(await traerActaRfgf("competicion", "partido")).toEqual({
       ok: false,
       error: "Solo el administrador puede hacer eso.",
     });

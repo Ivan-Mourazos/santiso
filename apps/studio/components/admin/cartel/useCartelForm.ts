@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from "uuid";
 import {
   cargarEventosDePartido,
   cargarPantallaActa,
+  cargarPartidoParaActa,
   cargarJugadoresDePartido,
 } from "@/lib/server/acciones/actas";
 import { cargarEquiposDeCategoria } from "@/lib/server/acciones/equipos";
@@ -192,7 +193,7 @@ export function useCartelForm(
   );
   const [equipos, setEquipos] = useState<CartelTeam[]>([]);
   const [jugadores, setJugadores] = useState<CartelPlayer[]>([]);
-  const cargaPartido = useRef(0);
+  const cargaPartido = useRef<{ id: string } | null>(null);
   const [eventosPartidoId, setEventosPartidoId] = useState<string | null>(null);
   const [jugadoresPartidoId, setJugadoresPartidoId] = useState<string | null>(null);
   const [dbMatches, setDbMatches] = useState<SelectorMatch[]>([]);
@@ -295,7 +296,7 @@ export function useCartelForm(
     // Limpiar gana a lo que siga cargando: ni el próximo partido automático ni una carga a
     // medias vuelven a rellenar el formulario después.
     partidoInicialRef.current = null;
-    cargaPartido.current++;
+    cargaPartido.current = null;
     const cat = catalogRef.current;
     const id = pickDefaultCompetitionId(cat, categoriaInicialRef.current);
     const row = cat.find((c) => c.id === id);
@@ -410,7 +411,8 @@ export function useCartelForm(
   }
 
   function loadMatchFromDb(match: SelectorMatch) {
-    const carga = ++cargaPartido.current;
+    const carga = { id: match.id };
+    cargaPartido.current = carga;
     setEventosPartidoId(null);
     setJugadoresPartidoId(null);
     const isSantisoLocal = match.equipo_local?.nombre?.toLowerCase().includes("santiso");
@@ -495,6 +497,14 @@ export function useCartelForm(
     });
   }
 
+  async function refrescarPartido(partidoId: string) {
+    const carga = cargaPartido.current;
+    const partido = await cargarPartidoParaActa(partidoId);
+    if (!partido) throw new Error("No se encontró el partido del cartel.");
+    setDbMatches((lista) => lista.map((m) => (m.id === partidoId ? partido : m)));
+    if (carga?.id === partidoId && carga === cargaPartido.current) loadMatchFromDb(partido);
+  }
+
   // Abierto desde «Jornada» con un partido: se carga como si se hubiera elegido a mano, en
   // cuanto llega la lista y una sola vez. Sin él, el cartel de partido carga el próximo.
   useEffect(() => {
@@ -569,6 +579,7 @@ export function useCartelForm(
     jugadoresPartidoId: eventosPartidoId === jugadoresPartidoId ? jugadoresPartidoId : null,
     campos,
     loadMatchFromDb,
+    refrescarPartido,
     resetForm,
     competicionesCatalog,
   };

@@ -4,6 +4,7 @@ import { normalizarCategoria } from "@santiso/domain";
 import { aliasedTable, and, asc, desc, eq, sql } from "drizzle-orm";
 import type { PartidoActaDto } from "@/lib/dto";
 import { urlMedia } from "@/lib/media";
+import { grupoDeEnlace } from "@/lib/rfgf/enlace";
 import { tablasConvocatoriaDisponibles } from "@/lib/server/consultas/convocatoria";
 import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
 import { obtenerDb } from "@/lib/server/db";
@@ -14,7 +15,10 @@ import { obtenerDb } from "@/lib/server/db";
  * Solo los de la temporada activa: es el filtro que hacían antes las pantallas en el cliente.
  * Sin `categoria` devuelve las tres, que es lo que necesita el importador en lote.
  */
-export async function partidosParaActa(categoria?: string): Promise<PartidoActaDto[]> {
+export async function partidosParaActa(
+  categoria?: string,
+  partidoId?: string,
+): Promise<PartidoActaDto[]> {
   const temporadaId = await temporadaActivaId();
   if (!temporadaId) return [];
   const filtroCategoria = categoria
@@ -30,6 +34,7 @@ export async function partidosParaActa(categoria?: string): Promise<PartidoActaD
       categoria: schema.competiciones.categoria,
       competicionId: schema.competiciones.id,
       competicionNombre: schema.competiciones.nombre,
+      enlaceRfgf: schema.rfgfCompeticiones.enlace,
       equipoLocalId: schema.partidos.equipoLocalId,
       equipoVisitanteId: schema.partidos.equipoVisitanteId,
       golesLocal: schema.partidos.golesLocal,
@@ -54,13 +59,19 @@ export async function partidosParaActa(categoria?: string): Promise<PartidoActaD
     .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
     .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
     .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
-    .where(and(eq(schema.competiciones.temporadaId, temporadaId), filtroCategoria))
+    .leftJoin(schema.rfgfCompeticiones, eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id))
+    .where(and(
+      eq(schema.competiciones.temporadaId, temporadaId),
+      filtroCategoria,
+      partidoId ? eq(schema.partidos.id, partidoId) : undefined,
+    ))
     .orderBy(desc(schema.partidos.fecha));
 
   return filas.map((f) => ({
     id: f.id,
     categoria: f.categoria,
     competicion_id: f.competicionId,
+    competicion_enlazada: Boolean(f.enlaceRfgf && grupoDeEnlace(f.enlaceRfgf)),
     competicion: f.competicionNombre,
     equipo_local_id: f.equipoLocalId,
     equipo_visitante_id: f.equipoVisitanteId,

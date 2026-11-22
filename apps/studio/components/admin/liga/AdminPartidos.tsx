@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
-import { ahoraLocal, partidoJugado } from "@/lib/actas/partido-por-defecto";
 import { type CartelesDelPartido, preparaConvocatoria } from "@/lib/jornada/vestiario";
 import {
   estadoPaso,
@@ -21,7 +20,7 @@ import {
 } from "@/lib/cartel2/pasos";
 import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
 import { cargarPartidosLiga, ubicarPartido } from "@/lib/server/acciones/liga";
-import { traerActaRfgf } from "@/lib/server/acciones/rfgf";
+import { TraerPartidoRfgf } from "../federacion/TraerPartidoRfgf";
 import type { PartidoDeLiga, PartidosDeLiga } from "@/lib/server/consultas/partidos-liga";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
@@ -256,45 +255,6 @@ function CartelesDelPartidoLiga({
   );
 }
 
-/**
- * Traer el acta de la federación ya, sin esperar a la pasada automática: solo si aún falta, para
- * el administrador y con la competición enlazada. El acta no se corrige a mano: manda la federación.
- */
-function TraerActa({
-  partido: p,
-  competicion,
-  onNovedades,
-}: {
-  partido: PartidoDeLiga;
-  competicion: PartidosDeLiga["competicion"];
-  onNovedades: () => void;
-}) {
-  const { acceso, showToast } = useStudio();
-  const [trayendo, setTrayendo] = useState(false);
-  if (p.enlaceActa || !competicion.enlazada || acceso?.rol === "tecnico") return null;
-  function traer() {
-    setTrayendo(true);
-    void traerActaRfgf(competicion.id, p.id)
-      .then((r) => {
-        if (!r.ok) return showToast(r.error, "error");
-        const avisos = r.datos.avisos.join(" · ");
-        showToast(
-          r.datos.actas || r.datos.resultados
-            ? "Acta traída de la federación"
-            : avisos || "La federación no tiene nada nuevo de este partido.",
-        );
-        onNovedades();
-      })
-      .catch(() => showToast("No se pudo hablar con la federación.", "error"))
-      .finally(() => setTrayendo(false));
-  }
-  return (
-    <Button variant="secondary" pending={trayendo} pendingLabel="Trayendo…" onClick={traer}>
-      Traer acta
-    </Button>
-  );
-}
-
 /** Goles o tarjetas del partido, en columnas de minuto, equipo y suceso. */
 function Eventos({
   titulo,
@@ -348,15 +308,11 @@ function Detalle({
   jornada: number | null;
   categoria: string;
   competicion: PartidosDeLiga["competicion"];
-  onNovedades: () => void;
+  onNovedades: () => Promise<void>;
   onClose: () => void;
 }) {
-  const pasado =
-    p !== null &&
-    partidoJugado(
-      { id: p.id, estado: p.estado, fecha: p.fecha, goles_local: p.golesLocal },
-      ahoraLocal(),
-    );
+  const { acceso } = useStudio();
+  const puedeTraer = competicion.enlazada && acceso?.rol !== "tecnico";
   const propio = !!p && (p.local.propio || p.visitante.propio);
   const goles = p?.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia") ?? [];
   const tarjetas = p?.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia") ?? [];
@@ -376,16 +332,24 @@ function Detalle({
             <ContextoPartido partido={p} />
             {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
           </div>
-          {propio && (
+          {(propio || puedeTraer) && (
             <div className={styles.acciones}>
-              <Link
-                href={`/admin/directo?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`}
-                transitionTypes={["nav-forward"]}
-              >
-                Directo
-              </Link>
-              {pasado && (
-                <TraerActa partido={p} competicion={competicion} onNovedades={onNovedades} />
+              {propio && (
+                <Link
+                  href={`/admin/directo?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`}
+                  transitionTypes={["nav-forward"]}
+                >
+                  Directo
+                </Link>
+              )}
+              {puedeTraer && (
+                <TraerPartidoRfgf
+                  key={p.id}
+                  partidoId={p.id}
+                  competicionId={competicion.id}
+                  onNovedades={onNovedades}
+                  enDialogo
+                />
               )}
             </div>
           )}
@@ -657,7 +621,7 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
         jornada={datos.numero}
         categoria={categoria}
         competicion={datos.competicion}
-        onNovedades={() => void cargar(selectedCompetitionId, pedida)}
+        onNovedades={() => cargar(selectedCompetitionId, datos.numero)}
         onClose={() => cambiarDetalle(null)}
       />
     </div>

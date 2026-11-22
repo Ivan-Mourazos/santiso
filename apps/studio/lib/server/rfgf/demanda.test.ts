@@ -229,7 +229,34 @@ it("acta concreta se vuelve a tratar y corrige marcador ya guardado", async () =
   expect(
     (await db.select().from(s.partidos).where(eq(s.partidos.id, partidos[0]!.id)))[0],
   ).toMatchObject({ golesLocal: 8, golesVisitante: 2 });
-  expect((await db.select().from(s.ligaEventos)).length).toBeGreaterThan(0);
+  const eventos = await db.select({ tipo: s.ligaEventos.tipo }).from(s.ligaEventos);
+  expect(eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(["gol", "amarilla"]));
+});
+
+it("la petición de un partido en juego avisa y no descarga", async () => {
+  const { db, s, competicionId, partidos } = await preparar();
+  const { traerActa, traerJornada } = await import("./demanda");
+  const { descargador, urls } = descargadorDe();
+  const partido = partidos[0]!;
+  const descanso = new Date(2026, 9, 10, 12, 50);
+  expect(await traerActa(competicionId, partido.id, descargador, descanso)).toMatchObject({
+    resultados: 0,
+    actasTratadas: 0,
+    errores: [],
+    avisos: [expect.stringContaining("aún puede estar en juego")],
+  });
+  expect(urls).toEqual([]);
+
+  expect(await traerJornada(competicionId, 1, descargador, descanso)).toMatchObject({
+    resultados: 0,
+    actasTratadas: 0,
+    errores: [],
+  });
+  expect(urls.some((url) => url.includes("NFG_CmpJornada") && url.includes("NPcd_Pdf"))).toBe(true);
+  expect(urls.every((url) => !url.includes("NFG_CmpPartido"))).toBe(true);
+  const [fila] = await db.select().from(s.partidos).where(eq(s.partidos.id, partido.id));
+  expect(fila).toMatchObject({ golesLocal: null, golesVisitante: null });
+  expect(await db.select().from(s.rfgfActas)).toEqual([]);
 });
 
 it("sin acta publicada devuelve aviso sin error", async () => {

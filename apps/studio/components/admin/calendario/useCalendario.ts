@@ -45,6 +45,7 @@ export function useCalendario(categoria: string) {
   const [jornadas, setJornadas] = useState<Matchday[]>([]);
   const [equipos, setEquipos] = useState<Team[]>([]);
   const [campos, setCampos] = useState<CampoDto[]>([]);
+  const [competicionEnlazadaId, setCompeticionEnlazadaId] = useState<string | null>(null);
   const [partidos, setPartidos] = useState<LeagueMatch[]>([]);
   const [descansos, setDescansos] = useState<DescansoDto[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -93,8 +94,13 @@ export function useCalendario(categoria: string) {
       if (currentCompetition.current !== selectedCompetitionId) return;
       setEquipos(eData || []);
       // Campos: llegan con el resto de la pantalla de calendario.
-      const { campos: cData } = await cargarPantallaCalendario(selectedCompetitionId, "");
+      const { campos: cData, competicionEnlazada } = await cargarPantallaCalendario(
+        selectedCompetitionId,
+        "",
+      );
+      if (currentCompetition.current !== selectedCompetitionId) return;
       setCampos(cData);
+      setCompeticionEnlazadaId(competicionEnlazada ? selectedCompetitionId : null);
     } catch {
       // Sin equipos ni campos la pantalla sigue siendo útil: se ven los partidos igual.
     }
@@ -257,6 +263,7 @@ export function useCalendario(categoria: string) {
     ...competiciones,
     vista,
     setVista,
+    competicionEnlazada: competicionEnlazadaId === selectedCompetitionId,
     jornadas,
     equipos,
     campos,

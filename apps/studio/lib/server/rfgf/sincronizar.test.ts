@@ -187,6 +187,62 @@ async function preparar({ santiso = true, sinJugador = false } = {}) {
 
 const AHORA = new Date(2025, 8, 15, 10);
 
+it("aplaza el marcador del descanso hasta después de dos horas", async () => {
+  const { s, competicionId, sincronizarCompeticion, leer } = await preparar({ santiso: false });
+  const jornada = [
+    "EQUIPO LOCAL",
+    "1 - 0",
+    "14-09-2025",
+    "12:00",
+    "EQUIPO VISITANTE",
+    "Campo: O Campo - Hierba Natural",
+  ];
+  const db = await leer();
+  const descanso = descargadorDe("", jornada);
+  const parcial = await sincronizarCompeticion(
+    competicionId, descanso.descargador, new Date(2025, 8, 14, 12, 50),
+  );
+  expect(parcial).toMatchObject({ resultados: 0, errores: [] });
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: null, golesVisitante: null, estado: "programado" },
+  ]);
+
+  const final = descargadorDe("", jornada);
+  const resumen = await sincronizarCompeticion(
+    competicionId, final.descargador, new Date(2025, 8, 14, 14, 1),
+  );
+  expect(resumen).toMatchObject({ resultados: 1, errores: [] });
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: 1, golesVisitante: 0, estado: "finalizado" },
+  ]);
+});
+
+it("aplaza el acta publicada durante el partido y la guarda después de dos horas", async () => {
+  const { s, competicionId, sincronizarCompeticion, leer } = await preparar();
+  const html = paginaJornada("EQUIPO LOCAL", "EQUIPO VISITANTE", "900");
+  const descanso = descargadorDe(html);
+  const parcial = await sincronizarCompeticion(
+    competicionId, descanso.descargador, new Date(2025, 8, 14, 12, 50),
+  );
+  expect(parcial).toMatchObject({ actas: 0, resultados: 0, errores: [] });
+  expect(descanso.pedidas.pdf).toEqual([]);
+  const db = await leer();
+  expect(await db.select().from(s.rfgfActas)).toEqual([]);
+  expect(await db.select().from(s.partidoParticipaciones)).toEqual([]);
+  expect(await db.select().from(s.ligaEventos)).toEqual([]);
+
+  const final = descargadorDe(html);
+  const resumen = await sincronizarCompeticion(
+    competicionId, final.descargador, new Date(2025, 8, 14, 14, 1),
+  );
+  expect(resumen).toMatchObject({ actas: 1, errores: [] });
+  expect(final.pedidas.pdf).toHaveLength(1);
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: 8, golesVisitante: 2, estado: "finalizado" },
+  ]);
+});
+
+
 it("guarda sola el acta del Santiso cuando reconoce a todos, y no la vuelve a pedir", async () => {
   const { s, competicionId, partidoId, sincronizarCompeticion, leer } = await preparar();
   const { descargador, pedidas } = descargadorDe(

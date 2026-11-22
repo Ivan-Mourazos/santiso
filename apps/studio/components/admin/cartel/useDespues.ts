@@ -10,6 +10,7 @@ import type { Player } from "@/lib/cartel/types";
 import { sinConexion } from "@/lib/resultado";
 import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
 import { cargarColocacion, guardarColocacion } from "@/lib/server/acciones/colocacion";
+import type { SelectorMatch } from "./Common";
 import type { JugadorTactico } from "./EditorTactico";
 import type { GuardadosDespues } from "./PaqueteDespues";
 import { exportable, useColoresEscudos } from "./PilotoCartel";
@@ -30,17 +31,17 @@ export function useDespues({
   jugadoresPartidoId,
   equipos,
   recursos,
-  activo,
+  partido,
 }: {
-  /** Solo en la pantalla «Después del partido»: en el resto no se carga nada. */
-  activo: boolean;
+  /** En «Después del partido», el cruce elegido. Cambia al importar su acta. */
+  partido: SelectorMatch | undefined;
   form: FormState;
   plantilla: Player[];
   jugadoresPartidoId: string | null;
   equipos: CartelTeam[];
   recursos: AssetUrls;
 }) {
-  const partidoId = (activo && form.partido_id) || null;
+  const partidoId = partido?.id ?? null;
   const [cargado, setCargado] = useState<{
     partidoId: string;
     guardados: GuardadosDespues;
@@ -52,7 +53,8 @@ export function useDespues({
   );
 
   useEffect(() => {
-    if (!partidoId) return;
+    if (!partido) return;
+    const partidoId = partido.id;
     let vigente = true;
     void Promise.all([
       cargarCartelesPartido([partidoId]).catch(sinConexion),
@@ -71,7 +73,7 @@ export function useDespues({
     return () => {
       vigente = false;
     };
-  }, [partidoId]);
+  }, [partido]);
 
   const titularesActa = conNombre(form.titulares);
   const suplentesActa = conNombre(form.suplentes);

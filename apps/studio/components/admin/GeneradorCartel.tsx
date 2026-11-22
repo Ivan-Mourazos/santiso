@@ -9,6 +9,7 @@ import { TEMAS_MULTIUSOS, TEMPLATES, type MultiusosTema, type TemplateId } from 
 import { useCartelForm } from "./cartel/useCartelForm";
 import { useOptionalStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
+import { TraerPartidoRfgf } from "./federacion/TraerPartidoRfgf";
 import { ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import AvisoError from "./AvisoError";
 import styles from "./cartel/Cartel.module.css";
@@ -79,6 +80,7 @@ export default function GeneradorCartel({
     dbMatches,
     jugadoresPartidoId,
     loadMatchFromDb,
+    refrescarPartido,
     resetForm,
     competicionesCatalog,
     errorDatos,
@@ -145,8 +147,10 @@ export default function GeneradorCartel({
   // ── Texto de Instagram: se genera del formulario y se puede retocar antes de copiarlo. Lo
   // retocado vale mientras el texto generado no cambie; si cambian los datos, manda el nuevo.
   // «Después del partido»: el Resultado y O Noso 11, juntos en un carrusel.
+  const partidoDelCartel =
+    tipo === "despues" ? dbMatches.find((m) => m.id === form.partido_id) : undefined;
   const despues = useDespues({
-    activo: tipo === "despues",
+    partido: partidoDelCartel,
     form,
     jugadoresPartidoId,
     plantilla: jugadores
@@ -225,6 +229,7 @@ export default function GeneradorCartel({
 
   if (tipo === "despues") {
     if (errorDatos) return errorPartidos;
+    const partido = partidoDelCartel;
     const conPartido = Boolean(despues.partidoId);
     return (
       <div className={styles.pantalla}>
@@ -244,6 +249,14 @@ export default function GeneradorCartel({
             tipo="cronoloxia"
             conEventos={false}
           />
+          {partido?.competicion_enlazada && (
+            <TraerPartidoRfgf
+              key={partido.id}
+              partidoId={partido.id}
+              competicionId={partido.competicion_id ?? null}
+              onNovedades={() => refrescarPartido(partido.id)}
+            />
+          )}
           {conPartido && (
             <>
               <details className={styles.seccion} name="despues">
