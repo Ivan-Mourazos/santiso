@@ -235,6 +235,33 @@ it("acta concreta se vuelve a tratar y corrige marcador ya guardado", async () =
   expect(eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(["gol", "amarilla"]));
 });
 
+it.each(["jornada", "partido"] as const)(
+  "guarda el acta desde %s aunque falle el registro de escudos",
+  async (origen) => {
+    const { db, s, competicionId, partidos } = await preparar();
+    await db.run(`
+      CREATE TRIGGER fallo_escudos BEFORE UPDATE OF escudo_jornada_url ON equipos
+      BEGIN SELECT RAISE(ABORT, 'fallo de prueba en escudos'); END
+    `);
+    const { traerJornada, traerActa } = await import("./demanda");
+    const { descargador, urls } = descargadorDe();
+    const html = `<td><img src="/pnfg/pimg/Clubes/local.png">${pagina().replace("</a>", "</a></td>")}`;
+    const resumen =
+      origen === "jornada"
+        ? await traerJornada(competicionId, 1, { ...descargador, html: async () => html }, AHORA)
+        : await traerActa(
+            competicionId,
+            partidos[0]!.id,
+            { ...descargador, html: async () => html },
+            AHORA,
+          );
+    expect(resumen.actasTratadas).toBe(1);
+    expect(resumen.errores).toEqual([expect.stringContaining("escudos")]);
+    expect(urls).toEqual(expect.arrayContaining([expect.stringContaining("CodActa=900")]));
+    expect(await db.select().from(s.rfgfActas)).toMatchObject([{ estado: "resultado" }]);
+  },
+);
+
 it("la petición de un partido en juego avisa y no descarga", async () => {
   const { db, s, competicionId, partidos } = await preparar();
   const { traerActa, traerJornada } = await import("./demanda");

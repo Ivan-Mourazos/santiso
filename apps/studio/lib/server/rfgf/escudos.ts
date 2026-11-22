@@ -56,6 +56,44 @@ function rivalConEscudo(clave: string) {
   return and(eq(equipos.esPropio, false), eq(equipos.escudo, clave));
 }
 
+function equiposConGenerico(db: Pick<Db, "select">) {
+  return db
+    .select({ id: equipos.id })
+    .from(equipos)
+    .where(
+      and(
+        eq(equipos.clubCodigo, escudos.clubCodigo),
+        eq(equipos.esPropio, false),
+        eq(equipos.escudo, escudos.propuesto),
+      ),
+    );
+}
+
+async function cerrarSustitucionSinGenerico(db: Pick<Db, "select" | "update">, fila: Escudo) {
+  const [cerrada] = await db
+    .update(escudos)
+    .set({ estado: "aceptado", error: null })
+    .where(and(mismaVersion(fila), eq(escudos.estado, fila.estado), notExists(equiposConGenerico(db))))
+    .returning({ codigo: escudos.clubCodigo });
+  return Boolean(cerrada);
+}
+
+async function cerrarSustitucionesSinGenerico(db: Db) {
+  const filas = await db
+    .select()
+    .from(escudos)
+    .where(
+      and(
+        inArray(escudos.estado, ["pendiente", "propuesto"]),
+        isNotNull(escudos.propuesto),
+        notExists(equiposConGenerico(db)),
+      ),
+    );
+  for (const fila of filas) {
+    if (genericoEnSustitucion(fila)) await cerrarSustitucionSinGenerico(db, fila);
+  }
+}
+
 function faltanEscudos(db: Pick<Db, "select">) {
   return exists(
     db
@@ -327,6 +365,7 @@ export async function descargarEscudos(
 ) {
   await exigirSesion();
   await resolverEscudosHermanos(db);
+  await cerrarSustitucionesSinGenerico(db);
   const pendientes = await clubesSinOriginal(db);
   const urls = await urlsDeJornada(db, pendientes);
   for (const clubCodigo of pendientes) {
@@ -394,6 +433,7 @@ export async function descargarEscudos(
         }),
       };
       registrado = await db.transaction(async (tx) => {
+        if (fuente && asignado && (await cerrarSustitucionSinGenerico(tx, fuente))) return false;
         // Una jornada puede aportar un original mientras se consulta la ficha.
         if (error === SIN_ORIGINAL && (await urlsDeJornada(tx, [clubCodigo])).get(clubCodigo))
           return false;
@@ -590,6 +630,7 @@ export interface EscudoParaRevisar {
 }
 
 export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
+  await cerrarSustitucionesSinGenerico(db);
   const filas = await db
     .select({
       codigo: escudos.clubCodigo,
@@ -605,6 +646,7 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
       descripcion: escudos.descripcion,
       error: escudos.error,
       actualizadoEn: escudos.actualizadoEn,
+      usaGenerico: exists(equiposConGenerico(db)).mapWith(Boolean),
     })
     .from(escudos)
     .innerJoin(clubes, eq(clubes.codigo, escudos.clubCodigo))
@@ -625,7 +667,9 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
     )
     .orderBy(asc(clubes.nombre), asc(equipos.nombre), asc(equipos.categoria));
   const fichas = new Map<string, EscudoParaRevisar>();
-  for (const { codigo, equipoId, equipo, categoria, descripcion, ...fila } of filas) {
+  for (const { codigo, equipoId, equipo, categoria, descripcion, usaGenerico, ...fila } of filas) {
+    const sustituyeGenerico = Boolean(genericoEnSustitucion({ ...fila, descripcion }));
+    if (sustituyeGenerico && !usaGenerico) continue;
     let ficha = fichas.get(codigo);
     if (!ficha) {
       ficha = {
@@ -633,7 +677,7 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
         clubCodigo: codigo,
         equipos: [],
         generico: esGenerico(descripcion),
-        sustituyeGenerico: Boolean(genericoEnSustitucion({ ...fila, descripcion })),
+        sustituyeGenerico,
         hermano: descripcion?.startsWith(HERMANO) ? descripcion.slice(HERMANO.length) : null,
         sinOriginal: !fila.original && fila.error === SIN_ORIGINAL,
       };
@@ -670,6 +714,7 @@ export async function revisarEscudo(
   const vigente = and(mismaVersion(fila), eq(escudos.estado, fila.estado));
   const genericoAsignado = genericoEnSustitucion(fila);
   if (genericoAsignado) {
+    if (await cerrarSustitucionSinGenerico(db, fila)) return exito(null);
     if (!fila.original || decision === "aceptar" || decision === "repetir") return cambio();
     if (decision === "descartar") {
       const [actualizada] = await db
@@ -732,13 +777,14 @@ export async function revisarEscudo(
         .where(
           and(
             vigente,
-            genericoAsignado
-              ? exists(tx.select({ id: equipos.id }).from(equipos).where(destinatarios))
-              : undefined,
+            genericoAsignado ? exists(equiposConGenerico(tx)) : undefined,
           ),
         )
         .returning();
-      if (!actualizada) return cambio();
+      if (!actualizada) {
+        if (genericoAsignado && (await cerrarSustitucionSinGenerico(tx, fila))) return null;
+        return cambio();
+      }
       await tx
         .update(equipos)
         .set({
@@ -759,6 +805,7 @@ export async function revisarEscudo(
         .where(destinatarios);
       return exito(null);
     });
+    if (!resultado) return exito(null);
     guardado = resultado.ok;
     return resultado;
   } finally {
