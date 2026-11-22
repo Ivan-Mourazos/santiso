@@ -8,6 +8,7 @@ import { cargarFichaDeEquipo } from "@/lib/server/acciones/fichas-rfgf";
 import type { FichaDeEquipo } from "@/lib/server/consultas/fichas-rfgf";
 import { Resultado, fechaCorta } from "./comunes";
 import styles from "./Fichas.module.css";
+import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
 
 /**
  * Una lista larga, recortada a sus primeras filas con «Ver todos»: la ficha medía más de tres
@@ -204,6 +205,7 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                     </span>
                     <span className={styles.marcador}>
                       {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
+                      {p.motivoProvisional && <MarcaResultadoProvisional />}
                       <Resultado r={p.resultado} />
                     </span>
                   </li>
@@ -273,6 +275,7 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                       </span>
                       <span className={styles.marcador}>
                         {p.goles}–{p.golesRival}
+                        {p.motivoProvisional && <MarcaResultadoProvisional />}
                         <Resultado r={r} />
                       </span>
                     </li>

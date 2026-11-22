@@ -25,7 +25,9 @@ vi.mock("@santiso/actas", async (original) => {
   return {
     ...real,
     parsearJornadaPdf: async (bytes: Uint8Array) =>
-      real.parsearJornada(new TextDecoder().decode(bytes)),
+      new TextDecoder().decode(bytes.subarray(0, 4)) === "%PDF"
+        ? real.parsearJornadaPdf(bytes)
+        : real.parsearJornada(new TextDecoder().decode(bytes)),
     // La clasificación oficial de mentira: vacía (nada que comparar) salvo que la prueba ponga una.
     parsearClasificacionPdf: async () => ({
       competicion: "TERCERA",
@@ -187,6 +189,131 @@ async function preparar({ santiso = true, sinJugador = false } = {}) {
 
 const AHORA = new Date(2025, 8, 15, 10);
 
+const HTML_VETERANOS = new TextDecoder("iso-8859-15").decode(
+  readFileSync(new URL("../../rfgf/__muestras__/jornada-veteranos-10.html", import.meta.url)),
+);
+const PDF_VETERANOS = new Uint8Array(
+  readFileSync(
+    new URL("../../../../../packages/actas/src/fixtures/jornada-veteranos-10.pdf", import.meta.url),
+  ),
+);
+const DESPUES_J10 = new Date(2026, 10, 22, 21);
+
+async function prepararCalo() {
+  const datos = await preparar({ santiso: false });
+  const { leer, s, partidoId } = datos;
+  const db = await leer();
+  const [p] = await db.select().from(s.partidos).where(eq(s.partidos.id, partidoId));
+  await db
+    .update(s.equipos)
+    .set({ nombre: "S.R. Calo - Milongas" })
+    .where(eq(s.equipos.id, p!.equipoLocalId));
+  await db
+    .update(s.equipos)
+    .set({ nombre: "S.D.C. Recesende" })
+    .where(eq(s.equipos.id, p!.equipoVisitanteId));
+  await db.update(s.jornadas).set({ numero: 10 }).where(eq(s.jornadas.id, p!.jornadaId));
+  await db
+    .update(s.partidos)
+    .set({
+      fecha: "2026-11-21T18:00",
+      golesLocal: 0,
+      golesVisitante: 0,
+      estado: "finalizado",
+    })
+    .where(eq(s.partidos.id, partidoId));
+  return { ...datos, db };
+}
+
+it("la pasada reciente retira el 0–0 de Calo–Recesende con el PDF y el HTML ya previstos", async () => {
+  const { db, s, competicionId, sincronizarCompeticion } = await prepararCalo();
+  const descargador = {
+    html: vi.fn(async () => HTML_VETERANOS),
+    pdf: vi.fn(async (url: string) =>
+      url.includes("NFG_CmpJornada") ? new Uint8Array(PDF_VETERANOS) : new Uint8Array(),
+    ),
+  };
+  const resumen = await sincronizarCompeticion(competicionId, descargador, DESPUES_J10);
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: null, golesVisitante: null, estado: "cancelado" },
+  ]);
+  expect(resumen?.horarios).toEqual([expect.stringContaining("suspendido")]);
+  expect(descargador.html).toHaveBeenCalledTimes(1);
+  expect(
+    descargador.pdf.mock.calls.map(([url]) => new URL(url).pathname.split("/").at(-1)),
+  ).toEqual(["NFG_CmpJornada"]);
+
+});
+
+it("Traer de la federación retira el 0–0 de Calo–Recesende sin buscar un acta", async () => {
+  const { db, s, competicionId, partidoId } = await prepararCalo();
+  const { traerActa } = await import("./demanda");
+  const descargador = {
+    html: vi.fn(async () => HTML_VETERANOS),
+    pdf: vi.fn(async () => new Uint8Array(PDF_VETERANOS)),
+  };
+  const resumen = await traerActa(competicionId, partidoId, descargador, DESPUES_J10);
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: null, golesVisitante: null, estado: "cancelado" },
+  ]);
+  expect(resumen).toMatchObject({
+    errores: [],
+    actasTratadas: 0,
+    horarios: [expect.stringContaining("suspendido")],
+  });
+  expect(descargador.html).toHaveBeenCalledTimes(1);
+  expect(descargador.pdf).not.toHaveBeenCalled();
+});
+
+it("un aplazado conserva el acta propia, avisa y solo vuelve a finalizar con un acta cerrada", async () => {
+  const { s, competicionId, partidoId, leer } = await preparar();
+  const { traerActa, traerJornada } = await import("./demanda");
+  const html = paginaJornada("Equipo Local", "Equipo Visitante", "900");
+  const normal = descargadorDe(html).descargador;
+  expect(await traerActa(competicionId, partidoId, normal, AHORA)).toMatchObject({ actas: 1 });
+
+  const db = await leer();
+  const convocatoria = await db.select().from(s.partidoParticipaciones);
+  const eventos = await db.select().from(s.partidoEventos);
+  const aplazado = html.replace(
+    'title="Acta del partido"></a>',
+    'title="Acta del partido"></a><span class=icon_text>Aplazado</span>',
+  );
+  const desdeFederacion = descargadorDe(aplazado, [
+    "EQUIPO LOCAL 0 - 0 14-09-2025 12:00 EQUIPO VISITANTE",
+    "Campo: O Campo - Hierba Natural",
+  ]);
+  expect(
+    await traerActa(competicionId, partidoId, desdeFederacion.descargador, AHORA),
+  ).toMatchObject({
+    actasTratadas: 0,
+    errores: [],
+    horarios: [expect.stringContaining("aplazado")],
+    revisar: [expect.stringContaining("Se conserva el acta del Santiso. Revísala.")],
+  });
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: null, golesVisitante: null, estado: "aplazado" },
+  ]);
+  expect(await db.select().from(s.partidoParticipaciones)).toEqual(convocatoria);
+  expect(await db.select().from(s.partidoEventos)).toEqual(eventos);
+  expect(await db.select().from(s.ligaEventos)).toEqual([]);
+  expect(await db.select().from(s.ligaAlineaciones)).toEqual([]);
+  expect(await db.select().from(s.rfgfActas)).toMatchObject([
+    { estado: "revisar", aviso: expect.stringContaining("Se conserva el acta del Santiso") },
+  ]);
+
+  await traerJornada(competicionId, 1, desdeFederacion.descargador, AHORA);
+  expect(desdeFederacion.pedidas.pdf).toEqual([]);
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: null, golesVisitante: null, estado: "aplazado" },
+  ]);
+
+  expect(await traerActa(competicionId, partidoId, normal, AHORA)).toMatchObject({ actas: 1 });
+  expect(await db.select().from(s.partidos)).toMatchObject([
+    { golesLocal: 8, golesVisitante: 2, estado: "finalizado" },
+  ]);
+});
+
 it("aplaza el marcador del descanso hasta después de dos horas", async () => {
   const { s, competicionId, sincronizarCompeticion, leer } = await preparar({ santiso: false });
   const jornada = [
@@ -241,7 +368,6 @@ it("aplaza el acta publicada durante el partido y la guarda después de dos hora
     { golesLocal: 8, golesVisitante: 2, estado: "finalizado" },
   ]);
 });
-
 
 it("guarda sola el acta del Santiso cuando reconoce a todos, y no la vuelve a pedir", async () => {
   const { s, competicionId, partidoId, sincronizarCompeticion, leer } = await preparar();

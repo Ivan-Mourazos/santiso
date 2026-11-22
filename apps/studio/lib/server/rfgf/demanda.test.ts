@@ -225,7 +225,9 @@ it("acta concreta se vuelve a tratar y corrige marcador ya guardado", async () =
     resultados: 1,
     errores: [],
   });
-  expect(urls).toHaveLength(1);
+  expect(urls).toHaveLength(2);
+  expect(urls[0]).toContain("NFG_CmpJornada");
+  expect(urls[1]).toContain("CodActa=900");
   expect(
     (await db.select().from(s.partidos).where(eq(s.partidos.id, partidos[0]!.id)))[0],
   ).toMatchObject({ golesLocal: 8, golesVisitante: 2 });

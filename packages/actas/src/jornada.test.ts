@@ -3,6 +3,23 @@ import { describe, expect, it } from "vitest";
 
 import { parsearJornada, parsearJornadaPdf } from "./jornada";
 
+it("el PDF de veteranos J10 deja a Calo–Recesende sin marcador y conserva cada resultado en su cruce", async () => {
+  const bytes = await readFile(new URL("./fixtures/jornada-veteranos-10.pdf", import.meta.url));
+  const { numero, partidos, sinLeer } = await parsearJornadaPdf(new Uint8Array(bytes));
+  expect(numero).toBe(10);
+  expect(sinLeer).toEqual([]);
+  expect(partidos.map(({ local, visitante, marcador }) => [local, visitante, marcador])).toEqual([
+    ["S.E. ABELLA S.D.E C.", "VETERANOS BALOMPIE FOGAR DE BREOGAN", [1, 1]],
+    ["RESMON C.F.", "PREFABRICADOS FARO RODEIRO VETERANS", [2, 3]],
+    ["U.D. SANTISO F.C. SOLAINA", "S.D. TORDOIA", [3, 2]],
+    ["ULLA OIL VETERANOS", "MELIDE VETERANOS", [2, 2]],
+    ["SR CALO - MILONGAS", "S.D.C. RECESENDE", null],
+    ["C.D. VETERANOS BERMÉS", "CAF SILLEDA", [1, 2]],
+    ["S.D. CRUCES", "S.D. TOURO VETERANOS", [3, 0]],
+    ["CLUB TABERNA DO PORTUGUES-BOQUEIXON VETERANOS", "S.D. CACHEIRAS", [0, 2]],
+  ]);
+});
+
 // Texto tal como sale de los PDF de la federación (Tercera Futgal, grupo 3, 2026/27).
 const POR_JUGAR = `TERCERA FUTGAL, SANTIAGO | GRUPO 3 Temporada 2026-2027
 Jornada 3

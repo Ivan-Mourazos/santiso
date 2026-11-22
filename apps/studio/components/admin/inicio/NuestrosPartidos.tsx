@@ -181,7 +181,7 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
               <p className={styles.partidoContexto}>
                 <span className={styles.categoria}>{categoria}</span>
                 <span className={styles.jornada}>
-                  J{p.jornadaNumero} · {despues ? "Final" : p.santisoLocal ? "Casa" : "Fuera"}
+                  J{p.jornadaNumero} · {p.motivoProvisional ? "Provisional" : despues ? "Final" : p.santisoLocal ? "Casa" : "Fuera"}
                 </span>
                 {p.clasificacion ? (
                   <Link

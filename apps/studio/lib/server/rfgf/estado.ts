@@ -4,6 +4,7 @@ import { schema } from "@santiso/db";
 import { asc, eq } from "drizzle-orm";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import {
+  estaInterrumpido,
   jornadasPendientes,
   jornadasSinEventos,
   leFaltaAlgo,
@@ -135,7 +136,8 @@ export async function estadoFederacion(
           (a, b) =>
             (a.fecha ?? "9999").localeCompare(b.fecha ?? "9999") || a.id.localeCompare(b.id),
         );
-      const jugados = encuentros.filter((p) => p.conMarcador || (p.fecha && p.fecha <= hoy));
+      const activos = encuentros.filter((p) => !estaInterrumpido(p));
+      const jugados = activos.filter((p) => p.conMarcador || (p.fecha && p.fecha <= hoy));
       const pendientes = jugados.filter((p) => leFaltaAlgo(p) || !p.conEventos).length;
       // Por jornada: los límites por pasada de estas funciones no ocultan otras jornadas.
       const falta =
@@ -148,7 +150,7 @@ export async function estadoFederacion(
         estado:
           jugados.length === 0
             ? "por_jugar"
-            : falta || jugados.length < encuentros.length
+            : falta || jugados.length < activos.length
               ? "incompleta"
               : "completa",
         partidos: encuentros.length,
@@ -157,6 +159,7 @@ export async function estadoFederacion(
         pendientes,
         encuentros: encuentros.map((p) => {
           const acta = porPartido.get(p.id);
+          const revisarActaPropia = estaInterrumpido(p) && p.propio && p.conActa;
           return {
             id: p.id,
             local: p.local,
@@ -169,9 +172,13 @@ export async function estadoFederacion(
             propio: p.propio,
             acta: {
               codActa: acta?.codActa ?? null,
-              estado: acta?.estado ?? "sin_acta",
+              estado: revisarActaPropia ? "revisar" : (acta?.estado ?? "sin_acta"),
               detalle: acta?.detalle ?? "",
-              aviso: acta?.aviso ?? "",
+              aviso:
+                acta?.aviso ||
+                (revisarActaPropia
+                  ? `El partido figura como ${p.estado}. Revisa el acta del Santiso guardada.`
+                  : ""),
             },
           };
         }),

@@ -148,6 +148,9 @@
   color: var(--ui-muted);
   font: 700 var(--ui-text-sm) / 1 var(--ui-font-body);
 }
+.hora[data-provisional] {
+  color: var(--ui-warning);
+}
 
 /* ── Detalle en hoja ─────────────────────────────────────────────── */
 .detalle {

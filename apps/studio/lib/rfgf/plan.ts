@@ -1,4 +1,5 @@
 import { parecido } from "@/lib/importar/emparejar";
+import type { EstadoPartido } from "@santiso/domain";
 
 /** Un partido nuestro, con lo justo para decidir qué falta por traer de la federación. */
 export interface PartidoLocal {
@@ -9,6 +10,7 @@ export interface PartidoLocal {
   /** Hora local de pared «YYYY-MM-DDTHH:mm», o `null` si no tiene fecha. */
   fecha: string | null;
   conMarcador: boolean;
+  estado?: EstadoPartido;
   /** Juega el Santiso. */
   propio: boolean;
   /** Ya tiene convocatoria guardada (acta). */
@@ -23,6 +25,10 @@ export interface PartidoLocal {
 
 /** Como mucho, estas jornadas por pasada: sin prisa y sin cargar la web de la federación. */
 export const MAXIMO_JORNADAS = 3;
+
+export function estaInterrumpido(partido: PartidoLocal): boolean {
+  return partido.estado === "aplazado" || partido.estado === "cancelado";
+}
 
 /** A un partido le falta algo si no tiene marcador o, siendo del Santiso, no tiene acta. */
 export const leFaltaAlgo = (partido: PartidoLocal) =>
@@ -41,6 +47,7 @@ export function jornadasPendientes(
 ): number[] {
   const jornadas = new Set<number>();
   for (const partido of partidos) {
+    if (estaInterrumpido(partido)) continue;
     if (!partido.fecha || partido.fecha > ahora) continue;
     if (desde && partido.fecha < desde) continue;
     if (leFaltaAlgo(partido)) jornadas.add(partido.jornada);

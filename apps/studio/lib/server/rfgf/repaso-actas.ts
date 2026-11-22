@@ -2,7 +2,7 @@ import "server-only";
 
 import { parsearFichaPdf } from "@santiso/actas";
 import { schema } from "@santiso/db";
-import { aliasedTable, and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
 import { conCandadoRfgf } from "./candado";
@@ -67,7 +67,13 @@ async function actasDeLaTemporada() {
       schema.rfgfCompeticiones,
       eq(schema.rfgfCompeticiones.competicionId, schema.rfgfActas.competicionId),
     )
-    .where(and(eq(schema.temporadas.activa, true), isNotNull(schema.rfgfActas.partidoId)))
+    .where(
+      and(
+        eq(schema.temporadas.activa, true),
+        isNotNull(schema.rfgfActas.partidoId),
+        notInArray(schema.partidos.estado, ["cancelado", "aplazado"]),
+      ),
+    )
     // Lo que lleva más sin tocarse, primero: lo que acaba de fallar pasa detrás.
     .orderBy(asc(schema.rfgfActas.actualizadoEn), desc(schema.partidos.fecha));
   return filas.map((f) => {

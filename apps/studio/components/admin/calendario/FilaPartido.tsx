@@ -16,6 +16,7 @@ import {
 } from "@/lib/server/acciones/calendario";
 import { matchDateTimeLocalInput, matchLocalDateTimeToIso } from "../cartel/matchDateTime";
 import { TraerPartidoRfgf } from "../federacion/TraerPartidoRfgf";
+import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
 import styles from "./Calendario.module.css";
 
 interface Props {
@@ -92,6 +93,7 @@ export default function FilaPartido({
   const [abierta, setAbierta] = useState(false);
   const enCurso = useRef(false);
   const resumen = resumenDe(p, campos);
+  const provisional = p.motivo_provisional && p.goles_local != null && p.goles_visitante != null;
   const nombre = `${local} - ${visitante}`;
   const movilPropio = useEsMovil() && contexto !== undefined;
 
@@ -188,6 +190,7 @@ export default function FilaPartido({
           onChange={(e) => onEditar({ goles_visitante: golesDelCampo(e.target.value) })}
           disabled={ocupada}
         />
+        {provisional && <MarcaResultadoProvisional />}
       </div>
       <div className={styles.equipo}>
         {escudoVisitante && (
@@ -299,7 +302,7 @@ export default function FilaPartido({
         <button
           type="button"
           className={styles.resumenPropio}
-          aria-label={`Ver partido ${nombre}`}
+          aria-label={`Ver partido ${nombre}${provisional ? ", resultado provisional" : ""}`}
           onClick={(e) => {
             e.currentTarget.focus();
             setAbierta(true);
@@ -317,6 +320,7 @@ export default function FilaPartido({
           </span>
           <strong className={styles.marcadorPropio}>
             {p.goles_local ?? "–"}–{p.goles_visitante ?? "–"}
+            {provisional && <MarcaResultadoProvisional />}
           </strong>
           {conCambios && <span className={styles.oculto}>Cambios sin guardar</span>}
         </button>

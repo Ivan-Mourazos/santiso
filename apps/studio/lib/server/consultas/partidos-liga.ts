@@ -7,6 +7,7 @@ import { cartelesDePartidos } from "@/lib/server/carteles/guardados";
 import { urlMedia } from "@/lib/media";
 import { grupoDeEnlace, urlActaWeb } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
+import { motivoProvisional } from "./resultado-provisional";
 
 type TipoEvento = schema.TipoEventoLiga;
 
@@ -25,6 +26,7 @@ export interface PartidoDeLiga {
   visitante: EquipoDePartido;
   golesLocal: number | null;
   golesVisitante: number | null;
+  motivoProvisional: "sin_acta_oficial" | null;
   campo: string | null;
   arbitro: string | null;
   /** Goles y tarjetas del acta de la federación, en orden de minuto. Vacío si no hay acta. */
@@ -96,6 +98,7 @@ async function filasDeCompeticion(competicionId: string) {
       estado: schema.partidos.estado,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
+      motivoProvisional,
       campo: schema.campos.nombre,
       arbitro: schema.partidos.arbitro,
       localId: local.id,
@@ -247,6 +250,7 @@ export async function partidosDeLiga(
         },
         golesLocal: f.golesLocal,
         golesVisitante: f.golesVisitante,
+        motivoProvisional: f.motivoProvisional,
         campo: f.campo,
         arbitro: f.arbitro,
         eventos: eventos
@@ -278,6 +282,7 @@ export interface FichaEquipo {
     casa: boolean;
     goles: number;
     golesRival: number;
+    motivoProvisional: "sin_acta_oficial" | null;
   }[];
   /** Los que quedan, por orden. */
   pendientes: { id: string; jornada: number; fecha: string | null; rival: string; casa: boolean }[];
@@ -340,6 +345,7 @@ export async function fichaEquipo(
         casa: casa(f),
         goles: (casa(f) ? f.golesLocal : f.golesVisitante)!,
         golesRival: (casa(f) ? f.golesVisitante : f.golesLocal)!,
+        motivoProvisional: f.motivoProvisional,
       })),
     pendientes: suyas
       .filter((f) => !jugado(f) && f.estado !== "cancelado" && porJugarDesde(f.fecha, hoy))

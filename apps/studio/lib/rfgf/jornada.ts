@@ -1,6 +1,6 @@
 /**
- * Lectura de la página pública de una jornada de la federación. Solo se saca lo que hace falta
- * para saber qué actas están cerradas y de qué partido son: equipos y código de acta.
+ * Lectura de la página pública de una jornada: equipos, actas cerradas y estados que el PDF
+ * omite, como una suspensión.
  *
  * Los marcadores NO se leen de aquí: la web los pinta de forma que no se puedan copiar por
  * programa. Salen del PDF de cada acta, que es la descarga que la propia web ofrece.
@@ -11,7 +11,11 @@ export interface PartidoRfgf {
   visitante: string;
   /** Código del acta. `null` mientras el partido no tiene acta cerrada. */
   codActa: string | null;
+  estado?: "suspendido" | "aplazado";
 }
+
+const INTERRUPCION =
+  /<(?:span\s+class=["']?icon_text["']?\s*>\s*(?:Partido\s+)?|b>\s*Partido\s+)(Suspendido|Aplazado)\s*</iu;
 
 const ENTIDADES: Record<string, string> = {
   amp: "&",
@@ -54,6 +58,7 @@ export function partidosDeJornada(html: string): PartidoRfgf[] {
   ];
   const partidos: PartidoRfgf[] = [];
   let local: string | null = null;
+  let finDelLocal = 0;
   let codActa: string | null = null;
   for (const marca of marcas) {
     if (marca[2]) {
@@ -65,9 +70,21 @@ export function partidosDeJornada(html: string): PartidoRfgf[] {
     if (!equipo) continue;
     if (local === null) {
       local = equipo;
+      finDelLocal = marca.index + marca[0].length;
       continue;
     }
-    partidos.push({ local, visitante: equipo, codActa });
+    const aviso = INTERRUPCION.exec(html.slice(finDelLocal, marca.index))?.[1];
+    const estado = aviso
+      ? aviso.toLowerCase() === "suspendido"
+        ? "suspendido"
+        : "aplazado"
+      : null;
+    partidos.push({
+      local,
+      visitante: equipo,
+      codActa: estado ? null : codActa,
+      ...(estado && { estado }),
+    });
     local = null;
     codActa = null;
   }

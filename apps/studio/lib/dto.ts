@@ -123,6 +123,7 @@ export interface JornadaDto {
 }
 
 export interface PartidoDto {
+  motivo_provisional?: "sin_acta_oficial" | null;
   id: string;
   jornada_id: string;
   equipo_local_id: string;

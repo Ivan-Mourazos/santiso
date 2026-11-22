@@ -7,7 +7,7 @@
   color: var(--ui-text);
 }
 /* Vacío no ocupa ni tapa nada; solo el aviso visible recibe toques. */
-.root:has(.close) {
+.root[data-visible] {
   --tono: var(--ui-success);
   pointer-events: auto;
   padding: var(--ui-space-1) var(--ui-space-1) var(--ui-space-1) var(--ui-space-3);
@@ -17,14 +17,14 @@
   box-shadow: var(--ui-shadow);
   animation: entrar var(--ui-duration-lg) var(--ui-ease-enter);
 }
-.root[data-kind="error"]:has(.close) {
+.root[data-kind="error"][data-visible] {
   --tono: var(--ui-danger);
 }
-.root[data-kind="warning"]:has(.close) {
+.root[data-kind="warning"][data-visible] {
   --tono: var(--ui-warning);
 }
 /* Un icono además del color: correcto o problema se distingue sin fijarse en el tono. */
-.root:has(.close)::before {
+.root[data-visible]::before {
   content: "✓";
   flex-shrink: 0;
   display: grid;
@@ -37,10 +37,10 @@
   font-size: var(--ui-text-sm);
   font-weight: 900;
 }
-.root:is([data-kind="error"], [data-kind="warning"]):has(.close)::before {
+.root:is([data-kind="error"], [data-kind="warning"])[data-visible]::before {
   content: "!";
 }
-.root:has(.close) .message {
+.root[data-visible] .message {
   padding-block: var(--ui-space-2);
 }
 .message {
@@ -82,7 +82,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .root:has(.close) {
+  .root[data-visible] {
     animation: none;
   }
 }
