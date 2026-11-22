@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
-import { Toast } from "@/components/ui/foundation/Toast";
+import { Toast, type ToastKind } from "@/components/ui/foundation/Toast";
 import { traerActaRfgf } from "@/lib/server/acciones/rfgf";
 
 export function TraerPartidoRfgf({
@@ -21,10 +21,10 @@ export function TraerPartidoRfgf({
 }) {
   const { acceso, showToast } = useStudio();
   const [trayendo, setTrayendo] = useState(false);
-  const [aviso, setAviso] = useState<{ mensaje: string; tipo: "success" | "error" }>();
+  const [aviso, setAviso] = useState<{ mensaje: string; tipo: ToastKind }>();
   if (!competicionId || acceso?.rol === "tecnico") return null;
 
-  function avisar(mensaje: string, tipo: "success" | "error" = "success") {
+  function avisar(mensaje: string, tipo: ToastKind = "success") {
     if (enDialogo) setAviso({ mensaje, tipo });
     else showToast(mensaje, tipo);
   }
@@ -38,11 +38,11 @@ export function TraerPartidoRfgf({
       if (!r.ok) return avisar(r.error, "error");
       const { actas, resultados, avisos, errores } = r.datos;
       if (errores.length) avisar(errores.join(" · "), "error");
+      else if (actas || resultados) avisar("Acta traída de la federación");
       else
         avisar(
-          actas || resultados
-            ? "Acta traída de la federación"
-            : avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
+          avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
+          "warning",
         );
       if (avisos.length) return;
       try {

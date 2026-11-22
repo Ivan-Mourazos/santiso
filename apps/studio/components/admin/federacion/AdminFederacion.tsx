@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ProblemasFederacion } from "./ProblemasFederacion";
 import { useStudio } from "@/components/studio/StudioContext";
@@ -24,11 +25,11 @@ import {
   traerTemporadaHistoricaRfgf,
   type CompeticionRfgf,
 } from "@/lib/server/acciones/rfgf";
-import type { Resultado } from "@/lib/resultado";
+import { sinConexion, type Resultado } from "@/lib/resultado";
+import { contarEscudosRfgf } from "@/lib/server/acciones/escudos-rfgf";
 import type { EstadoFederacion, PartidoFederacion } from "@/lib/server/rfgf/estado";
 import type { ResultadoClasificacionRfgf } from "@/lib/server/rfgf/demanda";
 import { ArchivoPartidos } from "./ArchivoPartidos";
-import { EscudosFederacion } from "./EscudosFederacion";
 import TraerCalendario from "./TraerCalendario";
 import s from "./Federacion.module.css";
 
@@ -139,9 +140,24 @@ interface PropsFederacion {
 }
 
 export default function AdminFederacion(props: PropsFederacion) {
+  const [porDecidir, setPorDecidir] = useState<number | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    void contarEscudosRfgf()
+      .catch(sinConexion)
+      .then((r) => {
+        if (vigente && r.ok) setPorDecidir(r.datos);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
   return (
     <div className={s.panel}>
-      <EscudosFederacion showToast={props.showToast} />
+      <Link href="/admin/escudos" className={s.accesoEscudos}>
+        Escudos{porDecidir !== null && ` · ${porDecidir} por decidir`}
+      </Link>
       <VolverATraer {...props} />
     </div>
   );

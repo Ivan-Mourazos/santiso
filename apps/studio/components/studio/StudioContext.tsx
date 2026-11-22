@@ -14,7 +14,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cambiarParametros, type AccesoPanel } from "@/lib/navigation/contexto";
 import { ConfirmDialog } from "@/components/ui/foundation/ConfirmDialog";
-import { Toast } from "@/components/ui/foundation/Toast";
+import { Toast, type ToastKind } from "@/components/ui/foundation/Toast";
 import styles from "./StudioShell.module.css";
 
 export type TipoNavegacion = "nav-forward" | "nav-back" | "nav-tab";
@@ -29,7 +29,7 @@ type StudioValue = {
   /** Los avisos buenos se van solos a los 4 s (6 s si traen acción); los errores se quedan. */
   showToast: (
     message: string,
-    type?: "success" | "error",
+    type?: ToastKind,
     action?: { label: string; onClick: () => void },
   ) => void;
   /**
@@ -80,7 +80,7 @@ export function StudioProvider({
   }, []);
   const [toast, setToast] = useState<{
     message: string;
-    type: "success" | "error";
+    type: ToastKind;
     action?: { label: string; onClick: () => void };
   } | null>(null);
   const [confirmation, setConfirmation] = useState<{
@@ -110,7 +110,7 @@ export function StudioProvider({
   const showToast = useCallback(
     (
       message: string,
-      type: "success" | "error" = "success",
+      type: ToastKind = "success",
       action?: { label: string; onClick: () => void },
     ) => setToast({ message, type, action }),
     [],

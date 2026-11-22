@@ -113,7 +113,7 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
       </header>
       {f.equipo.escudoPorRevisar && (
         <p className={styles.chip}>
-          <Link href="/admin/federacion#escudos">Escudo pendiente de revisión en Federación</Link>
+          <Link href="/admin/escudos">Escudo pendiente de revisión en Escudos</Link>
         </p>
       )}
 

@@ -20,6 +20,9 @@
 .root[data-kind="error"]:has(.close) {
   --tono: var(--ui-danger);
 }
+.root[data-kind="warning"]:has(.close) {
+  --tono: var(--ui-warning);
+}
 /* Un icono además del color: correcto o problema se distingue sin fijarse en el tono. */
 .root:has(.close)::before {
   content: "✓";
@@ -34,7 +37,7 @@
   font-size: var(--ui-text-sm);
   font-weight: 900;
 }
-.root[data-kind="error"]:has(.close)::before {
+.root:is([data-kind="error"], [data-kind="warning"]):has(.close)::before {
   content: "!";
 }
 .root:has(.close) .message {

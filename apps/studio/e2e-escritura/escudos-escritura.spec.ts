@@ -1,4 +1,68 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import path from "node:path";
+
+async function captura(page: Page, nombre: string) {
+  const carpeta = process.env.SANTISO_CAPTURAS_ESCUDOS;
+  if (!carpeta) return;
+  await expect
+    .poll(() =>
+      page.locator("img:visible").evaluateAll((imagenes) =>
+        imagenes.every((imagen) => imagen instanceof HTMLImageElement && imagen.naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  await page.screenshot({ path: path.join(carpeta, nombre), animations: "disabled" });
+}
+
+test("abre Escudos desde Federación y desde el menú y recorre las propuestas", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/federacion");
+  const acceso = page.getByRole("link", { name: "Escudos · 3 por decidir" });
+  await expect(acceso).toBeVisible();
+  await captura(page, "a-federacion.png");
+  await acceso.click();
+  await expect(page).toHaveURL(/\/admin\/escudos/);
+  const lista = page.getByRole("region", { name: "Escudos para revisar" });
+  await expect(lista.getByText("Por decidir (3)")).toBeVisible();
+  const escritorio = lista.getByRole("button", {
+    name: "Comparar escudos de Escudo Escritorio Ficticio",
+  });
+  await expect(escritorio).toBeVisible();
+  await captura(page, "b-escudos.png");
+  await escritorio.getByRole("img", { name: "Escudo original" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toHaveAccessibleName("Escudo Escritorio Ficticio");
+  await expect(dialogo.getByText("Federación (original)", { exact: true })).toBeVisible();
+  await expect(dialogo.getByText("Propuesto", { exact: true })).toBeVisible();
+  await captura(page, "c-comparacion.png");
+  for (const tecla of ["Shift+Tab", "Tab", "Tab", "Tab"]) {
+    await page.keyboard.press(tecla);
+    await expect(dialogo.locator(":focus")).toHaveCount(1);
+  }
+  await dialogo.getByRole("button", { name: "Siguiente" }).click();
+  await expect(dialogo).toHaveAccessibleName("Escudo Móvil Ficticio");
+  await dialogo.getByRole("button", { name: "Siguiente" }).click();
+  await expect(dialogo).toHaveAccessibleName("Veteranos Cruces Ficticio");
+  await expect(dialogo.getByText("Escudo de S.D. Cruces Ficticio")).toBeVisible();
+  await expect(dialogo.getByText("Para: Veteranos Cruces Ficticio")).toBeVisible();
+  await captura(page, "d-hermano.png");
+  await dialogo.getByRole("button", { name: "Anterior" }).click();
+  await dialogo.getByRole("button", { name: "Siguiente" }).click();
+  await dialogo.getByRole("button", { name: "Rechazar" }).click();
+  await expect(dialogo).toHaveAccessibleName("Escudo Escritorio Ficticio");
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toHaveCount(0);
+  await expect(escritorio).toBeFocused();
+
+  await page.goto("/admin/federacion");
+  await expect(page.getByRole("link", { name: "Escudos · 2 por decidir" })).toBeVisible();
+  await page.getByRole("button", { name: "Más", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Más" })
+    .getByRole("link", { name: /^Escudos/ })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/escudos/);
+});
 
 for (const caso of [
   { codigo: "8001", club: "Escudo Escritorio Ficticio", width: 1280, height: 720 },
@@ -7,12 +71,10 @@ for (const caso of [
   test(`acepta el escudo del club con ${caso.width} px`, async ({ page }) => {
     await page.setViewportSize({ width: caso.width, height: caso.height });
     await page.goto(`/admin/equipo?id=escudo-${caso.codigo}-Senior`);
-    await expect(page.getByText("Escudo pendiente de revisión en Federación")).toBeVisible();
-    await page.getByRole("link", { name: "Escudo pendiente de revisión en Federación" }).click();
+    await expect(page.getByText("Escudo pendiente de revisión en Escudos")).toBeVisible();
+    await page.getByRole("link", { name: "Escudo pendiente de revisión en Escudos" }).click();
     const seccion = page.getByRole("region", { name: "Escudos para revisar" });
     const club = seccion.getByRole("article", { name: caso.club });
-    await expect(club).toContainText("(Senior)");
-    await expect(club).toContainText("(Veteranos)");
     await expect(club).toContainText("Pendiente de revisión");
     for (const nombre of ["Escudo original", "Escudo propuesto"]) {
       await expect(club.getByRole("img", { name: nombre })).toBeVisible();
@@ -27,8 +89,15 @@ for (const caso of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       caso.width,
     );
-    await club.getByRole("button", { name: "Aceptar", exact: true }).click();
-    await expect(club).toHaveCount(0);
+    const esElUltimo =
+      (await seccion.getByText(/^Por decidir/).textContent()) === "Por decidir (1)";
+    await club.getByRole("button", { name: /^Comparar escudos/ }).click();
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo.getByRole("link", { name: /Subir imagen.*Senior/ })).toBeVisible();
+    await expect(dialogo.getByRole("link", { name: /Subir imagen.*Veteranos/ })).toBeVisible();
+    await dialogo.getByRole("button", { name: "Aceptar", exact: true }).click();
+    if (esElUltimo) await expect(dialogo).toHaveCount(0);
+    else await expect(dialogo).not.toHaveAccessibleName(caso.club);
 
     for (const categoria of ["Senior", "Veteranos"]) {
       await page.goto(`/admin/equipo?id=escudo-${caso.codigo}-${categoria}`);
@@ -37,7 +106,7 @@ for (const caso of [
         "src",
         "/media/escudos/revision-e2e.webp",
       );
-      await expect(ficha.getByText("Escudo pendiente de revisión en Federación")).toHaveCount(0);
+      await expect(ficha.getByText("Escudo pendiente de revisión en Escudos")).toHaveCount(0);
     }
   });
 }

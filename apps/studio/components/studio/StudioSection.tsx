@@ -37,6 +37,7 @@ const Fines = dynamic(() => import("@/components/admin/multas/AdminMultas"), { l
 const Federation = dynamic(() => import("@/components/admin/federacion/AdminFederacion"), {
   loading,
 });
+const Shields = dynamic(() => import("@/components/admin/federacion/EscudosFederacion"), { loading });
 const Posters = dynamic(() => import("@/components/admin/GeneradorCartel"), { loading });
 const PosterCatalog = dynamic(() => import("@/components/admin/cartel/CatalogoCarteles"), {
   loading,
@@ -112,6 +113,7 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "jugador" && <PlayerCard jugadorId={params.get("id")} />}
       {section === "archivo" && <Archive categoria={category} />}
       {section === "federacion" && <Federation showToast={showToast} categoria={category} />}
+      {section === "escudos" && <Shields showToast={showToast} />}
       {section === "carteles" && !template && (
         <PantallaDentro>
           <PosterCatalog />
