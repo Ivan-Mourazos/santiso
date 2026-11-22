@@ -16,6 +16,7 @@ import {
   reiniciarPausaEscudos,
   revisarEscudo,
 } from "./escudos";
+import { coloresEscudo, dibujarEscudoGenerico, inicialesEscudo } from "./escudo-generico";
 import { quitarFondoBlanco } from "./fondo-escudo";
 import { crearDescargador } from "./descargador";
 import { finDelLimite, generadorCodex, LimiteCodex } from "./generador-escudos";
@@ -192,7 +193,6 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
   const { db } = conexion;
   const primero = await encolar("11", "Victoria F.C.");
   await equipo("Veteranos", { clubCodigo: "11", categoria: "Veteranos" });
-  await equipo("Lo tenía", { clubCodigo: "11", escudo: "escudos/viejo.webp", escudo3d: true });
   await equipo("Propio", { clubCodigo: "11", esPropio: true });
   await encolar("22");
 
@@ -217,7 +217,9 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
   expect(ficha).toMatchObject({
     estado: "propuesto",
     intentos: 0,
-    equipos: expect.arrayContaining([{ nombre: "Veteranos", categoria: "Veteranos" }]),
+    equipos: expect.arrayContaining([
+      expect.objectContaining({ nombre: "Veteranos", categoria: "Veteranos" }),
+    ]),
   });
   expect(
     (await db.select().from(escudos).where(eq(escudos.clubCodigo, "11")))[0]?.descripcion,
@@ -226,6 +228,7 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
     format: "webp",
     hasAlpha: true,
   });
+  await equipo("Lo tenía", { clubCodigo: "11", escudo: "escudos/viejo.webp", escudo3d: true });
   expect(await revisarEscudo(db, ficha, "aceptar", null, raiz)).toMatchObject({ ok: true });
   expect(await revisarEscudo(db, ficha, "aceptar", null, raiz)).toMatchObject({ ok: false });
   const filas = Object.fromEntries((await db.select().from(equipos)).map((e) => [e.nombre, e]));
@@ -323,4 +326,104 @@ it("quita el blanco exterior, conserva el interior blanco y desmezcla el borde d
   expect(pixel(8, 8)).toEqual([255, 255, 255, 255]);
   expect(pixel(8, 12)).toEqual([255, 0, 0, 255]);
   expect(pixel(8, 14)).toEqual([255, 0, 0, 128]);
+});
+
+it("dibuja un escudo transparente con iniciales y colores reconocidos", async () => {
+  expect(inicialesEscudo("C.D. O Val das Flores S.D.")).toBe("VF");
+  expect(inicialesEscudo("S.D. A Baña")).toBe("B");
+  expect(coloresEscudo({ color: "#123456", color2: "#ABCDEF", camiseta: "vermella" })).toEqual([
+    "#123456",
+    "#abcdef",
+  ]);
+  expect(
+    coloresEscudo({ color: null, color2: null, camiseta: "Rayas vermellas e brancas" }),
+  ).toEqual(["#c8102e", "#ffffff"]);
+  expect(coloresEscudo({ color: null, color2: null, camiseta: "Arlequinada" })).toEqual([
+    "#20242b",
+    "#f4c300",
+  ]);
+  const imagen = await dibujarEscudoGenerico({
+    nombre: "Val das Flores",
+    color: "#123456",
+    color2: "#abcdef",
+    camiseta: null,
+  });
+  const { data } = await sharp(imagen).raw().toBuffer({ resolveWithObject: true });
+  const pixel = (x: number, y: number) => [
+    ...data.subarray((y * 1440 + x) * 4, (y * 1440 + x) * 4 + 4),
+  ];
+  expect(pixel(0, 0)[3]).toBe(0);
+  expect(pixel(720, 360)).toEqual([18, 52, 86, 255]);
+  expect(pixel(720, 1080)).toEqual([171, 205, 239, 255]);
+});
+
+it("recoge una ausencia histórica y propone un WebP de 1200 px aunque la IA esté apagada", async () => {
+  const { db } = conexion;
+  await club("77", "C.D. A Baña");
+  await equipo("A Baña", { clubCodigo: "77", color: "#123456" });
+  await db.insert(escudos).values({
+    clubCodigo: "77",
+    estado: "error",
+    error: "La federación no publica un escudo para este club.",
+  });
+  await generarSiguienteEscudo(db, null, raiz);
+  const [ficha] = await escudosParaRevisar(db);
+  expect(ficha).toMatchObject({ estado: "propuesto", generico: true, original: null });
+  expect(await sharp(await readFile(path.join(raiz, ficha!.propuesto!))).metadata()).toMatchObject({
+    format: "webp",
+    width: 1200,
+    height: 1200,
+    hasAlpha: true,
+  });
+  expect((await db.select().from(equipos))[0]?.escudo).toBeNull();
+  await revisarEscudo(db, ficha!, "aceptar", null, raiz);
+  expect((await escudosParaRevisar(db))[0]).toMatchObject({ estado: "aceptado", generico: true });
+});
+
+it.each([
+  ["Veteranos A Baña", "S.D. A Baña", true],
+  ["Veteranos Bertamirans", "Bertamirans F.C.", true],
+  ["Veteranos Vista Alegre S.D.", "Vista Alegre S.D.", true],
+  ["Veteranos S.D. Bandeira", "S.D. Bandeira", true],
+  ["Veteranos Sporting Cruces", "S.D. Cruces", false],
+  ["Veteranos C.F. Lousame", "Lesende C.F. Concello de Lousame", false],
+])("revisa el parentesco entre %s y %s antes de generar", async (nombre, origen, exacto) => {
+  const { db } = conexion;
+  await club("90", nombre);
+  await club("91", origen);
+  const imagen = "escudos/ya-asignado.webp";
+  await equipo(origen, { clubCodigo: "91", escudo: imagen, escudo3d: true });
+  await equipo(nombre, { clubCodigo: "90", categoria: "Veteranos" });
+  await db.insert(escudos).values({
+    clubCodigo: "90",
+    estado: "error",
+    error: "La federación no publica un escudo para este club.",
+  });
+  const generar = vi.fn();
+  await generarSiguienteEscudo(db, { generar }, raiz);
+  expect(generar).not.toHaveBeenCalled();
+  const leer = async () => (await db.select().from(equipos).where(eq(equipos.clubCodigo, "90")))[0];
+  if (exacto) {
+    expect(await leer()).toMatchObject({ escudo: imagen, escudo3d: true });
+    return;
+  }
+  expect((await leer())?.escudo).toBeNull();
+  const [ficha] = await escudosParaRevisar(db);
+  expect(ficha).toMatchObject({ estado: "propuesto", hermano: origen, propuesto: imagen });
+  await revisarEscudo(db, ficha!, "descartar", null, raiz);
+  await generarSiguienteEscudo(db, null, raiz);
+  expect((await escudosParaRevisar(db))[0]).toMatchObject({ estado: "propuesto", generico: true });
+});
+
+it("reutiliza por código antes de consultar la federación", async () => {
+  const { db } = conexion;
+  await club("80");
+  await equipo("Senior", { clubCodigo: "80", escudo: "escudos/senior.webp" });
+  await equipo("Nombre distinto", { clubCodigo: "80", categoria: "Veteranos" });
+  const html = vi.fn();
+  await descargarEscudos(db, { html, imagen: vi.fn() }, "22", raiz);
+  expect(html).not.toHaveBeenCalled();
+  expect(
+    (await db.select().from(equipos).where(eq(equipos.nombre, "Nombre distinto")))[0]?.escudo,
+  ).toBe("escudos/senior.webp");
 });
