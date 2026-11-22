@@ -153,6 +153,9 @@ function formulario(cambios: Partial<FormState> = {}): FormState {
     loteriaDecimoFoto: "",
     loteriaBaul: false,
     loteriaBaulFoto: "",
+    loteriaBaulX: 0.5,
+    loteriaBaulY: 0.5,
+    loteriaBaulZoom: 1,
     loteriaBaulTexto: "",
     showAssets: true,
     ...cambios,
@@ -518,6 +521,9 @@ describe("peticionDeFormulario", () => {
         loteriaDecimoFoto: "data:image/png;base64,AAAA",
         loteriaBaul: true,
         loteriaBaulFoto: "/media/baul.webp",
+        loteriaBaulX: 0.3,
+        loteriaBaulY: 0.8,
+        loteriaBaulZoom: 1.5,
         loteriaBaulTexto: " Rifas individuais:\nXogadores ",
       }),
       recursos,
@@ -527,9 +533,15 @@ describe("peticionDeFormulario", () => {
     expect(p.datos.decimoFoto).toBe("data:image/png;base64,AAAA");
     expect(p.datos.baul).toEqual({
       foto: "/media/baul.webp",
+      encuadre: { x: 0.3, y: 0.8, zoom: 1.5 },
       participar: "Rifas individuais:\nXogadores",
     });
     expect(leerPeticion(JSON.parse(JSON.stringify(p)))).not.toBeNull();
+    // Los carteles guardados antes del encuadre siguen leyéndose.
+    const antiguo = { foto: "/media/baul.webp", participar: "Rifas individuais:" };
+    expect(
+      leerPeticion(JSON.parse(JSON.stringify({ ...p, datos: { ...p.datos, baul: antiguo } }))),
+    ).not.toBeNull();
   });
 
   it("clasificación: marca la fila del Santiso", () => {

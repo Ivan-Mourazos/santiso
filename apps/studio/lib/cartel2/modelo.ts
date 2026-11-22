@@ -343,7 +343,12 @@ export interface DatosLoteria {
   decimoFoto: string | null;
   escudoClub: string | null;
   /** Sorteo do Baúl, si lo hay ese año: foto de la cesta y cómo participar (una línea por paso). */
-  baul: { foto: string | null; participar: string } | null;
+  baul: {
+    foto: string | null;
+    /** Encuadre de la foto en su caja cuadrada; sin él, centrada y sin zoom. */
+    encuadre?: { x: number; y: number; zoom: number };
+    participar: string;
+  } | null;
 }
 
 export interface FilaTabla {

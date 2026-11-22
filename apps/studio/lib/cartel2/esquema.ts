@@ -346,7 +346,19 @@ const loteria = z.object({
     nota: texto(240),
     decimoFoto: imagen.nullable(),
     escudoClub: imagen.nullable(),
-    baul: z.object({ foto: imagen.nullable(), participar: texto(400) }).nullable(),
+    baul: z
+      .object({
+        foto: imagen.nullable(),
+        encuadre: z
+          .object({
+            x: z.number().min(0).max(1),
+            y: z.number().min(0).max(1),
+            zoom: z.number().min(1).max(4),
+          })
+          .optional(),
+        participar: texto(400),
+      })
+      .nullable(),
   }),
 });
 

@@ -14,7 +14,7 @@ import {
   cargarJugadoresDePartido,
 } from "@/lib/server/acciones/actas";
 import { cargarEquiposDeCategoria } from "@/lib/server/acciones/equipos";
-import type { FormState, FotoLoteria } from "./types";
+import { TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
 import type { SelectorMatch } from "./Common";
 import type { Player, CronEvent, NextMatch } from "@/lib/cartel/types";
 import { fetchCompeticiones, type CompetenciaRow } from "@/lib/lecturas-cliente";
@@ -162,7 +162,11 @@ const DEFAULT_FORM: FormState = {
   loteriaDecimoFoto: "",
   loteriaBaul: false,
   loteriaBaulFoto: "",
-  loteriaBaulTexto: "",
+  loteriaBaulX: 0.5,
+  loteriaBaulY: 0.5,
+  loteriaBaulZoom: 1,
+  // Iván, 22/11/2026: el texto del Baúl viene hecho, con los sitios de firmas de 2026.
+  loteriaBaulTexto: TEXTO_BAUL,
   clasificacionTipo: "liga",
   clasificacionNombre: "",
   clasificacionData: [],
@@ -548,6 +552,9 @@ export function useCartelForm(
     const url = file ? URL.createObjectURL(file) : "";
     fotosLoteriaRef.current[campo] = url;
     set(campo, url);
+    // Foto nueva del Baúl: el encuadre de la anterior no le sirve.
+    if (campo === "loteriaBaulFoto")
+      setForm((p) => ({ ...p, loteriaBaulX: 0.5, loteriaBaulY: 0.5, loteriaBaulZoom: 1 }));
   }
 
   return {

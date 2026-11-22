@@ -332,9 +332,10 @@
   justify-content: center;
 }
 
+/* Cuadrada a lo ancho de la columna; el formulario elige el encuadre. */
 .foto {
-  flex: 1;
-  min-height: 220px;
+  flex: none;
+  aspect-ratio: 1;
   overflow: hidden;
   border-radius: 22px;
   box-shadow: 0 24px 50px rgb(0 0 0 / 55%);

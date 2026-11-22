@@ -133,8 +133,19 @@ export function CartelLoteria({ datos }: { datos: DatosLoteria }) {
                 SORTEO DO BAÚL
               </div>
               {baul.foto && (
+                // Cuadrada, recortada alrededor del foco que se eligió en el formulario.
                 <div className={s.foto}>
-                  <img src={urlFoto(baul.foto)} alt="" />
+                  <img
+                    src={urlFoto(baul.foto)}
+                    alt=""
+                    style={
+                      baul.encuadre && {
+                        objectPosition: `${baul.encuadre.x * 100}% ${baul.encuadre.y * 100}%`,
+                        transform: `scale(${Math.max(1, baul.encuadre.zoom)})`,
+                        transformOrigin: `${baul.encuadre.x * 100}% ${baul.encuadre.y * 100}%`,
+                      }
+                    }
+                  />
                 </div>
               )}
               {baul.participar && (

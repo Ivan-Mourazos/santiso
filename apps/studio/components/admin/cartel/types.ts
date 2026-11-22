@@ -117,6 +117,10 @@ export interface FormState {
   /** Sorteo do Baúl: no todos los años lo hay. */
   loteriaBaul: boolean;
   loteriaBaulFoto: string;
+  /** Encuadre de la foto del Baúl en su caja cuadrada: foco (0–1) y zoom (1–4). */
+  loteriaBaulX: number;
+  loteriaBaulY: number;
+  loteriaBaulZoom: number;
   loteriaBaulTexto: string;
 
   // Clasificación
@@ -126,6 +130,20 @@ export interface FormState {
 
   showAssets: boolean;
 }
+
+/** Hueco por cubrir en el texto del Baúl: mientras quede alguno, el formulario avisa. */
+export const HUECO_BAUL = "___";
+
+/**
+ * Texto del Baúl ya hecho (Iván, 22/11/2026): rifas y firmas a 3 € y los sitios de firmas de
+ * 2026. Si otro año cambian, se cambian en el formulario (o se deja «___» y avisa).
+ */
+export const TEXTO_BAUL = [
+  "Rifas individuais (3 €):",
+  "Á venda a través de tod@s @s xogadores/as do club.",
+  "Asina o teu número (3 €):",
+  "Cadros de firmas en Cafetaría Solaina, Casa Suárez, Mesón Visantoña e no bar do campo de fútbol.",
+].join("\n");
 
 /** Campos del formulario con una foto de la lotaría subida a mano. */
 export type FotoLoteria = "loteriaDecimoFoto" | "loteriaBaulFoto";
