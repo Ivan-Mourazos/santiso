@@ -16,6 +16,8 @@ import { codigoDeTemporada } from "@santiso/actas";
 import { fichaDeJugador } from "@/lib/server/consultas/ficha-jugador";
 import { fichaEquipo, type FichaEquipo } from "@/lib/server/consultas/partidos-liga";
 import { motivoProvisional } from "./resultado-provisional";
+import { competicionFederada } from "./competicion-federada";
+import { rotuloInterrupcion, type RotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { obtenerDb } from "@/lib/server/db";
 import { resumenPartidosHistoricos } from "@/lib/server/rfgf/historico-partidos";
 
@@ -108,6 +110,7 @@ export interface ClubDeEquipo {
 /** Un partido contra el Santiso, de esta temporada o del archivo de temporadas pasadas. */
 export interface PartidoCaraACara {
   motivoProvisional?: "sin_acta_oficial" | null;
+  rotulo?: RotuloInterrupcion | null;
   origen: "temporada" | "archivo";
   /** `partidos.id` o `rfgf_historico_partidos.id`, según el origen. */
   id: string;
@@ -398,6 +401,8 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
       motivoProvisional,
+      estado: schema.partidos.estado,
+      federacion: competicionFederada,
     })
     .from(schema.partidos)
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
@@ -424,6 +429,7 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
     golesLocal: p.golesLocal,
     golesVisitante: p.golesVisitante,
     motivoProvisional: p.motivoProvisional,
+    rotulo: rotuloInterrupcion(p.estado, p.federacion),
     resultado: resultadoSantiso(p.localPropio, p.golesLocal, p.golesVisitante),
   }));
 

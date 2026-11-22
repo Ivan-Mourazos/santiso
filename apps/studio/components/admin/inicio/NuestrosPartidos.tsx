@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { fechaPartido } from "@/lib/jornada/fecha";
+import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { Button } from "@/components/ui/foundation/Button";
 import { EmptyState, ErrorState, StateLink } from "@/components/ui/foundation/States";
 import { TITULARES } from "@/lib/alineacion/modelo";
@@ -28,7 +30,13 @@ function datosDe(pantalla: PantallaJornada): Datos {
     partidos: pantalla.categorias
       .flatMap((c) => {
         const partido = partidoEnMesa(c.proximo, c.ultimo, pantalla.momento);
-        return partido ? [{ categoria: c.categoria, partido }] : [];
+        const interrumpidos = c.partidos.filter(
+          (p) => p.id !== partido?.id && rotuloInterrupcion(p.estado, p.federacion),
+        );
+        return [...(partido ? [partido] : []), ...interrumpidos].map((p) => ({
+          categoria: c.categoria,
+          partido: p,
+        }));
       })
       .sort((a, b) => {
         const fa = a.partido.fecha ?? "~";
@@ -168,20 +176,28 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
           { nombre: p.rival.nombre, escudo: p.rival.escudoUrl, goles: p.golesRival, propio: false },
         ];
         if (!p.santisoLocal) equipos.reverse();
-        const resultado = marcador(p);
-        const estadoTarea = tarea(p, categoria, despues);
+        const rotulo = rotuloInterrupcion(p.estado, p.federacion);
+        const resultado = rotulo ? null : marcador(p);
+        const estadoTarea = rotulo ? null : tarea(p, categoria, despues);
         return (
           <section
             key={p.id}
             className={styles.tarjeta}
             data-destacada={destacadaEsta || undefined}
-            aria-label={`${categoria}: ${despues ? "último partido" : "próximo partido"}`}
+            aria-label={`${categoria}: ${rotulo ?? (despues ? "último partido" : "próximo partido")}`}
           >
             <article className={styles.partido} data-partido-inicio>
               <p className={styles.partidoContexto}>
                 <span className={styles.categoria}>{categoria}</span>
                 <span className={styles.jornada}>
-                  J{p.jornadaNumero} · {p.motivoProvisional ? "Provisional" : despues ? "Final" : p.santisoLocal ? "Casa" : "Fuera"}
+                  J{p.jornadaNumero} ·{" "}
+                  {p.motivoProvisional
+                    ? "Provisional"
+                    : despues
+                      ? "Final"
+                      : p.santisoLocal
+                        ? "Casa"
+                        : "Fuera"}
                 </span>
                 {p.clasificacion ? (
                   <Link
@@ -209,17 +225,21 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                     </li>
                   ))}
                 </ul>
-                {!resultado && <p className={styles.hora}>{cuando.hora || "—"}</p>}
+                {rotulo ? (
+                  <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
+                ) : (
+                  !resultado && <p className={styles.hora}>{cuando.hora || "—"}</p>
+                )}
               </div>
               {estadoTarea && <p className={styles.tarea}>{estadoTarea}</p>}
               <p className={styles.partidoCuando}>
                 <Link
                   href={abrir}
                   transitionTypes={["nav-forward"]}
-                  aria-label={`Ver partido de ${categoria} contra ${p.rival.nombre}: ${cuando.dia}${p.campo ? `, ${p.campo}` : ""}`}
+                  aria-label={`Ver partido de ${categoria} contra ${p.rival.nombre}: ${rotulo ?? cuando.dia}${p.campo ? `, ${p.campo}` : ""}`}
                   data-abrir-partido
                 >
-                  <span>{cuando.dia}</span>
+                  {!rotulo && <span>{cuando.dia}</span>}
                   {p.campo && <span className={styles.campo}>{p.campo}</span>}
                   {!principal && (
                     <span className={styles.accion}>

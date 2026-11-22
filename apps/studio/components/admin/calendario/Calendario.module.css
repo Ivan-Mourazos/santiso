@@ -530,3 +530,9 @@
   color: var(--ui-text);
   font-weight: 800;
 }
+
+@media (max-width: 760px) {
+  .partido .fechaInterrumpida {
+    display: none;
+  }
+}

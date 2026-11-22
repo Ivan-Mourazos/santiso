@@ -1,0 +1,17 @@
+.estado {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2em;
+  font-weight: normal;
+}
+
+.marca {
+  color: var(--ui-warning);
+  font-size: 0.8rem;
+}
+
+.previsto {
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+}

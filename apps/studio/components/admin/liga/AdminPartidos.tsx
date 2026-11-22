@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { fechaPartido } from "@/lib/jornada/fecha";
+import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
@@ -45,7 +47,9 @@ function Escudo({ url }: { url: string | null }) {
 }
 
 function marcadorDe(p: PartidoDeLiga) {
-  return p.golesLocal !== null && p.golesVisitante !== null
+  return !rotuloInterrupcion(p.estado, p.federacion) &&
+    p.golesLocal !== null &&
+    p.golesVisitante !== null
     ? `${p.golesLocal}–${p.golesVisitante}`
     : null;
 }
@@ -85,6 +89,7 @@ function EquipoMarcador({
 function MarcadorPartido({ partido: p, enlazar = false }: { partido: PartidoDeLiga; enlazar?: boolean }) {
   const resultado = marcadorDe(p);
   const hora = fechaPartido(p.fecha).hora;
+  const rotulo = rotuloInterrupcion(p.estado, p.federacion);
   return (
     <span className={styles.cruce} data-marcador-partido={enlazar ? "detalle" : "fila"}>
       <span className={styles.marcador}>
@@ -93,13 +98,17 @@ function MarcadorPartido({ partido: p, enlazar = false }: { partido: PartidoDeLi
         <EquipoMarcador equipo={p.visitante} enlazar={enlazar} />
         {resultado && <strong className={styles.tantos}>{p.golesVisitante}</strong>}
       </span>
-      <span
-        className={styles.hora}
-        data-final={Boolean(resultado) || undefined}
-        data-provisional={Boolean(p.motivoProvisional) || undefined}
-      >
-        {p.motivoProvisional ? "Provisional" : p.estado === "aplazado" ? "Apl." : resultado ? "Final" : hora || "—"}
-      </span>
+      {rotulo ? (
+        <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
+      ) : (
+        <span
+          className={styles.hora}
+          data-final={Boolean(resultado) || undefined}
+          data-provisional={Boolean(p.motivoProvisional) || undefined}
+        >
+          {p.motivoProvisional ? "Provisional" : resultado ? "Final" : hora || "—"}
+        </span>
+      )}
     </span>
   );
 }
@@ -108,9 +117,12 @@ function ContextoPartido({ partido: p, id }: { partido: PartidoDeLiga; id?: stri
   const { dia, hora } = fechaPartido(p.fecha);
   return (
     <span className={styles.cuando} id={id}>
-      <span>
-        {dia}{hora && marcadorDe(p) ? ` · ${hora}` : ""}
-      </span>
+      {!rotuloInterrupcion(p.estado, p.federacion) && (
+        <span>
+          {dia}
+          {hora && marcadorDe(p) ? ` · ${hora}` : ""}
+        </span>
+      )}
       <span>{p.campo ?? "Campo por confirmar"}</span>
     </span>
   );
@@ -118,6 +130,7 @@ function ContextoPartido({ partido: p, id }: { partido: PartidoDeLiga; id?: stri
 
 function Fila({ partido: p, onAbrir }: { partido: PartidoDeLiga; onAbrir: () => void }) {
   const contextoId = useId();
+  const rotulo = rotuloInterrupcion(p.estado, p.federacion);
   return (
     <button
       type="button"
@@ -125,7 +138,7 @@ function Fila({ partido: p, onAbrir }: { partido: PartidoDeLiga; onAbrir: () => 
       data-propio={p.local.propio || p.visitante.propio || undefined}
       data-id-partido={p.id}
       onClick={onAbrir}
-      aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}${p.motivoProvisional ? ", resultado provisional" : ""}`}
+      aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}${rotulo ? `, ${rotulo}` : p.motivoProvisional ? ", resultado provisional" : ""}`}
       aria-describedby={contextoId}
     >
       <MarcadorPartido partido={p} />
@@ -319,6 +332,7 @@ function Detalle({
   const { acceso } = useStudio();
   const puedeTraer = competicion.enlazada && acceso?.rol !== "tecnico";
   const propio = !!p && (p.local.propio || p.visitante.propio);
+  const rotulo = p && rotuloInterrupcion(p.estado, p.federacion);
   const goles = p?.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia") ?? [];
   const tarjetas = p?.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia") ?? [];
   return (
@@ -335,6 +349,11 @@ function Detalle({
           <div className={styles.cabeceraPartido}>
             <MarcadorPartido partido={p} enlazar />
             <ContextoPartido partido={p} />
+            {rotulo && p.federacion && (
+              <small className={styles.arbitro}>
+                {rotulo} según la federación. La federación no indica el motivo.
+              </small>
+            )}
             {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
             {p.motivoProvisional && (
               <Toast

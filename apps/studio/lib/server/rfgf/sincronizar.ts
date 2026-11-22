@@ -181,6 +181,7 @@ export async function registrarInterrupcion(
   resumen: ResumenRfgf,
   mostrarSinCambios = false,
 ) {
+  // Las vistas rotulan «cancelado» como «Suspendido» si la competición está enlazada a la RFGF.
   const estado = publicado === "suspendido" ? "cancelado" : "aplazado";
   const cruce = `J${partido.jornada} ${partido.local} – ${partido.visitante}`;
   const motivo = `La federación marca el partido como ${publicado}.`;
