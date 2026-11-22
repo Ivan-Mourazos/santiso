@@ -4,10 +4,11 @@
  */
 import React from "react";
 import { ImagenFormularioCartel } from "./ImagenFormularioCartel";
+import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
-import { Toggle } from "./Common";
+import { Deslizador, Toggle } from "./Common";
 import styles from "./Formularios.module.css";
-import type { FormState, FotoLoteria } from "./types";
+import { HUECO_BAUL, TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
 
 interface Props {
   form: FormState;
@@ -115,16 +116,55 @@ export const FormLoteria: React.FC<Props> = ({ form, set, handleLoteriaFile }) =
           onFile={(f) => handleLoteriaFile("loteriaBaulFoto", f)}
           onQuitar={() => handleLoteriaFile("loteriaBaulFoto", null)}
         />
+        {form.loteriaBaulFoto && (
+          <div className={styles.encuadre}>
+            <h5>Encuadre de la foto (sale cuadrada)</h5>
+            <Deslizador
+              label="Desplazamiento horizontal"
+              min={0}
+              max={1}
+              step={0.01}
+              value={form.loteriaBaulX}
+              onChange={(v) => set("loteriaBaulX", v)}
+              extremos={["Izquierda", "Derecha"]}
+            />
+            <Deslizador
+              label="Desplazamiento vertical"
+              min={0}
+              max={1}
+              step={0.01}
+              value={form.loteriaBaulY}
+              onChange={(v) => set("loteriaBaulY", v)}
+              extremos={["Arriba", "Abajo"]}
+            />
+            <Deslizador
+              label="Zoom"
+              min={1}
+              max={4}
+              step={0.01}
+              value={Math.max(1, form.loteriaBaulZoom)}
+              onChange={(v) => set("loteriaBaulZoom", v)}
+            />
+          </div>
+        )}
         <Textarea
           label="Cómo participar"
-          hint="Una línea por cosa. Si acaba en «:», sale como apartado en amarillo."
-          placeholder={
-            "Rifas individuais:\nÁ venda a través de tod@s @s xogadores/as do club.\nAsina o teu número:\nCadros de firmas en Cafetaría Solaina e Casa Suárez."
+          hint={
+            form.loteriaBaulTexto.includes(HUECO_BAUL)
+              ? `Falta por cubrir: cambia «${HUECO_BAUL}» por los sitios donde se puede firmar.`
+              : "Una línea por cosa. Si acaba en «:», sale como apartado en amarillo."
           }
-          rows={6}
+          rows={7}
           value={form.loteriaBaulTexto}
           onChange={(e) => set("loteriaBaulTexto", e.target.value)}
         />
+        {form.loteriaBaulTexto.trim() !== TEXTO_BAUL && (
+          <div>
+            <Button variant="secondary" onClick={() => set("loteriaBaulTexto", TEXTO_BAUL)}>
+              Volver al texto de siempre
+            </Button>
+          </div>
+        )}
       </>
     )}
   </div>

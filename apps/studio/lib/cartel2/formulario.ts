@@ -422,7 +422,15 @@ export function peticionDeFormulario(
           escudoClub: escudoClubDe(recursos) || null,
           decimoFoto: form.loteriaDecimoFoto || null,
           baul: form.loteriaBaul
-            ? { foto: form.loteriaBaulFoto || null, participar: form.loteriaBaulTexto.trim() }
+            ? {
+                foto: form.loteriaBaulFoto || null,
+                encuadre: {
+                  x: form.loteriaBaulX,
+                  y: form.loteriaBaulY,
+                  zoom: Math.max(1, form.loteriaBaulZoom),
+                },
+                participar: form.loteriaBaulTexto.trim(),
+              }
             : null,
         },
       };
