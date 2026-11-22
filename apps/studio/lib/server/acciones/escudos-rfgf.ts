@@ -22,6 +22,15 @@ export async function cargarEscudosRfgf() {
   });
 }
 
+export async function contarEscudosRfgf() {
+  const lista = await cargarEscudosRfgf();
+  if (!lista.ok) return lista;
+  return {
+    ok: true as const,
+    datos: lista.datos.filter(({ estado }) => estado === "propuesto").length,
+  };
+}
+
 export async function revisarEscudoRfgf(entrada: z.input<typeof revision>) {
   const permiso = await soloAdmin();
   if (permiso) return permiso;

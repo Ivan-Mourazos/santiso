@@ -2,9 +2,11 @@
 
 import styles from "./Toast.module.css";
 
+export type ToastKind = "success" | "error" | "warning";
+
 export interface ToastProps {
   message: string | null;
-  kind?: "success" | "error";
+  kind?: ToastKind;
   /** Acción del aviso, por ejemplo «Deshacer» tras borrar o cobrar. */
   action?: { label: string; onClick: () => void };
   onDismiss: () => void;

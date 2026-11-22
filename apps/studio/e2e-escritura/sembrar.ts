@@ -22,16 +22,25 @@ async function sembrar() {
   for (const carpeta of ["escudos-federacion", "escudos"]) {
     mkdirSync(path.join(media, carpeta), { recursive: true });
   }
-  const imagenEscudo = sharp({
-    create: { width: 100, height: 110, channels: 3, background: "#a22" },
-  });
+  const silueta = `M10 8h100v57c0 29-28 49-50 59C38 114 10 94 10 65Z`;
+  const svgEscudo = (color: string, borde: string) =>
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="260" viewBox="0 0 120 130">
+      <path d="${silueta}" fill="${color}" stroke="${borde}" stroke-width="5"/>
+      <path d="m60 27 9 22 24 2-18 16 5 24-20-12-20 12 5-24-18-16 24-2Z" fill="#f7df9b"/>
+    </svg>`);
   const original = "escudos-federacion/revision-e2e.jpg";
   const propuesto = "escudos/revision-e2e.webp";
-  await imagenEscudo.clone().jpeg().toFile(path.join(media, original));
-  await imagenEscudo.webp().toFile(path.join(media, propuesto));
+  await sharp(svgEscudo("#253c76", "#a1acc7"))
+    .flatten({ background: "#fff" })
+    .jpeg()
+    .toFile(path.join(media, original));
+  await sharp(svgEscudo("#172f6a", "#e2b956")).webp().toFile(path.join(media, propuesto));
+  const hermano = "escudos/revision-hermano-e2e.webp";
+  await sharp(svgEscudo("#7e233c", "#e2b956")).webp().toFile(path.join(media, hermano));
   for (const [codigo, nombre] of [
     ["8001", "Escudo Escritorio Ficticio"],
     ["8002", "Escudo Móvil Ficticio"],
+    ["8003", "Veteranos Cruces Ficticio"],
   ] as const) {
     await db
       .insert(schema.rfgfClubes)
@@ -48,7 +57,13 @@ async function sembrar() {
     );
     await db
       .insert(schema.rfgfEscudos)
-      .values({ clubCodigo: codigo, estado: "propuesto", original, propuesto });
+      .values({
+        clubCodigo: codigo,
+        estado: "propuesto",
+        ...(codigo === "8003"
+          ? { propuesto: hermano, descripcion: "hermano:S.D. Cruces Ficticio" }
+          : { original, propuesto }),
+      });
   }
 
   const [anterior, activa] = await db

@@ -204,6 +204,13 @@ export const MENU: readonly PestanaMenu[] = [
             icono: I.escudo,
           },
           {
+            seccion: "escudos",
+            label: "Escudos",
+            detalle: "Revisar propuestas",
+            icono: I.escudo,
+            admin: true,
+          },
+          {
             seccion: "calendario",
             label: "Amistosos y torneos",
             detalle: "Partidos fuera de la federación",
