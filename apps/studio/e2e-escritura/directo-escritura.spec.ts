@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
@@ -20,7 +23,11 @@ async function apuntar(
   if (opciones.rival) await hoja.getByRole("button", { name: "Rival", exact: true }).click();
   if (opciones.jugador) await hoja.getByRole("button", { name: opciones.jugador }).click();
   if (opciones.sale) await hoja.getByRole("button", { name: opciones.sale }).click();
-  if (opciones.dorsal) await hoja.getByLabel(/dorsal del rival/).first().fill(opciones.dorsal);
+  if (opciones.dorsal)
+    await hoja
+      .getByLabel(/dorsal del rival/)
+      .first()
+      .fill(opciones.dorsal);
   if (opciones.minuto) await hoja.getByLabel("Minuto").fill(opciones.minuto);
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(hoja).toBeHidden();
@@ -74,7 +81,9 @@ test("sin cobertura queda pendiente y se envía al volver la red", async ({ page
   await context.setOffline(true);
   await apuntar(page, "Roja", { rival: true, dorsal: "5", minuto: "60" });
   await apuntar(page, "Gol", { rival: true, dorsal: "9", minuto: "61" });
-  await expect(page.getByRole("status").filter({ hasText: "Pendiente de enviar (2)" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Pendiente de enviar (2)" }),
+  ).toBeVisible();
   // Dice por qué no se envía.
   await expect(page.getByRole("status").filter({ hasText: "Pendiente" })).toContainText(
     "Sin conexión",
@@ -91,9 +100,11 @@ test("sin cobertura queda pendiente y se envía al volver la red", async ({ page
   await expect(page.getByLabel("Marcador")).toContainText("1 – 1");
 });
 
-test("cronómetro: el minuto se pone solo y la vista de cierre lista todo", async ({ page }) => {
+test("cronómetro: el minuto se pone solo y el cierre agrupa goles, tarjetas y cambios", async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date("2026-11-15T16:00:00Z") });
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 360, height: 844 });
   await abrir(page);
   // Se puede teclear otra duración (en el móvil no hay flechas).
   const duracion = page.getByLabel("Minutos por parte");
@@ -106,7 +117,10 @@ test("cronómetro: el minuto se pone solo y la vista de cierre lista todo", asyn
   await page.clock.fastForward("22:30");
   await page.getByRole("button", { name: "Amarilla", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel("Minuto")).toHaveValue("23");
-  await page.getByRole("dialog").getByRole("button", { name: /Jugador: #2 Dous/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Jugador: #2 Dous/ })
+    .click();
   await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByLabel("Cronómetro", { exact: true })).toHaveText("22:30");
 
@@ -115,14 +129,24 @@ test("cronómetro: el minuto se pone solo y la vista de cierre lista todo", asyn
   await expect(cierre).toContainText("Sur Convocatoria 1 – 1 Norte Convocatoria");
   await expect(cierre).toContainText("1ª parte");
   await expect(cierre).toContainText("2ª parte");
-  const primera = cierre.getByRole("list", { name: "1ª parte" });
+  await expect(cierre.getByRole("heading", { level: 4 })).toHaveText([
+    "Goles (2)",
+    "Tarjetas (2)",
+    "Cambios (1)",
+  ]);
+  const tarjetas = cierre.getByRole("list", { name: "Tarjetas" }).getByRole("listitem");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  if (process.env.STUDIO_CAPTURA_CIERRE === "1") {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 64));
+    const ruta = join(mkdtempSync(join(tmpdir(), "santiso-cierre-")), "cierre-acta.png");
+    await page.screenshot({ path: ruta });
+    console.log(ruta);
+  }
   await expect(
-    primera.getByRole("listitem").filter({ hasText: "23'" }).filter({ hasText: "Amarilla" }),
+    tarjetas.first().filter({ hasText: "23'" }).filter({ hasText: "Amarilla" }),
   ).toContainText(/Nosotros.*#2 Dous/);
-  const segunda = cierre.getByRole("list", { name: "2ª parte" });
-  await expect(segunda.getByRole("listitem").filter({ hasText: "Roja" })).toContainText(
-    /Rival.*#5/,
-  );
+  await expect(tarjetas.last().filter({ hasText: "Roja" })).toContainText(/Rival.*#5/);
 });
 
 test("editar el minuto tecla a tecla no cambia de parte", async ({ page }) => {

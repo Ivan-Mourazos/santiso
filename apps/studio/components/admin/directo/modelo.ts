@@ -9,7 +9,9 @@ export function marcador(p: PantallaDirecto["partido"], eventos: EventoDirecto[]
   const goles = eventos.filter((e) => e.tipo === "gol");
   const nuestros = goles.filter(golNuestro).length;
   const suyos = goles.length - nuestros;
-  return p.somosLocal ? { local: nuestros, visitante: suyos } : { local: suyos, visitante: nuestros };
+  return p.somosLocal
+    ? { local: nuestros, visitante: suyos }
+    : { local: suyos, visitante: nuestros };
 }
 
 /** «#9 Brais», «#7» o «Sin dorsal». */
@@ -31,4 +33,21 @@ export function descripcion(e: EventoDirecto, jugadores: JugadorDirecto[]): stri
   }
   const texto = quien(e.jugadorId, e.dorsal, jugadores);
   return e.tipo === "gol" && e.propia ? `${texto} (en propia)` : texto;
+}
+
+/** Agrupa solo para el cierre. Dentro de cada parte, los apuntes sin minuto van al final. */
+export function agruparCierre(eventos: readonly EventoDirecto[]) {
+  const grupos = [
+    { titulo: "Goles", tipos: ["gol"] },
+    { titulo: "Tarjetas", tipos: ["tarjeta_amarilla", "tarjeta_roja"] },
+    { titulo: "Cambios", tipos: ["cambio"] },
+  ];
+  return grupos
+    .map(({ titulo, tipos }) => ({
+      titulo,
+      eventos: eventos
+        .filter((evento) => tipos.includes(evento.tipo))
+        .sort((a, b) => a.parte - b.parte || (a.minuto ?? Infinity) - (b.minuto ?? Infinity)),
+    }))
+    .filter((grupo) => grupo.eventos.length > 0);
 }
