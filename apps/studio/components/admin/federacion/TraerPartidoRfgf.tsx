@@ -21,7 +21,7 @@ export function TraerPartidoRfgf({
 }) {
   const { acceso, showToast } = useStudio();
   const [trayendo, setTrayendo] = useState(false);
-  const [aviso, setAviso] = useState<{ mensaje: string; tipo: "success" | "error" }>();
+  const [aviso, setAviso] = useState<{ mensaje: string; tipo: "success" | "error" | "warning" }>();
   if (!competicionId || acceso?.rol === "tecnico") return null;
 
   function avisar(mensaje: string, tipo: "success" | "error" = "success") {
@@ -38,6 +38,8 @@ export function TraerPartidoRfgf({
       if (!r.ok) return avisar(r.error, "error");
       const { actas, resultados, horarios, revisar, avisos, errores } = r.datos;
       if (errores.length) avisar(errores.join(" · "), "error");
+      else if (avisos.length && enDialogo)
+        setAviso({ mensaje: avisos.join(" · "), tipo: "warning" });
       else
         avisar(
           horarios.length
@@ -46,7 +48,7 @@ export function TraerPartidoRfgf({
               ? "Acta traída de la federación"
               : avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
         );
-      if (avisos.length) return;
+      if (avisos.length && !actas && !resultados) return;
       try {
         await onNovedades();
       } catch {

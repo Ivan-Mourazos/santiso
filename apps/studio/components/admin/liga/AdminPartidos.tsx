@@ -9,6 +9,7 @@ import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Select } from "@/components/ui/foundation/Fields";
+import { Toast } from "@/components/ui/foundation/Toast";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { type CartelesDelPartido, preparaConvocatoria } from "@/lib/jornada/vestiario";
 import {
@@ -92,8 +93,12 @@ function MarcadorPartido({ partido: p, enlazar = false }: { partido: PartidoDeLi
         <EquipoMarcador equipo={p.visitante} enlazar={enlazar} />
         {resultado && <strong className={styles.tantos}>{p.golesVisitante}</strong>}
       </span>
-      <span className={styles.hora} data-final={Boolean(resultado) || undefined}>
-        {p.estado === "aplazado" ? "Apl." : resultado ? "Final" : hora || "—"}
+      <span
+        className={styles.hora}
+        data-final={Boolean(resultado) || undefined}
+        data-provisional={Boolean(p.motivoProvisional) || undefined}
+      >
+        {p.motivoProvisional ? "Provisional" : p.estado === "aplazado" ? "Apl." : resultado ? "Final" : hora || "—"}
       </span>
     </span>
   );
@@ -120,7 +125,7 @@ function Fila({ partido: p, onAbrir }: { partido: PartidoDeLiga; onAbrir: () => 
       data-propio={p.local.propio || p.visitante.propio || undefined}
       data-id-partido={p.id}
       onClick={onAbrir}
-      aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}`}
+      aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}${p.motivoProvisional ? ", resultado provisional" : ""}`}
       aria-describedby={contextoId}
     >
       <MarcadorPartido partido={p} />
@@ -331,6 +336,12 @@ function Detalle({
             <MarcadorPartido partido={p} enlazar />
             <ContextoPartido partido={p} />
             {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
+            {p.motivoProvisional && (
+              <Toast
+                kind="warning"
+                message="Resultado provisional: aún no hay acta oficial. Puede ser el del descanso."
+              />
+            )}
           </div>
           {(propio || puedeTraer) && (
             <div className={styles.acciones}>
@@ -356,9 +367,6 @@ function Detalle({
           {propio && <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
           <Eventos titulo="Tarjetas" eventos={tarjetas} partido={p} />
-          {p.eventos.length === 0 && marcadorDe(p) && (
-            <p className={styles.nota}>Sin acta leída todavía.</p>
-          )}
           {p.enlaceActa && (
             <a className={styles.externo} href={p.enlaceActa} target="_blank" rel="noreferrer">
               Acta en futgal.es ↗

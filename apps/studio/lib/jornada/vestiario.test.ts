@@ -3,6 +3,7 @@ import { cierreHecho, partidoEnMesa, trasPartido } from "./vestiario";
 import type { PartidoDeLaSemana } from "@/lib/server/consultas/jornada";
 
 const partido = (cambios: Partial<PartidoDeLaSemana> = {}): PartidoDeLaSemana => ({
+  motivoProvisional: null,
   id: "p",
   competicionId: "liga",
   competicion: "Liga",

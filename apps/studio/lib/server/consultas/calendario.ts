@@ -3,6 +3,7 @@ import { schema } from "@santiso/db";
 import { aliasedTable, and, asc, eq, or } from "drizzle-orm";
 import type { DescansoDto, JornadaDto, PartidoDto } from "@/lib/dto";
 import { obtenerDb } from "@/lib/server/db";
+import { motivoProvisional } from "./resultado-provisional";
 
 /** Se exportan para que las acciones usen exactamente las mismas columnas en sus `returning`. */
 export const COLUMNAS_JORNADA = {
@@ -52,6 +53,7 @@ export const aPartidoDto = (f: {
   estado: string;
   fecha: string | null;
   campoId: string | null;
+  motivoProvisional?: "sin_acta_oficial" | null;
 }): PartidoDto => ({
   id: f.id,
   jornada_id: f.jornadaId,
@@ -62,6 +64,7 @@ export const aPartidoDto = (f: {
   estado: f.estado,
   fecha: f.fecha,
   campo_id: f.campoId,
+  motivo_provisional: f.motivoProvisional ?? null,
 });
 
 /** Jornadas de una competición, por número. */
@@ -79,8 +82,9 @@ export async function listarJornadas(competicionId: string): Promise<JornadaDto[
 export async function listarPartidos(jornadaId: string): Promise<PartidoDto[]> {
   const { db } = await obtenerDb();
   const filas = await db
-    .select(COLUMNAS_PARTIDO)
+    .select({ ...COLUMNAS_PARTIDO, motivoProvisional })
     .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .where(eq(schema.partidos.jornadaId, jornadaId))
     .orderBy(asc(schema.partidos.fecha));
   return filas.map(aPartidoDto);
@@ -97,7 +101,7 @@ export async function listarPartidosPropiosDeCompeticion(
   const visitante = aliasedTable(schema.equipos, "visitante");
   const { db } = await obtenerDb();
   const filas = await db
-    .select(COLUMNAS_PARTIDO)
+    .select({ ...COLUMNAS_PARTIDO, motivoProvisional })
     .from(schema.partidos)
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))

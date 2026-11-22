@@ -3,6 +3,8 @@ import { crearDbPrueba } from "@santiso/db/testing";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pantallaJornada } from "./jornada";
+import { fichaEquipo, partidosDeLiga } from "./partidos-liga";
+import { listarPartidos } from "./calendario";
 
 let conexion: ConexionDb;
 
@@ -145,6 +147,60 @@ afterEach(() => {
 });
 
 describe("pantallaJornada", () => {
+  it("muestra el mismo motivo provisional en las consultas y lo retira al confirmar el acta", async () => {
+    const { db } = conexion;
+    const enlace = "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=1&codcompeticion=1&codgrupo=1";
+    const motivos = async () => {
+      const liga = await partidosDeLiga("ligav", 3);
+      const equipo = await fichaEquipo("ligav", "rvet");
+      const calendario = await listarPartidos("jv");
+      const jornada = await pantallaJornada("2026-09-23");
+      return [
+        liga?.partidos[0]?.motivoProvisional,
+        equipo?.jugados[0]?.motivoProvisional,
+        calendario[0]?.motivo_provisional,
+        jornada.categorias[1]?.partidos[0]?.motivoProvisional,
+      ];
+    };
+    expect(await motivos()).toEqual([null, null, null, null]);
+    await db.insert(s.rfgfCompeticiones).values({ competicionId: "ligav", enlace });
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
+    await db.insert(s.rfgfActas).values({
+      codActa: "123",
+      competicionId: "ligav",
+      partidoId: "sin-acta",
+      estado: "revisar",
+    });
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
+    await db.update(s.rfgfActas).set({ estado: "resultado" });
+    expect(await motivos()).toEqual([null, null, null, null]);
+    await db.update(s.rfgfActas).set({ estado: "guardada" });
+    expect(await motivos()).toEqual([null, null, null, null]);
+    await db.update(s.rfgfActas).set({ estado: "revisar", eventos: true });
+    expect(await motivos()).toEqual([null, null, null, null]);
+    await db.delete(s.rfgfActas);
+    await db.insert(s.ligaEventos).values({
+      partidoId: "sin-acta",
+      equipoId: "rvet",
+      tipo: "amarilla",
+      persona: "Jugador Ficticio",
+      personaClave: "jugador ficticio",
+    });
+    expect(await motivos()).toEqual([null, null, null, null]);
+  });
+
+  it.each(["aplazado", "cancelado", "programado"] as const)(
+    "omite el aviso en un aplazado o cancelado con marcador residual, o programado sin marcador (%s)",
+    async (estado) => {
+      const { db } = conexion;
+      await db.insert(s.rfgfCompeticiones).values({ competicionId: "ligav", enlace: "prueba" });
+      await db.update(s.partidos)
+        .set({ estado, ...(estado === "programado" ? { golesLocal: null, golesVisitante: null } : {}) })
+        .where(eq(s.partidos.id, "sin-acta"));
+      expect((await listarPartidos("jv"))[0]?.motivo_provisional).toBeNull();
+    },
+  );
+
   it("encuentra próximo y último aunque no haya partido esta semana", async () => {
     const c = (await pantallaJornada("2026-09-30", "2026-09-30T12:00")).categorias[0]!;
     expect(c.proximo?.id).toBe("siguiente");

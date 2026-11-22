@@ -11,6 +11,7 @@ import type { FilaClasificacion } from "@/lib/dto";
 import { cargarFichaEquipo } from "@/lib/server/acciones/liga";
 import type { FichaEquipo as Ficha } from "@/lib/server/consultas/partidos-liga";
 import styles from "./Clasificacion.module.css";
+import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
 
 const DATOS: { clave: keyof FilaClasificacion; nombre: string }[] = [
   { clave: "puntos", nombre: "Puntos" },
@@ -126,6 +127,7 @@ export default function FichaEquipo({
                         </Link>
                         <strong>
                           {p.goles}–{p.golesRival}
+                          {p.motivoProvisional && <MarcaResultadoProvisional />}
                         </strong>
                       </li>
                     ))}

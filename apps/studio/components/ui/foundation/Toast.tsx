@@ -4,15 +4,15 @@ import styles from "./Toast.module.css";
 
 export interface ToastProps {
   message: string | null;
-  kind?: "success" | "error";
+  kind?: "success" | "error" | "warning";
   /** Acción del aviso, por ejemplo «Deshacer» tras borrar o cobrar. */
   action?: { label: string; onClick: () => void };
-  onDismiss: () => void;
+  onDismiss?: () => void;
 }
 
 export function Toast({ message, kind = "success", action, onDismiss }: ToastProps) {
   return (
-    <div className={styles.root} data-kind={kind}>
+    <div className={styles.root} data-kind={kind} data-visible={message !== null || undefined}>
       <div role="status" aria-live="polite" aria-atomic="true" className={styles.message}>
         {message}
       </div>
@@ -22,13 +22,13 @@ export function Toast({ message, kind = "success", action, onDismiss }: ToastPro
           className={styles.action}
           onClick={() => {
             action.onClick();
-            onDismiss();
+            onDismiss?.();
           }}
         >
           {action.label}
         </button>
       ) : null}
-      {message !== null ? (
+      {message !== null && onDismiss ? (
         <button
           type="button"
           className={styles.close}

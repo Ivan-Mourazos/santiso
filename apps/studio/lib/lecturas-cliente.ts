@@ -1,4 +1,5 @@
 import type { CompetenciaRow } from "@/lib/competition";
+import type { PartidoDto } from "@/lib/dto";
 import {
   cargarJornadasDeCompeticion,
   cargarPartidosDeJornada,
@@ -40,6 +41,7 @@ export interface Matchday {
 }
 
 export interface LeagueMatch {
+  motivo_provisional?: PartidoDto["motivo_provisional"];
   id: string;
   jornada_id: string;
   categoria: string;

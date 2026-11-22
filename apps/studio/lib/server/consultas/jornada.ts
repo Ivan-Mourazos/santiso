@@ -11,6 +11,7 @@ import { nombreDelClub } from "@/lib/liga/apodos";
 import { avisosDeLiga } from "@/lib/server/consultas/liga";
 import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
 import { obtenerDb } from "@/lib/server/db";
+import { motivoProvisional } from "./resultado-provisional";
 
 export interface ActaDeLaSemana {
   convocados: number;
@@ -35,6 +36,7 @@ export interface PartidoDeLaSemana {
   rival: { nombre: string; escudoUrl: string | null };
   golesSantiso: number | null;
   golesRival: number | null;
+  motivoProvisional: "sin_acta_oficial" | null;
   campo: string | null;
   /** Quién arbitró; `null` hasta que la federación lo publica. */
   arbitro: string | null;
@@ -108,6 +110,7 @@ export async function pantallaJornada(
       estado: schema.partidos.estado,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
+      motivoProvisional,
       localId: local.id,
       localNombre: local.nombre,
       localEscudo: local.escudo,
@@ -295,6 +298,7 @@ export async function pantallaJornada(
       },
       golesSantiso: santisoLocal ? f.golesLocal : f.golesVisitante,
       golesRival: santisoLocal ? f.golesVisitante : f.golesLocal,
+      motivoProvisional: f.motivoProvisional,
       campo: f.campo,
       arbitro: f.arbitro,
       federacion: federadas.has(f.competicionId),
