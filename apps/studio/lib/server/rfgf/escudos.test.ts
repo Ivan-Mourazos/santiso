@@ -13,6 +13,7 @@ import {
   escudosParaRevisar,
   generarSiguienteEscudo,
   recuperarEscudosHuerfanos,
+  registrarEscudosObservados,
   reiniciarPausaEscudos,
   revisarEscudo,
 } from "./escudos";
@@ -56,6 +57,28 @@ it("exige host federativo, MIME de imagen y un máximo de 2 MB durante la descar
   await expect(crearDescargador().imagen(url)).rejects.toThrow("no devolvió una imagen");
   await expect(crearDescargador().imagen(url)).rejects.toThrow("supera los 2 MB");
   expect(fetchSimulado).toHaveBeenCalledTimes(2);
+});
+
+it("admite el CDN de escudos solo para imágenes en la ruta federativa", async () => {
+  const fetchSimulado = vi.fn(
+    async () =>
+      new Response(new Uint8Array([1, 2]), {
+        headers: { "content-type": "image/jpeg" },
+      }),
+  );
+  vi.stubGlobal("fetch", fetchSimulado);
+  const d = crearDescargador();
+  await expect(d.html(URL_JORNADA)).rejects.toThrow("fuera de la federación");
+  await expect(d.imagen(URL_JORNADA.replace("/Clubes/", "/Otros/"))).rejects.toThrow(
+    "fuera de la federación",
+  );
+  expect(await d.imagen(URL_JORNADA)).toEqual(Buffer.from([1, 2]));
+  expect(fetchSimulado).toHaveBeenCalledExactlyOnceWith(
+    new URL(URL_JORNADA),
+    expect.objectContaining({
+      headers: { "user-agent": expect.any(String) },
+    }),
+  );
 });
 
 it("envía los dos pasos, el nombre oficial y la nota por stdin y limpia la carpeta temporal", async () => {
@@ -113,10 +136,195 @@ async function club(codigo: string, nombre = codigo) {
 }
 
 async function equipo(nombre: string, datos: Partial<typeof equipos.$inferInsert> = {}) {
-  await conexion.db
+  const [fila] = await conexion.db
     .insert(equipos)
-    .values({ nombre, clave: nombre, categoria: "Senior", ...datos });
+    .values({ nombre, clave: nombre, categoria: "Senior", ...datos })
+    .returning();
+  return fila!;
 }
+
+const URL_JORNADA = "https://rfgf.filesnovanet.es/pnfg/pimg/Clubes/Cruces.jpg";
+const SIN_ORIGINAL = "La federación no publica un escudo para este club.";
+
+it("reencola por URL nueva la ausencia y el genérico rechazado, y respeta los demás", async () => {
+  const { db } = conexion;
+  const observados = new Map<string, string>();
+  for (const codigo of ["01", "02", "03", "04"]) {
+    await club(codigo);
+    const fila = await equipo(`Rival ${codigo}`, {
+      clubCodigo: codigo,
+      escudo: codigo === "04" ? "escudos/asignado.webp" : null,
+    });
+    observados.set(fila.id, URL_JORNADA);
+  }
+  await db.insert(escudos).values([
+    { clubCodigo: "01", estado: "error", error: SIN_ORIGINAL },
+    {
+      clubCodigo: "02",
+      estado: "rechazado",
+      descripcion: '{ "tipo": "generico" }',
+      propuesto: "escudos/generico.webp",
+    },
+    {
+      clubCodigo: "03",
+      estado: "rechazado",
+      descripcion: '{"tipo":"real"}',
+      original: "escudos-federacion/real.png",
+    },
+    { clubCodigo: "04", estado: "error", error: SIN_ORIGINAL },
+  ]);
+  await registrarEscudosObservados(db, observados);
+  expect(await clubesSinOriginal(db)).toEqual(["01", "02"]);
+  const html = vi.fn();
+  const imagen = vi.fn(async () => png());
+  await descargarEscudos(db, { html, imagen }, "22", raiz);
+  expect(html).not.toHaveBeenCalled();
+  expect(imagen.mock.calls).toEqual([[URL_JORNADA], [URL_JORNADA]]);
+  expect(await db.select().from(escudos).orderBy(escudos.clubCodigo)).toMatchObject([
+    { estado: "pendiente", original: expect.any(String), originalUrl: URL_JORNADA, error: null },
+    {
+      estado: "pendiente",
+      original: expect.any(String),
+      originalUrl: URL_JORNADA,
+      propuesto: null,
+    },
+    {
+      estado: "rechazado",
+      descripcion: '{"tipo":"real"}',
+      original: "escudos-federacion/real.png",
+    },
+    { estado: "error", error: SIN_ORIGINAL },
+  ]);
+  expect(await db.select().from(equipos).where(eq(equipos.clubCodigo, "04"))).toMatchObject([
+    { escudo: "escudos/asignado.webp" },
+  ]);
+  await db
+    .update(escudos)
+    .set({ estado: "error", error: SIN_ORIGINAL, original: null })
+    .where(eq(escudos.clubCodigo, "01"));
+  await registrarEscudosObservados(db, observados);
+  expect(await clubesSinOriginal(db)).toEqual([]);
+});
+
+it("sustituye una propuesta genérica por el original sin esperar a que se descarte", async () => {
+  const { db } = conexion;
+  await club("4606", "Merza Veteranos");
+  const merza = await equipo("Merza Veteranos", { clubCodigo: "4606" });
+  await db.insert(escudos).values({
+    clubCodigo: "4606",
+    estado: "propuesto",
+    propuesto: "escudos/generico.webp",
+    descripcion: '{"tipo":"generico"}',
+  });
+  await registrarEscudosObservados(db, new Map([[merza.id, URL_JORNADA]]));
+  expect(await clubesSinOriginal(db)).toEqual(["4606"]);
+  const html = vi.fn();
+  await descargarEscudos(db, { html, imagen: async () => png() }, "22", raiz);
+  expect(html).not.toHaveBeenCalled();
+  expect(await escudosParaRevisar(db)).toMatchObject([
+    { original: expect.any(String), propuesto: null, generico: false },
+  ]);
+});
+
+it("permite descartar o aprobar el original de un genérico asignado y protege cambios manuales", async () => {
+  const { db } = conexion;
+  await club("4606", "Merza Veteranos");
+  const generico = "escudos/generico.webp";
+  const manual = "escudos/manual.webp";
+  const merza = await equipo("Merza Veteranos", { clubCodigo: "4606", escudo: generico });
+  const otro = await equipo("Merza B", { clubCodigo: "4606", escudo: generico });
+  await db.insert(escudos).values({
+    clubCodigo: "4606",
+    estado: "aceptado",
+    propuesto: generico,
+    descripcion: '{"tipo":"generico"}',
+  });
+  const html = vi.fn();
+  const d = { html, imagen: vi.fn(async () => png()) };
+  const leer = async () => (await escudosParaRevisar(db))[0]!;
+  const asignado = async (id: string) =>
+    (await db.select().from(equipos).where(eq(equipos.id, id)))[0]?.escudo;
+  const observar = (url: string) => registrarEscudosObservados(db, new Map([[merza.id, url]]));
+  await observar(URL_JORNADA);
+  expect(await clubesSinOriginal(db)).toEqual(["4606"]);
+  await descargarEscudos(db, d, "22", raiz);
+  const ficha = await leer();
+  expect(ficha).toMatchObject({
+    estado: "propuesto",
+    sustituyeGenerico: true,
+    original: expect.any(String),
+    propuesto: generico,
+  });
+  expect(await asignado(merza.id)).toBe(generico);
+  expect((await revisarEscudo(db, ficha, "aceptar", null, raiz)).ok).toBe(false);
+  expect((await revisarEscudo(db, ficha, "descartar", null, raiz)).ok).toBe(true);
+  expect(await leer()).toMatchObject({ estado: "aceptado", sustituyeGenerico: false });
+  expect(await asignado(merza.id)).toBe(generico);
+  await observar(URL_JORNADA);
+  expect(await clubesSinOriginal(db)).toEqual([]);
+
+  await observar(URL_JORNADA.replace("Cruces", "Merza"));
+  await descargarEscudos(db, d, "22", raiz);
+  expect(html).not.toHaveBeenCalled();
+  expect(d.imagen).toHaveBeenCalledTimes(2);
+  await db.update(equipos).set({ escudo: manual }).where(eq(equipos.id, otro.id));
+  expect((await revisarEscudo(db, await leer(), "federacion", null, raiz)).ok).toBe(true);
+  expect(await asignado(merza.id)).toMatch(/^escudos\//);
+  expect(await asignado(merza.id)).not.toBe(generico);
+  expect(await asignado(otro.id)).toBe(manual);
+  expect(await leer()).toMatchObject({ estado: "aceptado", generico: false });
+});
+
+it.each(["fichero", "contenido"])(
+  "propone el hermano aceptado cuando coincide el %s",
+  async (criterio) => {
+    const { db } = conexion;
+    const original = "escudos-federacion/original.png";
+    const asignado = "escudos/aceptado.webp";
+    const bytes = await png();
+    await mkdir(path.join(raiz, "escudos-federacion"));
+    await writeFile(path.join(raiz, original), criterio === "contenido" ? bytes : await png(false));
+    await club("01", "Club del veterano");
+    await club("02", "Club del sénior");
+    await equipo("Veterano", { clubCodigo: "01", escudoJornadaUrl: URL_JORNADA });
+    await equipo("Sénior", { clubCodigo: "02", escudo: asignado });
+    await db.insert(escudos).values({
+      clubCodigo: "02",
+      estado: "aceptado",
+      original,
+      originalUrl:
+        criterio === "fichero"
+          ? URL_JORNADA.replace("rfgf.filesnovanet.es", "www.futgal.es")
+          : null,
+    });
+    const html = vi.fn(async () => "<h2>Datos del Club</h2>");
+    const imagen = vi.fn(async () => bytes);
+    await descargarEscudos(db, { html, imagen }, "22", raiz);
+    expect(html).toHaveBeenCalledTimes(1);
+    expect(imagen).toHaveBeenCalledExactlyOnceWith(URL_JORNADA);
+    const propuesta = (await escudosParaRevisar(db)).find((fila) => fila.clubCodigo === "01");
+    expect(propuesta).toMatchObject({
+      estado: "propuesto",
+      hermano: "Sénior",
+      original,
+      propuesto: asignado,
+    });
+  },
+);
+
+it("usa la URL que llega mientras se consulta una ficha vacía", async () => {
+  const { db } = conexion;
+  await club("01");
+  const rival = await equipo("Rival", { clubCodigo: "01" });
+  const html = vi.fn(async () => {
+    await registrarEscudosObservados(db, new Map([[rival.id, URL_JORNADA]]));
+    return "<h2>Datos del Club</h2>";
+  });
+  const imagen = vi.fn(async () => png());
+  await descargarEscudos(db, { html, imagen }, "22", raiz);
+  expect(html).toHaveBeenCalledTimes(1);
+  expect(imagen).toHaveBeenCalledExactlyOnceWith(URL_JORNADA);
+});
 
 async function png(conFondo = true) {
   const blanco = Buffer.alloc(1000 * 1000 * 3, conFondo ? 255 : 0);

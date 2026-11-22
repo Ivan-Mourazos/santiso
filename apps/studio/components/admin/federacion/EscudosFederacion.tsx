@@ -52,7 +52,7 @@ function ImagenComparada({
 }
 
 function ImagenesEscudo({ ficha }: { ficha: EscudoParaRevisar }) {
-  const { original, propuesto, hermano, club, generico } = ficha;
+  const { original, propuesto, hermano, club, generico, sustituyeGenerico } = ficha;
   return (
     <div className={s.imagenesEscudo}>
       <ImagenComparada
@@ -71,11 +71,13 @@ function ImagenesEscudo({ ficha }: { ficha: EscudoParaRevisar }) {
         titulo={
           hermano
             ? `Para: ${club}`
-            : generico
-              ? "Genérico"
-              : propuesto
-                ? "Propuesto"
-                : "Sin propuesta"
+            : sustituyeGenerico
+              ? "Genérico actual"
+              : generico
+                ? "Genérico"
+                : propuesto
+                  ? "Propuesto"
+                  : "Sin propuesta"
         }
         alt={
           hermano
@@ -111,7 +113,7 @@ function AccionesEscudo({
     <div className={s.botonesEscudo}>
       {!cerrada && (
         <>
-          {ficha.estado === "propuesto" && (
+          {ficha.estado === "propuesto" && !ficha.sustituyeGenerico && (
             <Button
               disabled={ocupado}
               pending={pendiente === "aceptar"}
@@ -130,17 +132,23 @@ function AccionesEscudo({
               Usar original
             </Button>
           )}
-          <Button
-            variant="ghost"
-            disabled={ocupado}
-            pending={pendiente === "descartar"}
-            onClick={() => void revisar("descartar")}
-          >
-            {ficha.hermano ? "Rechazar" : "Descartar"}
-          </Button>
+          {(!ficha.sustituyeGenerico || ficha.original) && (
+            <Button
+              variant="ghost"
+              disabled={ocupado}
+              pending={pendiente === "descartar"}
+              onClick={() => void revisar("descartar")}
+            >
+              {ficha.sustituyeGenerico
+                ? "Conservar genérico"
+                : ficha.hermano
+                  ? "Rechazar"
+                  : "Descartar"}
+            </Button>
+          )}
         </>
       )}
-      {ficha.estado !== "aceptado" && !ficha.hermano && (
+      {ficha.estado !== "aceptado" && !ficha.hermano && !ficha.sustituyeGenerico && (
         <details className={s.opcionesEscudo}>
           <summary>Opciones</summary>
           <form className={s.botonesEscudo} onSubmit={repetir} aria-label="Repetir generación">
@@ -180,15 +188,19 @@ function AccionesEscudo({
 
 function FichaEscudo({ ficha, abrir }: { ficha: EscudoParaRevisar; abrir: () => void }) {
   const id = useId();
-  const nota = ficha.hermano
-    ? ficha.estado === "aceptado"
-      ? `Escudo de ${ficha.hermano}`
-      : `¿Usar el escudo de ${ficha.hermano}?`
-    : ficha.generico
-      ? "Escudo genérico"
-      : ficha.estado === "propuesto"
-        ? "Pendiente de revisión"
-        : GRUPOS.find(({ estado }) => estado === estadoFicha(ficha))?.titulo;
+  const nota = ficha.sustituyeGenerico
+    ? ficha.original
+      ? "Original disponible"
+      : "Buscando original"
+    : ficha.hermano
+      ? ficha.estado === "aceptado"
+        ? `Escudo de ${ficha.hermano}`
+        : `¿Usar el escudo de ${ficha.hermano}?`
+      : ficha.generico
+        ? "Escudo genérico"
+        : ficha.estado === "propuesto"
+          ? "Pendiente de revisión"
+          : GRUPOS.find(({ estado }) => estado === estadoFicha(ficha))?.titulo;
 
   return (
     <article className={s.fichaEscudo} aria-labelledby={id}>
@@ -271,9 +283,11 @@ export default function EscudosFederacion({
       if (decision === "repetir") showToast("Escudo puesto en cola.");
       else if (decision === "descartar")
         showToast(
-          ficha.hermano
-            ? "Coincidencia rechazada. Escudo puesto en cola."
-            : "Propuesta descartada.",
+          ficha.sustituyeGenerico
+            ? "Escudo genérico conservado."
+            : ficha.hermano
+              ? "Coincidencia rechazada. Escudo puesto en cola."
+              : "Propuesta descartada.",
         );
       else showToast("Escudo guardado.");
 

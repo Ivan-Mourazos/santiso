@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { exigirSesion } from "@/lib/server/db";
 import { guardarImagen, resolverRutaMedia, type CarpetaMedia } from "@/lib/server/media";
 import { exito, fallo } from "@/lib/resultado";
+import { direccionesEscudo } from "@/lib/rfgf/jornada";
 import type { DescargadorEscudos } from "./descargador";
 import { dibujarEscudoGenerico } from "./escudo-generico";
 import { nombreParaEscudo, parecidoParaEscudo } from "./escudos-hermanos";
@@ -34,18 +35,28 @@ export function codigoTemporadaEscudos(nombre: string) {
   return inicio ? codigoDeTemporada(`${inicio}-${Number(inicio) + 1}`) : null;
 }
 
-function direccionEscudo(html: string): string | null {
-  for (const [etiqueta] of html.matchAll(/<img\b[^>]*>/gi)) {
-    const src = /\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i.exec(etiqueta);
-    const ruta = src?.[1] ?? src?.[2] ?? src?.[3];
-    if (ruta && /^\/pnfg\/pimg\/Clubes\/[^/]+\.(jpe?g|png|webp|gif|avif)$/i.test(ruta)) {
-      return new URL(ruta, PAGINA).href;
-    }
+function esGenerico(descripcion: string | null) {
+  try {
+    return descripcion !== null && JSON.parse(descripcion)?.tipo === "generico";
+  } catch {
+    return false;
   }
-  return null;
 }
 
-function faltanEscudos(db: Db) {
+function genericoEnSustitucion(
+  fila: Pick<Escudo, "estado" | "propuesto" | "descripcion" | "original">,
+) {
+  return esGenerico(fila.descripcion) &&
+    (fila.estado === "pendiente" || (fila.estado === "propuesto" && fila.original))
+    ? fila.propuesto
+    : null;
+}
+
+function rivalConEscudo(clave: string) {
+  return and(eq(equipos.esPropio, false), eq(equipos.escudo, clave));
+}
+
+function faltanEscudos(db: Pick<Db, "select">) {
   return exists(
     db
       .select({ id: equipos.id })
@@ -54,7 +65,95 @@ function faltanEscudos(db: Db) {
   );
 }
 
+async function urlsDeJornada(db: Pick<Db, "selectDistinct">, codigos?: string[]) {
+  const filas = await db
+    .selectDistinct({ codigo: equipos.clubCodigo, url: equipos.escudoJornadaUrl })
+    .from(equipos)
+    .where(
+      and(
+        codigos ? inArray(equipos.clubCodigo, codigos) : isNotNull(equipos.clubCodigo),
+        isNotNull(equipos.escudoJornadaUrl),
+      ),
+    );
+  const urls = new Map<string, string | null>();
+  for (const { codigo, url } of filas) urls.set(codigo!, urls.has(codigo!) ? null : url);
+  return urls;
+}
+
+export async function registrarEscudosObservados(
+  db: Db,
+  escudosPorEquipo: ReadonlyMap<string, string>,
+) {
+  if (!escudosPorEquipo.size) return;
+  await db.transaction(async (tx) => {
+    const filas = await tx
+      .select({ id: equipos.id, codigo: equipos.clubCodigo })
+      .from(equipos)
+      .where(inArray(equipos.id, [...escudosPorEquipo.keys()]));
+    const codigos = [...new Set(filas.flatMap(({ codigo }) => (codigo ? [codigo] : [])))];
+    const anteriores = await urlsDeJornada(tx, codigos);
+    for (const { id } of filas) {
+      const url = escudosPorEquipo.get(id)!;
+      await tx
+        .update(equipos)
+        .set({ escudoJornadaUrl: url })
+        .where(
+          and(
+            eq(equipos.id, id),
+            or(isNull(equipos.escudoJornadaUrl), ne(equipos.escudoJornadaUrl, url)),
+          ),
+        );
+    }
+    for (const [codigo, url] of await urlsDeJornada(tx, codigos)) {
+      if (!url) continue;
+      const [fila] = await tx.select().from(escudos).where(eq(escudos.clubCodigo, codigo));
+      if (!fila) continue;
+      const generico = esGenerico(fila.descripcion);
+      const asignado = fila.estado === "aceptado" && generico ? fila.propuesto : null;
+      const nueva = anteriores.get(codigo) !== url;
+      const errorSinOriginal = fila.estado === "error" && fila.error === SIN_ORIGINAL;
+      if (asignado) {
+        if (fila.originalUrl === url || (!nueva && fila.error)) continue;
+      } else if (
+        fila.original ||
+        (!(generico && fila.estado === "propuesto") &&
+          !(nueva && (errorSinOriginal || (generico && fila.estado === "rechazado"))))
+      )
+        continue;
+      await tx
+        .update(escudos)
+        .set({
+          estado: "pendiente",
+          original: null,
+          originalUrl: null,
+          propuesto: asignado,
+          descripcion: asignado
+            ? GENERICO
+            : fila.descripcion === HERMANO_RECHAZADO
+              ? HERMANO_RECHAZADO
+              : null,
+          intentos: 0,
+          error: SIN_ORIGINAL,
+        })
+        .where(
+          and(
+            eq(escudos.clubCodigo, codigo),
+            asignado
+              ? exists(
+                  tx
+                    .select({ id: equipos.id })
+                    .from(equipos)
+                    .where(and(eq(equipos.clubCodigo, codigo), rivalConEscudo(asignado))),
+                )
+              : faltanEscudos(tx),
+          ),
+        );
+    }
+  });
+}
+
 async function resolverEscudosHermanos(db: Db) {
+  const urls = await urlsDeJornada(db);
   const filas = await db
     .select({
       id: equipos.id,
@@ -84,12 +183,16 @@ async function resolverEscudosHermanos(db: Db) {
   const propuestos = new Set<string>();
   for (const fila of conNombre) {
     if (!fila.codigo || fila.escudo || fila.propio) continue;
+    if (fila.estado === "rechazado") continue;
     const mismoClub = donantes.find((d) => d.codigo === fila.codigo);
     const puedeProponer = !fila.estado || fila.estado === "pendiente" || fila.estado === "error";
     // La cola conserva las decisiones explícitas. Un equipo nuevo del mismo club sí hereda su imagen.
     if (
       !mismoClub &&
-      (!puedeProponer || fila.descripcion === HERMANO_RECHAZADO || propuestos.has(fila.codigo))
+      (!puedeProponer ||
+        urls.get(fila.codigo) ||
+        fila.descripcion === HERMANO_RECHAZADO ||
+        propuestos.has(fila.codigo))
     )
       continue;
     const exactos = donantes.filter((d) => d.claves.some((clave) => fila.claves.includes(clave)));
@@ -142,7 +245,14 @@ export async function clubesSinOriginal(db: Db) {
     .leftJoin(escudos, eq(escudos.clubCodigo, equipos.clubCodigo))
     .where(
       and(
-        rivalSinEscudo,
+        or(
+          rivalSinEscudo,
+          and(
+            eq(equipos.esPropio, false),
+            eq(escudos.descripcion, GENERICO),
+            eq(equipos.escudo, escudos.propuesto),
+          ),
+        ),
         isNotNull(equipos.clubCodigo),
         or(
           isNull(escudos.clubCodigo),
@@ -161,6 +271,51 @@ function rutaMedia(clave: string, raiz: string) {
   return ruta;
 }
 
+async function hermanoPorImagen(
+  db: Db,
+  codigo: string,
+  direccion: string,
+  bytes: Buffer,
+  raiz: string,
+) {
+  const donantes = await db
+    .select({
+      nombre: equipos.nombre,
+      escudo: equipos.escudo,
+      original: escudos.original,
+      url: escudos.originalUrl,
+      descripcion: escudos.descripcion,
+    })
+    .from(equipos)
+    .leftJoin(
+      escudos,
+      and(eq(escudos.clubCodigo, equipos.clubCodigo), eq(escudos.estado, "aceptado")),
+    )
+    .where(and(isNotNull(equipos.escudo), ne(equipos.clubCodigo, codigo)))
+    .orderBy(asc(equipos.nombre), asc(equipos.id));
+  const fichero = new URL(direccion).pathname;
+  const coincidencias = new Map<string, { nombre: string; original: string }>();
+  for (const donante of donantes) {
+    if (!donante.escudo || esGenerico(donante.descripcion) || coincidencias.has(donante.escudo))
+      continue;
+    const mismoFichero = donante.url && URL.parse(donante.url)?.pathname === fichero;
+    for (const clave of new Set([donante.original, donante.escudo])) {
+      if (!clave) continue;
+      const local = await Promise.resolve()
+        .then(() => readFile(rutaMedia(clave, raiz)))
+        .catch(() => null);
+      if (local && (local.equals(bytes) || (mismoFichero && clave === donante.original))) {
+        coincidencias.set(donante.escudo, { nombre: donante.nombre, original: clave });
+        break;
+      }
+    }
+  }
+  const [coincidencia] = coincidencias;
+  return coincidencias.size === 1 && coincidencia
+    ? { propuesto: coincidencia[0], ...coincidencia[1] }
+    : null;
+}
+
 const mensaje = (error: unknown, defecto: string) =>
   error instanceof Error && !("code" in error) ? error.message : defecto;
 
@@ -172,7 +327,12 @@ export async function descargarEscudos(
 ) {
   await exigirSesion();
   await resolverEscudosHermanos(db);
-  for (const clubCodigo of await clubesSinOriginal(db)) {
+  const pendientes = await clubesSinOriginal(db);
+  const urls = await urlsDeJornada(db, pendientes);
+  for (const clubCodigo of pendientes) {
+    const jornada = urls.get(clubCodigo);
+    const [fuente] = await db.select().from(escudos).where(eq(escudos.clubCodigo, clubCodigo));
+    const asignado = fuente ? genericoEnSustitucion(fuente) : null;
     const url = new URL(PAGINA);
     url.search = new URLSearchParams({
       cod_primaria: "1000123",
@@ -180,9 +340,16 @@ export async function descargarEscudos(
       codtemporada: codTemporada,
     }).toString();
     let original: string | null = null;
+    let originalUrl: string | null = null;
+    let archivoNuevo: string | null = null;
+    let propuesta: { propuesto: string; nombre: string } | null = null;
     let error: string | null = null;
     try {
-      const direccion = direccionEscudo(await d.html(url.href));
+      const [ficha] =
+        asignado || (fuente?.error === SIN_ORIGINAL && jornada)
+          ? []
+          : direccionesEscudo(await d.html(url.href));
+      const direccion = ficha ?? jornada ?? (await urlsDeJornada(db, [clubCodigo])).get(clubCodigo);
       if (!direccion) throw new Error(SIN_ORIGINAL);
       const bytes = await d.imagen(direccion);
       // Algunos clubes suben escudos grandes (más de 1 MP): se aceptan hasta 4096 × 4096.
@@ -190,27 +357,75 @@ export async function descargarEscudos(
       if (!format || !["jpeg", "png", "webp", "gif", "avif"].includes(format)) {
         throw new Error("Formato de escudo federativo no admitido.");
       }
-      const clave = `${CARPETA_ORIGINALES}/${randomUUID()}.${format === "jpeg" ? "jpg" : format}`;
-      await mkdir(path.join(raiz, CARPETA_ORIGINALES), { recursive: true });
-      await writeFile(rutaMedia(clave, raiz), bytes);
-      original = clave;
+      const hermano =
+        !asignado && !ficha && fuente?.descripcion !== HERMANO_RECHAZADO
+          ? await hermanoPorImagen(db, clubCodigo, direccion, Buffer.from(bytes), raiz)
+          : null;
+      if (hermano) {
+        original = hermano.original;
+        propuesta = hermano;
+      } else {
+        archivoNuevo = `${CARPETA_ORIGINALES}/${randomUUID()}.${format === "jpeg" ? "jpg" : format}`;
+        await mkdir(path.join(raiz, CARPETA_ORIGINALES), { recursive: true });
+        await writeFile(rutaMedia(archivoNuevo, raiz), bytes);
+        original = archivoNuevo;
+      }
+      originalUrl = direccion;
     } catch (causa) {
       error = mensaje(causa, "No se pudo descargar o guardar el escudo de la federación.");
     }
     let registrado = false;
     try {
-      const [fila] = await db
-        .insert(escudos)
-        .values({ clubCodigo, original, estado: error ? "error" : "pendiente", error })
-        .onConflictDoUpdate({
-          target: escudos.clubCodigo,
-          set: { original, estado: error ? "error" : "pendiente", error },
-          setWhere: and(eq(escudos.estado, "pendiente"), isNull(escudos.original)),
-        })
-        .returning({ codigo: escudos.clubCodigo });
-      registrado = Boolean(fila);
+      const estado: Escudo["estado"] = error
+        ? asignado
+          ? "aceptado"
+          : "error"
+        : propuesta || asignado
+          ? "propuesto"
+          : "pendiente";
+      const cambios = {
+        original,
+        originalUrl,
+        error,
+        estado,
+        ...(propuesta && {
+          propuesto: propuesta.propuesto,
+          descripcion: HERMANO + propuesta.nombre,
+        }),
+      };
+      registrado = await db.transaction(async (tx) => {
+        // Una jornada puede aportar un original mientras se consulta la ficha.
+        if (error === SIN_ORIGINAL && (await urlsDeJornada(tx, [clubCodigo])).get(clubCodigo))
+          return false;
+        const [rival] = await tx
+          .select({ id: equipos.id })
+          .from(equipos)
+          .where(
+            and(
+              eq(equipos.clubCodigo, clubCodigo),
+              asignado ? or(rivalSinEscudo, rivalConEscudo(asignado)) : rivalSinEscudo,
+            ),
+          )
+          .limit(1);
+        if (!rival) return false;
+        const [fila] = await tx
+          .insert(escudos)
+          .values({ clubCodigo, ...cambios })
+          .onConflictDoUpdate({
+            target: escudos.clubCodigo,
+            set: cambios,
+            setWhere: and(
+              eq(escudos.estado, "pendiente"),
+              isNull(escudos.original),
+              fuente ? mismaVersion(fuente) : undefined,
+            ),
+          })
+          .returning({ codigo: escudos.clubCodigo });
+        return Boolean(fila);
+      });
     } finally {
-      if (!registrado && original) await rm(rutaMedia(original, raiz), { force: true });
+      if (archivoNuevo && (!registrado || !original))
+        await rm(rutaMedia(archivoNuevo, raiz), { force: true });
     }
   }
 }
@@ -362,6 +577,7 @@ export interface EscudoParaRevisar {
   club: string;
   equipos: { id: string; nombre: string; categoria: string }[];
   generico: boolean;
+  sustituyeGenerico: boolean;
   hermano: string | null;
   sinOriginal: boolean;
   original: string | null;
@@ -396,7 +612,15 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
     .where(
       and(
         eq(equipos.esPropio, false),
-        or(inArray(escudos.estado, ["aceptado", "rechazado"]), faltanEscudos(db)),
+        or(
+          inArray(escudos.estado, ["aceptado", "rechazado"]),
+          faltanEscudos(db),
+          and(
+            eq(escudos.descripcion, GENERICO),
+            isNotNull(escudos.propuesto),
+            or(eq(escudos.estado, "pendiente"), isNotNull(escudos.original)),
+          ),
+        ),
       ),
     )
     .orderBy(asc(clubes.nombre), asc(equipos.nombre), asc(equipos.categoria));
@@ -408,7 +632,8 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
         ...fila,
         clubCodigo: codigo,
         equipos: [],
-        generico: descripcion === GENERICO,
+        generico: esGenerico(descripcion),
+        sustituyeGenerico: Boolean(genericoEnSustitucion({ ...fila, descripcion })),
         hermano: descripcion?.startsWith(HERMANO) ? descripcion.slice(HERMANO.length) : null,
         sinOriginal: !fila.original && fila.error === SIN_ORIGINAL,
       };
@@ -443,6 +668,18 @@ export async function revisarEscudo(
     );
   if (!fila || fila.estado === "generando") return cambio();
   const vigente = and(mismaVersion(fila), eq(escudos.estado, fila.estado));
+  const genericoAsignado = genericoEnSustitucion(fila);
+  if (genericoAsignado) {
+    if (!fila.original || decision === "aceptar" || decision === "repetir") return cambio();
+    if (decision === "descartar") {
+      const [actualizada] = await db
+        .update(escudos)
+        .set({ estado: "aceptado", error: null })
+        .where(vigente)
+        .returning();
+      return actualizada ? exito(null) : cambio();
+    }
+  }
   if (decision === "repetir" || decision === "descartar") {
     const rechazaHermano = fila.descripcion?.startsWith(HERMANO);
     const sinOriginal = fila.error === SIN_ORIGINAL;
@@ -478,13 +715,28 @@ export async function revisarEscudo(
   }
   if (!clave) return cambio();
   const asignada = clave;
+  const destinatarios = and(
+    eq(equipos.clubCodigo, fila.clubCodigo),
+    genericoAsignado ? or(rivalSinEscudo, rivalConEscudo(genericoAsignado)) : rivalSinEscudo,
+  );
   let guardado = false;
   try {
     const resultado = await db.transaction(async (tx) => {
       const [actualizada] = await tx
         .update(escudos)
-        .set({ estado: "aceptado", error: null })
-        .where(vigente)
+        .set({
+          estado: "aceptado",
+          error: null,
+          ...(genericoAsignado && { propuesto: null, descripcion: null }),
+        })
+        .where(
+          and(
+            vigente,
+            genericoAsignado
+              ? exists(tx.select({ id: equipos.id }).from(equipos).where(destinatarios))
+              : undefined,
+          ),
+        )
         .returning();
       if (!actualizada) return cambio();
       await tx
@@ -504,7 +756,7 @@ export async function revisarEscudo(
                 )
               : false,
         })
-        .where(and(eq(equipos.clubCodigo, fila.clubCodigo), rivalSinEscudo));
+        .where(destinatarios);
       return exito(null);
     });
     guardado = resultado.ok;

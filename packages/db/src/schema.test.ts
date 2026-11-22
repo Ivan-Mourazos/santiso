@@ -56,7 +56,22 @@ describe("escudos federativos", () => {
       clave: "club de prueba",
       leidoEn: "2026-11-20",
     });
-    const fila = { clubCodigo: "1122", original: "escudos-federacion/original.jpg" };
+    const url = "https://rfgf.filesnovanet.es/pnfg/pimg/Clubes/original.jpg";
+    const [equipoFederado] = await db
+      .insert(s.equipos)
+      .values({
+        nombre: "Equipo de prueba",
+        clave: "equipo de prueba",
+        categoria: "Senior",
+        escudoJornadaUrl: url,
+      })
+      .returning();
+    expect(equipoFederado).toMatchObject({ escudo: null, escudoJornadaUrl: url });
+    const fila = {
+      clubCodigo: "1122",
+      original: "escudos-federacion/original.jpg",
+      originalUrl: url,
+    };
     await db.insert(s.rfgfEscudos).values(fila);
     expect((await db.select().from(s.rfgfEscudos))[0]).toMatchObject({
       ...fila,
