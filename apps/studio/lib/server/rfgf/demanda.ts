@@ -15,6 +15,7 @@ import {
   compararConOficial,
   horaLocal,
   partidosDeCompeticion,
+  puedeHaberTerminado,
   tratarActa,
   tratarActasJornada,
   tratarJornada,
@@ -137,7 +138,7 @@ export async function traerJornada(
       throw new Error("Esa jornada no pertenece a la competición.");
     const partidos = await partidosDeCompeticion(competicionId);
     try {
-      await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, true);
+      await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, true, ahora);
     } catch (error) {
       resumen.errores.push(`Jornada ${numero} (PDF): ${detalleError(error)}`);
     }
@@ -164,6 +165,11 @@ export async function traerActa(
   return pedir(competicionId, async (competicion, resumen) => {
     const partido = (await partidosDeCompeticion(competicionId)).find((p) => p.id === partidoId);
     if (!partido) throw new Error("Ese partido no pertenece a la competición.");
+    // Forzar permite corregir lo guardado, pero un PDF durante el partido puede ser parcial.
+    if (!puedeHaberTerminado(partido.fecha, ahora)) {
+      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
+      return;
+    }
     const { db } = await obtenerDb();
     const [apunte] = await db
       .select({ codActa: schema.rfgfActas.codActa })
@@ -201,6 +207,7 @@ export async function traerActa(
         resumen,
         salida,
         true,
+        ahora,
       );
       resumen.actasTratadas = 1;
       await db
@@ -234,7 +241,7 @@ export async function traerHorarios(
       .sort((a, b) => a - b);
     for (const numero of numeros) {
       try {
-        await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen);
+        await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
       } catch (error) {
         resumen.errores.push(`Jornada ${numero} (PDF): ${detalleError(error)}`);
       }
@@ -365,7 +372,7 @@ export async function actualizarClasificacion(
           const resumen = resumenVacio(competicionId);
           for (const numero of pendientes) {
             try {
-              await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen);
+              await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
             } catch (error) {
               errores.push(`Jornada ${numero}: ${detalleError(error)}`);
             }

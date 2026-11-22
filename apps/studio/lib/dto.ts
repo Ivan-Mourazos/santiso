@@ -142,6 +142,7 @@ export interface DescansoDto {
 
 /** Todo lo que necesita la pantalla de calendario en una sola respuesta. */
 export interface PantallaCalendario {
+  competicionEnlazada: boolean;
   jornadas: JornadaDto[];
   partidos: PartidoDto[];
   descansos: DescansoDto[];
@@ -154,6 +155,7 @@ export interface PartidoActaDto {
   id: string;
   categoria: string;
   competicion_id: string | null;
+  competicion_enlazada: boolean;
   competicion: string | null;
   equipo_local_id: string | null;
   equipo_visitante_id: string | null;

@@ -261,7 +261,12 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                   return (
                     <li key={p.id}>
                       <span>
-                        {p.casa ? "vs" : "en"} {p.rival}
+                        <Link
+                          href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                          transitionTypes={["nav-forward"]}
+                        >
+                          {p.casa ? "vs" : "en"} {p.rival}
+                        </Link>
                         <small>
                           J{p.jornada} · {fechaCorta(p.fecha)}
                         </small>
@@ -275,12 +280,18 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                 })}
               </ul>
             )}
-            {ficha.pendientes[0] && (
-              <p className={styles.nota}>
-                Próximo: J{ficha.pendientes[0].jornada} {ficha.pendientes[0].casa ? "vs" : "en"}{" "}
-                {ficha.pendientes[0].rival} · {fechaCorta(ficha.pendientes[0].fecha)}
+            {ficha.pendientes.slice(0, 1).map((p) => (
+              <p key={p.id} className={styles.nota}>
+                Próximo: J{p.jornada}{" "}
+                <Link
+                  href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                  transitionTypes={["nav-forward"]}
+                >
+                  {p.casa ? "vs" : "en"} {p.rival}
+                </Link>{" "}
+                · {fechaCorta(p.fecha)}
               </p>
-            )}
+            ))}
             {/* Con sus jugadores ya listados arriba, los goleadores no se repiten. */}
             {goleadores.length > 0 && f.jugadoresVistos.length === 0 && (
               <ul className={styles.lista} aria-label="Goleadores">

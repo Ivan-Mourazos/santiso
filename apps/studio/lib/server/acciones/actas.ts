@@ -40,6 +40,13 @@ export async function cargarPantallaActa(categoria?: string): Promise<{
   return { partidos, jugadores, campos };
 }
 
+/** Vuelve a leer el partido del cartel tras importar su acta. */
+export async function cargarPartidoParaActa(partidoId: string): Promise<PartidoActaDto | null> {
+  if (!partidoId) return null;
+  const [partido] = await partidosParaActa(undefined, partidoId);
+  return partido ?? null;
+}
+
 /** Envoltorios de servidor: `consultas/` lleva `server-only` y el cliente no puede importarlo. */
 export async function cargarEventosDePartido(partidoId: string) {
   return partidoId ? eventosDePartido(partidoId) : [];

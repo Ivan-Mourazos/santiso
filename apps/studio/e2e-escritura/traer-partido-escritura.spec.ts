@@ -1,0 +1,53 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 360, height: 800 } });
+
+const BOTON = "Traer de la federación";
+
+async function comprobarAncho(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+}
+
+test("Liga permite traer el partido propio o ajeno desde su ficha", async ({ page }) => {
+  await page.goto("/admin/partidos?partido=vestiario-sin-nada");
+  const ficha = page.getByRole("dialog", { name: "Jornada 1" });
+  await expect(ficha.getByRole("button", { name: BOTON })).toBeVisible();
+  await ficha.getByRole("button", { name: "Cerrar partido" }).click();
+
+  await page.getByRole("button", { name: /Escudo Escritorio Ficticio contra Escudo Móvil Ficticio/i }).click();
+  const traer = ficha.getByRole("button", { name: BOTON });
+  await expect(traer).toBeVisible();
+  await expect(ficha.getByRole("link", { name: "Directo" })).toHaveCount(0);
+  await comprobarAncho(page);
+
+  // El partido tiene inicio en el futuro: el servidor avisa antes de consultar a la RFGF.
+  await traer.click();
+  await expect(ficha.getByRole("status")).toContainText("El partido aún puede estar en juego.");
+  await expect(traer).toBeEnabled();
+});
+
+test("Calendario muestra el botón al abrir la fila de un partido ajeno enlazado", async ({ page }) => {
+  await page.goto("/admin/calendario");
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByLabel("Competición", { exact: true }).selectOption("vestiario-copa");
+  const jornada = page.getByLabel("Jornada", { exact: true });
+  await expect(jornada).toHaveValue("vestiario-j1");
+  const partido = page.getByRole("region", {
+    name: "Escudo Escritorio Ficticio - Escudo Móvil Ficticio",
+  });
+  await partido.getByRole("button", { name: /Ver campo, fecha y estado/ }).click();
+  await expect(partido.getByRole("button", { name: BOTON })).toBeVisible();
+  await comprobarAncho(page);
+});
+
+test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazado", async ({ page }) => {
+  for (const plantilla of ["despues", "resumo", "cronoloxia"]) {
+    await page.goto(`/admin/carteles?plantilla=${plantilla}&partido=vestiario-sin-nada`);
+    await expect(page.getByRole("button", { name: BOTON })).toBeVisible();
+    await comprobarAncho(page);
+  }
+
+  await page.goto("/admin/carteles?plantilla=despues&partido=convocatoria-e2e");
+  await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+});

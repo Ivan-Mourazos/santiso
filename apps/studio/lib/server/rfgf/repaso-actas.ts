@@ -8,7 +8,7 @@ import { obtenerDb } from "@/lib/server/db";
 import { conCandadoRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { apuntarJugadoresDeActa } from "./jugadores";
-import { guardarAlineacionesDeLiga } from "./sincronizar";
+import { guardarAlineacionesDeLiga, puedeHaberTerminado } from "./sincronizar";
 
 /**
  * Páginas por pasada del repaso. Las mismas que el de temporadas pasadas: tras una ráfaga de
@@ -109,7 +109,7 @@ export async function avanzarRepasoActas(
     const { db } = await obtenerDb();
     const vistas = new Set<string>();
     while (resumen.paginas < limite) {
-      const actas = await actasDeLaTemporada();
+      const actas = (await actasDeLaTemporada()).filter((a) => puedeHaberTerminado(a.fecha, ahora));
       // Por orden: jugadores del club, alineaciones del club, alineaciones del resto.
       const tarea = [
         ...actas

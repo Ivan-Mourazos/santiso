@@ -209,6 +209,13 @@
   gap: 0.3rem;
   justify-content: flex-end;
 }
+.traerPartido,
+.partido > div:has(> [role="status"]) {
+  grid-column: 1 / -1;
+}
+.traerPartido {
+  justify-self: end;
+}
 .borrar:hover {
   color: var(--ui-danger, #f87171);
   border-color: currentColor;
@@ -422,6 +429,7 @@
   .partido[data-abierta="false"] .campo,
   .partido[data-abierta="false"] .fecha,
   .partido[data-abierta="false"] .estado,
+  .partido[data-abierta="false"] .traerPartido,
   .partido[data-abierta="false"][data-cambios="false"] .accionesFila {
     display: none;
   }

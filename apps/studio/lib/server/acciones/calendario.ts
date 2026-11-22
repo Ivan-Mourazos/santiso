@@ -4,6 +4,7 @@ import { schema } from "@santiso/db";
 import { ESTADOS_PARTIDO, esValorDe, fechaHoraDePartido } from "@santiso/domain";
 import { and, eq, or } from "drizzle-orm";
 import type { JornadaDto, PantallaCalendario, PartidoDto } from "@/lib/dto";
+import { grupoDeEnlace } from "@/lib/rfgf/enlace";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import {
@@ -38,20 +39,31 @@ export async function cargarJornadasDeCompeticion(competicionId: string): Promis
   return competicionId ? listarJornadas(competicionId) : [];
 }
 
+async function estaEnlazada(competicionId: string): Promise<boolean> {
+  if (!competicionId) return false;
+  const { db } = await obtenerDb();
+  const [fila] = await db
+    .select({ enlace: schema.rfgfCompeticiones.enlace })
+    .from(schema.rfgfCompeticiones)
+    .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+  return Boolean(fila && grupoDeEnlace(fila.enlace));
+}
+
 /** Carga de la pantalla en una sola acción: Next despacha las del cliente en serie. */
 export async function cargarPantallaCalendario(
   competicionId: string,
   jornadaId: string,
 ): Promise<PantallaCalendario> {
-  const [jornadas, equipos, campos] = await Promise.all([
+  const [jornadas, equipos, campos, competicionEnlazada] = await Promise.all([
     competicionId ? listarJornadas(competicionId) : Promise.resolve([]),
     competicionId ? equiposDeCompeticion(competicionId) : Promise.resolve([]),
     listarCampos(),
+    estaEnlazada(competicionId),
   ]);
   const [partidos, descansos] = jornadaId
     ? await Promise.all([listarPartidos(jornadaId), listarDescansos(jornadaId)])
     : [[], []];
-  return { jornadas, partidos, descansos, equipos, campos };
+  return { jornadas, partidos, descansos, equipos, campos, competicionEnlazada };
 }
 
 export async function crearJornada(entrada: {

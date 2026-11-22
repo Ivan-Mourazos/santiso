@@ -118,6 +118,7 @@ export interface SelectorMatch {
   id: string;
   categoria?: string | null;
   competicion_id?: string | null;
+  competicion_enlazada?: boolean;
   competicion?: string | null;
   competiciones?: { id?: string; nombre?: string } | null;
   estado?: string | null;

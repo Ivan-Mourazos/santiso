@@ -118,9 +118,12 @@ export default function FichaEquipo({
                     {datos.jugados.slice(0, 5).map((p) => (
                       <li key={p.id}>
                         <span>J{p.jornada}</span>
-                        <span>
+                        <Link
+                          href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                          transitionTypes={["nav-forward"]}
+                        >
                           {p.casa ? "vs" : "en"} {p.rival}
-                        </span>
+                        </Link>
                         <strong>
                           {p.goles}–{p.golesRival}
                         </strong>
@@ -136,9 +139,12 @@ export default function FichaEquipo({
                     {datos.pendientes.slice(0, 3).map((p) => (
                       <li key={p.id}>
                         <span>J{p.jornada}</span>
-                        <span>
+                        <Link
+                          href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                          transitionTypes={["nav-forward"]}
+                        >
                           {p.casa ? "vs" : "en"} {p.rival}
-                        </span>
+                        </Link>
                         <span>{fechaPartido(p.fecha).dia}</span>
                       </li>
                     ))}
