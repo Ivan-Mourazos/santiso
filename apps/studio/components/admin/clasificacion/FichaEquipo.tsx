@@ -12,6 +12,7 @@ import { cargarFichaEquipo } from "@/lib/server/acciones/liga";
 import type { FichaEquipo as Ficha } from "@/lib/server/consultas/partidos-liga";
 import styles from "./Clasificacion.module.css";
 import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 
 const DATOS: { clave: keyof FilaClasificacion; nombre: string }[] = [
   { clave: "puntos", nombre: "Puntos" },
@@ -148,6 +149,25 @@ export default function FichaEquipo({
                           {p.casa ? "vs" : "en"} {p.rival}
                         </Link>
                         <span>{fechaPartido(p.fecha).dia}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {datos.interrumpidos.length > 0 && (
+                <section className={styles.fichaBloque}>
+                  <h3>Partidos interrumpidos</h3>
+                  <ul className={styles.fichaPartidos}>
+                    {datos.interrumpidos.map((p) => (
+                      <li key={p.id}>
+                        <span>J{p.jornada}</span>
+                        <Link
+                          href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                          transitionTypes={["nav-forward"]}
+                        >
+                          {p.casa ? "vs" : "en"} {p.rival}
+                        </Link>
+                        <EstadoInterrupcion rotulo={p.rotulo} fecha={p.fecha} />
                       </li>
                     ))}
                   </ul>

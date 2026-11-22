@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
 import { Field, Select } from "@/components/ui/foundation/Fields";
 import type { CampoDto } from "@/lib/dto";
+import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import type { LeagueMatch } from "@/lib/lecturas-cliente";
 import {
   borrarPartido,
@@ -17,6 +18,7 @@ import {
 import { matchDateTimeLocalInput, matchLocalDateTimeToIso } from "../cartel/matchDateTime";
 import { TraerPartidoRfgf } from "../federacion/TraerPartidoRfgf";
 import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import styles from "./Calendario.module.css";
 
 interface Props {
@@ -93,6 +95,7 @@ export default function FilaPartido({
   const [abierta, setAbierta] = useState(false);
   const enCurso = useRef(false);
   const resumen = resumenDe(p, campos);
+  const rotulo = rotuloInterrupcion(p.estado, Boolean(p.federacion));
   const provisional = p.motivo_provisional && p.goles_local != null && p.goles_visitante != null;
   const nombre = `${local} - ${visitante}`;
   const movilPropio = useEsMovil() && contexto !== undefined;
@@ -104,14 +107,16 @@ export default function FilaPartido({
     enCurso.current = true;
     setOcupada(true);
     try {
-      const marcador = await guardarMarcador(
-        p.id,
-        golesAlCampo(p.goles_local),
-        golesAlCampo(p.goles_visitante),
-      );
-      if (!marcador.ok) return showToast(marcador.error, "error");
-      const fecha = await cambiarFechaPartido(p.id, matchLocalDateTimeToIso(p.fecha) ?? "");
-      if (!fecha.ok) return showToast(fecha.error, "error");
+      if (!rotulo) {
+        const marcador = await guardarMarcador(
+          p.id,
+          golesAlCampo(p.goles_local),
+          golesAlCampo(p.goles_visitante),
+        );
+        if (!marcador.ok) return showToast(marcador.error, "error");
+        const fecha = await cambiarFechaPartido(p.id, matchLocalDateTimeToIso(p.fecha) ?? "");
+        if (!fecha.ok) return showToast(fecha.error, "error");
+      }
       const campo = await cambiarCampoPartido(p.id, p.campo_id ?? "");
       if (!campo.ok) return showToast(campo.error, "error");
       await onRecargar(p.id);
@@ -171,26 +176,30 @@ export default function FilaPartido({
         )}
       </div>
       <div className={styles.goles}>
-        <Field
-          label={`Goles de ${local}`}
-          type="number"
-          min={0}
-          inputMode="numeric"
-          value={golesAlCampo(p.goles_local)}
-          onChange={(e) => onEditar({ goles_local: golesDelCampo(e.target.value) })}
-          disabled={ocupada}
-        />
-        <span aria-hidden="true">–</span>
-        <Field
-          label={`Goles de ${visitante}`}
-          type="number"
-          min={0}
-          inputMode="numeric"
-          value={golesAlCampo(p.goles_visitante)}
-          onChange={(e) => onEditar({ goles_visitante: golesDelCampo(e.target.value) })}
-          disabled={ocupada}
-        />
-        {provisional && <MarcaResultadoProvisional />}
+        {!rotulo && (
+          <>
+            <Field
+              label={`Goles de ${local}`}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={golesAlCampo(p.goles_local)}
+              onChange={(e) => onEditar({ goles_local: golesDelCampo(e.target.value) })}
+              disabled={ocupada}
+            />
+            <span aria-hidden="true">–</span>
+            <Field
+              label={`Goles de ${visitante}`}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={golesAlCampo(p.goles_visitante)}
+              onChange={(e) => onEditar({ goles_visitante: golesDelCampo(e.target.value) })}
+              disabled={ocupada}
+            />
+            {provisional && <MarcaResultadoProvisional />}
+          </>
+        )}
       </div>
       <div className={styles.equipo}>
         {escudoVisitante && (
@@ -221,9 +230,16 @@ export default function FilaPartido({
         </svg>
       </button>
       <p className={styles.resumenFila}>
-        <strong>{resumen.cuando}</strong>
-        {" · "}{resumen.campo}
-        {resumen.estado && ` · ${resumen.estado}`}
+        {rotulo ? (
+          <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
+        ) : (
+          <>
+            <strong>{resumen.cuando}</strong>
+            {" · "}
+            {resumen.campo}
+            {resumen.estado && ` · ${resumen.estado}`}
+          </>
+        )}
       </p>
       <div className={styles.campo}>
         <Select
@@ -240,14 +256,18 @@ export default function FilaPartido({
           ))}
         </Select>
       </div>
-      <div className={styles.fecha}>
-        <Field
-          label="Fecha y hora"
-          type="datetime-local"
-          value={matchDateTimeLocalInput(p.fecha)}
-          onChange={(e) => onEditar({ fecha: e.target.value })}
-          disabled={ocupada}
-        />
+      <div className={rotulo ? styles.fechaInterrumpida : styles.fecha}>
+        {rotulo ? (
+          <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
+        ) : (
+          <Field
+            label="Fecha y hora"
+            type="datetime-local"
+            value={matchDateTimeLocalInput(p.fecha)}
+            onChange={(e) => onEditar({ fecha: e.target.value })}
+            disabled={ocupada}
+          />
+        )}
       </div>
       <div className={styles.estado}>
         <Select
@@ -256,6 +276,11 @@ export default function FilaPartido({
           onChange={(e) => void cambiarEstado(e.target.value)}
           disabled={ocupada}
         >
+          {rotulo && (
+            <option value={p.estado ?? undefined} disabled>
+              {rotulo}
+            </option>
+          )}
           {ESTADOS.map((e) => (
             <option key={e.valor} value={e.valor}>
               {e.etiqueta}
@@ -302,7 +327,7 @@ export default function FilaPartido({
         <button
           type="button"
           className={styles.resumenPropio}
-          aria-label={`Ver partido ${nombre}${provisional ? ", resultado provisional" : ""}`}
+          aria-label={`Ver partido ${nombre}${rotulo ? `, ${rotulo}` : provisional ? ", resultado provisional" : ""}`}
           onClick={(e) => {
             e.currentTarget.focus();
             setAbierta(true);
@@ -314,14 +339,20 @@ export default function FilaPartido({
             </strong>
             <span>
               <b className={styles.fase}>{contexto}</b>
-              {" · "}{resumen.cuando}{" · "}{resumen.campo}
-              {resumen.estado && ` · ${resumen.estado}`}
+              {!rotulo && ` · ${resumen.cuando}`}
+              {" · "}
+              {resumen.campo}
+              {!rotulo && resumen.estado && ` · ${resumen.estado}`}
             </span>
           </span>
-          <strong className={styles.marcadorPropio}>
-            {p.goles_local ?? "–"}–{p.goles_visitante ?? "–"}
-            {provisional && <MarcaResultadoProvisional />}
-          </strong>
+          {rotulo ? (
+            <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
+          ) : (
+            <strong className={styles.marcadorPropio}>
+              {p.goles_local ?? "–"}–{p.goles_visitante ?? "–"}
+              {provisional && <MarcaResultadoProvisional />}
+            </strong>
+          )}
           {conCambios && <span className={styles.oculto}>Cambios sin guardar</span>}
         </button>
       </section>

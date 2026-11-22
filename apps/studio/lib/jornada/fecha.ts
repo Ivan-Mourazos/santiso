@@ -8,3 +8,19 @@ export function fechaPartido(fecha: string | null) {
     hora: fecha.includes("T") ? fecha.slice(11, 16) : "",
   };
 }
+
+const diaPrevisto = new Intl.DateTimeFormat("es-ES", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+export function fechaPrevista(fecha: string | null | undefined) {
+  if (!fecha) return null;
+  const dia = new Date(`${fecha.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(dia.getTime())) return null;
+  const hora = fecha.slice(11, 16);
+  const texto = diaPrevisto.format(dia).replaceAll(".", "").replace(",", "");
+  return `Previsto: ${texto}${hora ? `, ${hora}` : ""}`;
+}

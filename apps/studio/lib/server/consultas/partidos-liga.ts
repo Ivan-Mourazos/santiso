@@ -8,6 +8,8 @@ import { urlMedia } from "@/lib/media";
 import { grupoDeEnlace, urlActaWeb } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
 import { motivoProvisional } from "./resultado-provisional";
+import { competicionFederada } from "./competicion-federada";
+import { rotuloInterrupcion, type RotuloInterrupcion } from "@/lib/jornada/interrupcion";
 
 type TipoEvento = schema.TipoEventoLiga;
 
@@ -22,6 +24,7 @@ export interface PartidoDeLiga {
   id: string;
   fecha: string | null;
   estado: string;
+  federacion: boolean;
   local: EquipoDePartido;
   visitante: EquipoDePartido;
   golesLocal: number | null;
@@ -96,6 +99,7 @@ async function filasDeCompeticion(competicionId: string) {
       jornada: schema.jornadas.numero,
       fecha: schema.partidos.fecha,
       estado: schema.partidos.estado,
+      federacion: competicionFederada,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
       motivoProvisional,
@@ -236,6 +240,7 @@ export async function partidosDeLiga(
         id: f.id,
         fecha: f.fecha,
         estado: f.estado,
+        federacion: f.federacion,
         local: {
           id: f.localId,
           nombre: f.localNombre,
@@ -271,6 +276,14 @@ export async function partidosDeLiga(
   };
 }
 
+type CruceEquipo = {
+  id: string;
+  jornada: number;
+  fecha: string | null;
+  rival: string;
+  casa: boolean;
+};
+
 export interface FichaEquipo {
   equipo: { id: string; nombre: string; escudoUrl: string | null; propio: boolean };
   /** Los jugados, del más reciente al más antiguo. */
@@ -285,7 +298,8 @@ export interface FichaEquipo {
     motivoProvisional: "sin_acta_oficial" | null;
   }[];
   /** Los que quedan, por orden. */
-  pendientes: { id: string; jornada: number; fecha: string | null; rival: string; casa: boolean }[];
+  pendientes: CruceEquipo[];
+  interrumpidos: (CruceEquipo & { rotulo: RotuloInterrupcion })[];
   /** Goleadores del equipo según las actas de la federación (sin goles en propia). */
   goleadores: { persona: string; goles: number }[];
   tarjetas: { amarillas: number; rojas: number };
@@ -310,7 +324,15 @@ export async function fichaEquipo(
   const una = suyas[0];
   if (!una) return null;
   const casa = (f: (typeof filas)[number]) => f.localId === equipoId;
+  const suyos = suyas.map((f) => ({ ...f, rotulo: rotuloInterrupcion(f.estado, f.federacion) }));
   const jugado = (f: (typeof filas)[number]) => f.golesLocal !== null && f.golesVisitante !== null;
+  const cruce = (f: (typeof filas)[number]): CruceEquipo => ({
+    id: f.id,
+    jornada: f.jornada,
+    fecha: f.fecha,
+    rival: casa(f) ? f.visitanteNombre : f.localNombre,
+    casa: casa(f),
+  });
   const { db } = await obtenerDb();
   const eventos = await db
     .select({ tipo: schema.ligaEventos.tipo, persona: schema.ligaEventos.persona })
@@ -334,28 +356,19 @@ export async function fichaEquipo(
       escudoUrl: escudo(casa(una) ? una.localEscudo : una.visitanteEscudo),
       propio: casa(una) ? una.localPropio : una.visitantePropio,
     },
-    jugados: suyas
-      .filter(jugado)
+    jugados: suyos
+      .filter((f) => !f.rotulo && jugado(f))
       .reverse()
       .map((f) => ({
-        id: f.id,
-        jornada: f.jornada,
-        fecha: f.fecha,
-        rival: casa(f) ? f.visitanteNombre : f.localNombre,
-        casa: casa(f),
+        ...cruce(f),
         goles: (casa(f) ? f.golesLocal : f.golesVisitante)!,
         golesRival: (casa(f) ? f.golesVisitante : f.golesLocal)!,
         motivoProvisional: f.motivoProvisional,
       })),
-    pendientes: suyas
-      .filter((f) => !jugado(f) && f.estado !== "cancelado" && porJugarDesde(f.fecha, hoy))
-      .map((f) => ({
-        id: f.id,
-        jornada: f.jornada,
-        fecha: f.fecha,
-        rival: casa(f) ? f.visitanteNombre : f.localNombre,
-        casa: casa(f),
-      })),
+    pendientes: suyos
+      .filter((f) => !f.rotulo && !jugado(f) && porJugarDesde(f.fecha, hoy))
+      .map(cruce),
+    interrumpidos: suyos.flatMap((f) => (f.rotulo ? [{ ...cruce(f), rotulo: f.rotulo }] : [])),
     goleadores: [...goles]
       .map(([persona, n]) => ({ persona, goles: n }))
       .sort((a, b) => b.goles - a.goles || a.persona.localeCompare(b.persona, "es")),

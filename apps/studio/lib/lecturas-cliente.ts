@@ -42,6 +42,7 @@ export interface Matchday {
 
 export interface LeagueMatch {
   motivo_provisional?: PartidoDto["motivo_provisional"];
+  federacion?: boolean;
   id: string;
   jornada_id: string;
   categoria: string;

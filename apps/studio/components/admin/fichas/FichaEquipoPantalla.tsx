@@ -9,6 +9,7 @@ import type { FichaDeEquipo } from "@/lib/server/consultas/fichas-rfgf";
 import { Resultado, fechaCorta } from "./comunes";
 import styles from "./Fichas.module.css";
 import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 
 /**
  * Una lista larga, recortada a sus primeras filas con «Ver todos»: la ficha medía más de tres
@@ -200,14 +201,19 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                     <span>
                       {p.local} – {p.visitante}
                       <small>
-                        {p.temporada} · {p.competicion} · J{p.jornada} · {fechaCorta(p.fecha)}
+                        {p.temporada} · {p.competicion} · J{p.jornada}
+                        {!p.rotulo && ` · ${fechaCorta(p.fecha)}`}
                       </small>
                     </span>
-                    <span className={styles.marcador}>
-                      {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
-                      {p.motivoProvisional && <MarcaResultadoProvisional />}
-                      <Resultado r={p.resultado} />
-                    </span>
+                    {p.rotulo ? (
+                      <EstadoInterrupcion rotulo={p.rotulo} fecha={p.fecha} />
+                    ) : (
+                      <span className={styles.marcador}>
+                        {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
+                        {p.motivoProvisional && <MarcaResultadoProvisional />}
+                        <Resultado r={p.resultado} />
+                      </span>
+                    )}
                   </li>
                 )}
               />
@@ -295,6 +301,24 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                 · {fechaCorta(p.fecha)}
               </p>
             ))}
+            {ficha.interrumpidos.length > 0 && (
+              <ul className={styles.lista} aria-label="Partidos interrumpidos">
+                {ficha.interrumpidos.map((p) => (
+                  <li key={p.id}>
+                    <span>
+                      <Link
+                        href={`/admin/partidos?partido=${encodeURIComponent(p.id)}`}
+                        transitionTypes={["nav-forward"]}
+                      >
+                        {p.casa ? "vs" : "en"} {p.rival}
+                      </Link>
+                      <small>J{p.jornada}</small>
+                    </span>
+                    <EstadoInterrupcion rotulo={p.rotulo} fecha={p.fecha} />
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* Con sus jugadores ya listados arriba, los goleadores no se repiten. */}
             {goleadores.length > 0 && f.jugadoresVistos.length === 0 && (
               <ul className={styles.lista} aria-label="Goleadores">
