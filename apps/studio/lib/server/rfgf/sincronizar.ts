@@ -10,7 +10,7 @@ import {
   type Ficha,
 } from "@santiso/actas";
 import { DIR_DATOS, schema } from "@santiso/db";
-import { aliasedTable, and, eq, inArray, sql } from "drizzle-orm";
+import { aliasedTable, and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { enlazarActa } from "@/lib/actas/enlazar";
 import { actaDeFicha } from "@/lib/actas/ficha-a-acta";
 import { mejorCampo } from "@/lib/importar/emparejar";
@@ -32,9 +32,10 @@ import {
   nombreDeArbitro,
   tocaMirarHorarios,
 } from "@/lib/rfgf/horarios";
-import { partidosDeJornada } from "@/lib/rfgf/jornada";
+import { partidosDeJornada, type PartidoRfgf } from "@/lib/rfgf/jornada";
 import { alineacionesDeFicha, eventosDeFicha } from "@/lib/liga/eventos";
 import {
+  estaInterrumpido,
   jornadasSinEventos,
   jornadasPendientes,
   leFaltaAlgo,
@@ -139,6 +140,7 @@ export async function partidosDeCompeticion(competicionId: string): Promise<Part
       fecha: schema.partidos.fecha,
       campoId: schema.partidos.campoId,
       arbitro: schema.partidos.arbitro,
+      estado: schema.partidos.estado,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
       participaciones: sql<number>`(select count(*) from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.partidos.id})`,
@@ -160,6 +162,7 @@ export async function partidosDeCompeticion(competicionId: string): Promise<Part
     campoId: f.campoId,
     conArbitro: Boolean(f.arbitro),
     arbitro: f.arbitro,
+    estado: f.estado,
     conMarcador: f.golesLocal !== null,
     golesLocal: f.golesLocal,
     golesVisitante: f.golesVisitante,
@@ -168,6 +171,66 @@ export async function partidosDeCompeticion(competicionId: string): Promise<Part
     conEventos: Number(f.eventos) > 0,
     equipos: { local: f.equipoLocalId, visitante: f.equipoVisitanteId },
   }));
+}
+
+/** Guarda juntos el estado y la retirada del marcador. El acta propia se conserva para revisar. */
+export async function registrarInterrupcion(
+  partido: PartidoConEquipos,
+  publicado: NonNullable<PartidoRfgf["estado"]>,
+  resumen: ResumenRfgf,
+  mostrarSinCambios = false,
+) {
+  const estado = publicado === "suspendido" ? "cancelado" : "aplazado";
+  const cruce = `J${partido.jornada} ${partido.local} – ${partido.visitante}`;
+  const motivo = `La federación marca el partido como ${publicado}.`;
+  const conActa = "Se conserva el acta del Santiso. Revísala.";
+  const { db } = await obtenerDb();
+  const { cambiado, actaPropia } = await db.transaction(async (tx) => {
+    const [fila] = await tx
+      .update(schema.partidos)
+      .set({ estado, golesLocal: null, golesVisitante: null })
+      .where(
+        and(
+          eq(schema.partidos.id, partido.id),
+          or(ne(schema.partidos.estado, estado), isNotNull(schema.partidos.golesLocal)),
+        ),
+      )
+      .returning({ id: schema.partidos.id });
+    const actas = await tx
+      .select({ estado: schema.rfgfActas.estado })
+      .from(schema.rfgfActas)
+      .where(eq(schema.rfgfActas.partidoId, partido.id));
+    const [propia] = partido.propio
+      ? await tx
+          .select({
+            participaciones: sql<number>`exists (select 1 from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.partidos.id})`,
+            eventos: sql<number>`exists (select 1 from ${schema.partidoEventos} where ${schema.partidoEventos.partidoId} = ${schema.partidos.id})`,
+          })
+          .from(schema.partidos)
+          .where(eq(schema.partidos.id, partido.id))
+      : [];
+    const actaPropia = Boolean(
+      propia &&
+      (propia.participaciones || propia.eventos || actas.some((a) => a.estado === "guardada")),
+    );
+    if (fila) {
+      await tx.delete(schema.ligaEventos).where(eq(schema.ligaEventos.partidoId, partido.id));
+      await tx
+        .delete(schema.ligaAlineaciones)
+        .where(eq(schema.ligaAlineaciones.partidoId, partido.id));
+      if (actaPropia) {
+        await tx
+          .update(schema.rfgfActas)
+          .set({ estado: "revisar", aviso: `${motivo} ${conActa}`, eventos: false })
+          .where(eq(schema.rfgfActas.partidoId, partido.id));
+      } else {
+        await tx.delete(schema.rfgfActas).where(eq(schema.rfgfActas.partidoId, partido.id));
+      }
+    }
+    return { cambiado: Boolean(fila), actaPropia };
+  });
+  if (cambiado || mostrarSinCambios) resumen.horarios.unshift(`${cruce}: ${motivo}`);
+  if ((cambiado || mostrarSinCambios) && actaPropia) resumen.revisar.push(`${cruce}: ${conActa}`);
 }
 
 export async function anotar(
@@ -232,6 +295,8 @@ export async function tratarJornada(
     if (partido.conMarcador && !actualizarResultados) continue;
 
     if (enPdf.marcador) {
+      // Si la web ya confirmó la interrupción, solo un acta cerrada acredita que se jugó.
+      if (estaInterrumpido(partido)) continue;
       if (!puedeHaberTerminado(partido.fecha, ahora)) continue;
       const [local, visitante] = enPdf.marcador;
       if (partido.golesLocal === local && partido.golesVisitante === visitante) continue;
@@ -715,9 +780,14 @@ export async function tratarActasJornada(
   const competicionId = competicion.id;
   let leidas = 0;
   try {
-    const enLaWeb = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada))).filter(
-      (p): p is typeof p & { codActa: string } => p.codActa !== null,
-    );
+    const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+    const candidatos = partidos.filter((p) => p.jornada === jornada);
+    for (const cruce of pagina) {
+      if (!cruce.estado) continue;
+      const partido = partidoDeActa(cruce.local, cruce.visitante, candidatos);
+      if (partido) await registrarInterrupcion(partido, cruce.estado, resumen);
+    }
+    const enLaWeb = pagina.filter((p): p is typeof p & { codActa: string } => p.codActa !== null);
     if (enLaWeb.length === 0) return 0;
     // Las que ya se trataron no se vuelven a descargar; las que fallaron, sí.
     const tratadas = await db
@@ -738,7 +808,6 @@ export async function tratarActasJornada(
         ),
       );
     const hechas = new Set(tratadas.map((t) => t.codActa));
-    const candidatos = partidos.filter((p) => p.jornada === jornada);
     for (const acta of enLaWeb) {
       if (hechas.has(acta.codActa)) continue;
       const partido = partidoDeActa(acta.local, acta.visitante, candidatos);

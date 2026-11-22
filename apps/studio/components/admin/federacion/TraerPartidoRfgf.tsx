@@ -36,13 +36,15 @@ export function TraerPartidoRfgf({
     try {
       const r = await traerActaRfgf(competicionId, partidoId);
       if (!r.ok) return avisar(r.error, "error");
-      const { actas, resultados, avisos, errores } = r.datos;
+      const { actas, resultados, horarios, revisar, avisos, errores } = r.datos;
       if (errores.length) avisar(errores.join(" · "), "error");
       else
         avisar(
-          actas || resultados
-            ? "Acta traída de la federación"
-            : avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
+          horarios.length
+            ? [...horarios, ...revisar].join(" · ")
+            : actas || resultados
+              ? "Acta traída de la federación"
+              : avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
         );
       if (avisos.length) return;
       try {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { grupoDeEnlace, urlActaPdf, urlCalendarioPdf, urlJornada } from "./enlace";
@@ -75,6 +76,34 @@ function bloque(local: string, visitante: string, codActa?: string) {
 }
 
 describe("partidosDeJornada", () => {
+  it("lee la suspensión de Calo–Recesende sin atribuirle el acta de Bermés–Silleda", () => {
+    const html = new TextDecoder("iso-8859-15").decode(
+      readFileSync(new URL("./__muestras__/jornada-veteranos-10.html", import.meta.url)),
+    );
+    const partidos = partidosDeJornada(html);
+    expect(partidos).toHaveLength(8);
+    expect(partidos[4]).toMatchObject({
+      local: "SR CALO - MILONGAS",
+      visitante: "S.D.C. RECESENDE",
+      codActa: null,
+      estado: "suspendido",
+    });
+    expect(partidos[5]).toMatchObject({
+      local: "C.D. VETERANOS BERMÉS",
+      visitante: "CAF SILLEDA",
+      codActa: "1485296",
+    });
+  });
+
+  it("asocia un aplazamiento a su cruce incluso si todavía aparece un enlace al acta", () => {
+    const html = bloque("LOCAL", "VISITANTE", "900").replace(
+      "04-10-2026",
+      "<span class=icon_text>Aplazado</span> 04-10-2026",
+    );
+    expect(partidosDeJornada(html)).toEqual([
+      { local: "LOCAL", visitante: "VISITANTE", codActa: null, estado: "aplazado" },
+    ]);
+  });
   it("empareja local y visitante y recoge el acta cerrada", () => {
     const html = [
       bloque("C.D. BERRES", "U.D. SANTISO F.C.", "1444198"),

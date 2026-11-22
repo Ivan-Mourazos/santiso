@@ -3,8 +3,10 @@ import "server-only";
 import { schema } from "@santiso/db";
 import { and, eq } from "drizzle-orm";
 import { parecido } from "@/lib/importar/emparejar";
-import { grupoDeEnlace } from "@/lib/rfgf/enlace";
+import { grupoDeEnlace, urlJornada } from "@/lib/rfgf/enlace";
 import { jornadasPorJugar } from "@/lib/rfgf/horarios";
+import { partidosDeJornada } from "@/lib/rfgf/jornada";
+import { partidoDeActa } from "@/lib/rfgf/plan";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 import { AVISO_RFGF_OCUPADA, conCandadoRfgf } from "./candado";
@@ -16,6 +18,7 @@ import {
   horaLocal,
   partidosDeCompeticion,
   puedeHaberTerminado,
+  registrarInterrupcion,
   tratarActa,
   tratarActasJornada,
   tratarJornada,
@@ -155,7 +158,7 @@ export async function traerJornada(
   });
 }
 
-/** Solo este acta; si se conoce su código, ni siquiera se pide la página de jornada. Siempre vuelve a tratarla. */
+/** Comprueba el estado publicado antes de volver a traer el acta de un solo partido. */
 export async function traerActa(
   competicionId: string,
   partidoId: string,
@@ -163,10 +166,25 @@ export async function traerActa(
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
   return pedir(competicionId, async (competicion, resumen) => {
-    const partido = (await partidosDeCompeticion(competicionId)).find((p) => p.id === partidoId);
+    const partidos = await partidosDeCompeticion(competicionId);
+    const partido = partidos.find((p) => p.id === partidoId);
     if (!partido) throw new Error("Ese partido no pertenece a la competición.");
     // Forzar permite corregir lo guardado, pero un PDF durante el partido puede ser parcial.
-    if (!puedeHaberTerminado(partido.fecha, ahora)) {
+    const pudoAcabar = puedeHaberTerminado(partido.fecha, ahora);
+    if (!pudoAcabar && !partido.conMarcador) {
+      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
+      return;
+    }
+    const candidatos = partidos.filter((p) => p.jornada === partido.jornada);
+    const cruces = partidosDeJornada(
+      await descargador.html(urlJornada(competicion.grupo, partido.jornada)),
+    ).filter((p) => partidoDeActa(p.local, p.visitante, candidatos)?.id === partidoId);
+    const publicado = cruces.length === 1 ? cruces[0] : undefined;
+    if (publicado?.estado) {
+      await registrarInterrupcion(partido, publicado.estado, resumen, true);
+      return;
+    }
+    if (!pudoAcabar) {
       resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
       return;
     }
@@ -180,17 +198,7 @@ export async function traerActa(
           eq(schema.rfgfActas.partidoId, partidoId),
         ),
       );
-    let codActa: string | undefined = apunte?.codActa;
-    if (!codActa) {
-      const { urlJornada } = await import("@/lib/rfgf/enlace");
-      const { partidosDeJornada } = await import("@/lib/rfgf/jornada");
-      const { partidoDeActa } = await import("@/lib/rfgf/plan");
-      const pagina = partidosDeJornada(
-        await descargador.html(urlJornada(competicion.grupo, partido.jornada)),
-      );
-      codActa =
-        pagina.find((p) => partidoDeActa(p.local, p.visitante, [partido]))?.codActa ?? undefined;
-    }
+    const codActa = publicado ? publicado.codActa : apunte?.codActa;
     if (!codActa) {
       resumen.avisos.push("La federación todavía no tiene acta de ese partido.");
       return;
