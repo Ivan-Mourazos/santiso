@@ -295,6 +295,7 @@
 }
 .cierreArriba {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
   font-weight: 700;
