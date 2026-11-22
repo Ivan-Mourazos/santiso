@@ -180,7 +180,7 @@ export async function traerActa(
     const pagina = partidosDeJornada(
       await descargador.html(urlJornada(competicion.grupo, partido.jornada)),
     );
-    await registrarEscudosJornada(pagina, candidatos);
+    await registrarEscudosJornada(pagina, candidatos, partido.jornada, resumen);
     const cruces = pagina.filter(
       (p) => partidoDeActa(p.local, p.visitante, candidatos)?.id === partidoId,
     );

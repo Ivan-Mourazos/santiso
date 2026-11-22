@@ -769,6 +769,8 @@ async function sincronizarCompeticionSinCandado(
 export async function registrarEscudosJornada(
   pagina: readonly PartidoRfgf[],
   candidatos: readonly PartidoConEquipos[],
+  jornada: number,
+  resumen: ResumenRfgf,
 ) {
   const observados = new Map<string, Set<string>>();
   for (const cruce of pagina) {
@@ -786,13 +788,19 @@ export async function registrarEscudosJornada(
     }
   }
   if (!observados.size) return;
-  const { db } = await obtenerDb();
-  await registrarEscudosObservados(
-    db,
-    new Map(
-      [...observados].flatMap(([id, urls]) => (urls.size === 1 ? [[id, [...urls][0]!]] : [])),
-    ),
-  );
+  try {
+    const { db } = await obtenerDb();
+    await registrarEscudosObservados(
+      db,
+      new Map(
+        [...observados].flatMap(([id, urls]) => (urls.size === 1 ? [[id, [...urls][0]!]] : [])),
+      ),
+    );
+  } catch (error) {
+    const causa = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    const detalle = causa instanceof Error ? causa.message : "fallo desconocido";
+    resumen.errores.push(`Jornada ${jornada}: no se pudieron registrar los escudos. ${detalle}`);
+  }
 }
 
 /** Actas de una sola jornada; la pasada diaria conserva sus criterios de no repetir. */
@@ -813,7 +821,7 @@ export async function tratarActasJornada(
   try {
     const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
     const candidatos = partidos.filter((p) => p.jornada === jornada);
-    await registrarEscudosJornada(pagina, candidatos);
+    await registrarEscudosJornada(pagina, candidatos, jornada, resumen);
     for (const cruce of pagina) {
       if (!cruce.estado) continue;
       const partido = partidoDeActa(cruce.local, cruce.visitante, candidatos);

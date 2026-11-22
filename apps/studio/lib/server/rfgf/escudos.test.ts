@@ -275,6 +275,48 @@ it("permite descartar o aprobar el original de un genérico asignado y protege c
   expect(await leer()).toMatchObject({ estado: "aceptado", generico: false });
 });
 
+it.each([
+  { via: "cola", estado: "pendiente" },
+  { via: "lista", estado: "pendiente" },
+  { via: "lista", estado: "propuesto" },
+  { via: "revisión", estado: "propuesto" },
+] as const)("cierra desde $via la sustitución en estado $estado si todos tienen escudo manual", async ({
+  via,
+  estado,
+}) => {
+  const { db } = conexion;
+  const manual = "escudos/manual.webp";
+  await club("4606", "Merza Veteranos");
+  await equipo("Merza Veteranos", { clubCodigo: "4606", escudo: manual, escudo3d: true });
+  const [fila] = await db
+    .insert(escudos)
+    .values({
+      clubCodigo: "4606",
+      estado,
+      propuesto: "escudos/generico.webp",
+      descripcion: '{"tipo":"generico"}',
+      original: estado === "propuesto" ? "escudos-federacion/original.png" : null,
+      error: estado === "pendiente" ? SIN_ORIGINAL : null,
+    })
+    .returning();
+  if (via === "cola") {
+    const d = { html: vi.fn(), imagen: vi.fn() };
+    await descargarEscudos(db, d, "22", raiz);
+    expect(d.html).not.toHaveBeenCalled();
+    expect(d.imagen).not.toHaveBeenCalled();
+  } else if (via === "lista") {
+    expect(await escudosParaRevisar(db)).toMatchObject([
+      { estado: "aceptado", sustituyeGenerico: false },
+    ]);
+  } else {
+    await mkdir(path.join(raiz, "escudos-federacion"));
+    await writeFile(path.join(raiz, fila!.original!), await png());
+    expect(await revisarEscudo(db, fila!, "federacion", null, raiz)).toMatchObject({ ok: true });
+  }
+  expect(await db.select().from(escudos)).toMatchObject([{ estado: "aceptado", error: null }]);
+  expect(await db.select().from(equipos)).toMatchObject([{ escudo: manual, escudo3d: true }]);
+});
+
 it.each(["fichero", "contenido"])(
   "propone el hermano aceptado cuando coincide el %s",
   async (criterio) => {

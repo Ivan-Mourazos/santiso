@@ -257,6 +257,31 @@ it("la pasada reciente retira el 0–0 de Calo–Recesende con el PDF y el HTML 
   ).toEqual(["NFG_CmpJornada"]);
 });
 
+it.each(["jornada", "partido"] as const)(
+  "registra la suspensión desde %s aunque falle el registro de escudos",
+  async (origen) => {
+    const { db, s, competicionId, partidoId } = await prepararCalo();
+    await db.run(`
+      CREATE TRIGGER fallo_escudos BEFORE UPDATE OF escudo_jornada_url ON equipos
+      BEGIN SELECT RAISE(ABORT, 'fallo de prueba en escudos'); END
+    `);
+    const { traerActa, traerJornada } = await import("./demanda");
+    const descargador = {
+      html: vi.fn(async () => HTML_VETERANOS),
+      pdf: vi.fn(async () => new Uint8Array(PDF_VETERANOS)),
+    };
+    const resumen =
+      origen === "jornada"
+        ? await traerJornada(competicionId, 10, descargador, DESPUES_J10)
+        : await traerActa(competicionId, partidoId, descargador, DESPUES_J10);
+    expect(await db.select().from(s.partidos)).toMatchObject([
+      { golesLocal: null, golesVisitante: null, estado: "cancelado" },
+    ]);
+    expect(resumen.horarios).toEqual([expect.stringContaining("suspendido")]);
+    expect(resumen.errores).toEqual([expect.stringContaining("escudos")]);
+  },
+);
+
 it("Traer de la federación retira el 0–0 de Calo–Recesende sin buscar un acta", async () => {
   const { db, s, competicionId, partidoId } = await prepararCalo();
   const { traerActa } = await import("./demanda");
