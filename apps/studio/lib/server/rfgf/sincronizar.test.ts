@@ -238,11 +238,23 @@ it("la pasada reciente retira el 0–0 de Calo–Recesende con el PDF y el HTML 
     { golesLocal: null, golesVisitante: null, estado: "cancelado" },
   ]);
   expect(resumen?.horarios).toEqual([expect.stringContaining("suspendido")]);
+  expect(await db.select().from(s.equipos).orderBy(s.equipos.nombre)).toMatchObject([
+    {
+      nombre: "S.D.C. Recesende",
+      escudoJornadaUrl: expect.stringContaining("0000628465_escudo1.jpg"),
+
+      clubCodigo: null,
+    },
+    {
+      nombre: "S.R. Calo - Milongas",
+      escudoJornadaUrl: expect.stringContaining("0001666392_escudo_cl__sico.png"),
+      clubCodigo: null,
+    },
+  ]);
   expect(descargador.html).toHaveBeenCalledTimes(1);
   expect(
     descargador.pdf.mock.calls.map(([url]) => new URL(url).pathname.split("/").at(-1)),
   ).toEqual(["NFG_CmpJornada"]);
-
 });
 
 it("Traer de la federación retira el 0–0 de Calo–Recesende sin buscar un acta", async () => {

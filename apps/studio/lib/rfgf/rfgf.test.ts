@@ -82,6 +82,36 @@ describe("partidosDeJornada", () => {
     );
     const partidos = partidosDeJornada(html);
     expect(partidos).toHaveLength(8);
+    const base = "https://rfgf.filesnovanet.es/pnfg/pimg/Clubes/";
+    expect(
+      Object.fromEntries(
+        partidos.flatMap((p) => [
+          [p.local, p.escudoLocal],
+          [p.visitante, p.escudoVisitante],
+        ]),
+      ),
+    ).toEqual(
+      Object.fromEntries(
+        [
+          ["S.E. ABELLA S.D.E C.", "00100_0000871758_ESCUDO.JPG"],
+          ["VETERANOS BALOMPIE FOGAR DE BREOGAN", "00100_0001116584_escudo.jpg"],
+          ["RESMON C.F.", "00100_0001115552_Screenshot_20231002_110210_Drive.jpg"],
+          ["PREFABRICADOS FARO RODEIRO VETERANS", "00100_0001013629_IMG_20220818_WA0006.jpg"],
+          ["U.D. SANTISO F.C. SOLAINA", "00100_0000882054_ESCUDO_SANTISO.png"],
+          ["S.D. TORDOIA", "00100_0000803585_Escudo_Dolmen.JPG"],
+          ["ULLA OIL VETERANOS", "00100_0000001569_Val-do-Ulla-UD.jpg"],
+          ["MELIDE VETERANOS", "00100_0000947462_Screenshot_20211030_225523.jpg"],
+          ["SR CALO - MILONGAS", "00100_0001666392_escudo_cl__sico.png"],
+          ["S.D.C. RECESENDE", "00100_0000628465_escudo1.jpg"],
+          ["C.D. VETERANOS BERMÉS", "00100_0001733989_IMG_20251215_002246.png"],
+          ["CAF SILLEDA", "00100_0001104031_CAF_SILLEDA_fgf.jpg"],
+          ["S.D. CRUCES", "00100_0000000149_CRUCES_SD.jpg"],
+          ["S.D. TOURO VETERANOS", "00100_0001609912_sdTouro.jpg"],
+          ["CLUB TABERNA DO PORTUGUES-BOQUEIXON VETERANOS", "00100_0000667500_Escudo.jpg"],
+          ["S.D. CACHEIRAS", "00100_0000806642_ESCUDO_BUENO.png"],
+        ].map(([equipo, fichero]) => [equipo, base + fichero]),
+      ),
+    );
     expect(partidos[4]).toMatchObject({
       local: "SR CALO - MILONGAS",
       visitante: "S.D.C. RECESENDE",
@@ -101,7 +131,14 @@ describe("partidosDeJornada", () => {
       "<span class=icon_text>Aplazado</span> 04-10-2026",
     );
     expect(partidosDeJornada(html)).toEqual([
-      { local: "LOCAL", visitante: "VISITANTE", codActa: null, estado: "aplazado" },
+      {
+        local: "LOCAL",
+        visitante: "VISITANTE",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: null,
+        estado: "aplazado",
+      },
     ]);
   });
   it("empareja local y visitante y recoge el acta cerrada", () => {
@@ -110,8 +147,20 @@ describe("partidosDeJornada", () => {
       bloque('C.S.D ARZUA "B"', "GUERREROS DEL SOL", "1444201"),
     ].join("\n");
     expect(partidosDeJornada(html)).toEqual([
-      { local: "C.D. BERRES", visitante: "U.D. SANTISO F.C.", codActa: "1444198" },
-      { local: 'C.S.D ARZUA "B"', visitante: "GUERREROS DEL SOL", codActa: "1444201" },
+      {
+        local: "C.D. BERRES",
+        visitante: "U.D. SANTISO F.C.",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: "1444198",
+      },
+      {
+        local: 'C.S.D ARZUA "B"',
+        visitante: "GUERREROS DEL SOL",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: "1444201",
+      },
     ]);
   });
 
@@ -121,20 +170,49 @@ describe("partidosDeJornada", () => {
       bloque("U.D. SANTISO F.C.", "ATLETICO ETER"),
     ].join("\n");
     expect(partidosDeJornada(html)).toEqual([
-      { local: "VILATUXE F.C.", visitante: "C.D. BERRES", codActa: "1500001" },
-      { local: "U.D. SANTISO F.C.", visitante: "ATLETICO ETER", codActa: null },
+      {
+        local: "VILATUXE F.C.",
+        visitante: "C.D. BERRES",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: "1500001",
+      },
+      {
+        local: "U.D. SANTISO F.C.",
+        visitante: "ATLETICO ETER",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: null,
+      },
     ]);
   });
 
   it("descodifica las entidades de los nombres", () => {
     const html = bloque("C.D. COMPA&Ntilde;&Iacute;A DE MARIA", "S.D. TOURO &amp; CIA");
     expect(partidosDeJornada(html)).toEqual([
-      { local: "C.D. COMPAÑÍA DE MARIA", visitante: "S.D. TOURO & CIA", codActa: null },
+      {
+        local: "C.D. COMPAÑÍA DE MARIA",
+        visitante: "S.D. TOURO & CIA",
+        escudoLocal: null,
+        escudoVisitante: null,
+        codActa: null,
+      },
     ]);
   });
 
   it("una página sin partidos no devuelve nada", () => {
     expect(partidosDeJornada("<html><body>Sin datos</body></html>")).toEqual([]);
+  });
+
+  it("descarta imágenes ambiguas, de otra celda o de un host ajeno", () => {
+    const equipo = (nombre: string) => `<a href="NFG_VisEquipos?Codigo_Equipo=1">${nombre}</a>`;
+    expect(
+      partidosDeJornada(`<tr>
+      <td><img src="/pnfg/pimg/Clubes/a.jpg"><img src="/pnfg/pimg/Clubes/b.jpg">${equipo("A")}</td>
+      <td><img src="/pnfg/pimg/Clubes/c.jpg"></td>
+      <td>${equipo("B")}<img src="https://ajeno.example/pnfg/pimg/Clubes/d.jpg"></td>
+    </tr>`),
+    ).toMatchObject([{ escudoLocal: null, escudoVisitante: null }]);
   });
 });
 

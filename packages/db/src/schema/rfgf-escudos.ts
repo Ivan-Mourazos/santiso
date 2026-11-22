@@ -11,6 +11,7 @@ export const rfgfEscudos = sqliteTable(
       .primaryKey()
       .references(() => rfgfClubes.codigo, { onDelete: "cascade" }),
     original: text("original"),
+    originalUrl: text("original_url"),
     propuesto: text("propuesto"),
     descripcion: text("descripcion"),
     estado: text("estado", { enum: estados }).notNull().default("pendiente"),

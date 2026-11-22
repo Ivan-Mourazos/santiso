@@ -1,5 +1,7 @@
 import "server-only";
 
+import { esEscudoCdnRfgf } from "@/lib/rfgf/jornada";
+
 /** Lo que la sincronización necesita de la web de la federación. En las pruebas se sustituye. */
 export interface DescargadorRfgf {
   html(url: string): Promise<string>;
@@ -29,9 +31,12 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
   const galletas = new Map<string, string>();
   let ultima = 0;
 
-  async function pedir(direccion: string, saltos = 0): Promise<Response> {
+  async function pedir(direccion: string, saltos = 0, imagen = false): Promise<Response> {
     const url = new URL(direccion);
-    if (!esDeLaFederacion(url)) throw new Error("Dirección fuera de la federación.");
+    const federacion = esDeLaFederacion(url);
+    if (!federacion && !(imagen && esEscudoCdnRfgf(url))) {
+      throw new Error("Dirección fuera de la federación.");
+    }
     const espera = ultima + PAUSA_MS - Date.now();
     if (espera > 0) await new Promise((resolver) => setTimeout(resolver, espera));
     ultima = Date.now();
@@ -39,12 +44,14 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
     const respuesta = await fetch(url, {
       headers: {
         "user-agent": AGENTE,
-        cookie: [...galletas].map(([nombre, valor]) => `${nombre}=${valor}`).join("; "),
+        ...(federacion && {
+          cookie: [...galletas].map(([nombre, valor]) => `${nombre}=${valor}`).join("; "),
+        }),
       },
       redirect: "manual",
       signal: AbortSignal.timeout(ESPERA_MS),
     });
-    for (const galleta of respuesta.headers.getSetCookie()) {
+    for (const galleta of federacion ? respuesta.headers.getSetCookie() : []) {
       const par = galleta.split(";")[0] ?? "";
       const corte = par.indexOf("=");
       if (corte > 0) galletas.set(par.slice(0, corte).trim(), par.slice(corte + 1).trim());
@@ -53,7 +60,7 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
       await respuesta.body?.cancel();
       const destino = respuesta.headers.get("location");
       if (!destino || saltos >= MAXIMO_SALTOS) throw new Error("Redirección sin salida.");
-      return pedir(new URL(destino, url).href, saltos + 1);
+      return pedir(new URL(destino, url).href, saltos + 1, imagen);
     }
     if (!respuesta.ok) throw new Error(`La federación respondió ${respuesta.status}.`);
     return respuesta;
@@ -67,7 +74,7 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
 
   return {
     async imagen(url) {
-      const respuesta = await pedir(url);
+      const respuesta = await pedir(url, 0, true);
       const maximo = 2 * 1024 * 1024;
       if (!respuesta.headers.get("content-type")?.toLowerCase().startsWith("image/")) {
         await respuesta.body?.cancel();

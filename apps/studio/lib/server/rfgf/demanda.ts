@@ -21,6 +21,7 @@ import {
   registrarInterrupcion,
   tratarActa,
   tratarActasJornada,
+  registrarEscudosJornada,
   tratarJornada,
   type ResumenRfgf,
 } from "./sincronizar";
@@ -176,9 +177,13 @@ export async function traerActa(
       return;
     }
     const candidatos = partidos.filter((p) => p.jornada === partido.jornada);
-    const cruces = partidosDeJornada(
+    const pagina = partidosDeJornada(
       await descargador.html(urlJornada(competicion.grupo, partido.jornada)),
-    ).filter((p) => partidoDeActa(p.local, p.visitante, candidatos)?.id === partidoId);
+    );
+    await registrarEscudosJornada(pagina, candidatos);
+    const cruces = pagina.filter(
+      (p) => partidoDeActa(p.local, p.visitante, candidatos)?.id === partidoId,
+    );
     const publicado = cruces.length === 1 ? cruces[0] : undefined;
     if (publicado?.estado) {
       await registrarInterrupcion(partido, publicado.estado, resumen, true);

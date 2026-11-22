@@ -58,6 +58,7 @@ import type { DescargadorRfgf } from "./descargador";
 import { actualizarCrucesDeCopa } from "./calendario";
 import { sincronizarJugadores } from "./jugadores";
 import { conCandadoRfgf } from "./candado";
+import { registrarEscudosObservados } from "./escudos";
 
 type EstadoActa = (typeof schema.ESTADOS_ACTA_RFGF)[number];
 
@@ -764,6 +765,36 @@ async function sincronizarCompeticionSinCandado(
   return resumen;
 }
 
+/** Guarda los escudos del HTML ya descargado para los cruces que se pudieron identificar. */
+export async function registrarEscudosJornada(
+  pagina: readonly PartidoRfgf[],
+  candidatos: readonly PartidoConEquipos[],
+) {
+  const observados = new Map<string, Set<string>>();
+  for (const cruce of pagina) {
+    if (!cruce.escudoLocal && !cruce.escudoVisitante) continue;
+    const partido = partidoDeActa(cruce.local, cruce.visitante, candidatos);
+    if (!partido) continue;
+    for (const [id, url] of [
+      [partido.equipos.local, cruce.escudoLocal],
+      [partido.equipos.visitante, cruce.escudoVisitante],
+    ] as const) {
+      if (!url) continue;
+      const urls = observados.get(id) ?? new Set<string>();
+      urls.add(url);
+      observados.set(id, urls);
+    }
+  }
+  if (!observados.size) return;
+  const { db } = await obtenerDb();
+  await registrarEscudosObservados(
+    db,
+    new Map(
+      [...observados].flatMap(([id, urls]) => (urls.size === 1 ? [[id, [...urls][0]!]] : [])),
+    ),
+  );
+}
+
 /** Actas de una sola jornada; la pasada diaria conserva sus criterios de no repetir. */
 export async function tratarActasJornada(
   jornada: number,
@@ -782,6 +813,7 @@ export async function tratarActasJornada(
   try {
     const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
     const candidatos = partidos.filter((p) => p.jornada === jornada);
+    await registrarEscudosJornada(pagina, candidatos);
     for (const cruce of pagina) {
       if (!cruce.estado) continue;
       const partido = partidoDeActa(cruce.local, cruce.visitante, candidatos);

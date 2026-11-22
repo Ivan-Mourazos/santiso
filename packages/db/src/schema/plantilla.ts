@@ -17,6 +17,8 @@ export const equipos = sqliteTable(
     esPropio: integer("es_propio", { mode: "boolean" }).notNull().default(false),
     /** Clave de media relativa a `data/media`. */
     escudo: text("escudo"),
+    /** Original observado junto al equipo en una jornada federativa. */
+    escudoJornadaUrl: text("escudo_jornada_url"),
     /** El escudo ya tiene volumen (retocado en 3D): los carteles no le añaden relieve. */
     escudo3d: integer("escudo_3d", { mode: "boolean" }).notNull().default(false),
     /** Color del equipo (`#rrggbb`) para los carteles; sin él se saca del escudo. */
