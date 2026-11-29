@@ -74,6 +74,10 @@ for (const ancho of [360, 390]) {
       const titulo = page.getByRole("heading", { level: 1 });
       expect(await titulo.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       const categoria = page.getByRole("group", { name: "Categoría deportiva" });
+      if (seccion === "adestramentos") {
+        await expect(categoria).toHaveCount(0);
+        continue;
+      }
       const a = (await titulo.boundingBox())!;
       const b = (await categoria.boundingBox())!;
       expect(a.x + a.width).toBeLessThanOrEqual(b.x);
@@ -101,10 +105,11 @@ for (const ancho of [360, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width: ancho, height: 800 });
-    await abrir(page, "inicio");
+    await abrir(page, "inicio?categoria=Veteranos");
     await page.getByRole("button", { name: "Más", exact: true }).tap();
     const enlace = page.getByRole("dialog").getByRole("link", { name: "Adestramentos" });
     await expect(enlace).toBeVisible();
+    await expect(enlace).not.toHaveAttribute("href", /categoria=/);
     const medidas = await enlace.evaluate((el) => {
       const texto = el.lastElementChild!;
       const rango = document.createRange();

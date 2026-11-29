@@ -313,7 +313,7 @@
   transform: none;
 }
 
-/* En móvil, «Adestramentos · Senior» ya está en la cabecera de la página y en su selector. */
+/* En móvil, el título de sección ya está en la cabecera de la página. */
 @media (max-width: 639px) {
   .cabecera {
     position: absolute;

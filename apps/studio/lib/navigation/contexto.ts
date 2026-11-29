@@ -77,6 +77,10 @@ export function cambiarParametros(
   return next;
 }
 export function rutaSeccion(section: Seccion, params: URLSearchParams): string {
-  const query = params.toString();
+  const contexto =
+    section === "adestramentos"
+      ? cambiarParametros(params, { categoria: null, competicion: null, jornada: null })
+      : params;
+  const query = contexto.toString();
   return `/admin/${section}${query ? `?${query}` : ""}`;
 }

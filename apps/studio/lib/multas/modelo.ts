@@ -3,6 +3,7 @@
  * importes van siempre en céntimos (enteros): nada de decimales flotantes con dinero.
  */
 
+export const CATEGORIA_MULTAS = "Senior";
 export const GRUPOS_MULTA = ["adestramento", "partido"] as const;
 export type GrupoMulta = (typeof GRUPOS_MULTA)[number];
 export const NOMBRE_GRUPO: Record<GrupoMulta, string> = {

@@ -125,14 +125,65 @@ describe("acciones asistencia con base temporal", () => {
     const cambio = await e.guardar(r.datos.id);
     expect(cambio.ok && cambio.datos.avisos.length).toBe(1);
   });
-  it("histórico conserva personas fuera de plantilla y categoría independiente", async () => {
+  it("histórico conserva personas fuera de plantilla", async () => {
     const e = await entorno();
     await e.alta();
     await e.db.delete(e.s.jugadoresTemporada);
     const r = await e.acciones.cargarAdestramentos("Senior");
     expect(r.ok && r.datos.personas.length).toBe(2);
-    const otro = await e.acciones.cargarAdestramentos("Veteranos");
-    expect(otro.ok && otro.datos.entrenamientos).toEqual([]);
+  });
+  it("Veteranos queda fuera de Adestramentos y se conservan sus datos históricos", async () => {
+    const e = await entorno();
+    const [temporada] = await e.db.select().from(e.s.temporadas);
+    const categoria = "Veteranos";
+    const [entreno] = await e.db
+      .insert(e.s.entrenamientos)
+      .values({ temporadaId: temporada!.id, categoria, fecha: "2026-11-08" })
+      .returning();
+    const jugadorId = e.marcas[0]!.personaClave.slice(8);
+    const [multa] = await e.db
+      .insert(e.s.multas)
+      .values({
+        jugadorId,
+        temporadaId: temporada!.id,
+        fecha: entreno!.fecha,
+        concepto: "Multa histórica",
+        importeCentimos: 375,
+      })
+      .returning();
+    const [asistencia] = await e.db
+      .insert(e.s.asistencias)
+      .values({
+        entrenamientoId: entreno!.id,
+        jugadorId,
+        estado: "ausente",
+        multaId: multa!.id,
+      })
+      .returning();
+
+    const rechazo = { ok: false, error: expect.stringContaining("Senior") };
+    expect(await e.acciones.cargarAdestramentos(categoria)).toMatchObject(rechazo);
+    expect(
+      await e.acciones.guardarAdestramento({
+        categoria,
+        fecha: "2026-11-09",
+        marcas: [],
+      }),
+    ).toMatchObject(rechazo);
+    expect(
+      await e.acciones.guardarAdestramento({
+        id: entreno!.id,
+        categoria,
+        fecha: entreno!.fecha,
+        marcas: [],
+      }),
+    ).toMatchObject(rechazo);
+    expect(await e.acciones.borrarAdestramento(entreno!.id)).toMatchObject({ ok: false });
+    const senior = await e.acciones.cargarAdestramentos("Senior");
+    expect(senior.ok && senior.datos.entrenamientos).toEqual([]);
+    expect(await e.db.select().from(e.s.entrenamientos)).toEqual([entreno]);
+    expect(await e.db.select().from(e.s.asistencias)).toEqual([asistencia]);
+    expect(await e.db.select().from(e.s.multas)).toEqual([multa]);
   });
   it("una entrada ajena revierte toda la transaccion", async () => {
     const e = await entorno();
@@ -156,7 +207,7 @@ describe("acciones asistencia con base temporal", () => {
     const [despues] = await e.db.select().from(e.s.multas).where(eq(e.s.multas.id, m!.id));
     expect(despues).toEqual(pagada);
   });
-  it("tecnico sin categoria entra en ambas categorias y Multas lo conserva una vez", async () => {
+  it("técnico sin categoría figura una vez en Adestramentos y Multas", async () => {
     const e = await entorno();
     // Compatibilidad con filas NULL: el CHECK actual solo permite NULL para directiva.
     // Omite exclusivamente CHECK durante esta siembra de la base temporal.
@@ -166,17 +217,15 @@ describe("acciones asistencia con base temporal", () => {
     } finally {
       await e.db.run(sql`PRAGMA ignore_check_constraints = OFF`);
     }
-    const [t] = await e.db.select().from(e.s.temporadas);
-    const { personas } = await import("../personas-multas");
-    for (const categoria of ["Senior", "Veteranos"] as const) {
-      const lista = await personas(e.db, t!.id, categoria);
-      expect(lista.filter((p) => p.clave === e.marcas[1]!.personaClave)).toHaveLength(1);
-      const pantalla = await e.acciones.cargarAdestramentos(categoria);
-      expect(pantalla.ok && pantalla.datos.actuales.includes(e.marcas[1]!.personaClave)).toBe(true);
-    }
-    const multas = await personas(e.db, t!.id);
-    expect(multas).toHaveLength(2);
-    expect(multas.filter((p) => p.clave === e.marcas[1]!.personaClave)).toHaveLength(1);
+    const asistencia = await e.acciones.cargarAdestramentos("Senior");
+    expect(
+      asistencia.ok && asistencia.datos.actuales.filter((c) => c === e.marcas[1]!.personaClave),
+    ).toHaveLength(1);
+    const { cargarPantallaMultas } = await import("./multas");
+    const multas = await cargarPantallaMultas();
+    expect(
+      multas.ok && multas.datos.personas.filter((p) => p.clave === e.marcas[1]!.personaClave),
+    ).toHaveLength(1);
   });
   it("quitar ultima plantilla de jugador con asistencias borra en cascada sin error", async () => {
     const e = await entorno();

@@ -5,6 +5,7 @@ import { claveNombre } from "@santiso/domain";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
+  CATEGORIA_MULTAS,
   CONCEPTOS_DEL_CLUB,
   esDia,
   errorGasto,
@@ -75,7 +76,7 @@ export async function cargarPantallaMultas(): Promise<Resultado<PantallaMultas>>
     return {
       temporada,
       conceptos: await conceptos(db),
-      personas: await personas(db, temporada.id),
+      personas: await personas(db, temporada.id, CATEGORIA_MULTAS),
       multas: await multasDe(db, temporada.id),
       gastos: await gastosDe(db, temporada.id),
     };
@@ -120,9 +121,9 @@ export async function ponerMulta(entrada: NuevaMulta): Promise<Resultado<null>> 
         .from(schema.multasConceptos)
         .where(eq(schema.multasConceptos.id, entrada.conceptoId));
   if (!libre && !concepto) return fallo("Elige el motivo de la multa.");
-  const gente = await personas(db, temporada.id);
+  const gente = await personas(db, temporada.id, CATEGORIA_MULTAS);
   const persona = gente.find((p) => p.clave === entrada.personaClave);
-  if (!persona) return fallo("Esa persona no está en la plantilla de esta temporada.");
+  if (!persona) return fallo("Esa persona no está en la plantilla del Senior de esta temporada.");
 
   const aMano = entrada.importeCentimos;
   if (aMano !== undefined && aMano !== null && !(Number.isInteger(aMano) && aMano > 0)) {

@@ -125,6 +125,60 @@ describe("multas del club", () => {
     ]);
   });
 
+  it("rechaza altas para un jugador solo de Veteranos y conserva sus multas históricas", async () => {
+    const { acciones, jugador } = await entorno();
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const [temporada] = await db.select().from(s.temporadas);
+    const [veterano] = await db
+      .insert(s.jugadores)
+      .values({ nombre: "Veterano Ficticio" })
+      .returning();
+    await db.insert(s.jugadoresTemporada).values({
+      jugadorId: veterano!.id,
+      temporadaId: temporada!.id,
+      categoria: "Veteranos",
+    });
+    await db.insert(s.multas).values({
+      jugadorId: veterano!.id,
+      temporadaId: temporada!.id,
+      fecha: "2026-10-04",
+      concepto: "Multa histórica",
+      importeCentimos: 375,
+    });
+
+    const { crearInformeMultas } = await import("../../multas/informe");
+    const { leerInformeMultas } = await import("../lecturas-multas");
+    const informe = crearInformeMultas(
+      await leerInformeMultas(false),
+      "pendientes",
+      false,
+      "2026-10-06",
+    );
+    expect(informe.grupos[0]).toMatchObject({
+      persona: "Veterano Ficticio",
+      subtotalCentimos: 375,
+    });
+    expect(await db.select().from(s.multasConceptos)).toEqual([]);
+
+    const personaClave = `jugador:${veterano!.id}`;
+    const { personas, multas } = await pantalla(acciones);
+    expect(personas.map((p) => p.clave)).toContain(jugador);
+    expect(personas.map((p) => p.clave)).not.toContain(personaClave);
+    expect(multas).toEqual([expect.objectContaining({ personaClave, importeCentimos: 375 })]);
+    expect(
+      await acciones.ponerMulta({
+        personaClave,
+        conceptoId: "otro",
+        motivo: "Nueva multa de prueba",
+        importeCentimos: 100,
+        fecha: "2026-10-05",
+        unidades: 1,
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("Senior") });
+    expect((await pantalla(acciones)).multas).toHaveLength(1);
+  });
+
   it("admite un motivo que no está en las normas, con su importe a mano", async () => {
     const { acciones, jugador } = await entorno();
     const libre = { personaClave: jugador, conceptoId: "otro", unidades: 1, fecha: "2026-10-04" };
@@ -161,7 +215,7 @@ describe("multas del club", () => {
     expect(await acciones.ponerMulta({ ...buena, personaClave: "" })).toMatchObject({ ok: false });
     expect(await acciones.ponerMulta({ ...buena, personaClave: "jugador:nadie" })).toMatchObject({
       ok: false,
-      error: "Esa persona no está en la plantilla de esta temporada.",
+      error: "Esa persona no está en la plantilla del Senior de esta temporada.",
     });
     expect(await acciones.ponerMulta({ ...buena, conceptoId: "nada" })).toMatchObject({
       ok: false,

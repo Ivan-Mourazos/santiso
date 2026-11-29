@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation
 import { Tabs } from "@/components/ui/foundation/Tabs";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
+  CATEGORIA_MULTAS,
   centimosDe,
   euros,
   GRUPOS_MULTA,
@@ -93,7 +94,7 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
   return (
     <div className={styles.panel}>
       <header className={styles.cabecera}>
-        <h3>Multas · {pantalla.temporada.nombre}</h3>
+        <h3>Multas del {CATEGORIA_MULTAS} · {pantalla.temporada.nombre}</h3>
         <p>Registro interno del vestuario con informe descargable en PDF.</p>
       </header>
       <Tabs
