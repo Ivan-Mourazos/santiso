@@ -21,7 +21,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#101012" />
+        <meta name="theme-color" content="#18343d" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="UD Santiso" />
         {/* Sin `black-translucent`: con él la app se pinta bajo la barra de la hora y, desde

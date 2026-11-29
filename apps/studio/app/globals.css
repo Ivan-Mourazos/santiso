@@ -1,3 +1,5 @@
+@layer reset, tokens, legacy, components, utilities;
+
 /* Fuentes locales (ver app/fonts/README.md): la herramienta funciona sin conexión a internet. */
 @font-face {
   font-family: "Outfit";
@@ -14,318 +16,318 @@
   font-display: swap;
 }
 
-:root {
-  --background: #0b0b0c;
-  --foreground: #f2f2f0;
-  --primary: #f5c518;
-  --primary-foreground: #0b0b0c;
-  --secondary: rgba(23, 23, 23, 0.7);
-  --accent: #f5c518;
-  --muted: #171717;
-  --border: rgba(255, 255, 255, 0.1);
-  --glass: rgba(255, 255, 255, 0.03);
-  --glass-border: rgba(255, 255, 255, 0.08);
+@layer tokens {
+  :root {
+    --background: #0b0b0c;
+    --foreground: #f2f2f0;
+    --primary: #f5c518;
+    --primary-foreground: #0b0b0c;
+    --secondary: rgba(23, 23, 23, 0.7);
+    --accent: #f5c518;
+    --muted: #171717;
+    --border: rgba(255, 255, 255, 0.1);
+    --glass: rgba(255, 255, 255, 0.03);
+    --glass-border: rgba(255, 255, 255, 0.08);
 
-  /* ── Design system (Apple / redondeado / glass) ───────────────── */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 12px;
-  --radius-xl: 12px;
-  --radius-pill: 999px;
+    /* ── Design system (Apple / redondeado / glass) ───────────────── */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 12px;
+    --radius-xl: 12px;
+    --radius-pill: 999px;
 
-  --space-1: 0.5rem;
-  --space-2: 0.85rem;
-  --space-3: 1.25rem;
-  --space-4: 2rem;
+    --space-1: 0.5rem;
+    --space-2: 0.85rem;
+    --space-3: 1.25rem;
+    --space-4: 2rem;
 
-  /* Superficies glass */
-  --surface-1: rgba(255, 255, 255, 0.04);
-  --surface-2: rgba(255, 255, 255, 0.065);
-  --hairline: rgba(255, 255, 255, 0.10);
-  --hairline-strong: rgba(255, 255, 255, 0.16);
-  --blur: 20px;
+    /* Superficies glass */
+    --surface-1: rgba(255, 255, 255, 0.04);
+    --surface-2: rgba(255, 255, 255, 0.065);
+    --hairline: rgba(255, 255, 255, 0.10);
+    --hairline-strong: rgba(255, 255, 255, 0.16);
+    --blur: 20px;
 
-  --text-1: #f5f6f7;
-  --text-2: #9aa0a6;
-  --text-3: #6b7077;
+    --text-1: #f5f6f7;
+    --text-2: #9aa0a6;
+    --text-3: #6b7077;
 
-  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 30px 70px rgba(0, 0, 0, 0.55);
-  --ring: 0 0 0 4px rgba(245, 197, 24, 0.16);
+    --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 30px 70px rgba(0, 0, 0, 0.55);
+    --ring: 0 0 0 4px rgba(245, 197, 24, 0.16);
 
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-  -webkit-tap-highlight-color: transparent;
-}
-
-a {
-  text-decoration: none !important;
-  color: inherit;
-}
-
-/* Botones y campos no heredan la letra por su cuenta: cada navegador ponía la suya (Arial en
-   Chrome, otra en Safari) y la misma fila se veía distinta en Android y en iPhone.
-   `:where` no suma especificidad: cualquier regla propia sigue mandando. */
-:where(button, input, select, textarea) {
-  font-family: inherit;
-}
-
-html,
-body {
-  min-height: 100%;
-  width: 100%;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: "Nunito", "Outfit", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  /* `clip` y no `hidden`: `hidden` convierte la página en su propia caja de scroll y deja
-     sin efecto todo lo que deba quedarse pegado arriba (la cabecera en móvil). */
-  overflow-x: clip;
-}
-
-input,
-textarea {
-  display: block;
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: 0.9rem;
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
-}
-
-input::placeholder,
-textarea::placeholder { color: var(--text-3); }
-
-input:focus,
-textarea:focus {
-  outline: none;
-  border-color: rgba(245, 197, 24, 0.55);
-  background: rgba(0, 0, 0, 0.4);
-  box-shadow: var(--ring);
-}
-
-select {
-  width: 100%;
-  padding: 0.85rem 1rem;
-  background-color: rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: 0.95rem;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 1rem center;
-  background-size: 1.2rem;
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
-}
-
-select:focus {
-  outline: none;
-  border-color: rgba(245, 197, 24, 0.55);
-  background-color: rgba(0, 0, 0, 0.4);
-  box-shadow: var(--ring);
-}
-
-/* Fix para el menú desplegable en todos los navegadores */
-select option {
-  background-color: #111;
-  color: white;
-  padding: 1rem;
-}
-
-select option:checked {
-  background-color: var(--primary);
-  color: black;
-}
-
-/* Quitar flechas de los inputs numéricos */
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"] {
-  -moz-appearance: textfield;
-}
-
-/* Subir un fichero: botón secundario en píldora, con texto normal (sin mayúsculas). */
-.file-input-label {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 10px !important;
-  background: var(--ui-control, #26262b) !important;
-  border: 1px solid var(--ui-line, rgb(255 255 255 / 10%)) !important;
-  border-radius: var(--ui-radius-pill, 999px) !important;
-  cursor: pointer !important;
-  color: var(--ui-text, #f4f4f5) !important;
-  font: 700 var(--ui-text-body, 0.95rem) var(--ui-font-body, sans-serif) !important;
-  text-transform: none !important;
-  letter-spacing: normal !important;
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease !important;
-  min-height: 48px !important;
-  height: auto !important;
-  width: 100% !important;
-  padding: 0 1.25rem !important;
-  user-select: none !important;
-}
-.file-input-label:hover {
-  border-color: var(--ui-accent, #f5c518) !important;
-}
-.file-input-label:focus-within {
-  outline: 2px solid var(--ui-accent, #f5c518);
-  outline-offset: 2px;
-}
-.file-input-label svg {
-  flex-shrink: 0;
-  color: var(--ui-accent, #f5c518);
-}
-.hidden-input {
-  display: none;
-}
-
-/* ── Transición entre pantallas ───────────────────────────────────────
-   Entrar: la pantalla nueva llega desde la derecha y la vieja se aparta un poco a la izquierda.
-   Volver: al revés. Cambiar de pestaña: fundido corto. */
-::view-transition-old(.nav-forward) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
-}
-::view-transition-new(.nav-forward) {
-  animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
-}
-::view-transition-old(.nav-back) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
-}
-::view-transition-new(.nav-back) {
-  animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
-}
-/* Atrás y adelante del historial (botón, gesto o tecla del sistema): React no los anima, así que
-   se desliza la página entera; cabecera y pestañas, con nombre propio, se quedan quietas. */
-html:active-view-transition-type(recorrido-atras)::view-transition-old(root) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
-}
-html:active-view-transition-type(recorrido-atras)::view-transition-new(root) {
-  animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
-}
-html:active-view-transition-type(recorrido-adelante)::view-transition-old(root) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
-}
-html:active-view-transition-type(recorrido-adelante)::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
-}
-::view-transition-old(.nav-tab) {
-  animation: 90ms cubic-bezier(0.2, 0, 0, 1) both vt-salir;
-}
-::view-transition-new(.nav-tab) {
-  animation: 160ms cubic-bezier(0.2, 0, 0, 1) 60ms both vt-entrar;
-}
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-group(cabecera),
-::view-transition-group(pestanas) {
-  animation: none;
-  z-index: 1;
-}
-::view-transition-old(cabecera),
-::view-transition-old(pestanas) {
-  display: none;
-}
-::view-transition-new(cabecera),
-::view-transition-new(pestanas) {
-  animation: none;
-}
-html:active-view-transition-type(partido)::view-transition-group(root),
-::view-transition-group(marcador-partido),
-::view-transition-group(hoja-partido) {
-  animation-duration: 220ms;
-}
-::view-transition-group(hoja-partido) {
-  z-index: 1;
-}
-::view-transition-new(hoja-partido) {
-  animation: 200ms cubic-bezier(0.2, 0, 0, 1) both vt-hoja;
-}
-::view-transition-old(hoja-partido) {
-  animation: 150ms ease-in both vt-hoja reverse, 120ms ease-in both vt-salir;
-}
-::view-transition-group(marcador-partido) {
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  z-index: 2;
-}
-@keyframes vt-hoja {
-  from {
-    translate: 0 12px;
-  }
-}
-@keyframes vt-salir {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes vt-entrar {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes vt-izquierda {
-  to {
-    transform: translateX(-24%);
-  }
-}
-@keyframes vt-derecha {
-  to {
-    transform: translateX(24%);
-  }
-}
-@keyframes vt-desde-derecha {
-  from {
-    transform: translateX(100%);
-  }
-}
-@keyframes vt-desde-izquierda {
-  from {
-    transform: translateX(-30%);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation: none !important;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
   }
 }
 
-/*
- * En el iPhone, pulsar una foto o un dibujo dentro de un botón hace que Safari lo «levante» para
- * arrastrarlo y el toque no llega al botón (pasaba al elegir el once). Lo de dentro de un botón
- * no se arrastra ni recibe el toque: lo recibe el botón, sin esperar al doble toque.
- */
-button {
-  touch-action: manipulation;
-  -webkit-touch-callout: none;
+@layer reset {
+  * {
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  /* Botones y campos no heredan la letra por su cuenta: cada navegador ponía la suya (Arial en
+     Chrome, otra en Safari) y la misma fila se veía distinta en Android y en iPhone.
+     `:where` no suma especificidad: cualquier regla propia sigue mandando. */
+  :where(button, input, select, textarea) {
+    font-family: inherit;
+  }
+
+  html,
+  body {
+    min-height: 100%;
+    width: 100%;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: "Nunito", "Outfit", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* `clip` y no `hidden`: `hidden` convierte la página en su propia caja de scroll y deja
+       sin efecto todo lo que deba quedarse pegado arriba (la cabecera en móvil). */
+    overflow-x: clip;
+  }
 }
-button img,
-button svg {
-  -webkit-user-drag: none;
-  user-select: none;
-  pointer-events: none;
+
+@layer legacy {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--hairline);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: max(16px, 1rem);
+    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])::placeholder,
+  textarea::placeholder { color: var(--text-3); }
+
+
+  select {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    background-color: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: max(16px, 1rem);
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1.2rem;
+    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+  }
+
+
+  /* Fix para el menú desplegable en todos los navegadores */
+  select option {
+    background-color: #111;
+    color: white;
+    padding: 1rem;
+  }
+
+  select option:checked {
+    background-color: var(--primary);
+    color: black;
+  }
+
+  /* Quitar flechas de los inputs numéricos */
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):focus-visible {
+    outline: 3px solid var(--ui-accent, #f5c518);
+    outline-offset: 3px;
+  }
+
+  /* Subir un fichero: botón secundario en píldora, con texto normal (sin mayúsculas). */
+  .file-input-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: var(--ui-control, #26262b);
+    border: 1px solid var(--ui-line, rgb(255 255 255 / 10%));
+    border-radius: var(--ui-radius-pill, 999px);
+    cursor: pointer;
+    color: var(--ui-text, #f4f4f5);
+    font: 700 var(--ui-text-body, 0.95rem) var(--ui-font-body, sans-serif);
+    text-transform: none;
+    letter-spacing: normal;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
+    min-height: 48px;
+    height: auto;
+    width: 100%;
+    padding: 0 1.25rem;
+    user-select: none;
+  }
+  .file-input-label:hover {
+    border-color: var(--ui-accent, #f5c518);
+  }
+  .file-input-label:focus-within {
+    outline: 2px solid var(--ui-accent, #f5c518);
+    outline-offset: 2px;
+  }
+  .file-input-label svg {
+    flex-shrink: 0;
+    color: var(--ui-accent, #f5c518);
+  }
+  .hidden-input {
+    display: none;
+  }
+}
+
+@layer utilities {
+  /* ── Transición entre pantallas ───────────────────────────────────────
+     Entrar: la pantalla nueva llega desde la derecha y la vieja se aparta un poco a la izquierda.
+     Volver: al revés. Cambiar de pestaña: fundido corto. */
+  ::view-transition-old(.nav-forward) {
+    animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
+  }
+  ::view-transition-new(.nav-forward) {
+    animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
+  }
+  ::view-transition-old(.nav-back) {
+    animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
+  }
+  ::view-transition-new(.nav-back) {
+    animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
+  }
+  /* Atrás y adelante del historial (botón, gesto o tecla del sistema): React no los anima, así que
+     se desliza la página entera; cabecera y pestañas, con nombre propio, se quedan quietas. */
+  html:active-view-transition-type(recorrido-atras)::view-transition-old(root) {
+    animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
+  }
+  html:active-view-transition-type(recorrido-atras)::view-transition-new(root) {
+    animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
+  }
+  html:active-view-transition-type(recorrido-adelante)::view-transition-old(root) {
+    animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
+  }
+  html:active-view-transition-type(recorrido-adelante)::view-transition-new(root) {
+    animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
+  }
+  ::view-transition-old(.nav-tab) {
+    animation: 90ms cubic-bezier(0.2, 0, 0, 1) both vt-salir;
+  }
+  ::view-transition-new(.nav-tab) {
+    animation: 160ms cubic-bezier(0.2, 0, 0, 1) 60ms both vt-entrar;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(cabecera),
+  ::view-transition-group(pestanas) {
+    animation: none;
+    z-index: 1;
+  }
+  ::view-transition-old(cabecera),
+  ::view-transition-old(pestanas) {
+    display: none;
+  }
+  ::view-transition-new(cabecera),
+  ::view-transition-new(pestanas) {
+    animation: none;
+  }
+  html:active-view-transition-type(partido)::view-transition-group(root),
+  ::view-transition-group(marcador-partido),
+  ::view-transition-group(hoja-partido) {
+    animation-duration: 220ms;
+  }
+  ::view-transition-group(hoja-partido) {
+    z-index: 1;
+  }
+  ::view-transition-new(hoja-partido) {
+    animation: 200ms cubic-bezier(0.2, 0, 0, 1) both vt-hoja;
+  }
+  ::view-transition-old(hoja-partido) {
+    animation: 150ms ease-in both vt-hoja reverse, 120ms ease-in both vt-salir;
+  }
+  ::view-transition-group(marcador-partido) {
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    z-index: 2;
+  }
+  @keyframes vt-hoja {
+    from {
+      translate: 0 12px;
+    }
+  }
+  @keyframes vt-salir {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-entrar {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-izquierda {
+    to {
+      transform: translateX(-24%);
+    }
+  }
+  @keyframes vt-derecha {
+    to {
+      transform: translateX(24%);
+    }
+  }
+  @keyframes vt-desde-derecha {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes vt-desde-izquierda {
+    from {
+      transform: translateX(-30%);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(*),
+    ::view-transition-new(*),
+    ::view-transition-group(*) {
+      animation: none !important;
+    }
+  }
+
+  /*
+   * En el iPhone, pulsar una foto o un dibujo dentro de un botón hace que Safari lo «levante» para
+   * arrastrarlo y el toque no llega al botón (pasaba al elegir el once). Lo de dentro de un botón
+   * no se arrastra ni recibe el toque: lo recibe el botón, sin esperar al doble toque.
+   */
+  button {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+  button img,
+  button svg {
+    -webkit-user-drag: none;
+    user-select: none;
+    pointer-events: none;
+  }
 }

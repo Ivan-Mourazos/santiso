@@ -1,25 +1,26 @@
-/* Inventario de marca existente. Solo se aplica al contenedor explícito. */
+@layer tokens {
 .theme {
-  /* Grafito con brillo de estadio: fondo casi negro, tres capas más claras y un solo amarillo. */
-  --ui-bg: #101012;
-  --ui-surface: #18181b;
-  --ui-raised: #1f1f23;
-  --ui-control: #2a2a30;
-  --ui-text: #ecebe6;
-  --ui-muted: #a3a29b;
-  --ui-border: #5c5c63;
-  --ui-field-border: #77777e;
-  --ui-line: rgb(255 255 255 / 9%);
+  --ui-paper: #f4efdf;
+  --ui-ink: #172622;
+  --ui-bg: #18343d;
+  --ui-control: #284953;
+  --ui-muted: #b9d6d1;
   --ui-accent: #f5c518;
-  --ui-accent-soft: rgb(245 197 24 / 14%);
-  --ui-on-accent: #101012;
+  --ui-surface: color-mix(in oklch, var(--ui-bg) 62%, var(--ui-control));
+  --ui-raised: var(--ui-control);
+  --ui-text: var(--ui-paper);
+  --ui-border: color-mix(in oklch, var(--ui-muted) 55%, var(--ui-bg));
+  --ui-field-border: color-mix(in oklch, var(--ui-muted) 68%, var(--ui-bg));
+  --ui-line: color-mix(in oklch, var(--ui-muted) 25%, var(--ui-bg));
+  --ui-accent-soft: color-mix(in oklch, var(--ui-accent) 15%, var(--ui-bg));
+  --ui-on-accent: var(--ui-ink);
   --ui-danger: #f87171;
   --ui-success: #4ade80;
   --ui-warning: #f59e0b;
-  /* Esquinas: 12 en campos y chips, 18 en tarjetas, 24 en hojas; botones y selectores, píldora. */
-  --ui-radius-sm: 12px;
-  --ui-radius: 18px;
-  --ui-radius-lg: 24px;
+  /* Campos, paneles y hojas. */
+  --ui-radius-sm: 8px;
+  --ui-radius: 14px;
+  --ui-radius-lg: 18px;
   --ui-radius-pill: 999px;
   /* Espaciado de 4 en 4. */
   --ui-space-1: 4px;
@@ -45,20 +46,18 @@
   /* Siete tamaños y ninguno más. */
   --ui-text-xs: 12px;
   --ui-text-sm: 13px;
-  --ui-text-body: 15px;
-  --ui-text-base: 17px;
+  --ui-text-body: 16px;
+  --ui-text-base: 16px;
   --ui-text-lg: 20px;
   --ui-text-xl: 24px;
   --ui-text-2xl: 32px;
   --ui-text-title: var(--ui-text-2xl);
-  --ui-shadow: 0 16px 40px rgb(0 0 0 / 55%);
-  /* Brillo amarillo de lo principal (botón, marcador) y halo de la cabecera. */
-  --ui-glow: 0 12px 32px rgb(245 197 24 / 32%);
-  --ui-halo: radial-gradient(120% 420px at 50% -120px, rgb(245 197 24 / 16%), transparent 70%);
-  /* Movimiento: pulsar 120 ms, desplegar 200 ms, pantalla u hoja nueva 300 ms. */
+  --ui-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  --ui-glow: none;
+  --ui-halo: none;
   --ui-duration: 120ms;
-  --ui-duration-md: 200ms;
-  --ui-duration-lg: 300ms;
+  --ui-duration-md: 180ms;
+  --ui-duration-lg: 240ms;
   --ui-ease: cubic-bezier(0.2, 0, 0, 1);
   --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
   /* Superficies. Como degradado, para que valgan también en `background-image`. */
@@ -69,11 +68,8 @@
   --ui-primary-shadow: var(--ui-glow);
   --ui-field-face: linear-gradient(var(--ui-raised), var(--ui-raised));
   --ui-field-shadow: none;
-  /* Tarjetas de cristal: un velo claro arriba que se apaga hacia abajo. */
-  --ui-panel-face:
-    linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%)),
-    linear-gradient(var(--ui-surface), var(--ui-surface));
-  --ui-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  --ui-panel-face: linear-gradient(var(--ui-surface), var(--ui-surface));
+  --ui-panel-shadow: none;
   color-scheme: dark;
   color: var(--ui-text);
   background:
@@ -82,6 +78,7 @@
   font-family: var(--ui-font-body);
   font-size: var(--ui-text-body);
   line-height: 1.45;
+}
 }
 .theme *,
 .theme *::before,
@@ -92,38 +89,41 @@
   outline: 3px solid var(--ui-accent);
   outline-offset: 3px;
 }
-/* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
-:where(.theme)
-  :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
-        [type="hidden"]
-      ),
-    select,
-    textarea
-  ) {
-  background: var(--ui-field-face);
-  box-shadow: var(--ui-field-shadow);
-  transition:
-    border-color var(--ui-duration) var(--ui-ease),
-    box-shadow var(--ui-duration) var(--ui-ease);
+@layer legacy {
+  /* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
+  :where(.theme)
+    :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
+          [type="hidden"], [type="file"]
+        ),
+      select,
+      textarea
+    ) {
+    background: var(--ui-field-face);
+    box-shadow: var(--ui-field-shadow);
+    transition:
+      border-color var(--ui-duration) var(--ui-ease),
+      box-shadow var(--ui-duration) var(--ui-ease);
+  }
+  :where(.theme) :where(select:not([multiple])) {
+    appearance: none;
+    padding-right: 2rem;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
+      var(--ui-field-face);
+    background-repeat: no-repeat;
+    background-position:
+      right 0.7rem center,
+      center;
+    background-size:
+      12px 8px,
+      100% 100%;
+  }
+  :where(.theme) :where(input, select, textarea):disabled {
+    opacity: 0.45;
+  }
 }
-:where(.theme) :where(select:not([multiple])) {
-  appearance: none;
-  padding-right: 2rem;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
-    var(--ui-field-face);
-  background-repeat: no-repeat;
-  background-position:
-    right 0.7rem center,
-    center;
-  background-size:
-    12px 8px,
-    100% 100%;
-}
-:where(.theme) :where(input, select, textarea):disabled {
-  opacity: 0.45;
-}
+
 /* Botones planos: al pulsar se encogen un 3 %. Sin relieve ni bordes discontinuos. */
 :where(.theme) :where(button, .file-input-label) {
   -webkit-tap-highlight-color: transparent;

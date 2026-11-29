@@ -12,7 +12,7 @@
   flex-shrink: 0;
   padding: 1rem 0.75rem;
   border-right: 1px solid var(--ui-line);
-  background: rgb(24 24 27 / 70%);
+  background: var(--ui-surface);
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -87,7 +87,8 @@
   min-height: 64px;
   padding: 0.6rem 1.5rem;
   border-bottom: 1px solid var(--ui-line);
-  background: rgb(16 16 18 / 96%);
+  background: var(--ui-paper);
+  color: var(--ui-ink);
 }
 .heading {
   display: flex;
@@ -102,12 +103,11 @@
 .heading h1 {
   margin: 0;
   font: 900 var(--ui-text-2xl)/1.05 var(--ui-font-title);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 }
 .eyebrow {
-  color: var(--ui-muted);
+  color: var(--ui-ink);
   font-size: var(--ui-text-xs);
   margin: 0;
 }
@@ -299,7 +299,7 @@
     padding: 6px max(0.5rem, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
       max(0.5rem, env(safe-area-inset-left));
     border-top: 1px solid var(--ui-line);
-    background: #101012;
+    background: var(--ui-bg);
   }
   /* Safari pinta la página también detrás de su barra de direcciones: el fondo de la barra sigue
      hacia abajo para que ahí tampoco asome nada. */
@@ -310,7 +310,7 @@
     left: 0;
     right: 0;
     height: 200px;
-    background: #101012;
+    background: var(--ui-bg);
   }
   .tab {
     display: grid;
@@ -389,11 +389,11 @@
     border: 0;
     border-radius: var(--ui-radius);
     background: transparent;
-    color: var(--ui-text);
+    color: var(--ui-ink);
     cursor: pointer;
   }
   .atras:focus-visible {
-    outline: 2px solid var(--ui-accent);
+    outline: 2px solid var(--ui-ink);
     outline-offset: -2px;
   }
   /* Con Senior | Veteranos al lado, el título baja un punto para no cortarse. */
