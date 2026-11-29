@@ -132,6 +132,10 @@ async function abrirPasada(page: Page, seccion: string) {
 }
 
 async function comprobarFormulario(page: Page, dialogo: Locator) {
+  // El diálogo entra con una transición: se mide cuando ha terminado, no a mitad de camino.
+  await dialogo.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
   const rect = (await dialogo.boundingBox())!;
   expect(rect.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 24);
   expect(rect.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 24);
@@ -143,8 +147,10 @@ async function comprobarFormulario(page: Page, dialogo: Locator) {
     )
     .all()) {
     const box = (await control.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    const cual = await control.evaluate((el) => el.outerHTML.slice(0, 160));
+    // Una centésima de margen: el redondeo de subpíxeles da a veces 43,99999.
+    expect(box.width, cual).toBeGreaterThanOrEqual(43.99);
+    expect(box.height, cual).toBeGreaterThanOrEqual(43.99);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
     if (await control.evaluate((el) => el.matches("input, select, textarea"))) {
@@ -158,7 +164,8 @@ async function comprobarFormulario(page: Page, dialogo: Locator) {
 test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva selección", async ({
   page,
 }) => {
-  const nombre = "Breogán Xogador de Proba Móbil con Nome Moi Longo";
+  // Nombre sin parecido con los sembrados: si se parece, el alta pregunta antes de crear.
+  const nombre = "Breixo Lateral de Ensaio con Apelidos Moi Longos";
   await abrirPasada(page, "jugadores");
   await page.getByRole("button", { name: "Añadir jugador", exact: true }).click();
   const alta = page.getByRole("dialog");
