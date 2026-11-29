@@ -15,14 +15,12 @@ import {
   GRUPOS_MULTA,
   importeDeMulta,
   NOMBRE_GRUPO,
-  opcionesDeTexto,
   OTRO_MOTIVO,
   resumirMultas,
   resumirBote,
   errorGasto,
   type GastoBote,
   unidadesDe,
-  type ConceptoMulta,
   type Multa,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
@@ -33,12 +31,12 @@ import {
   guardarGasto,
   borrarGasto,
   cargarPantallaMultas,
-  guardarConcepto,
   ponerMulta,
   quitarMulta,
 } from "@/lib/server/acciones/multas";
 import styles from "./Multas.module.css";
 import { ExportarMultas } from "./ExportarMultas";
+import { NormasMultas } from "./NormasMultas";
 
 interface Props {
   showToast: (
@@ -131,7 +129,11 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
             value: "normas",
             label: "Normas",
             content: (
-              <Normas conceptos={pantalla.conceptos} recargar={cargar} showToast={showToast} />
+              <NormasMultas
+                conceptos={pantalla.conceptos}
+                recargar={cargar}
+                showToast={showToast}
+              />
             ),
           },
         ]}
@@ -845,152 +847,5 @@ function FormularioGasto({
         Guardar gasto
       </Button>
     </form>
-  );
-}
-
-function Normas({
-  conceptos,
-  recargar,
-  showToast,
-}: {
-  conceptos: ConceptoMulta[];
-  recargar: () => Promise<void>;
-  showToast: Props["showToast"];
-}) {
-  return (
-    <div className={styles.seccion}>
-      <p className={styles.nota}>
-        Cambiar una norma no cambia las multas ya puestas. El cuerpo técnico paga el doble.
-      </p>
-      {GRUPOS_MULTA.map((grupo) => (
-        <section key={grupo} aria-label={NOMBRE_GRUPO[grupo]}>
-          <h4 className={styles.tituloGrupo}>{NOMBRE_GRUPO[grupo]}</h4>
-          <ul className={styles.normas}>
-            {conceptos
-              .filter((c) => c.grupo === grupo)
-              .map((c) => (
-                <FilaConcepto key={c.id} concepto={c} recargar={recargar} showToast={showToast} />
-              ))}
-            <FilaConcepto
-              key={`nuevo-${grupo}-${conceptos.length}`}
-              concepto={{
-                id: "",
-                nombre: "",
-                grupo,
-                importeCentimos: 0,
-                porUnidad: false,
-                opciones: [],
-                activo: true,
-              }}
-              recargar={recargar}
-              showToast={showToast}
-            />
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function FilaConcepto({
-  concepto,
-  recargar,
-  showToast,
-}: {
-  concepto: ConceptoMulta;
-  recargar: () => Promise<void>;
-  showToast: Props["showToast"];
-}) {
-  const nuevo = concepto.id === "";
-  const inicial = {
-    nombre: concepto.nombre,
-    importe: nuevo ? "" : sinCeros(concepto.importeCentimos),
-    porUnidad: concepto.porUnidad,
-    opciones: concepto.opciones.join(", "),
-    activo: concepto.activo,
-  };
-  const [borrador, setBorrador] = useState(inicial);
-  const [ocupada, setOcupada] = useState(false);
-  const sucio = JSON.stringify(borrador) !== JSON.stringify(inicial);
-  const etiqueta = nuevo ? `nuevo concepto de ${NOMBRE_GRUPO[concepto.grupo]}` : concepto.nombre;
-
-  async function guardar() {
-    const importeCentimos = centimosDe(borrador.importe);
-    if (importeCentimos === null) return showToast("El importe no es válido.", "error");
-    setOcupada(true);
-    try {
-      const r = await guardarConcepto({
-        id: concepto.id || undefined,
-        nombre: borrador.nombre,
-        grupo: concepto.grupo,
-        importeCentimos,
-        porUnidad: borrador.porUnidad,
-        opciones: opcionesDeTexto(borrador.opciones),
-        activo: borrador.activo,
-      });
-      if (!r.ok) return showToast(r.error, "error");
-      await recargar();
-      showToast(nuevo ? "Concepto añadido" : "Norma guardada");
-    } finally {
-      setOcupada(false);
-    }
-  }
-
-  return (
-    <li data-inactivo={!borrador.activo}>
-      <input
-        className={styles.normaNombre}
-        aria-label={`Nombre: ${etiqueta}`}
-        placeholder={nuevo ? "Añadir concepto…" : undefined}
-        value={borrador.nombre}
-        onChange={(e) => setBorrador({ ...borrador, nombre: e.target.value })}
-      />
-      <input
-        className={styles.normaImporte}
-        aria-label={`Importe en euros: ${etiqueta}`}
-        inputMode="decimal"
-        placeholder="€"
-        value={borrador.importe}
-        onChange={(e) => setBorrador({ ...borrador, importe: e.target.value })}
-      />
-      <label className={styles.casilla}>
-        <input
-          type="checkbox"
-          checked={borrador.porUnidad}
-          onChange={(e) => setBorrador({ ...borrador, porUnidad: e.target.checked })}
-        />
-        por unidad
-      </label>
-      {borrador.porUnidad && (
-        <input
-          className={styles.normaOpciones}
-          aria-label={`Opciones para marcar, separadas por comas: ${etiqueta}`}
-          placeholder="Opciones para marcar, separadas por comas (Medias 1ª, Peto…)"
-          value={borrador.opciones}
-          onChange={(e) => setBorrador({ ...borrador, opciones: e.target.value })}
-        />
-      )}
-      {!nuevo && (
-        <label className={styles.casilla}>
-          <input
-            type="checkbox"
-            checked={borrador.activo}
-            onChange={(e) => setBorrador({ ...borrador, activo: e.target.checked })}
-          />
-          en uso
-        </label>
-      )}
-      <Button
-        size="sm"
-        variant={sucio ? "primary" : "secondary"}
-        disabled={!sucio || !borrador.nombre.trim()}
-        pending={ocupada}
-        pendingLabel="…"
-        aria-label={`${nuevo ? "Añadir" : "Guardar"}: ${etiqueta}`}
-        onClick={() => void guardar()}
-      >
-        {nuevo ? "Añadir" : "Guardar"}
-      </Button>
-    </li>
   );
 }

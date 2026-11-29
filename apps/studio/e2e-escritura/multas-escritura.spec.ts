@@ -132,10 +132,40 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(dous).toContainText("Pendiente 3,75 €");
 
-  // Las normas del club están cargadas y se pueden ampliar.
-  await page.getByRole("tab", { name: "Normas" }).click();
-  await expect(page.getByLabel("Nombre: Non ir no bus")).toHaveValue("Non ir no bus");
   expect(errores).toEqual([]);
+});
+
+test("Normas permite editar opciones, desactivar y añadir una norma a 360 px", async ({ page }) => {
+  await page.goto("/admin/multas");
+  await page.getByRole("tab", { name: "Normas" }).click();
+  const grupo = page.getByRole("region", { name: "Partidos", exact: true });
+  const material = grupo.getByRole("button", { name: /^Non traer material/ });
+  await expect(material).toContainText("1,00 €");
+  await expect(material).toContainText("por unidad");
+  await material.click();
+
+  const editor = page.getByRole("dialog", { name: "Editar norma" });
+  await expect(editor.getByLabel("Nombre")).toHaveValue("Non traer material");
+  await expect(editor.getByLabel("Por unidad")).toBeChecked();
+  await editor.getByLabel("Opciones").fill("Peto, Medias 1ª");
+  await editor.getByLabel("Importe (€)").fill("1,75");
+  await editor.getByLabel("En uso").uncheck();
+  await editor.getByRole("button", { name: "Guardar norma" }).click();
+  await expect(editor).toBeHidden();
+  await expect(material).toContainText("inactiva");
+  await expect(material).toContainText("1,75 €");
+  await material.click();
+  await expect(editor.getByLabel("Opciones")).toHaveValue("Peto, Medias 1ª");
+  await expect(editor.getByLabel("En uso")).not.toBeChecked();
+  await editor.getByRole("button", { name: "Cerrar diálogo" }).click();
+
+  await grupo.getByRole("button", { name: "Añadir norma de Partidos" }).click();
+  const alta = page.getByRole("dialog", { name: "Añadir norma" });
+  await alta.getByLabel("Nombre").fill("Ruído no banco");
+  await alta.getByLabel("Importe (€)").fill("2,25");
+  await alta.getByRole("button", { name: "Añadir norma" }).click();
+  await expect(alta).toBeHidden();
+  await expect(grupo.getByRole("button", { name: /^Ruído no banco/ })).toContainText("2,25 €");
 });
 
 test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page }) => {

@@ -76,11 +76,6 @@
   gap: var(--ui-space-3);
 }
 
-.formularioPdf .casillaPdf {
-  min-height: 44px;
-  justify-self: start;
-}
-
 /* Lo que queda por cobrar, a la vista nada más entrar. */
 .cifra {
   display: flex;
@@ -347,75 +342,94 @@
 
 .normas {
   display: grid;
-  gap: 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.normas li {
+.cabeceraNormas {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.6rem;
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-raised, #242424);
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  margin-bottom: var(--ui-space-2);
 }
 
-.normas li[data-inactivo="true"] {
-  opacity: 0.6;
+.cabeceraNormas .tituloGrupo {
+  margin: 0;
 }
 
-.normas input:not([type="checkbox"]) {
-  min-height: 2.25rem;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--ui-border, #444);
-  border-radius: var(--ui-radius-sm);
-  color: var(--ui-text, #fff);
+.normaFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-4);
+  min-height: var(--ui-row);
+  width: 100%;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  background: transparent;
+  color: var(--ui-text);
   font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.normaNombre {
-  flex: 1 1 14rem;
-  min-width: 0;
+.normaFila:hover {
+  background: var(--ui-raised);
 }
 
-.normaOpciones {
-  flex: 1 1 100%;
-  min-width: 0;
+.normaTexto {
+  display: grid;
+  gap: var(--ui-space-1);
+  overflow-wrap: anywhere;
+}
+
+.normaChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+}
+
+.normaChips > span {
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-control);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
 }
 
 .normaImporte {
-  width: 4.5rem;
-  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.camposNorma {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .casilla {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  color: var(--ui-muted, #aaa);
+  justify-self: start;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  color: var(--ui-text);
   font-size: var(--ui-text-sm);
-  white-space: nowrap;
+  cursor: pointer;
 }
 
-/* Táctil: campos sin zoom de iOS y objetivos de 44 px. */
-@media (pointer: coarse) {
-  /* Toda la etiqueta es el objetivo, no solo el cuadradito. */
-  .casilla {
-    min-height: 44px;
-    padding: 0 0.35rem;
-  }
-  .casilla input {
-    width: 20px;
-    height: 20px;
-  }
-  .normas input:not([type="checkbox"]),
-  .normas button {
-    min-height: 44px;
-    font-size: var(--ui-text-base);
-  }
+.casilla input {
+  width: 20px;
+  height: 20px;
 }
 
 /* Pendientes / Todas: selector de píldora, no dos botones amarillos. */

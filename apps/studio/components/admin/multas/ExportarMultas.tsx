@@ -94,7 +94,7 @@ export function ExportarMultas({
               </option>
             ))}
           </Select>
-          <label className={`${styles.casilla} ${styles.casillaPdf}`}>
+          <label className={styles.casilla}>
             <input
               type="checkbox"
               checked={bote}
