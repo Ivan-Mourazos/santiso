@@ -60,7 +60,6 @@ describe("informe de multas", () => {
     expect(pagadas.grupos[0]?.motivos[0]).toEqual({
       concepto: "Importe manual",
       cantidad: 1,
-      esteMes: 1,
     });
     expect(crearInformeMultas(datos, "todas", false, fecha).resumen).toEqual({
       personas: 2,
@@ -92,22 +91,28 @@ describe("informe de multas", () => {
     expect(html).not.toContain("nota privada");
   });
 
-  it("agrupa el mismo motivo y destaca solo las multas del mes del recuento", () => {
+  it("agrupa motivos de distintos meses y escribe las repeticiones con el mismo peso", () => {
     const motivo = "Chegar tarde (inxustificado)";
+    const material = "Non traer material: Peto, Medias 1ª";
     const multas = [
       { ...base, concepto: motivo, fecha: "2026-11-01" },
       { ...base, concepto: motivo, fecha: "2026-11-25" },
       { ...base, concepto: motivo, fecha: "2026-10-31" },
       { ...base, concepto: "Non asistir (xustificado)", fecha: "2026-10-22" },
+      { ...base, concepto: material, fecha: "2026-11-02" },
+      { ...base, concepto: material, fecha: "2026-10-23" },
     ];
     const informe = crearInformeMultas({ ...datos, multas }, "pendientes", false, fecha);
     expect(informe.grupos[0]?.motivos).toEqual([
-      { concepto: motivo, cantidad: 3, esteMes: 2 },
-      { concepto: "Non asistir (xustificado)", cantidad: 1, esteMes: 0 },
+      { concepto: motivo, cantidad: 3 },
+      { concepto: "Non asistir (xustificado)", cantidad: 1 },
+      { concepto: material, cantidad: 2 },
     ]);
     const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
-    expect(html).toContain(`<strong>${motivo} ×2</strong> + 1, Non asistir (xustificado)`);
-    expect(html).toContain("En negrita, multas de este mes");
+    expect(html).toContain(
+      `<p class="motivos">${motivo}, 3 veces; Non asistir (xustificado); ${material}, 2 veces</p>`,
+    );
+    expect(html).not.toContain("En negrita, multas de este mes");
     expect(html).not.toContain("Cobrado");
   });
 

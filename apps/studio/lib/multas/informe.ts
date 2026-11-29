@@ -19,7 +19,7 @@ export const MEDIDAS_INFORME_MULTAS = {
 type DatosInforme = Pick<PantallaMultas, "temporada" | "multas" | "gastos"> & {
   personas?: Pick<PantallaMultas["personas"][number], "clave" | "nombre">[];
 };
-type Motivo = { concepto: string; cantidad: number; esteMes: number };
+type Motivo = { concepto: string; cantidad: number };
 
 export function crearInformeMultas(
   datos: DatosInforme,
@@ -32,13 +32,11 @@ export function crearInformeMultas(
     (multa) => estado === "todas" || Boolean(multa.pagadaEn) === (estado === "pagadas"),
   );
   const motivosPorPersona = new Map<string, Map<string, Motivo>>();
-  const mes = fecha.slice(0, 7);
   for (const multa of multas) {
     const { personaClave, concepto } = multa;
     const motivos = motivosPorPersona.get(personaClave) ?? new Map<string, Motivo>();
-    const motivo = motivos.get(concepto) ?? { concepto, cantidad: 0, esteMes: 0 };
+    const motivo = motivos.get(concepto) ?? { concepto, cantidad: 0 };
     motivo.cantidad++;
-    if (multa.fecha.slice(0, 7) === mes) motivo.esteMes++;
     motivos.set(concepto, motivo);
     motivosPorPersona.set(personaClave, motivos);
   }
@@ -114,13 +112,9 @@ const importe = (centimos: number) => escapar(euros(centimos));
 
 type InformeMultas = ReturnType<typeof crearInformeMultas>;
 
-function htmlMotivo({ concepto, cantidad, esteMes }: Motivo): string {
+function htmlMotivo({ concepto, cantidad }: Motivo): string {
   const nombre = escapar(concepto);
-  if (!esteMes) return cantidad > 1 ? `${nombre} ×${cantidad}` : nombre;
-  if (esteMes === cantidad) {
-    return `<strong>${nombre}${cantidad > 1 ? ` ×${cantidad}` : ""}</strong>`;
-  }
-  return `<strong>${nombre} ×${esteMes}</strong> + ${cantidad - esteMes}`;
+  return cantidad > 1 ? `${nombre}, ${cantidad} veces` : nombre;
 }
 
 function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
@@ -161,7 +155,7 @@ export function htmlInformeMultas(
     return `<tr>
       <th scope="row">${escapar(grupo.persona)}</th>
       <td class="cantidad">${grupo.multas}</td>
-      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join(", ")}</p></td>
+      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join("; ")}</p></td>
       <td class="saldo"><strong>${todas && saldo === 0 ? "Al día" : importe(saldo)}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</td>
     </tr>`;
   });
@@ -196,7 +190,7 @@ export function htmlInformeMultas(
       h1, h2, p { margin: 0; }
       header, .cabecera-bote { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       header, .resumen, thead, tr { break-inside: avoid; }
-      header p, .fecha, small, .leyenda { color: var(--secundario); }
+      header p, .fecha, small { color: var(--secundario); }
       h1 { font: 800 30pt/1 Marcador, sans-serif; margin-bottom: 3px; }
       .total { background: var(--amarillo); padding: 6px 10px; color: #000000; text-align: right; min-width: 6em; }
       .total span { display: block; font-weight: 700; }
@@ -213,18 +207,16 @@ export function htmlInformeMultas(
       .multas tbody :is(th, td) { padding-block: 1px; }
       .multas tbody tr:nth-child(odd) { background: #f5f5f5; }
       .cantidad { text-align: center; }
-      .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-      .motivos strong { font-weight: 800; }
+      .motivos-recortados .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
       .saldo, .importe { text-align: right; }
       .saldo strong { display: block; font: 800 14pt/1 Marcador, sans-serif; }
       small { display: block; font-size: 1em; line-height: 1; }
       .fecha, .importe, .total, .saldo, .cantidad, .resumen, .cabecera-bote { font-variant-numeric: tabular-nums; }
-      .fecha, .importe, .total { white-space: nowrap; }
+      .fecha, .importe, .total, thead th { white-space: nowrap; }
       .bote { margin-top: 7px; }
       .cabecera-bote { break-after: avoid; margin-bottom: 3px; }
       .bote h2 { font: 800 16pt/1 Marcador, sans-serif; }
       .bote td { border-top: 1px solid var(--filete); }
-      .leyenda { margin-top: 5px; break-before: avoid; }
     </style>
   </head>
   <body>
@@ -249,7 +241,6 @@ export function htmlInformeMultas(
           : `<p>${escapar(vacio)}</p>`
       }
       ${bote ? htmlBote(bote) : ""}
-      ${filas.length ? '<p class="leyenda">En negrita, multas de este mes</p>' : ""}
     </main>
   </div>
   </body>
