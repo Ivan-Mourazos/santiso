@@ -1,13 +1,12 @@
-import { euros, resumirBote, resumirMultas, type Multa, type PantallaMultas } from "./modelo";
-
-export const ESTADOS_INFORME_MULTAS = ["pendientes", "pagadas", "todas"] as const;
-export type EstadoInformeMultas = (typeof ESTADOS_INFORME_MULTAS)[number];
-
-export const NOMBRE_ESTADO_INFORME_MULTAS: Record<EstadoInformeMultas, string> = {
-  pendientes: "Pendientes",
-  pagadas: "Pagadas",
-  todas: "Todas",
-};
+import {
+  NOMBRE_ESTADO_INFORME_MULTAS,
+  euros,
+  resumirBote,
+  resumirMultas,
+  type EstadoInformeMultas,
+  type Multa,
+  type PantallaMultas,
+} from "./modelo";
 
 type DatosInforme = Pick<PantallaMultas, "temporada" | "multas" | "gastos"> & {
   personas?: Pick<PantallaMultas["personas"][number], "clave" | "nombre">[];

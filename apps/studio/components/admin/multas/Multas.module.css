@@ -71,6 +71,16 @@
   gap: 0.4rem;
 }
 
+.formularioPdf {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+
+.formularioPdf .casillaPdf {
+  min-height: 44px;
+  justify-self: start;
+}
+
 /* Lo que queda por cobrar, a la vista nada más entrar. */
 .cifra {
   display: flex;

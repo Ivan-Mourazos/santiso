@@ -36,6 +36,7 @@ import {
   quitarMulta,
 } from "@/lib/server/acciones/multas";
 import styles from "./Multas.module.css";
+import { ExportarMultas } from "./ExportarMultas";
 
 interface Props {
   showToast: (
@@ -93,7 +94,7 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
     <div className={styles.panel}>
       <header className={styles.cabecera}>
         <h3>Multas · {pantalla.temporada.nombre}</h3>
-        <p>Registro interno del vestuario. No sale en carteles ni en ninguna exportación.</p>
+        <p>Registro interno del vestuario con informe descargable en PDF.</p>
       </header>
       <Tabs
         label="Multas"
@@ -466,6 +467,7 @@ function Registro({
               Todas
             </button>
           </div>
+          <ExportarMultas estadoInicial={soloPendientes ? "pendientes" : "todas"} />
         </div>
 
         {visibles.length === 0 ? (
@@ -660,7 +662,10 @@ function Resumen({
           <span>Pendiente de cobrar</span>
         </div>
       </div>
-      <Button onClick={() => setEditar("nuevo")}>Anotar gasto</Button>
+      <div className={styles.filtros}>
+        <Button onClick={() => setEditar("nuevo")}>Anotar gasto</Button>
+        <ExportarMultas boteInicial />
+      </div>
       <Dialog
         open={editar !== null}
         onClose={() => setEditar(null)}

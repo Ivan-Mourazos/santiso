@@ -1,9 +1,6 @@
 import { hoyLocal } from "@/lib/jornada/semana";
-import {
-  crearInformeMultas,
-  ESTADOS_INFORME_MULTAS,
-  nombreInformeMultas,
-} from "@/lib/multas/informe";
+import { crearInformeMultas, nombreInformeMultas } from "@/lib/multas/informe";
+import { ESTADOS_INFORME_MULTAS } from "@/lib/multas/modelo";
 import { respuestaSinSesion } from "@/lib/server/acceso/sesion";
 import { leerInformeMultas } from "@/lib/server/lecturas-multas";
 import { renderizarPdfMultas } from "@/lib/server/pdf-multas";
@@ -18,7 +15,10 @@ export async function GET(request: Request) {
   const estado = ESTADOS_INFORME_MULTAS.find((valor) => valor === (estados[0] ?? "pendientes"));
   const bote = botes[0] ?? "0";
   if (!estado || estados.length > 1 || botes.length > 1 || (bote !== "0" && bote !== "1")) {
-    return Response.json({ error: "El estado o la opción del bote no son válidos." }, { status: 400 });
+    return Response.json(
+      { error: "El estado o la opción del bote no son válidos." },
+      { status: 400 },
+    );
   }
 
   try {

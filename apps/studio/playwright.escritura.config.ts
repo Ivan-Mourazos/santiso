@@ -10,6 +10,8 @@ import { DIR_ESCRITURA, PUERTO_ESCRITURA } from "./e2e-escritura/datos";
  * ruta recarga la página a mitad de prueba. Cierra antes `pnpm dev` si usa la misma carpeta.
  */
 const URL_BASE = `http://127.0.0.1:${PUERTO_ESCRITURA}`;
+// Los workers que añaden datos de prueba usan la misma base temporal que el servidor.
+process.env.SANTISO_E2E_DIR = DIR_ESCRITURA;
 
 export default defineConfig({
   testDir: "./e2e-escritura",

@@ -1,4 +1,12 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { createClient } from "@libsql/client";
 import { expect, test } from "@playwright/test";
+import * as schema from "@santiso/db/schema";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/libsql";
+import { extractText } from "unpdf";
+import { DIR_ESCRITURA } from "./datos";
 
 /**
  * Multas del club sobre la base de juguete: las normas se cargan solas la primera vez y la
@@ -91,9 +99,7 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   // Un motivo que no está en las normas: se escribe, con su importe.
   await page.getByRole("tab", { name: "Multas", exact: true }).click();
   await page.getByRole("button", { name: "Nueva multa", exact: true }).click();
-  await alta
-    .getByLabel("A quién")
-    .selectOption({ label: "Dous · Senior · 2" });
+  await alta.getByLabel("A quién").selectOption({ label: "Dous · Senior · 2" });
   await alta
     .getByLabel("Motivo", { exact: true })
     .selectOption({ label: "Otro motivo (escribirlo)…" });
@@ -121,5 +127,105 @@ test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page
   await expect(page.getByRole("list", { name: "Movimientos" })).toContainText("+2,00 €");
   await page.getByRole("button", { name: "Anotar gasto", exact: true }).click();
   await expect(page.getByRole("form", { name: "Gasto del bote" })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
+  const cliente = createClient({ url: `file:${ruta}`, timeout: 5000 });
+  const db = drizzle(cliente);
+  let datos: { jugadorId: string; gastoId: string } | undefined;
+  const motivo = "Material incompleto para el partido de prueba con explicación detallada";
+  try {
+    await cliente.execute("PRAGMA foreign_keys = ON");
+    datos = await db.transaction(async (tx) => {
+      const [temporada] = await tx
+        .select({ id: schema.temporadas.id })
+        .from(schema.temporadas)
+        .where(eq(schema.temporadas.activa, true));
+      if (!temporada) throw new Error("Falta la temporada de prueba.");
+      const [jugador] = await tx
+        .insert(schema.jugadores)
+        .values({ nombre: "Informe PDF Ficticio", apodo: "Exemplo PDF" })
+        .returning({ id: schema.jugadores.id });
+      const jugadorId = jugador!.id;
+      await tx.insert(schema.multas).values(
+        Array.from({ length: 48 }, (_, i) => ({
+          jugadorId,
+          temporadaId: temporada.id,
+          concepto: `${motivo} ${i + 1}`,
+          importeCentimos: i === 0 ? 98765 : 123,
+          fecha: "2026-11-20",
+          pagadaEn: i === 0 ? "2026-11-21" : null,
+          nota: "Detalle privado de multa",
+        })),
+      );
+      const [gasto] = await tx
+        .insert(schema.boteGastos)
+        .values({
+          temporadaId: temporada.id,
+          fecha: "2026-11-21",
+          concepto: "Petos de prueba",
+          importeCentimos: 254,
+          nota: "Detalle privado de gasto",
+        })
+        .returning({ id: schema.boteGastos.id });
+      return { jugadorId, gastoId: gasto!.id };
+    });
+
+    for (const ancho of [360, 1280]) {
+      await page.setViewportSize({ width: ancho, height: 720 });
+      await page.goto("/admin/multas");
+      if (ancho === 1280) await page.getByRole("tab", { name: "Bote" }).click();
+      await page.getByRole("button", { name: "PDF", exact: true }).click();
+      const dialogo = page.getByRole("dialog", { name: "Informe de multas" });
+      const incluirBote = dialogo.getByRole("checkbox", { name: "Incluir bote" });
+      if (ancho === 1280) await expect(incluirBote).toBeChecked();
+      else await expect(incluirBote).not.toBeChecked();
+      await incluirBote.check();
+      await dialogo.getByLabel("Estado").selectOption("todas");
+      const [respuesta] = await Promise.all([
+        page.waitForResponse("**/api/multas/pdf?estado=todas&bote=1"),
+        dialogo.getByRole("button", { name: "Generar PDF" }).click(),
+      ]);
+      expect(respuesta.status()).toBe(200);
+      expect(respuesta.headers()["content-type"]).toBe("application/pdf");
+      await expect(dialogo.getByRole("button", { name: "Compartir" })).toBeEnabled();
+      const [descarga] = await Promise.all([
+        page.waitForEvent("download"),
+        dialogo.getByRole("button", { name: "Descargar" }).click(),
+      ]);
+      expect(descarga.suggestedFilename()).toMatch(/^santiso-multas-2026-27-todas-.*\.pdf$/);
+      const fichero = testInfo.outputPath(`multas-${ancho}.pdf`);
+      await descarga.saveAs(fichero);
+      const bytes = await readFile(fichero);
+      expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      const { totalPages, text } = await extractText(new Uint8Array(bytes), { mergePages: true });
+      expect(totalPages).toBeGreaterThan(1);
+      const contenido = text.replace(/\s+/g, " ");
+      expect(contenido).toContain(motivo);
+      expect(contenido).toContain("Exemplo PDF");
+      expect(contenido).toContain("1045,46 €");
+      expect(contenido).toContain("Pagada el 21/11");
+      expect(contenido).toContain("Bote de la temporada");
+      expect(contenido).toContain("Petos de prueba");
+      expect(contenido).toContain(`Página 1 de ${totalPages}`);
+      expect(contenido).not.toContain("Detalle privado");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    }
+  } finally {
+    try {
+      if (datos) {
+        await db.delete(schema.boteGastos).where(eq(schema.boteGastos.id, datos.gastoId));
+        await db.delete(schema.jugadores).where(eq(schema.jugadores.id, datos.jugadorId));
+      }
+    } finally {
+      cliente.close();
+    }
+  }
 });

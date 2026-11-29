@@ -10,6 +10,15 @@ export const NOMBRE_GRUPO: Record<GrupoMulta, string> = {
   partido: "Partidos",
 };
 
+export const ESTADOS_INFORME_MULTAS = ["pendientes", "pagadas", "todas"] as const;
+export type EstadoInformeMultas = (typeof ESTADOS_INFORME_MULTAS)[number];
+
+export const NOMBRE_ESTADO_INFORME_MULTAS: Record<EstadoInformeMultas, string> = {
+  pendientes: "Pendientes",
+  pagadas: "Pagadas",
+  todas: "Todas",
+};
+
 export interface ConceptoMulta {
   id: string;
   nombre: string;
