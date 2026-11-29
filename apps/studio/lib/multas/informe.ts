@@ -114,7 +114,7 @@ type InformeMultas = ReturnType<typeof crearInformeMultas>;
 
 function htmlMotivo({ concepto, cantidad }: Motivo): string {
   const nombre = escapar(concepto);
-  return cantidad > 1 ? `${nombre} (${cantidad} veces)` : nombre;
+  return cantidad > 1 ? `${nombre}, ${cantidad} veces` : nombre;
 }
 
 function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
@@ -155,7 +155,7 @@ export function htmlInformeMultas(
     return `<tr>
       <th scope="row">${escapar(grupo.persona)}</th>
       <td class="cantidad">${grupo.multas}</td>
-      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join(", ")}</p></td>
+      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join("; ")}</p></td>
       <td class="saldo"><strong>${todas && saldo === 0 ? "Al día" : importe(saldo)}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</td>
     </tr>`;
   });
@@ -207,12 +207,12 @@ export function htmlInformeMultas(
       .multas tbody :is(th, td) { padding-block: 1px; }
       .multas tbody tr:nth-child(odd) { background: #f5f5f5; }
       .cantidad { text-align: center; }
-      .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+      .motivos-recortados .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
       .saldo, .importe { text-align: right; }
       .saldo strong { display: block; font: 800 14pt/1 Marcador, sans-serif; }
       small { display: block; font-size: 1em; line-height: 1; }
       .fecha, .importe, .total, .saldo, .cantidad, .resumen, .cabecera-bote { font-variant-numeric: tabular-nums; }
-      .fecha, .importe, .total { white-space: nowrap; }
+      .fecha, .importe, .total, thead th { white-space: nowrap; }
       .bote { margin-top: 7px; }
       .cabecera-bote { break-after: avoid; margin-bottom: 3px; }
       .bote h2 { font: 800 16pt/1 Marcador, sans-serif; }

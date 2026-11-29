@@ -195,6 +195,9 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
     "Vir en mal estado",
     "Non asistir (inxustificado)",
   ];
+  const motivoLargo = "Non devolver o material do equipo ao remate do adestramento. ".repeat(5);
+  const finalMotivo = "Pendentes de recoller os balóns.";
+  const fechaMotivoLargo = "2026-09-20";
   try {
     await cliente.execute("PRAGMA foreign_keys = ON");
     datos = await db.transaction(async (tx) => {
@@ -225,6 +228,13 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
           })),
         ),
       );
+      await tx.insert(schema.multas).values({
+        jugadorId: jugadores[0]!.id,
+        temporadaId: temporada.id,
+        concepto: motivoLargo + finalMotivo,
+        importeCentimos: 100,
+        fecha: fechaMotivoLargo,
+      });
       const [gasto] = await tx
         .insert(schema.boteGastos)
         .values({
@@ -291,7 +301,9 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
         expect(contenido.split(motivo).length - 1).toBeGreaterThanOrEqual(30);
       }
       expect(contenido.split(motivos[4]!).length - 1).toBeGreaterThanOrEqual(15);
-      expect(contenido.split(`${motivos[0]} (2 veces)`).length - 1).toBe(30);
+      expect(contenido.split(`${motivos[0]}, 2 veces`).length - 1).toBe(30);
+      // Con la base compartida la hoja va justa: aquí puede tocar recortar; se comprueba
+      // que el motivo sale completo cuando el informe pagina (al final de la prueba).
       expect(contenido).not.toMatch(/[+×]|En negrita, multas de este mes/);
       expect(contenido).toContain("Multas del Senior");
       expect(contenido).toContain("Recuento a");
@@ -307,6 +319,22 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
     }
 
     const { temporadaId } = datos;
+    await db.insert(schema.multas).values(
+      datos.jugadorIds.slice(1).map((jugadorId) => ({
+        jugadorId,
+        temporadaId,
+        concepto: motivoLargo + finalMotivo,
+        importeCentimos: 100,
+        fecha: fechaMotivoLargo,
+      })),
+    );
+    const ajustado = await page.request.get("/api/multas/pdf?estado=todas");
+    expect(ajustado.status()).toBe(200);
+    const compacto = await extractText(new Uint8Array(await ajustado.body()));
+    expect(compacto.totalPages).toBe(1);
+    expect(compacto.text[0]).toContain("…");
+    expect(compacto.text[0]).not.toContain(finalMotivo);
+
     const adicionales = await db.transaction(async (tx) => {
       const jugadores = await tx
         .insert(schema.jugadores)
@@ -332,6 +360,7 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
       expect(pagina.replace(/\s+/g, " ")).toContain("Persona Multas Motivos Pendiente");
     }
     expect(text.join(" ")).not.toContain("Bote de la temporada");
+    expect(text.join(" ")).toContain(finalMotivo);
   } finally {
     try {
       if (datos) {

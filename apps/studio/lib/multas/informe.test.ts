@@ -93,20 +93,24 @@ describe("informe de multas", () => {
 
   it("agrupa motivos de distintos meses y escribe las repeticiones con el mismo peso", () => {
     const motivo = "Chegar tarde (inxustificado)";
+    const material = "Non traer material: Peto, Medias 1ª";
     const multas = [
       { ...base, concepto: motivo, fecha: "2026-11-01" },
       { ...base, concepto: motivo, fecha: "2026-11-25" },
       { ...base, concepto: motivo, fecha: "2026-10-31" },
       { ...base, concepto: "Non asistir (xustificado)", fecha: "2026-10-22" },
+      { ...base, concepto: material, fecha: "2026-11-02" },
+      { ...base, concepto: material, fecha: "2026-10-23" },
     ];
     const informe = crearInformeMultas({ ...datos, multas }, "pendientes", false, fecha);
     expect(informe.grupos[0]?.motivos).toEqual([
       { concepto: motivo, cantidad: 3 },
       { concepto: "Non asistir (xustificado)", cantidad: 1 },
+      { concepto: material, cantidad: 2 },
     ]);
     const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
     expect(html).toContain(
-      `<p class="motivos">${motivo} (3 veces), Non asistir (xustificado)</p>`,
+      `<p class="motivos">${motivo}, 3 veces; Non asistir (xustificado); ${material}, 2 veces</p>`,
     );
     expect(html).not.toContain("En negrita, multas de este mes");
     expect(html).not.toContain("Cobrado");

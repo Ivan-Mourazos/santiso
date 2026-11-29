@@ -8,18 +8,19 @@ import {
 } from "@/lib/multas/informe";
 import { navegador } from "./chromium";
 
-/** Busca la mayor escala que deja la tabla completa en el área imprimible. */
+/** Reduce la escala con los motivos completos antes de probar el recorte. */
 function ajustarEscala({ altoPagina, escalaMinima }: { altoPagina: number; escalaMinima: number }) {
   const hoja = document.querySelector<HTMLElement>(".hoja")!;
-  const motivos = Array.from(hoja.querySelectorAll(".motivos"));
-  const cabe = () =>
-    hoja.getBoundingClientRect().height <= altoPagina &&
-    motivos.every((motivo) => motivo.scrollHeight <= motivo.clientHeight + 1);
+  const cabe = () => hoja.getBoundingClientRect().height <= altoPagina;
   let escala = 1;
   while (escala > escalaMinima && !cabe()) {
     escala = Math.max(escalaMinima, escala - 0.025);
     hoja.style.setProperty("--escala", String(escala));
   }
+  if (cabe()) return;
+  hoja.classList.add("motivos-recortados");
+  // Si el recorte no evita la paginación, conserva los motivos completos.
+  if (!cabe()) hoja.classList.remove("motivos-recortados");
 }
 
 export async function renderizarPdfMultas(informe: ReturnType<typeof crearInformeMultas>) {
