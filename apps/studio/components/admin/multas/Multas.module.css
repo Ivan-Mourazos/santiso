@@ -76,6 +76,12 @@
   gap: var(--ui-space-3);
 }
 
+@media (max-width: 900px) {
+  .formularioPdf {
+    padding-block-end: var(--ui-space-4);
+  }
+}
+
 /* Lo que queda por cobrar, a la vista nada más entrar. */
 .cifra {
   display: flex;

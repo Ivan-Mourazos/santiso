@@ -1,4 +1,5 @@
 import {
+  CATEGORIA_MULTAS,
   NOMBRE_ESTADO_INFORME_MULTAS,
   euros,
   resumirBote,
@@ -7,6 +8,8 @@ import {
   type Multa,
   type PantallaMultas,
 } from "./modelo";
+
+export const MEDIDAS_INFORME_MULTAS = { anchoMm: 148, altoMm: 210, margenMm: 12 };
 
 type DatosInforme = Pick<PantallaMultas, "temporada" | "multas" | "gastos"> & {
   personas?: Pick<PantallaMultas["personas"][number], "clave" | "nombre">[];
@@ -71,6 +74,8 @@ export function crearInformeMultas(
       personaClave: persona.personaClave,
       persona: persona.persona,
       subtotalCentimos: persona.pendienteCentimos + persona.pagadoCentimos,
+      pendienteCentimos: persona.pendienteCentimos,
+      pagadoCentimos: persona.pagadoCentimos,
       filas: filasPorPersona.get(persona.personaClave) ?? [],
     })),
     bote,
@@ -135,7 +140,17 @@ export function htmlInformeMultas(
   fuentes: { marcador: string; manrope: string },
 ): string {
   const { temporada, estado, fecha, resumen, grupos, bote } = informe;
+  const { anchoMm, altoMm, margenMm } = MEDIDAS_INFORME_MULTAS;
+  const titulo = escapar(`Multas del ${CATEGORIA_MULTAS}`);
+  const todas = estado === "todas";
+  const total = todas ? resumen.pendienteCentimos : resumen.totalCentimos;
   const bloques = grupos.map((grupo) => {
+    const nombre = escapar(grupo.persona);
+    const saldo = todas
+      ? grupo.pendienteCentimos > 0
+        ? `Pendiente ${importe(grupo.pendienteCentimos)}`
+        : "Al día"
+      : importe(grupo.subtotalCentimos);
     const filas = grupo.filas.map(
       (fila) => `<li${fila.pagadaEn ? ' class="pagada"' : ""}>
         <span class="fecha">${escapar(fechaCorta(fila.fecha))}</span>
@@ -144,8 +159,12 @@ export function htmlInformeMultas(
       </li>`,
     );
     return `<section class="grupo">
-      <div class="persona"><h2>${escapar(grupo.persona)}</h2><strong>${importe(grupo.subtotalCentimos)}</strong></div>
+      <div class="persona">
+        <h2>${nombre}</h2>
+        <div class="saldo"><strong>${saldo}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</div>
+      </div>
       <ul>${filas.join("")}</ul>
+      <template><p class="continuacion">${nombre} (sigue)</p></template>
     </section>`;
   });
   const vacio = estado === "todas" ? "No hay multas." : `No hay multas ${estado}.`;
@@ -154,7 +173,7 @@ export function htmlInformeMultas(
   <html lang="es">
   <head>
     <meta charset="utf-8">
-    <title>Multas de la UD Santiso</title>
+    <title>${titulo}</title>
     <style>
       @font-face {
         font-family: Marcador;
@@ -172,20 +191,24 @@ export function htmlInformeMultas(
         --filete: #e3e3e3;
         print-color-adjust: exact;
       }
+      @page { size: ${anchoMm}mm ${altoMm}mm; }
       * { box-sizing: border-box; }
-      body { margin: 0; background: #ffffff; color: #000000; font: 10.5pt/1.4 Manrope, sans-serif; }
+      body { width: ${anchoMm - 2 * margenMm}mm; margin: 0; background: #ffffff; color: #000000; font: 10.5pt/1.4 Manrope, sans-serif; }
       h1, h2, p, ul, dl, dd { margin: 0; }
       header, .persona { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       header, .resumen { break-inside: avoid; }
       header p { color: var(--secundario); overflow-wrap: anywhere; }
-      h1 { font: 800 39pt/1 Marcador, sans-serif; margin-bottom: 5px; }
+      h1 { font: 800 39pt/1 Marcador, sans-serif; margin-bottom: 5px; overflow-wrap: anywhere; }
       .total { background: var(--amarillo); padding: 8px 12px; font: 800 29pt/1 Marcador, sans-serif; }
       .resumen { margin: 14px 0 16px; padding: 8px 0; border-block: 1px solid var(--filete); }
       .desglose { display: flex; gap: 16px; margin-top: 4px; }
       .grupo { margin: 0 0 13px; border-left: 3px solid var(--amarillo); padding-left: 9px; }
       .persona { break-after: avoid; padding: 0 0 4px; }
       .persona h2 { font: 700 13pt/1.3 Manrope, sans-serif; overflow-wrap: anywhere; }
+      .saldo { text-align: right; font-variant-numeric: tabular-nums; }
       .persona strong { font: 800 18pt/1 Marcador, sans-serif; }
+      .pagina-nueva { break-before: page; }
+      .continuacion { break-after: avoid; padding-bottom: 4px; color: var(--secundario); font-size: 9pt; overflow-wrap: anywhere; }
       ul { padding: 0; list-style: none; }
       li { display: grid; grid-template-columns: 3.5em minmax(0, 1fr) auto; gap: 6px; }
       li, tr { break-inside: avoid; }
@@ -207,17 +230,17 @@ export function htmlInformeMultas(
   <body>
     <header>
       <div>
-        <h1>Multas</h1>
+        <h1>${titulo}</h1>
         <p>${escapar(temporada ?? "Sin temporada activa")}</p>
         <p class="fecha">${escapar(NOMBRE_ESTADO_INFORME_MULTAS[estado])} a ${escapar(fechaCorta(fecha))}/${escapar(fecha.slice(0, 4))}</p>
       </div>
-      <strong class="total">${importe(resumen.totalCentimos)}</strong>
+      <strong class="total">${importe(total)}</strong>
     </header>
     <main>
       <div class="resumen">
         <p>${resumen.personas} ${resumen.personas === 1 ? "persona" : "personas"}, ${resumen.multas} ${resumen.multas === 1 ? "multa" : "multas"}</p>
         ${
-          estado === "todas"
+          todas
             ? `<p class="desglose"><span>Pendiente <strong class="importe">${importe(resumen.pendienteCentimos)}</strong></span>
           <span>Cobrado <strong class="importe">${importe(resumen.pagadoCentimos)}</strong></span></p>`
             : ""

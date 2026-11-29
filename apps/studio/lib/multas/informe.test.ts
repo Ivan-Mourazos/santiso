@@ -16,7 +16,14 @@ const base: Multa = {
 const datos: Pick<PantallaMultas, "temporada" | "personas" | "multas" | "gastos"> = {
   temporada: { id: "1", nombre: "2026/27" },
   personas: [
-    { clave: "jugador:1", tipo: "jugador", id: "1", nombre: "Dani", detalle: "", adestrador: false },
+    {
+      clave: "jugador:1",
+      tipo: "jugador",
+      id: "1",
+      nombre: "Dani",
+      detalle: "",
+      adestrador: false,
+    },
   ],
   multas: [
     base,
@@ -24,7 +31,13 @@ const datos: Pick<PantallaMultas, "temporada" | "personas" | "multas" | "gastos"
     { ...base, id: "3", importeCentimos: 205, pagadaEn: "2026-11-29", concepto: "Importe manual" },
   ],
   gastos: [
-    { id: "g", fecha: "2026-11-29", concepto: "Petos & material", importeCentimos: 50, nota: "nota privada gasto" },
+    {
+      id: "g",
+      fecha: "2026-11-29",
+      concepto: "Petos & material",
+      importeCentimos: 50,
+      nota: "nota privada gasto",
+    },
   ],
 };
 
@@ -56,7 +69,11 @@ describe("informe de multas", () => {
 
   it("usa todos los cobros para el bote aunque filtre pendientes y omite las notas del modelo", () => {
     const informe = crearInformeMultas(datos, "pendientes", true, fecha);
-    expect(informe.bote).toMatchObject({ cobradoCentimos: 205, gastadoCentimos: 50, cajaCentimos: 155 });
+    expect(informe.bote).toMatchObject({
+      cobradoCentimos: 205,
+      gastadoCentimos: 50,
+      cajaCentimos: 155,
+    });
     expect(JSON.stringify(informe)).not.toContain("nota privada");
     expect(crearInformeMultas(datos, "pendientes", false, fecha).bote).toBeNull();
   });
@@ -71,8 +88,35 @@ describe("informe de multas", () => {
     expect(html).not.toContain("nota privada");
   });
 
+  it("destaca la deuda en Todas y muestra el cobro aparte por persona", () => {
+    const pagada = {
+      ...base,
+      id: "4",
+      personaClave: "jugador:2",
+      persona: "Ada",
+      importeCentimos: 450,
+      pagadaEn: fecha,
+    };
+    const entrada = { ...datos, multas: [...datos.multas, pagada] };
+    const html = htmlInformeMultas(crearInformeMultas(entrada, "todas", false, fecha), {
+      marcador: "",
+      manrope: "",
+    });
+    expect(html).toContain("<h1>Multas del Senior</h1>");
+    expect(html).toContain('<strong class="total">7,75 €</strong>');
+    expect(html).toContain("<strong>Pendiente 1,75 €</strong>");
+    expect(html).toContain("<small>Cobrado 2,05 €</small>");
+    expect(html).toContain("<strong>Al día</strong>");
+    expect(html).toContain("<small>Cobrado 4,50 €</small>");
+  });
+
   it("emite un informe vacío si no hay temporada activa", () => {
-    const informe = crearInformeMultas({ temporada: null, personas: [], multas: [], gastos: [] }, "pendientes", true, fecha);
+    const informe = crearInformeMultas(
+      { temporada: null, personas: [], multas: [], gastos: [] },
+      "pendientes",
+      true,
+      fecha,
+    );
     expect(informe.grupos).toEqual([]);
     const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
     expect(html).toContain("Sin temporada activa");

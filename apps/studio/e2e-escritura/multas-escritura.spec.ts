@@ -225,19 +225,33 @@ test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, 
     });
 
     for (const ancho of [360, 1280]) {
-      await page.setViewportSize({ width: ancho, height: 720 });
+      await page.setViewportSize({ width: ancho, height: ancho === 360 ? 800 : 720 });
       await page.goto("/admin/multas");
       if (ancho === 1280) await page.getByRole("tab", { name: "Bote" }).click();
       await page.getByRole("button", { name: "PDF", exact: true }).click();
       const dialogo = page.getByRole("dialog", { name: "Informe de multas" });
       const incluirBote = dialogo.getByRole("checkbox", { name: "Incluir bote" });
+      const generar = dialogo.getByRole("button", { name: "Generar PDF" });
       if (ancho === 1280) await expect(incluirBote).toBeChecked();
       else await expect(incluirBote).not.toBeChecked();
       await incluirBote.check();
       await dialogo.getByLabel("Estado").selectOption("todas");
+      if (ancho === 360) {
+        await expect
+          .poll(async () => {
+            const marco = await dialogo.boundingBox();
+            const boton = await generar.boundingBox();
+            return marco && boton ? marco.y + marco.height - boton.y - boton.height : 0;
+          })
+          .toBeGreaterThanOrEqual(24);
+        await page.screenshot({
+          path: testInfo.outputPath("multas-dialogo-pdf-360x800.png"),
+          animations: "disabled",
+        });
+      }
       const [respuesta] = await Promise.all([
         page.waitForResponse("**/api/multas/pdf?estado=todas&bote=1"),
-        dialogo.getByRole("button", { name: "Generar PDF" }).click(),
+        generar.click(),
       ]);
       expect(respuesta.status()).toBe(200);
       expect(respuesta.headers()["content-type"]).toBe("application/pdf");
@@ -253,10 +267,20 @@ test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, 
       expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
       const { totalPages, text } = await extractText(new Uint8Array(bytes));
       expect(totalPages).toBeGreaterThan(1);
-      const contenido = text.join(" ").replace(/\s+/g, " ");
-      expect(contenido).toContain(motivo);
+      const paginas = text.map((pagina) => pagina.replace(/\s+/g, " ").trim());
+      const contenido = paginas.join(" ");
+      expect(contenido.split(motivo)).toHaveLength(49);
       expect(contenido).toContain("Exemplo PDF");
-      expect(contenido).toContain("1045,46 €");
+      expect(contenido).toContain("Multas del Senior");
+      expect(contenido).toContain("Pendiente 57,81 €");
+      expect(contenido).toContain("Cobrado 987,65 €");
+      expect(contenido).not.toContain("1045,46 €");
+      expect(paginas[0]).not.toContain("(sigue)");
+      const continuaciones = paginas.slice(1).filter((pagina) => pagina.includes(motivo));
+      expect(continuaciones.length).toBeGreaterThan(0);
+      for (const pagina of continuaciones) {
+        expect(pagina).toMatch(/^Exemplo PDF \(sigue\)/);
+      }
       expect(contenido).toContain("Pagada el 21/11");
       const anexo = text.find((pagina) => pagina.includes("Bote de la temporada"));
       expect(anexo).toContain("Petos de prueba");
