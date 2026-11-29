@@ -25,7 +25,11 @@ async function elegirConsulta(page: Page, enHoja: boolean) {
   const competicion = zona.getByLabel("Competición", { exact: true });
   await expect(competicion.locator("option", { hasText: "Copa Móvil Consulta" })).toHaveCount(1);
   await competicion.selectOption({ label: "Copa Móvil Consulta" });
-  if (enHoja) await hoja.getByRole("button", { name: "Listo" }).click();
+  if (enHoja) {
+    await hoja.getByRole("button", { name: "Listo" }).click();
+    // La hoja sale con una transición: hasta que acaba sigue contando como visible.
+    await expect(hoja).toBeHidden();
+  }
 }
 
 async function abrirConsulta(page: Page, seccion: string) {
