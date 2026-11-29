@@ -104,24 +104,6 @@
   font-size: var(--ui-text-sm);
 }
 
-/* Filtro de persona como chip en píldora, a la altura del segmentado. */
-.filtroPersona {
-  min-height: 44px;
-  margin-left: auto;
-  padding: 0 2.25rem 0 1rem;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-pill);
-  /* La misma flecha amarilla que los desplegables de `Fields`. */
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-      no-repeat right 0.9rem center,
-    var(--ui-control);
-  appearance: none;
-  color: var(--ui-text, #fff);
-  font: inherit;
-  font-size: var(--ui-text-body);
-}
-
 .lista {
   display: grid;
   gap: 0.4rem;
@@ -189,7 +171,7 @@
   flex: 1;
 }
 
-/* Móvil: una línea por multa y sin marco; el título ya está en la cabecera de la página. */
+/* Móvil: filas sin marco, con espacio para que el motivo se pueda leer entero. */
 @media (max-width: 639px) {
   .panel {
     padding: 0;
@@ -236,7 +218,7 @@
   .quien {
     gap: 0;
   }
-  .quien strong,
+  .cabeceraGrupo .quien strong,
   .quien span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -244,6 +226,9 @@
   }
   .quien span {
     font-size: var(--ui-text-xs);
+  }
+  .lista .quien strong {
+    overflow-wrap: anywhere;
   }
   .importe {
     font-size: var(--ui-text-base);
@@ -259,6 +244,9 @@
   }
   .accionesFila > button:first-child {
     flex: none;
+  }
+  .movimientoAcciones > button {
+    min-height: 44px;
   }
 }
 
@@ -278,8 +266,14 @@
 
 .totales {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.6rem;
+}
+
+@media (max-width: 639px) {
+  .totales > div:last-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .totales > div {
@@ -342,7 +336,7 @@
 
 /* ─── Normas ─── */
 
-.grupo {
+.tituloGrupo {
   margin: 0 0 0.4rem;
   color: var(--ui-muted);
   font-size: var(--ui-text-xs);
@@ -418,7 +412,7 @@
     height: 20px;
   }
   .normas input:not([type="checkbox"]),
-  .filtroPersona {
+  .normas button {
     min-height: 44px;
     font-size: var(--ui-text-base);
   }
@@ -433,7 +427,7 @@
   background: var(--ui-raised);
 }
 .segmento button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
   border-radius: var(--ui-radius-pill);
@@ -445,11 +439,6 @@
 .segmento button[aria-pressed="true"] {
   background: var(--ui-control);
   color: var(--ui-text);
-}
-@media (pointer: coarse) {
-  .segmento button {
-    min-height: 44px;
-  }
 }
 /* «Nueva multa», la acción principal, abajo y al alcance del pulgar: fija sobre la barra de
    pestañas (no `sticky`: el panel tiene su propio desplazamiento horizontal y lo anularía). */
@@ -552,7 +541,7 @@
   list-style: none;
 }
 
-.grupo {
+.grupoPersona {
   border-bottom: 1px solid var(--ui-line);
 }
 
@@ -591,14 +580,22 @@
   cursor: inherit;
 }
 
-.grupo > .lista {
+.grupoPersona > .lista {
   margin: 0 0 0.5rem 0.75rem;
 }
 
 .cobrarTodo {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0.5rem;
   padding: 0 0.5rem 0.5rem;
+}
+
+.cobrarTodo span {
+  margin: 0 auto 0 0;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -649,7 +646,7 @@
   }
 }
 
-.grupo .importe,
+.grupoPersona .importe,
 .cobrarTodo button,
 .detalleImporte {
   font-variant-numeric: tabular-nums;

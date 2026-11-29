@@ -113,6 +113,25 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
     "Non poñer bote no bar",
   );
 
+  await page.getByRole("button", { name: "Nueva multa", exact: true }).click();
+  await alta.getByLabel("A quién").selectOption({ label: "Dous · Senior · 2" });
+  await alta.getByLabel("Motivo de la multa").fill("Material incompleto na segunda equipación");
+  await alta.getByLabel("Importe (€)").fill("1,25");
+  await alta.getByRole("button", { name: "Poner multa" }).click();
+  await expect(alta.getByLabel("A quién")).toHaveValue("");
+  await page.getByRole("button", { name: "Cerrar diálogo", exact: true }).click();
+  await page.getByRole("button", { name: "Todas", exact: true }).click();
+  const dous = porPersona.getByRole("button", { name: /^Dous \d multas/ });
+  await expect(dous).toContainText("Pendiente 3,75 €");
+  await expect(porPersona.getByRole("button", { name: /^Uno Aliñación Ficticio/ })).toContainText(
+    "Al día",
+  );
+  await porPersona.getByRole("button", { name: "Cobrar todo (3,75 €)" }).click();
+  await expect(dous).toContainText("Al día");
+  await expect(porPersona.getByText("Cobrado 3,75 €")).toBeVisible();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(dous).toContainText("Pendiente 3,75 €");
+
   // Las normas del club están cargadas y se pueden ampliar.
   await page.getByRole("tab", { name: "Normas" }).click();
   await expect(page.getByLabel("Nombre: Non ir no bus")).toHaveValue("Non ir no bus");

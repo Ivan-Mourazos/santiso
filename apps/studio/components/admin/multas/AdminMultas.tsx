@@ -28,6 +28,8 @@ import {
 } from "@/lib/multas/modelo";
 import {
   cambiarPagoMulta,
+  cobrarPendientesPersona,
+  deshacerCobroPendientes,
   guardarGasto,
   borrarGasto,
   cargarPantallaMultas,
@@ -162,6 +164,7 @@ function Registro({
   const [fecha, setFecha] = useState(() => hoyLocal());
   const [nota, setNota] = useState("");
   const [ocupada, setOcupada] = useState(false);
+  const [cobrando, setCobrando] = useState<string | null>(null);
   // En móvil la lista va primero y el alta se abre en una hoja; en escritorio siguen juntas.
   const movil = useEsMovil();
   const [alta, setAlta] = useState(false);
@@ -192,20 +195,33 @@ function Registro({
   const tecnicos = pantalla.personas.filter((p) => p.tipo === "staff");
   const activos = pantalla.conceptos.filter((c) => c.activo);
 
-  const visibles = pantalla.multas.filter((m) => !soloPendientes || !m.pagadaEn);
   // Una fila por persona: con 60 multas la lista medía casi 4000 px en el móvil.
   const porPersona = useMemo(() => {
-    const grupos = new Map<string, { persona: string; multas: Multa[]; pendiente: number }>();
-    for (const m of visibles) {
-      const g = grupos.get(m.personaClave) ?? { persona: m.persona, multas: [], pendiente: 0 };
+    const grupos = new Map<
+      string,
+      { persona: string; multas: Multa[]; pendientes: number; pendiente: number; cobrado: number }
+    >();
+    for (const m of pantalla.multas) {
+      if (soloPendientes && m.pagadaEn) continue;
+      const g = grupos.get(m.personaClave) ?? {
+        persona: m.persona,
+        multas: [],
+        pendientes: 0,
+        pendiente: 0,
+        cobrado: 0,
+      };
       g.multas.push(m);
-      if (!m.pagadaEn) g.pendiente += m.importeCentimos;
+      if (m.pagadaEn) g.cobrado += m.importeCentimos;
+      else {
+        g.pendientes++;
+        g.pendiente += m.importeCentimos;
+      }
       grupos.set(m.personaClave, g);
     }
     return [...grupos.entries()].sort(
       (a, b) => b[1].pendiente - a[1].pendiente || a[1].persona.localeCompare(b[1].persona, "es"),
     );
-  }, [visibles]);
+  }, [pantalla.multas, soloPendientes]);
 
   async function poner(e: React.FormEvent) {
     e.preventDefault();
@@ -262,24 +278,23 @@ function Registro({
   }
 
   /** Todas las pendientes de una persona de una vez, con «Deshacer» para todas. */
-  async function cobrarTodo(persona: string, multas: Multa[]) {
-    const pendientes = multas.filter((m) => !m.pagadaEn);
-    for (const m of pendientes) {
-      const r = await cambiarPagoMulta(m.id, true);
-      if (!r.ok) {
-        await recargar();
-        return showToast(r.error, "error");
-      }
+  async function cobrarTodo(clave: string, persona: string) {
+    setCobrando(clave);
+    try {
+      const r = await cobrarPendientesPersona(clave).catch(sinConexion);
+      if (!r.ok) return showToast(r.error, "error");
+      await recargar();
+      if (!r.datos.ids.length) return showToast(`${persona} ya está al día.`);
+      showToast(`Cobrado a ${persona}: ${euros(r.datos.importeCentimos)}`, "success", {
+        label: "Deshacer",
+        onClick: () =>
+          void deshacerCobroPendientes(r.datos)
+            .catch(sinConexion)
+            .then((x) => (x.ok ? recargar() : showToast(x.error, "error"))),
+      });
+    } finally {
+      setCobrando(null);
     }
-    await recargar();
-    const total = pendientes.reduce((n, m) => n + m.importeCentimos, 0);
-    showToast(`Cobrado a ${persona}: ${euros(total)}`, "success", {
-      label: "Deshacer",
-      onClick: () =>
-        void Promise.all(pendientes.map((m) => cambiarPagoMulta(m.id, false)))
-          .catch(sinConexion)
-          .then(() => recargar()),
-    });
   }
 
   function quitar(multa: Multa) {
@@ -470,7 +485,7 @@ function Registro({
           <ExportarMultas estadoInicial={soloPendientes ? "pendientes" : "todas"} />
         </div>
 
-        {visibles.length === 0 ? (
+        {porPersona.length === 0 ? (
           <p className={styles.vacio}>
             {pantalla.multas.length === 0
               ? "Todavía no hay multas esta temporada."
@@ -480,7 +495,7 @@ function Registro({
           <ul className={styles.grupos} aria-label="Multas por persona">
             {porPersona.map(([clave, g]) => (
               <li key={clave}>
-                <div className={styles.grupo}>
+                <div className={styles.grupoPersona}>
                   <button
                     type="button"
                     className={styles.cabeceraGrupo}
@@ -494,59 +509,74 @@ function Registro({
                       </span>
                     </span>
                     <span className={styles.importe}>
-                      {euros(g.pendiente || g.multas.reduce((n, m) => n + m.importeCentimos, 0))}
+                      {soloPendientes
+                        ? euros(g.pendiente)
+                        : g.pendiente > 0
+                          ? `Pendiente ${euros(g.pendiente)}`
+                          : "Al día"}
                     </span>
                   </button>
-                  {desplegadas.has(clave) && g.multas.filter((m) => !m.pagadaEn).length > 1 && (
+                  {desplegadas.has(clave) && (!soloPendientes || g.pendientes > 1) && (
                     <div className={styles.cobrarTodo}>
-                      <Button size="sm" onClick={() => void cobrarTodo(g.persona, g.multas)}>
-                        Cobrar todo ({euros(g.pendiente)})
-                      </Button>
+                      {!soloPendientes && (
+                        <span className={styles.nota}>Cobrado {euros(g.cobrado)}</span>
+                      )}
+                      {g.pendientes > 1 && (
+                        <Button
+                          size="sm"
+                          disabled={cobrando !== null && cobrando !== clave}
+                          pending={cobrando === clave}
+                          pendingLabel="Cobrando…"
+                          onClick={() => void cobrarTodo(clave, g.persona)}
+                        >
+                          Cobrar todo ({euros(g.pendiente)})
+                        </Button>
+                      )}
                     </div>
                   )}
                   {desplegadas.has(clave) && (
-                  <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
-                    {g.multas.map((m) => (
-                      <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>
-                        <button
-                          type="button"
-                          className={styles.quien}
-                          aria-haspopup="dialog"
-                          aria-label={`Ver la multa de ${m.persona}: ${m.concepto}`}
-                          onClick={() => setAbiertaId(m.id)}
-                        >
-                          <strong>{m.concepto}</strong>
-                          <span>
-                            {fechaCorta(m.fecha)}
-                            {m.nota ? ` · ${m.nota}` : ""}
-                          </span>
-                        </button>
-                        <span className={styles.importe}>{euros(m.importeCentimos)}</span>
-                        <div className={styles.accionesFila}>
-                          <Button
-                            size="sm"
-                            variant={m.pagadaEn ? "ghost" : "secondary"}
-                            aria-pressed={Boolean(m.pagadaEn)}
-                            aria-label={
-                              m.pagadaEn
-                                ? `Pagada: ${m.persona}, ${m.concepto}. Volver a pendiente`
-                                : `Cobrar a ${m.persona}: ${m.concepto}`
-                            }
-                            onClick={() => void cobrar(m)}
+                    <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
+                      {g.multas.map((m) => (
+                        <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>
+                          <button
+                            type="button"
+                            className={styles.quien}
+                            aria-haspopup="dialog"
+                            aria-label={`Ver la multa de ${m.persona}: ${m.concepto}`}
+                            onClick={() => setAbiertaId(m.id)}
                           >
-                            {m.pagadaEn ? `Pagada ${fechaCorta(m.pagadaEn)}` : "Cobrar"}
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                            <strong>{m.concepto}</strong>
+                            <span>
+                              {fechaCorta(m.fecha)}
+                              {m.nota ? ` · ${m.nota}` : ""}
+                            </span>
+                          </button>
+                          <span className={styles.importe}>{euros(m.importeCentimos)}</span>
+                          <div className={styles.accionesFila}>
+                            <Button
+                              size="sm"
+                              disabled={cobrando === clave}
+                              variant={m.pagadaEn ? "ghost" : "secondary"}
+                              aria-pressed={Boolean(m.pagadaEn)}
+                              aria-label={
+                                m.pagadaEn
+                                  ? `Pagada: ${m.persona}, ${m.concepto}. Volver a pendiente`
+                                  : `Cobrar a ${m.persona}: ${m.concepto}`
+                              }
+                              onClick={() => void cobrar(m)}
+                            >
+                              {m.pagadaEn ? `Pagada ${fechaCorta(m.pagadaEn)}` : "Cobrar"}
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </li>
             ))}
           </ul>
         )}
-
       </div>
       {!movil && (
         <section className={styles.altaLateral} aria-labelledby="multas-alta">
@@ -684,7 +714,7 @@ function Resumen({
           />
         )}
       </Dialog>
-      <h4 className={styles.grupo}>Movimientos</h4>
+      <h4 className={styles.tituloGrupo}>Movimientos</h4>
       {resumen.movimientos.length === 0 ? (
         <p className={styles.vacio}>Todavía no hay movimientos esta temporada.</p>
       ) : (
@@ -728,7 +758,7 @@ function Resumen({
           ))}
         </ul>
       )}
-      <h4 className={styles.grupo}>Por persona</h4>
+      <h4 className={styles.tituloGrupo}>Por persona</h4>
       {resumen.personas.length === 0 ? (
         <p className={styles.vacio}>Todavía no hay multas esta temporada.</p>
       ) : (
@@ -834,7 +864,7 @@ function Normas({
       </p>
       {GRUPOS_MULTA.map((grupo) => (
         <section key={grupo} aria-label={NOMBRE_GRUPO[grupo]}>
-          <h4 className={styles.grupo}>{NOMBRE_GRUPO[grupo]}</h4>
+          <h4 className={styles.tituloGrupo}>{NOMBRE_GRUPO[grupo]}</h4>
           <ul className={styles.normas}>
             {conceptos
               .filter((c) => c.grupo === grupo)

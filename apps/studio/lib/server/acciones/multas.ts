@@ -2,7 +2,7 @@
 
 import { schema } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
   CONCEPTOS_DEL_CLUB,
@@ -162,6 +162,69 @@ export async function cambiarPagoMulta(id: string, pagada: boolean): Promise<Res
       .update(schema.multas)
       .set({ pagadaEn: pagada ? hoyLocal() : null })
       .where(eq(schema.multas.id, id));
+    return null;
+  });
+}
+
+interface ReciboCobroMultas {
+  ids: string[];
+  pagadaEn: string;
+  actualizadoEn: string;
+  importeCentimos: number;
+}
+
+/** Cobra las pendientes de esa persona en un único cambio y devuelve las filas que cobró. */
+export async function cobrarPendientesPersona(
+  personaClave: string,
+): Promise<Resultado<ReciboCobroMultas>> {
+  const [tipo, id, sobrante] = personaClave.split(":");
+  if ((tipo !== "jugador" && tipo !== "staff") || !id || sobrante !== undefined) {
+    return fallo("Elige a quién cobrar.");
+  }
+  const multas = schema.multas;
+  const persona = tipo === "jugador" ? multas.jugadorId : multas.staffId;
+
+  return capturar("No se pudieron cobrar las multas pendientes.", async () => {
+    const { db } = await obtenerDb();
+    return db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) throw new Error("No hay temporada activa.");
+      const ahora = new Date();
+      const pagadaEn = hoyLocal(ahora);
+      const actualizadoEn = ahora.toISOString();
+      const cobradas = await tx
+        .update(multas)
+        .set({ pagadaEn, actualizadoEn })
+        .where(and(eq(multas.temporadaId, temporada.id), eq(persona, id), isNull(multas.pagadaEn)))
+        .returning({ id: multas.id, importeCentimos: multas.importeCentimos });
+      return {
+        ids: cobradas.map((multa) => multa.id),
+        pagadaEn,
+        actualizadoEn,
+        importeCentimos: cobradas.reduce((total, multa) => total + multa.importeCentimos, 0),
+      };
+    });
+  });
+}
+
+export async function deshacerCobroPendientes(
+  cobro: Pick<ReciboCobroMultas, "ids" | "pagadaEn" | "actualizadoEn">,
+): Promise<Resultado<null>> {
+  return capturar("No se pudo deshacer el cobro.", async () => {
+    const { db } = await obtenerDb();
+    if (!cobro.ids.length) return null;
+    const multas = schema.multas;
+    await db
+      .update(multas)
+      .set({ pagadaEn: null })
+      // Si se volvió a cobrar después, incluso el mismo día, la marca del cobro ya es otra.
+      .where(
+        and(
+          inArray(multas.id, cobro.ids),
+          eq(multas.pagadaEn, cobro.pagadaEn),
+          eq(multas.actualizadoEn, cobro.actualizadoEn),
+        ),
+      );
     return null;
   });
 }

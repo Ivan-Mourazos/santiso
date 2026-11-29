@@ -194,6 +194,52 @@ describe("multas del club", () => {
     expect((await pantalla(acciones)).multas).toEqual([]);
   });
 
+  it("cobra solo las pendientes de esa persona en la temporada activa y deshace solo ese cobro", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const [otra] = await db
+      .insert(s.temporadas)
+      .values({ nombre: "2025/26", activa: false })
+      .returning();
+    const base = {
+      temporadaId: temporada!.id,
+      jugadorId: jugador.slice(8),
+      fecha: "2026-10-05",
+      importeCentimos: 125,
+    };
+    const [primera, segunda, previa, ajena, historica] = await db
+      .insert(s.multas)
+      .values([
+        { ...base, concepto: "Primera pendiente" },
+        { ...base, concepto: "Segunda pendiente", importeCentimos: 250 },
+        { ...base, concepto: "Ya pagada", pagadaEn: "2026-10-06" },
+        { ...base, concepto: "Del técnico", jugadorId: null, staffId: mister.slice(6) },
+        { ...base, concepto: "Otra temporada", temporadaId: otra!.id },
+      ])
+      .returning();
+    const cobro = await acciones.cobrarPendientesPersona(jugador);
+    if (!cobro.ok) throw new Error(cobro.error);
+    expect(cobro.datos.importeCentimos).toBe(375);
+    expect(cobro.datos.ids.sort()).toEqual([primera!.id, segunda!.id].sort());
+    expect(cobro.datos.pagadaEn).toBe("2026-10-06");
+    const pagarDeNuevo = await acciones.cobrarPendientesPersona(jugador);
+    expect(pagarDeNuevo).toMatchObject({ ok: true, datos: { ids: [], importeCentimos: 0 } });
+
+    // La segunda se vuelve a cobrar más tarde ese mismo día. Su nuevo cobro no se revierte.
+    vi.setSystemTime(new Date(2026, 9, 6, 13, 0));
+    await acciones.cambiarPagoMulta(segunda!.id, false);
+    await acciones.cambiarPagoMulta(segunda!.id, true);
+    expect(await acciones.deshacerCobroPendientes(cobro.datos)).toMatchObject({ ok: true });
+    const pagos = new Map((await db.select().from(s.multas)).map((m) => [m.id, m.pagadaEn]));
+    expect(pagos.get(primera!.id)).toBeNull();
+    expect(pagos.get(segunda!.id)).toBe("2026-10-06");
+    expect(pagos.get(previa!.id)).toBe("2026-10-06");
+    expect(pagos.get(ajena!.id)).toBeNull();
+    expect(pagos.get(historica!.id)).toBeNull();
+  });
+
   it("el catálogo se edita sin tocar las multas ya puestas y no admite repetidos", async () => {
     const { acciones, jugador } = await entorno();
     const { conceptos } = await pantalla(acciones);

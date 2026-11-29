@@ -30,7 +30,10 @@ export function crearInformeMultas(
     filasPorPersona.set(personaClave, filas);
   }
   const resumen = resumirMultas(
-    multas.map((multa) => ({ ...multa, persona: nombres.get(multa.personaClave) ?? multa.persona })),
+    multas.map((multa) => ({
+      ...multa,
+      persona: nombres.get(multa.personaClave) ?? multa.persona,
+    })),
   );
 
   let bote = null;
@@ -116,10 +119,14 @@ function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
       <div><dt>Gastado</dt><dd>${importe(bote.gastadoCentimos)}</dd></div>
       <div><dt>Saldo</dt><dd>${importe(bote.cajaCentimos)}</dd></div>
     </dl>
-    ${gastos.length ? `<table>
+    ${
+      gastos.length
+        ? `<table>
       <thead><tr><th>Fecha</th><th>Gasto</th><th class="importe">Importe</th></tr></thead>
       <tbody>${gastos.join("")}</tbody>
-    </table>` : "<p>No hay gastos anotados.</p>"}
+    </table>`
+        : "<p>No hay gastos anotados.</p>"
+    }
   </section>`;
 }
 
@@ -188,7 +195,7 @@ export function htmlInformeMultas(
       .importe { text-align: right; }
       .pagada, .fecha, small, dt { color: var(--secundario); }
       small { display: block; }
-      .bote { margin-top: 19px; }
+      .bote { margin-top: 19px; break-inside: avoid; }
       .bote h2 { font: 800 24pt/1.12 Marcador, sans-serif; break-after: avoid; }
       dl { display: flex; gap: 22px; margin: 9px 0; break-inside: avoid; }
       dd { font-weight: 800; }
@@ -209,8 +216,12 @@ export function htmlInformeMultas(
     <main>
       <div class="resumen">
         <p>${resumen.personas} ${resumen.personas === 1 ? "persona" : "personas"}, ${resumen.multas} ${resumen.multas === 1 ? "multa" : "multas"}</p>
-        ${estado === "todas" ? `<p class="desglose"><span>Pendiente <strong class="importe">${importe(resumen.pendienteCentimos)}</strong></span>
-          <span>Cobrado <strong class="importe">${importe(resumen.pagadoCentimos)}</strong></span></p>` : ""}
+        ${
+          estado === "todas"
+            ? `<p class="desglose"><span>Pendiente <strong class="importe">${importe(resumen.pendienteCentimos)}</strong></span>
+          <span>Cobrado <strong class="importe">${importe(resumen.pagadoCentimos)}</strong></span></p>`
+            : ""
+        }
       </div>
       ${bloques.length ? bloques.join("") : `<p>${escapar(vacio)}</p>`}
       ${bote ? htmlBote(bote) : ""}
