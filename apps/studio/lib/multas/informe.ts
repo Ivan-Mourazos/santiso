@@ -13,13 +13,13 @@ export const MEDIDAS_INFORME_MULTAS = {
   altoMm: 297,
   margenMm: 12,
   textoPt: 10.5,
-  minimoPt: 8,
+  minimoPt: 9,
 };
 
 type DatosInforme = Pick<PantallaMultas, "temporada" | "multas" | "gastos"> & {
   personas?: Pick<PantallaMultas["personas"][number], "clave" | "nombre">[];
 };
-type Motivo = { concepto: string; cantidad: number };
+type Motivo = { concepto: string; cantidad: number; importeCentimos: number };
 
 export function crearInformeMultas(
   datos: DatosInforme,
@@ -33,10 +33,11 @@ export function crearInformeMultas(
   );
   const motivosPorPersona = new Map<string, Map<string, Motivo>>();
   for (const multa of multas) {
-    const { personaClave, concepto } = multa;
+    const { personaClave, concepto, importeCentimos } = multa;
     const motivos = motivosPorPersona.get(personaClave) ?? new Map<string, Motivo>();
-    const motivo = motivos.get(concepto) ?? { concepto, cantidad: 0 };
+    const motivo = motivos.get(concepto) ?? { concepto, cantidad: 0, importeCentimos: 0 };
     motivo.cantidad++;
+    motivo.importeCentimos += importeCentimos;
     motivos.set(concepto, motivo);
     motivosPorPersona.set(personaClave, motivos);
   }
@@ -112,9 +113,9 @@ const importe = (centimos: number) => escapar(euros(centimos));
 
 type InformeMultas = ReturnType<typeof crearInformeMultas>;
 
-function htmlMotivo({ concepto, cantidad }: Motivo): string {
-  const nombre = escapar(concepto);
-  return cantidad > 1 ? `${nombre}, ${cantidad} veces` : nombre;
+/** Un motivo por línea: qué, cuántas veces y cuánto suma. */
+function htmlMotivo({ concepto, cantidad, importeCentimos }: Motivo): string {
+  return `<li><span class="concepto">${escapar(concepto)}</span><span class="veces">${cantidad} ${cantidad === 1 ? "vez" : "veces"}</span><span class="importe">${importe(importeCentimos)}</span></li>`;
 }
 
 function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
@@ -150,14 +151,15 @@ export function htmlInformeMultas(
   const titulo = escapar(`Multas del ${CATEGORIA_MULTAS}`);
   const todas = estado === "todas";
   const pagadas = estado === "pagadas";
-  const filas = grupos.map((grupo) => {
+  const fichas = grupos.map((grupo) => {
     const saldo = pagadas ? grupo.pagadoCentimos : grupo.pendienteCentimos;
-    return `<tr>
-      <th scope="row">${escapar(grupo.persona)}</th>
-      <td class="cantidad">${grupo.multas}</td>
-      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join("; ")}</p></td>
-      <td class="saldo"><strong>${todas && saldo === 0 ? "Al día" : importe(saldo)}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</td>
-    </tr>`;
+    return `<article class="persona">
+      <header class="cabeza">
+        <h2>${escapar(grupo.persona)}</h2>
+        <p class="saldo"><strong>${todas && saldo === 0 ? "Al día" : importe(saldo)}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</p>
+      </header>
+      <ul class="motivos">${grupo.motivos.map(htmlMotivo).join("")}</ul>
+    </article>`;
   });
   const vacio = estado === "todas" ? "No hay multas." : `No hay multas ${estado}.`;
 
@@ -200,19 +202,21 @@ export function htmlInformeMultas(
       thead { display: table-header-group; }
       th, td { padding: 2px 6px; text-align: left; overflow-wrap: anywhere; }
       thead th { border-bottom: 1px solid var(--filete); color: var(--secundario); }
-      .multas { table-layout: fixed; }
-      .multas col.persona { width: 17%; }
-      .multas col.recuento { width: 8%; }
-      .multas col.pago { width: 15%; }
-      .multas tbody :is(th, td) { padding-block: 1px; }
-      .multas tbody tr:nth-child(odd) { background: #f5f5f5; }
-      .cantidad { text-align: center; }
-      .motivos-recortados .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+      .personas { columns: 2; column-gap: 8mm; }
+      .persona { break-inside: avoid; padding: 5px 0 6px; border-top: 1px solid var(--filete); }
+      .cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .cabeza h2 { font: 700 11pt/1.2 Manrope, sans-serif; overflow-wrap: anywhere; }
+      .motivos { list-style: none; margin: 3px 0 0; padding: 0; }
+      .motivos li { display: grid; grid-template-columns: 1fr auto 4.6em; gap: 0 8px; align-items: baseline; padding: 1px 0; }
+      .concepto { overflow-wrap: anywhere; }
+      .veces { color: var(--secundario); }
       .saldo, .importe { text-align: right; }
+      .cabeza .saldo { flex: none; color: #000000; }
+      .cabeza small { color: var(--secundario); }
       .saldo strong { display: block; font: 800 14pt/1 Marcador, sans-serif; }
-      small { display: block; font-size: 1em; line-height: 1; }
-      .fecha, .importe, .total, .saldo, .cantidad, .resumen, .cabecera-bote { font-variant-numeric: tabular-nums; }
-      .fecha, .importe, .total, thead th { white-space: nowrap; }
+      small { display: block; font-size: 0.9em; line-height: 1.1; }
+      .fecha, .importe, .total, .saldo, .veces, .resumen, .cabecera-bote { font-variant-numeric: tabular-nums; }
+      .fecha, .importe, .total, .saldo, .veces, thead th { white-space: nowrap; }
       .bote { margin-top: 7px; }
       .cabecera-bote { break-after: avoid; margin-bottom: 3px; }
       .bote h2 { font: 800 16pt/1 Marcador, sans-serif; }
@@ -232,12 +236,8 @@ export function htmlInformeMultas(
     <main>
       <p class="resumen">${resumen.personas} ${resumen.personas === 1 ? "persona" : "personas"}, ${resumen.multas} ${resumen.multas === 1 ? "multa" : "multas"} · Pendiente <strong>${importe(resumen.pendienteCentimos)}</strong>${estado === "pendientes" ? "" : ` · Cobrado <strong>${importe(resumen.pagadoCentimos)}</strong>`}</p>
       ${
-        filas.length
-          ? `<table class="multas">
-        <colgroup><col class="persona"><col class="recuento"><col><col class="pago"></colgroup>
-        <thead><tr><th scope="col">Persona</th><th scope="col" class="cantidad">Multas</th><th scope="col">Motivos</th><th scope="col" class="saldo">${pagadas ? "Cobrado" : "Pendiente"}</th></tr></thead>
-        <tbody>${filas.join("")}</tbody>
-      </table>`
+        fichas.length
+          ? `<div class="personas">${fichas.join("")}</div>`
           : `<p>${escapar(vacio)}</p>`
       }
       ${bote ? htmlBote(bote) : ""}

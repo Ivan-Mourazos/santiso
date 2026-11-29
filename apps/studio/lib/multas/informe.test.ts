@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { crearInformeMultas, htmlInformeMultas, nombreInformeMultas } from "./informe";
-import type { Multa, PantallaMultas } from "./modelo";
+import { euros, type Multa, type PantallaMultas } from "./modelo";
 
 const base: Multa = {
   id: "1",
@@ -60,6 +60,7 @@ describe("informe de multas", () => {
     expect(pagadas.grupos[0]?.motivos[0]).toEqual({
       concepto: "Importe manual",
       cantidad: 1,
+      importeCentimos: 205,
     });
     expect(crearInformeMultas(datos, "todas", false, fecha).resumen).toEqual({
       personas: 2,
@@ -91,7 +92,7 @@ describe("informe de multas", () => {
     expect(html).not.toContain("nota privada");
   });
 
-  it("agrupa motivos de distintos meses y escribe las repeticiones con el mismo peso", () => {
+  it("agrupa motivos de distintos meses: un motivo por línea con sus veces y su importe", () => {
     const motivo = "Chegar tarde (inxustificado)";
     const material = "Non traer material: Peto, Medias 1ª";
     const multas = [
@@ -103,15 +104,21 @@ describe("informe de multas", () => {
       { ...base, concepto: material, fecha: "2026-10-23" },
     ];
     const informe = crearInformeMultas({ ...datos, multas }, "pendientes", false, fecha);
+    const importe = base.importeCentimos;
     expect(informe.grupos[0]?.motivos).toEqual([
-      { concepto: motivo, cantidad: 3 },
-      { concepto: "Non asistir (xustificado)", cantidad: 1 },
-      { concepto: material, cantidad: 2 },
+      { concepto: motivo, cantidad: 3, importeCentimos: 3 * importe },
+      { concepto: "Non asistir (xustificado)", cantidad: 1, importeCentimos: importe },
+      { concepto: material, cantidad: 2, importeCentimos: 2 * importe },
     ]);
     const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
+    const linea = (texto: string, veces: string, centimos: number) =>
+      `<li><span class="concepto">${texto}</span><span class="veces">${veces}</span><span class="importe">${euros(centimos)}</span></li>`;
     expect(html).toContain(
-      `<p class="motivos">${motivo}, 3 veces; Non asistir (xustificado); ${material}, 2 veces</p>`,
+      linea(motivo, "3 veces", 3 * importe) +
+        linea("Non asistir (xustificado)", "1 vez", importe) +
+        linea(material, "2 veces", 2 * importe),
     );
+    expect(html).not.toMatch(/[×+]\d|\d veces;/);
     expect(html).not.toContain("En negrita, multas de este mes");
     expect(html).not.toContain("Cobrado");
   });
@@ -144,8 +151,8 @@ describe("informe de multas", () => {
       manrope: "",
     });
     expect(html).toContain('<p class="total"><span>Pendiente</span><strong>0,00 €</strong></p>');
-    expect(html).toContain('<th scope="col" class="saldo">Cobrado</th>');
-    expect(html).toContain('<td class="saldo"><strong>2,05 €</strong></td>');
+    expect(html).toContain("Pagadas");
+    expect(html).toContain('<p class="saldo"><strong>2,05 €</strong></p>');
   });
 
   it("emite un informe vacío si no hay temporada activa", () => {
