@@ -121,22 +121,18 @@ for (const ancho of [360, 390]) {
     expect(
       await campo.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16);
-    // Equipo lleva a la convocatoria si está por hacer (datos reales: depende de la semana);
-    // hecha, o tocada otra vez, abre su hoja desde abajo y elegir lleva a la pantalla y la cierra.
-    const equipo = page.getByRole("button", { name: "Equipo", exact: true });
-    const hoja = page.getByRole("dialog", { name: "Equipo" });
-    const directa = (await equipo.getAttribute("aria-haspopup")) !== "dialog";
+    // Equipo abre siempre Convocatoria del Senior y su subbarra permite ir a Jugadores de un toque.
+    const equipo = page
+      .getByRole("navigation", { name: "Accesos rápidos" })
+      .getByRole("button", { name: "Equipo", exact: true });
+    await expect(equipo).not.toHaveAttribute("aria-haspopup");
     await equipo.click();
-    if (directa) {
-      await expect(page).toHaveURL(/\/admin\/convocatoria/);
-      await equipo.click();
-    }
-    await expect(hoja.getByRole("link", { name: "Jugadores", exact: true })).toBeInViewport();
-    await hoja.getByRole("link", { name: "Jugadores", exact: true }).click();
-    await expect(page).toHaveURL(/\/admin\/jugadores/);
-    await expect(hoja).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/convocatoria$/);
+    const subnavEquipo = page.getByRole("navigation", { name: "Equipo", exact: true });
+    await subnavEquipo.getByRole("link", { name: "Jugadores", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/jugadores$/);
     await menuButton.click();
-    await expect(page).toHaveURL(/\/admin\/inicio/);
+    await expect(page).toHaveURL(/\/admin\/inicio$/);
   });
 }
 
@@ -387,7 +383,7 @@ test.describe("formularios móviles también con puntero preciso", () => {
     test(`ajustes: selector y enlaces táctiles a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       await abrir(page, "ajustes-graficos");
-      const selectores = page.locator("main .file-input-label");
+      const selectores = page.locator("main [data-file-trigger]");
       expect(await selectores.count()).toBeGreaterThan(0);
       for (const selector of await selectores.all()) {
         expect((await selector.boundingBox())!.height).toBeGreaterThanOrEqual(44);

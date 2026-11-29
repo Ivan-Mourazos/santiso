@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useId, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
-import { cambiarParametros, rutaSeccion } from "@/lib/navigation/contexto";
+import { rutaSeccion } from "@/lib/navigation/contexto";
 import type { EntradaMenu, GrupoMenu } from "@/lib/navigation/menu";
 import { useStudio } from "./StudioContext";
 import styles from "./TarjetasMenu.module.css";
@@ -48,11 +48,7 @@ export function TarjetasMenu({
   const ruta = (entrada: EntradaMenu) =>
     rutaSeccion(
       entrada.seccion,
-      cambiarParametros(params, {
-        plantilla: entrada.extra?.plantilla ?? null,
-        tema: entrada.extra?.tema ?? null,
-        partido: null,
-      }),
+      new URLSearchParams(entrada.extra),
     );
   const actual = (entrada: EntradaMenu) =>
     pathname === `/admin/${entrada.seccion}` &&

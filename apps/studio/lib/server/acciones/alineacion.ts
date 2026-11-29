@@ -1,7 +1,7 @@
 "use server";
 
 import { schema } from "@santiso/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   errorDeAlineacion,
   type Alineacion,
@@ -35,11 +35,14 @@ export async function guardarAlineacion(
 
   const { db } = await obtenerDb();
   const partido = await db
-    .select({ estado: schema.partidos.estado })
+    .select({ estado: schema.partidos.estado, categoria: schema.competiciones.categoria, temporada: schema.competiciones.temporadaId })
     .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
     .where(eq(schema.partidos.id, partidoId))
     .get();
   if (!partido) return fallo("El partido ya no existe.");
+  if (partido.categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
   if (partido.estado === "finalizado") {
     return fallo("El partido ya se jugó: su alineación no se cambia.");
   }
@@ -47,10 +50,10 @@ export async function guardarAlineacion(
   const ids = [...alineacion.titulares, ...alineacion.suplentes];
   if (ids.length > 0) {
     const existentes = await db
-      .select({ id: schema.jugadores.id })
-      .from(schema.jugadores)
-      .where(inArray(schema.jugadores.id, ids));
-    if (existentes.length !== ids.length) return fallo("Algún jugador ya no existe.");
+      .select({ id: schema.jugadoresTemporada.jugadorId })
+      .from(schema.jugadoresTemporada)
+      .where(and(eq(schema.jugadoresTemporada.temporadaId, partido.temporada), eq(schema.jugadoresTemporada.categoria, "Senior"), inArray(schema.jugadoresTemporada.jugadorId, ids)));
+    if (existentes.length !== ids.length) return fallo("Algún jugador no pertenece a la plantilla del Senior.");
   }
 
   return capturar("No se pudo guardar la alineación.", async () => {

@@ -124,7 +124,7 @@ test("patrocinador móvil conserva URL larga, logo y orden tras recargar", async
 });
 
 async function abrirPasada(page: Page, seccion: string) {
-  await page.goto(`/admin/${seccion}?categoria=Veteranos`);
+  await page.goto(`/admin/${seccion}`);
   const temporada = page.getByLabel("Temporada", { exact: true });
   await expect(temporada).toBeVisible();
   await temporada.selectOption({ label: "2025/26" });
@@ -158,8 +158,13 @@ async function comprobarFormulario(page: Page, dialogo: Locator) {
 test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva selección", async ({
   page,
 }) => {
-  const nombre = "Xoán Xogador de Proba Móbil con Nome Moi Longo";
+  const nombre = "Breogán Xogador de Proba Móbil con Nome Moi Longo";
   await abrirPasada(page, "jugadores");
+  await page.getByRole("button", { name: "Añadir jugador", exact: true }).click();
+  const alta = page.getByRole("dialog");
+  await alta.getByLabel("Nombre completo").fill(nombre);
+  await alta.getByRole("button", { name: "Añadir jugador", exact: true }).click();
+  await expect(alta).toBeHidden();
   const fila = page.getByRole("row").filter({ has: page.getByText(nombre, { exact: true }) });
   await fila.getByRole("button", { name: /^Editar a / }).click();
   const editor = page.getByRole("dialog");

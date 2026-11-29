@@ -1,6 +1,7 @@
 /**
- * El menú del Studio, en un solo sitio: la barra de abajo del móvil, la hoja que abre cada
- * pestaña y el lateral de escritorio salen de aquí. Inicio va directo; el resto abre su hoja.
+ * El menú del Studio, en un solo sitio: la barra de abajo del móvil, la hoja de «Más» y el
+ * lateral de escritorio salen de aquí. Inicio, Liga, Equipo y Carteles abren su vista directa;
+ * Más despliega su hoja.
  */
 import type { Seccion } from "./contexto";
 
@@ -32,10 +33,7 @@ export interface PestanaMenu {
   icono: string;
   /** Sin grupos, la pestaña lleva directa a su sección. */
   grupos?: GrupoMenu[];
-  /**
-   * La pantalla a la que lleva el primer toque desde otra pestaña; estando ya dentro, el toque
-   * abre la hoja con el resto. Sin ella, la pestaña abre siempre la hoja.
-   */
+  /** Sección principal a la que lleva tocar la pestaña en la barra inferior. */
   directa?: Seccion;
 }
 
@@ -138,6 +136,8 @@ export const MENU: readonly PestanaMenu[] = [
             detalle: "Titulares y capitán",
             icono: I.campo,
           },
+          { seccion: "adestramentos", label: "Adestramentos", detalle: "Asistencia del Senior", icono: I.lista },
+          { seccion: "multas", label: "Multas", detalle: "Caja del equipo", icono: I.moneda },
         ],
       },
       {
@@ -219,10 +219,8 @@ export const MENU: readonly PestanaMenu[] = [
         ],
       },
       {
-        titulo: "Vestuario",
+        titulo: "Club",
         entradas: [
-          { seccion: "adestramentos", label: "Adestramentos", detalle: "Asistencia del Senior", icono: I.lista },
-          { seccion: "multas", label: "Multas", detalle: "Caja del equipo", icono: I.moneda },
           { seccion: "directiva", label: "Directiva", detalle: "Del club", icono: I.directiva },
         ],
       },
@@ -245,7 +243,7 @@ export const MENU: readonly PestanaMenu[] = [
 /** Secciones sin entrada propia en el menú y la pestaña a la que pertenecen. */
 const PESTANA_DE_OCULTA: Partial<Record<Seccion, IdPestana>> = {
   equipo: "liga",
-  jugador: "equipo",
+  jugador: "liga",
   // Se abre desde el partido en Liga → Partidos.
   directo: "liga",
 };

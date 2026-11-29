@@ -161,8 +161,67 @@ describe("alineación anunciada", () => {
     ).toMatchObject({ ok: false });
     expect(
       await acciones.guardarAlineacion(proximoId, { ...once, titulares: ["no-existe"] }),
-    ).toMatchObject({ ok: false, error: "Algún jugador ya no existe." });
+    ).toMatchObject({ ok: false, error: "Algún jugador no pertenece a la plantilla del Senior." });
     expect(await acciones.guardarAlineacion("nada", once)).toMatchObject({ ok: false });
+  });
+
+  it("rechaza guardar alineación, colocación previa o convocatoria en partidos de Veteranos", async () => {
+    const { acciones, ids } = await entorno();
+    const colocacion = await import("./colocacion");
+    const convocatoria = await import("./convocatoria");
+    const bd = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    const [temporada] = await db.select().from(bd.schema.temporadas);
+    const [compVet] = await db
+      .insert(bd.schema.competiciones)
+      .values({ temporadaId: temporada!.id, categoria: "Veteranos", nombre: "Liga Veteranos" })
+      .returning({ id: bd.schema.competiciones.id });
+    const [clubVet, rivalVet] = await db
+      .insert(bd.schema.equipos)
+      .values([
+        { nombre: "Santiso Vet", clave: "santiso-vet", categoria: "Veteranos", esPropio: true },
+        { nombre: "Rival Vet", clave: "rival-vet", categoria: "Veteranos" },
+      ])
+      .returning({ id: bd.schema.equipos.id });
+    const [jornadaVet] = await db
+      .insert(bd.schema.jornadas)
+      .values({ competicionId: compVet!.id, numero: 1 })
+      .returning({ id: bd.schema.jornadas.id });
+    const [partidoVet] = await db
+      .insert(bd.schema.partidos)
+      .values({
+        jornadaId: jornadaVet!.id,
+        equipoLocalId: clubVet!.id,
+        equipoVisitanteId: rivalVet!.id,
+      })
+      .returning({ id: bd.schema.partidos.id });
+
+    const once = { titulares: ids.slice(0, 11), suplentes: [], capitanId: null };
+    expect(await acciones.guardarAlineacion(partidoVet!.id, once)).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
+    expect(
+      await colocacion.guardarColocacion(partidoVet!.id, "previa", {
+        sistema: "4-3-3",
+        huecos: ids.slice(0, 11),
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
+    expect(
+      await convocatoria.guardarConvocatoria(partidoVet!.id, {
+        jugadores: ids.slice(0, 11),
+        horaQuedada: "16:00",
+        lugarQuedada: "",
+        equipacion: "",
+        nota: "",
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
   });
 
   it("un partido jugado pedido a propósito se enseña, marcado como finalizado", async () => {

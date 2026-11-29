@@ -6,7 +6,7 @@
     var(--ui-bg);
   color: var(--ui-text);
 }
-/* En escritorio (≥ 1280 × 720) el menú entero cabe sin desplazarse. */
+/* El lateral mantiene todos los destinos accesibles con altura reducida. */
 .sidebar {
   width: 216px;
   flex-shrink: 0;
@@ -50,8 +50,7 @@
   font: 800 var(--ui-text-xs) var(--ui-font-body);
   margin: 0 0 0.15rem;
   padding: 0 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
 }
 .link {
   display: flex;
@@ -111,19 +110,21 @@
   font-size: var(--ui-text-xs);
   margin: 0;
 }
-/* Senior / Veteranos: selector de píldora pequeño. */
+/* Senior / Veteranos: selector de píldora en la subbarra o filtro local. */
 .categories {
-  display: flex;
+  display: inline-flex;
   gap: 2px;
   padding: 2px;
+  border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
+  background: var(--ui-surface);
 }
 .categories button {
-  min-height: 36px;
+  min-height: 44px;
   border: 0;
   border-radius: var(--ui-radius-pill);
   color: var(--ui-muted);
+  font-weight: 800;
 }
 .categories button[aria-pressed="true"],
 .categories button[aria-pressed="true"]:not(:disabled) {
@@ -131,10 +132,29 @@
   background: var(--ui-accent);
   color: var(--ui-on-accent);
 }
-/* Pestañas de la competición, bajo la cabecera. */
+.barraSeccion {
+  margin-bottom: var(--ui-space-3);
+}
+.barraSeccion[data-con-categoria] {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  border-bottom: 1px solid var(--ui-line);
+}
+.barraSeccion[data-con-categoria] .filtrosCategoria {
+  flex: none;
+  margin-bottom: 0;
+  padding-bottom: 4px;
+}
+.barraSeccion[data-con-categoria] .subnavMarco {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+/* Pestañas de Liga o Equipo, bajo la cabecera. */
 .subnavMarco {
   position: relative;
-  margin-bottom: var(--ui-space-3);
   padding-bottom: 3px;
   border-bottom: 1px solid var(--ui-line);
 }
@@ -398,10 +418,6 @@
     outline: 2px solid var(--ui-ink);
     outline-offset: -2px;
   }
-  /* Con Senior | Veteranos al lado, el título baja un punto para no cortarse. */
-  .header:has(.categories) .heading h1 {
-    font-size: var(--ui-text-lg);
-  }
   .heading h1 {
     font-size: var(--ui-text-xl);
     white-space: nowrap;
@@ -418,6 +434,17 @@
     padding: 0.75rem max(0.75rem, env(safe-area-inset-right))
       calc(6.5rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   }
+  .barraSeccion[data-con-categoria] {
+    display: grid;
+    gap: var(--ui-space-2);
+    border-bottom: 0;
+  }
+  .barraSeccion[data-con-categoria] .filtrosCategoria {
+    padding-bottom: 0;
+  }
+  .barraSeccion[data-con-categoria] .subnavMarco {
+    border-bottom: 1px solid var(--ui-line);
+  }
   .categories {
     flex-shrink: 0;
   }
@@ -426,15 +453,6 @@
     min-width: 0;
     padding-inline: var(--ui-space-3);
     font-size: var(--ui-text-sm);
-  }
-  .header[data-titulo-largo] h1 {
-    white-space: normal;
-    overflow: visible;
-    overflow-wrap: normal;
-    text-overflow: clip;
-  }
-  .header[data-titulo-largo] .categories button {
-    padding-inline: var(--ui-space-2);
   }
   .template {
     flex: 0 1 13rem;
@@ -476,4 +494,33 @@
     animation-duration: 0ms !important;
     transition-duration: 0ms !important;
   }
+}
+
+.filtrosCategoria {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-bottom: var(--ui-space-3);
+}
+.atajoCarteles {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  font-size: var(--ui-text-sm);
+  font-weight: 800;
+}
+.atajoCarteles:hover {
+  border-color: var(--ui-accent);
+}
+.nav section > section {
+  margin-top: var(--ui-space-3);
 }

@@ -1,16 +1,23 @@
 import { expect, test } from "@playwright/test";
-test("ruta, categoría y Directiva conservan contexto al recargar y volver", async ({ page }) => {
-  await page.goto("/admin/jugadores?categoria=Veteranos");
+test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async ({ page }) => {
+  await page.goto("/admin/partidos?categoria=Veteranos");
   await expect(
     page
       .getByRole("group", { name: "Categoría deportiva" })
       .getByRole("button", { name: "Veteranos" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Directiva", exact: true }).click();
-  await expect(page).toHaveURL(/directiva.*categoria=Veteranos/);
+  await page
+    .getByRole("navigation", { name: "Liga" })
+    .getByRole("link", { name: "Clasificación", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/clasificacion\?categoria=Veteranos/);
+  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/jugadores$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
-  await expect(page).toHaveURL(/calendario.*categoria=Veteranos/);
+  await page.getByRole("link", { name: "Directiva", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/directiva$/);
+  await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
+  await page.goto("/admin/calendario?categoria=Veteranos");
   await page.reload();
   await expect(
     page

@@ -26,7 +26,7 @@ function datosDe(pantalla: PantallaJornada): Datos {
   return {
     momento: pantalla.momento,
     semana: pantalla.semana,
-    // Por fecha, no por categoría: el que se juega antes, arriba. Sin fecha, al final.
+    // Primero el Senior; dentro de cada categoría, por fecha.
     partidos: pantalla.categorias
       .flatMap((c) => {
         const partido = partidoEnMesa(c.proximo, c.ultimo, pantalla.momento);
@@ -39,6 +39,7 @@ function datosDe(pantalla: PantallaJornada): Datos {
         }));
       })
       .sort((a, b) => {
+        if (a.categoria !== b.categoria) return a.categoria === "Senior" ? -1 : 1;
         const fa = a.partido.fecha ?? "~";
         const fb = b.partido.fecha ?? "~";
         return fa < fb ? -1 : fa > fb ? 1 : 0;
@@ -61,7 +62,7 @@ function accionDelDia(
   puedeHacerCarteles: boolean,
 ) {
   const contexto = `categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`;
-  if (p.estado === "en_juego")
+  if (p.estado === "en_juego" && categoria === "Senior")
     return { href: `/admin/directo?${contexto}`, texto: "Abrir directo" };
   if (despues && marcador(p) && !p.cierreHecho && puedeHacerCarteles)
     return { href: `/admin/carteles?plantilla=despues&${contexto}`, texto: "Preparar resultado" };
@@ -156,7 +157,7 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
       accion: accionDelDia(partido, categoria, despues, puedeHacerCarteles),
     };
   });
-  const destacada = Math.max(0, partidos.findIndex(({ accion }) => accion));
+  const destacada = partidos.findIndex(({ categoria }) => categoria === "Senior");
   return (
     <div className={styles.partidos}>
       {partidos.map(({ categoria, partido: p, despues, accion }, indice) => {

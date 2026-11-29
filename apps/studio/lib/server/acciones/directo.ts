@@ -84,6 +84,7 @@ export async function cargarDirecto(partidoId: string): Promise<Resultado<Pantal
       .leftJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
       .where(eq(schema.partidos.id, partidoId));
     if (!partido) return null;
+    if (partido.categoria !== "Senior") return "veteranos" as const;
 
     const [reloj] = await db
       .select()
@@ -150,6 +151,8 @@ export async function cargarDirecto(partidoId: string): Promise<Resultado<Pantal
     return datos;
   });
   if (resultado.ok && resultado.datos === null) return fallo("Ese partido ya no existe.");
+  if (resultado.ok && resultado.datos === "veteranos")
+    return fallo("Veteranos es solo de consulta.");
   return resultado as Resultado<PantallaDirecto>;
 }
 
@@ -167,10 +170,13 @@ export async function aplicarDirecto(
 
   const { db } = await obtenerDb();
   const [partido] = await db
-    .select({ id: schema.partidos.id })
+    .select({ categoria: schema.competiciones.categoria })
     .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
     .where(eq(schema.partidos.id, partidoId));
   if (!partido) return fallo("Ese partido ya no existe.");
+  if (partido.categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
 
   // Un id del móvil que ya pertenece a otro partido no se pisa.
   const ids = ops.flatMap((o) => (o.op === "guardar" ? [o.evento.id] : []));

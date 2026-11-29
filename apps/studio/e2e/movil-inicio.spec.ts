@@ -41,21 +41,22 @@ for (const [ancho, alto] of [
     await expect(abrir.first()).toBeVisible();
 
     const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
-    // Carteles abre su hoja; de ahí, a la plantilla elegida.
+    // Carteles abre directo el catálogo; de ahí, a la plantilla elegida.
     await pestanas.getByRole("button", { name: "Carteles", exact: true }).tap();
-    const carteles = page.getByRole("dialog", { name: "Carteles" });
-    await carteles.getByRole("link", { name: /^Resultado e O Noso 11/ }).tap();
+    await expect(page).toHaveURL(/\/admin\/carteles$/);
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /^Resultado e O Noso 11/ })
+      .tap();
     await expect(page).toHaveURL(/\/admin\/carteles\?.*plantilla=despues/);
-    await expect(carteles).toBeHidden();
     await sinDeslizar(page);
 
-    // Liga lleva primero a Partidos y, tocada otra vez, abre su hoja; Más, a la federación.
+    // Liga lleva a Partidos y su subbarra a Goleadores de un toque; Más despliega su hoja.
     await pestanas.getByRole("button", { name: "Liga", exact: true }).tap();
     await expect(page).toHaveURL(/\/admin\/partidos/);
-    await pestanas.getByRole("button", { name: "Liga", exact: true }).tap();
     await page
-      .getByRole("dialog", { name: "Liga" })
-      .getByRole("link", { name: /^Goleadores/ })
+      .getByRole("navigation", { name: "Liga", exact: true })
+      .getByRole("link", { name: "Goleadores", exact: true })
       .tap();
     await expect(page).toHaveURL(/\/admin\/liga/);
     await pestanas.getByRole("button", { name: "Más", exact: true }).tap();
@@ -67,17 +68,20 @@ for (const [ancho, alto] of [
   });
 }
 
-test("inicio: la pestaña de abajo vuelve a la portada y Multas está en «Más»", async ({ page }) => {
+test("inicio: la pestaña de abajo vuelve a la portada y Multas está en «Equipo»", async ({
+  page,
+}) => {
   await page.goto("/admin/multas");
   await page.getByRole("link", { name: "Inicio", exact: true }).last().tap();
   await expect(page).toHaveURL(/\/admin\/inicio/);
   await expect(page.locator("[data-partido-inicio]").first()).toBeVisible();
   const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
   await expect(pestanas.getByRole("link", { name: "Multas" })).toHaveCount(0);
-  await pestanas.getByRole("button", { name: "Más", exact: true }).tap();
+  await pestanas.getByRole("button", { name: "Equipo", exact: true }).tap();
+  await expect(page).toHaveURL(/\/admin\/convocatoria$/);
   await page
-    .getByRole("dialog", { name: "Más" })
-    .getByRole("link", { name: /^Multas/ })
+    .getByRole("navigation", { name: "Equipo", exact: true })
+    .getByRole("link", { name: "Multas", exact: true })
     .tap();
-  await expect(page).toHaveURL(/\/admin\/multas/);
+  await expect(page).toHaveURL(/\/admin\/multas$/);
 });

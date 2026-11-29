@@ -36,16 +36,17 @@ test("fichas: de la plantilla a la ficha completa de un jugador", async ({ page 
   await sinDeslizar(page);
 });
 
-test("fichas: el archivo de temporadas pasadas está en la hoja de Liga", async ({ page }) => {
+test("fichas: el archivo de temporadas pasadas está en la barra de Liga", async ({ page }) => {
   await page.goto("/admin/inicio");
   const liga = page
     .getByRole("navigation", { name: "Accesos rápidos" })
     .getByRole("button", { name: "Liga", exact: true });
-  // El primer toque lleva a Partidos; ya dentro, el segundo abre la hoja.
   await liga.tap();
   await expect(page).toHaveURL(/\/admin\/partidos/);
-  await liga.tap();
-  await page.getByRole("dialog", { name: "Liga" }).getByRole("link", { name: "Archivo" }).tap();
+  const subnav = page.getByRole("navigation", { name: "Liga", exact: true });
+  const archivo = subnav.getByRole("link", { name: "Archivo", exact: true });
+  await archivo.scrollIntoViewIfNeeded();
+  await archivo.tap();
   await expect(page).toHaveURL(/\/admin\/archivo/);
   await expect(page.getByRole("heading", { level: 1, name: "Archivo" })).toBeVisible();
   await sinDeslizar(page);

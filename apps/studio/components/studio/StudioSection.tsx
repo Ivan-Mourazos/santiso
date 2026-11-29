@@ -67,16 +67,17 @@ const serverReady = () => false;
 export function StudioSection({ section }: { section: Seccion }) {
   const { params, setParams, showToast, showConfirm, acceso } = useStudio();
   const hydrated = useSyncExternalStore(subscribeHydration, clientReady, serverReady);
-  const category = categoriaDe(params);
+  const equipoSenior = ["convocatoria", "alineacion", "adestramentos", "multas", "jugadores", "tecnicos"].includes(section);
+  const category = equipoSenior ? "Senior" : categoriaDe(params);
   const adestramentos = section === "adestramentos";
   useEffect(() => {
     if (
-      adestramentos &&
+      equipoSenior &&
       (params.has("categoria") || params.has("competicion") || params.has("jornada"))
     ) {
       setParams({ categoria: null, competicion: null, jornada: null }, true);
     }
-  }, [adestramentos, params, setParams]);
+  }, [equipoSenior, params, setParams]);
   const feedback = { showToast, showConfirm };
   // Partidos tampoco: sigue la competición elegida por su cuenta, y remontarla al fijarse la
   // competición en la URL la cargaba dos veces al entrar.

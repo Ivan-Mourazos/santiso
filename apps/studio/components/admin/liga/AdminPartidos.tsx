@@ -364,7 +364,7 @@ function Detalle({
           </div>
           {(propio || puedeTraer) && (
             <div className={styles.acciones}>
-              {propio && (
+              {propio && categoria === "Senior" && (
                 <Link
                   href={`/admin/directo?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`}
                   transitionTypes={["nav-forward"]}
@@ -383,7 +383,7 @@ function Detalle({
               )}
             </div>
           )}
-          {propio && <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />}
+          {propio && acceso?.rol !== "tecnico" && <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
           <Eventos titulo="Tarjetas" eventos={tarjetas} partido={p} />
           {p.enlaceActa && (

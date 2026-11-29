@@ -76,11 +76,32 @@ export function cambiarParametros(
   }
   return next;
 }
+const SIN_CATEGORIA: ReadonlySet<Seccion> = new Set([
+  "inicio",
+  "convocatoria",
+  "alineacion",
+  "adestramentos",
+  "multas",
+  "jugadores",
+  "tecnicos",
+  "directiva",
+]);
+const SIN_TEMPORADA: ReadonlySet<Seccion> = new Set([
+  "inicio",
+  "convocatoria",
+  "alineacion",
+  "adestramentos",
+  "multas",
+]);
 export function rutaSeccion(section: Seccion, params: URLSearchParams): string {
-  const contexto =
-    section === "adestramentos"
-      ? cambiarParametros(params, { categoria: null, competicion: null, jornada: null })
-      : params;
+  const contexto = SIN_CATEGORIA.has(section)
+    ? cambiarParametros(params, {
+        categoria: null,
+        competicion: null,
+        jornada: null,
+        ...(SIN_TEMPORADA.has(section) ? { temporada: null } : {}),
+      })
+    : params;
   const query = contexto.toString();
   return `/admin/${section}${query ? `?${query}` : ""}`;
 }

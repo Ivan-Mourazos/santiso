@@ -66,6 +66,8 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     return fallo("Categoría desconocida.", { categoria: "No válida" });
   }
 
+  if (categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
+
   const dorsal = leerDorsal(texto(formulario, "dorsal"));
   if (!dorsal.ok) return fallo("El dorsal debe ser un número entero.", { dorsal: "No válido" });
 
@@ -83,10 +85,16 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     .map((linea) => linea.trim())
     .filter(Boolean);
 
+  const { db } = await obtenerDb();
+  if (id) {
+    const inscrito = await db.select({ id: schema.jugadoresTemporada.id }).from(schema.jugadoresTemporada)
+      .where(and(eq(schema.jugadoresTemporada.jugadorId, id), eq(schema.jugadoresTemporada.categoria, "Senior"))).get();
+    if (!inscrito) return fallo("Solo se editan jugadores de la plantilla Senior.");
+  }
+
   const imagen = await guardarImagenOpcional(formulario, "foto", "jugadores");
   if (!imagen.ok) return imagen;
 
-  const { db } = await obtenerDb();
   const guardado = await capturar("No se pudo guardar el jugador.", async () =>
     db.transaction(async (tx) => {
       const persona = {
@@ -155,6 +163,7 @@ export async function incorporarJugadores(entrada: {
   } catch {
     return fallo("Categoría desconocida.");
   }
+  if (categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
   const temporada = await resolverTemporada(entrada.temporadaId);
   if (!temporada) return fallo("No hay temporada de destino.");
   if (entrada.jugadores.length === 0) return exito(0);
@@ -205,9 +214,9 @@ export async function quitarJugadorDeTemporada(inscripcionId: string): Promise<R
     db.transaction(async (tx) => {
       const [inscripcion] = await tx
         .delete(schema.jugadoresTemporada)
-        .where(eq(schema.jugadoresTemporada.id, inscripcionId))
+        .where(and(eq(schema.jugadoresTemporada.id, inscripcionId), eq(schema.jugadoresTemporada.categoria, "Senior")))
         .returning({ jugadorId: schema.jugadoresTemporada.jugadorId });
-      if (!inscripcion) return null;
+      if (!inscripcion) throw new Error("La inscripción no pertenece al Senior");
 
       const [otraInscripcion] = await tx
         .select({ id: schema.jugadoresTemporada.id })

@@ -55,7 +55,7 @@ export default function CatalogoCarteles() {
   // La categoría elegida viaja con el enlace, como en el resto del panel.
   const categoria = params.get("categoria");
   const conCategoria = (href: string) =>
-    categoria ? `${href}${href.includes("?") ? "&" : "?"}categoria=${encodeURIComponent(categoria)}` : href;
+    categoria && href.startsWith("/admin/carteles?") ? `${href}${href.includes("?") ? "&" : "?"}categoria=${encodeURIComponent(categoria)}` : href;
   return (
     <div className={styles.catalogo}>
       {GRUPOS.map((grupo) => {

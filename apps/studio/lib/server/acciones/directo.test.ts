@@ -206,3 +206,38 @@ it("un jugador que ya no existe no atasca el lote: se guarda sin jugador y con s
     ["b", null, null, 9],
   ]);
 });
+
+it("rechaza abrir o apuntar en directo un partido de Veteranos", async () => {
+  const { s, acciones, db } = await preparar();
+  const [t] = await db.select().from(s.temporadas);
+  const [compVet] = await db
+    .insert(s.competiciones)
+    .values({ temporadaId: t!.id, nombre: "Liga Veteranos", categoria: "Veteranos" })
+    .returning();
+  const [clubVet, rivalVet] = await db
+    .insert(s.equipos)
+    .values([
+      { nombre: "Santiso Vet", clave: "santiso vet", categoria: "Veteranos", esPropio: true },
+      { nombre: "Rival Vet", clave: "rival vet", categoria: "Veteranos" },
+    ])
+    .returning();
+  const [jornadaVet] = await db
+    .insert(s.jornadas)
+    .values({ competicionId: compVet!.id, numero: 1 })
+    .returning();
+  const [partidoVet] = await db
+    .insert(s.partidos)
+    .values({ jornadaId: jornadaVet!.id, equipoLocalId: clubVet!.id, equipoVisitanteId: rivalVet!.id })
+    .returning();
+
+  expect(await acciones.cargarDirecto(partidoVet!.id)).toEqual({
+    ok: false,
+    error: "Veteranos es solo de consulta.",
+  });
+  expect(await acciones.aplicarDirecto(partidoVet!.id, [{ op: "guardar", evento: evento() }])).toEqual(
+    {
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    },
+  );
+});
