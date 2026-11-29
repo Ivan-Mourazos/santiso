@@ -13,6 +13,10 @@ export type EstadoPartido = (typeof ESTADOS_PARTIDO)[number];
 export const TIPOS_EVENTO = ["gol", "tarjeta_amarilla", "tarjeta_roja", "cambio"] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
+/** Lo que se apunta en la libreta en directo: lo del acta más notas libres. */
+export const TIPOS_DIRECTO = [...TIPOS_EVENTO, "nota"] as const;
+export type TipoDirecto = (typeof TIPOS_DIRECTO)[number];
+
 /** Equipo al que se anota un evento del acta. */
 export const LADOS_EVENTO = ["propio", "rival"] as const;
 export type LadoEvento = (typeof LADOS_EVENTO)[number];

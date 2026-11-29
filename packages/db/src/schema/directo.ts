@@ -4,7 +4,7 @@ import {
   ESTADOS_RELOJ,
   LADOS_EVENTO,
   MINUTO_MAXIMO,
-  TIPOS_EVENTO,
+  TIPOS_DIRECTO,
 } from "@santiso/domain";
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { partidos } from "./calendario";
@@ -50,7 +50,7 @@ export const partidoDirectoEventos = sqliteTable(
     partidoId: text("partido_id")
       .notNull()
       .references(() => partidos.id, { onDelete: "cascade" }),
-    tipo: text("tipo", { enum: TIPOS_EVENTO }).notNull(),
+    tipo: text("tipo", { enum: TIPOS_DIRECTO }).notNull(),
     lado: text("lado", { enum: LADOS_EVENTO }).notNull(),
     propia: integer("propia", { mode: "boolean" }).notNull().default(false),
     parte: integer("parte").notNull(),
@@ -66,7 +66,7 @@ export const partidoDirectoEventos = sqliteTable(
   },
   (t) => [
     index("partido_directo_eventos_partido_idx").on(t.partidoId, t.parte, t.minuto),
-    checkEnum("partido_directo_eventos_tipo_ck", "tipo", TIPOS_EVENTO),
+    checkEnum("partido_directo_eventos_tipo_ck", "tipo", TIPOS_DIRECTO),
     checkEnum("partido_directo_eventos_lado_ck", "lado", LADOS_EVENTO),
     check("partido_directo_eventos_parte_ck", condicion(`"parte" in (1, 2)`)),
     check("partido_directo_eventos_propia_ck", condicion(`not "propia" or "tipo" = 'gol'`)),

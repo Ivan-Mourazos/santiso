@@ -1,8 +1,7 @@
 "use client";
 import { etiquetaMinuto } from "@/lib/directo/reloj";
 import type { EventoDirecto, PantallaDirecto } from "@/lib/directo/tipos";
-import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
-import { agruparCierre, descripcion, marcador } from "./modelo";
+import { ICONO_DIRECTO, NOMBRE_DIRECTO, agruparCierre, descripcion, marcador } from "./modelo";
 import s from "./Directo.module.css";
 
 /** Lo apuntado, agrupado por tipo, para repasarlo con el árbitro al cerrar el acta. */
@@ -35,9 +34,11 @@ export function CierreActa({
                     parte
                   </span>
                   <span>
-                    {ICONO[e.tipo]} {NOMBRE_TIPO[e.tipo]}
+                    {ICONO_DIRECTO[e.tipo]} {NOMBRE_DIRECTO[e.tipo]}
                   </span>
-                  <span className={s.lado}>{e.lado === "propio" ? "Nosotros" : "Rival"}</span>
+                  {e.tipo !== "nota" && (
+                    <span className={s.lado}>{e.lado === "propio" ? "Nosotros" : "Rival"}</span>
+                  )}
                 </div>
                 <div className={s.cierreQuien}>{descripcion(e, jugadores)}</div>
               </li>
