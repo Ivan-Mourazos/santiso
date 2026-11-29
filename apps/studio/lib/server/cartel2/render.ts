@@ -1,25 +1,8 @@
 import "server-only";
-import { chromium, type Browser } from "playwright";
 import { COOKIE_SESION } from "@/lib/acceso/config";
 import { medidasDe, type PeticionCartel } from "@/lib/cartel2/modelo";
 import { erroresDeLectura, ErrorCapacidadCartel } from "@/lib/cartel2/lectura";
-
-declare global {
-  // Un Chromium por proceso, reutilizado entre exportaciones: arrancarlo cuesta ~1 s.
-  var santisoNavegador: Promise<Browser> | undefined;
-}
-
-async function navegador(): Promise<Browser> {
-  const actual = globalThis.santisoNavegador
-    ? await globalThis.santisoNavegador.catch(() => null)
-    : null;
-  if (actual?.isConnected()) return actual;
-  globalThis.santisoNavegador = chromium.launch().catch((error: unknown) => {
-    globalThis.santisoNavegador = undefined;
-    throw error;
-  });
-  return globalThis.santisoNavegador;
-}
+import { navegador } from "@/lib/server/chromium";
 
 /**
  * PNG del cartel a doble resolución (2160 × 2700), fotografiando la página

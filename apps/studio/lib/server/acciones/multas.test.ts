@@ -119,10 +119,64 @@ describe("multas del club", () => {
     expect(multas.map((m) => [m.persona, m.concepto, m.importeCentimos, m.nota])).toEqual([
       ["Manuel Adestrador", "Tarxeta amarela (protesta, etc.)", 600, "protestou"],
       // «Chegar tarde» existe en los dos grupos: este es el de partido (1,50 €).
-      ["Brais Rei", "Chegar tarde (inxustificado)", 150, null],
-      ["Brais Rei", "Non traer material: Medias 1ª, Peto", 200, null],
-      ["Brais Rei", "Non ir no bus", 1000, null],
+      ["Bareto", "Chegar tarde (inxustificado)", 150, null],
+      ["Bareto", "Non traer material: Medias 1ª, Peto", 200, null],
+      ["Bareto", "Non ir no bus", 1000, null],
     ]);
+  });
+
+  it("rechaza altas para un jugador solo de Veteranos y conserva sus multas históricas", async () => {
+    const { acciones, jugador } = await entorno();
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const [temporada] = await db.select().from(s.temporadas);
+    const [veterano] = await db
+      .insert(s.jugadores)
+      .values({ nombre: "Veterano Ficticio" })
+      .returning();
+    await db.insert(s.jugadoresTemporada).values({
+      jugadorId: veterano!.id,
+      temporadaId: temporada!.id,
+      categoria: "Veteranos",
+    });
+    await db.insert(s.multas).values({
+      jugadorId: veterano!.id,
+      temporadaId: temporada!.id,
+      fecha: "2026-10-04",
+      concepto: "Multa histórica",
+      importeCentimos: 375,
+    });
+
+    const { crearInformeMultas } = await import("../../multas/informe");
+    const { leerInformeMultas } = await import("../lecturas-multas");
+    const informe = crearInformeMultas(
+      await leerInformeMultas(false),
+      "pendientes",
+      false,
+      "2026-10-06",
+    );
+    expect(informe.grupos[0]).toMatchObject({
+      persona: "Veterano Ficticio",
+      pendienteCentimos: 375,
+    });
+    expect(await db.select().from(s.multasConceptos)).toEqual([]);
+
+    const personaClave = `jugador:${veterano!.id}`;
+    const { personas, multas } = await pantalla(acciones);
+    expect(personas.map((p) => p.clave)).toContain(jugador);
+    expect(personas.map((p) => p.clave)).not.toContain(personaClave);
+    expect(multas).toEqual([expect.objectContaining({ personaClave, importeCentimos: 375 })]);
+    expect(
+      await acciones.ponerMulta({
+        personaClave,
+        conceptoId: "otro",
+        motivo: "Nueva multa de prueba",
+        importeCentimos: 100,
+        fecha: "2026-10-05",
+        unidades: 1,
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("Senior") });
+    expect((await pantalla(acciones)).multas).toHaveLength(1);
   });
 
   it("admite un motivo que no está en las normas, con su importe a mano", async () => {
@@ -161,7 +215,7 @@ describe("multas del club", () => {
     expect(await acciones.ponerMulta({ ...buena, personaClave: "" })).toMatchObject({ ok: false });
     expect(await acciones.ponerMulta({ ...buena, personaClave: "jugador:nadie" })).toMatchObject({
       ok: false,
-      error: "Esa persona no está en la plantilla de esta temporada.",
+      error: "Esa persona no está en la plantilla del Senior de esta temporada.",
     });
     expect(await acciones.ponerMulta({ ...buena, conceptoId: "nada" })).toMatchObject({
       ok: false,
@@ -192,6 +246,52 @@ describe("multas del club", () => {
 
     await acciones.quitarMulta(multa!.id);
     expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("cobra solo las pendientes de esa persona en la temporada activa y deshace solo ese cobro", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const [otra] = await db
+      .insert(s.temporadas)
+      .values({ nombre: "2025/26", activa: false })
+      .returning();
+    const base = {
+      temporadaId: temporada!.id,
+      jugadorId: jugador.slice(8),
+      fecha: "2026-10-05",
+      importeCentimos: 125,
+    };
+    const [primera, segunda, previa, ajena, historica] = await db
+      .insert(s.multas)
+      .values([
+        { ...base, concepto: "Primera pendiente" },
+        { ...base, concepto: "Segunda pendiente", importeCentimos: 250 },
+        { ...base, concepto: "Ya pagada", pagadaEn: "2026-10-06" },
+        { ...base, concepto: "Del técnico", jugadorId: null, staffId: mister.slice(6) },
+        { ...base, concepto: "Otra temporada", temporadaId: otra!.id },
+      ])
+      .returning();
+    const cobro = await acciones.cobrarPendientesPersona(jugador);
+    if (!cobro.ok) throw new Error(cobro.error);
+    expect(cobro.datos.importeCentimos).toBe(375);
+    expect(cobro.datos.ids.sort()).toEqual([primera!.id, segunda!.id].sort());
+    expect(cobro.datos.pagadaEn).toBe("2026-10-06");
+    const pagarDeNuevo = await acciones.cobrarPendientesPersona(jugador);
+    expect(pagarDeNuevo).toMatchObject({ ok: true, datos: { ids: [], importeCentimos: 0 } });
+
+    // La segunda se vuelve a cobrar más tarde ese mismo día. Su nuevo cobro no se revierte.
+    vi.setSystemTime(new Date(2026, 9, 6, 13, 0));
+    await acciones.cambiarPagoMulta(segunda!.id, false);
+    await acciones.cambiarPagoMulta(segunda!.id, true);
+    expect(await acciones.deshacerCobroPendientes(cobro.datos)).toMatchObject({ ok: true });
+    const pagos = new Map((await db.select().from(s.multas)).map((m) => [m.id, m.pagadaEn]));
+    expect(pagos.get(primera!.id)).toBeNull();
+    expect(pagos.get(segunda!.id)).toBe("2026-10-06");
+    expect(pagos.get(previa!.id)).toBe("2026-10-06");
+    expect(pagos.get(ajena!.id)).toBeNull();
+    expect(pagos.get(historica!.id)).toBeNull();
   });
 
   it("el catálogo se edita sin tocar las multas ya puestas y no admite repetidos", async () => {

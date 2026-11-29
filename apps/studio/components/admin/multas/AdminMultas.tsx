@@ -10,32 +10,34 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation
 import { Tabs } from "@/components/ui/foundation/Tabs";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
+  CATEGORIA_MULTAS,
   centimosDe,
   euros,
   GRUPOS_MULTA,
   importeDeMulta,
   NOMBRE_GRUPO,
-  opcionesDeTexto,
   OTRO_MOTIVO,
   resumirMultas,
   resumirBote,
   errorGasto,
   type GastoBote,
   unidadesDe,
-  type ConceptoMulta,
   type Multa,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
 import {
   cambiarPagoMulta,
+  cobrarPendientesPersona,
+  deshacerCobroPendientes,
   guardarGasto,
   borrarGasto,
   cargarPantallaMultas,
-  guardarConcepto,
   ponerMulta,
   quitarMulta,
 } from "@/lib/server/acciones/multas";
 import styles from "./Multas.module.css";
+import { ExportarMultas } from "./ExportarMultas";
+import { NormasMultas } from "./NormasMultas";
 
 interface Props {
   showToast: (
@@ -92,8 +94,8 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
   return (
     <div className={styles.panel}>
       <header className={styles.cabecera}>
-        <h3>Multas · {pantalla.temporada.nombre}</h3>
-        <p>Registro interno del vestuario. No sale en carteles ni en ninguna exportación.</p>
+        <h3>Multas del {CATEGORIA_MULTAS} · {pantalla.temporada.nombre}</h3>
+        <p>Registro interno del vestuario con informe descargable en PDF.</p>
       </header>
       <Tabs
         label="Multas"
@@ -128,7 +130,11 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
             value: "normas",
             label: "Normas",
             content: (
-              <Normas conceptos={pantalla.conceptos} recargar={cargar} showToast={showToast} />
+              <NormasMultas
+                conceptos={pantalla.conceptos}
+                recargar={cargar}
+                showToast={showToast}
+              />
             ),
           },
         ]}
@@ -161,6 +167,7 @@ function Registro({
   const [fecha, setFecha] = useState(() => hoyLocal());
   const [nota, setNota] = useState("");
   const [ocupada, setOcupada] = useState(false);
+  const [cobrando, setCobrando] = useState<string | null>(null);
   // En móvil la lista va primero y el alta se abre en una hoja; en escritorio siguen juntas.
   const movil = useEsMovil();
   const [alta, setAlta] = useState(false);
@@ -191,20 +198,33 @@ function Registro({
   const tecnicos = pantalla.personas.filter((p) => p.tipo === "staff");
   const activos = pantalla.conceptos.filter((c) => c.activo);
 
-  const visibles = pantalla.multas.filter((m) => !soloPendientes || !m.pagadaEn);
   // Una fila por persona: con 60 multas la lista medía casi 4000 px en el móvil.
   const porPersona = useMemo(() => {
-    const grupos = new Map<string, { persona: string; multas: Multa[]; pendiente: number }>();
-    for (const m of visibles) {
-      const g = grupos.get(m.personaClave) ?? { persona: m.persona, multas: [], pendiente: 0 };
+    const grupos = new Map<
+      string,
+      { persona: string; multas: Multa[]; pendientes: number; pendiente: number; cobrado: number }
+    >();
+    for (const m of pantalla.multas) {
+      if (soloPendientes && m.pagadaEn) continue;
+      const g = grupos.get(m.personaClave) ?? {
+        persona: m.persona,
+        multas: [],
+        pendientes: 0,
+        pendiente: 0,
+        cobrado: 0,
+      };
       g.multas.push(m);
-      if (!m.pagadaEn) g.pendiente += m.importeCentimos;
+      if (m.pagadaEn) g.cobrado += m.importeCentimos;
+      else {
+        g.pendientes++;
+        g.pendiente += m.importeCentimos;
+      }
       grupos.set(m.personaClave, g);
     }
     return [...grupos.entries()].sort(
       (a, b) => b[1].pendiente - a[1].pendiente || a[1].persona.localeCompare(b[1].persona, "es"),
     );
-  }, [visibles]);
+  }, [pantalla.multas, soloPendientes]);
 
   async function poner(e: React.FormEvent) {
     e.preventDefault();
@@ -261,24 +281,23 @@ function Registro({
   }
 
   /** Todas las pendientes de una persona de una vez, con «Deshacer» para todas. */
-  async function cobrarTodo(persona: string, multas: Multa[]) {
-    const pendientes = multas.filter((m) => !m.pagadaEn);
-    for (const m of pendientes) {
-      const r = await cambiarPagoMulta(m.id, true);
-      if (!r.ok) {
-        await recargar();
-        return showToast(r.error, "error");
-      }
+  async function cobrarTodo(clave: string, persona: string) {
+    setCobrando(clave);
+    try {
+      const r = await cobrarPendientesPersona(clave).catch(sinConexion);
+      if (!r.ok) return showToast(r.error, "error");
+      await recargar();
+      if (!r.datos.ids.length) return showToast(`${persona} ya está al día.`);
+      showToast(`Cobrado a ${persona}: ${euros(r.datos.importeCentimos)}`, "success", {
+        label: "Deshacer",
+        onClick: () =>
+          void deshacerCobroPendientes(r.datos)
+            .catch(sinConexion)
+            .then((x) => (x.ok ? recargar() : showToast(x.error, "error"))),
+      });
+    } finally {
+      setCobrando(null);
     }
-    await recargar();
-    const total = pendientes.reduce((n, m) => n + m.importeCentimos, 0);
-    showToast(`Cobrado a ${persona}: ${euros(total)}`, "success", {
-      label: "Deshacer",
-      onClick: () =>
-        void Promise.all(pendientes.map((m) => cambiarPagoMulta(m.id, false)))
-          .catch(sinConexion)
-          .then(() => recargar()),
-    });
   }
 
   function quitar(multa: Multa) {
@@ -466,9 +485,10 @@ function Registro({
               Todas
             </button>
           </div>
+          <ExportarMultas estadoInicial={soloPendientes ? "pendientes" : "todas"} />
         </div>
 
-        {visibles.length === 0 ? (
+        {porPersona.length === 0 ? (
           <p className={styles.vacio}>
             {pantalla.multas.length === 0
               ? "Todavía no hay multas esta temporada."
@@ -478,7 +498,7 @@ function Registro({
           <ul className={styles.grupos} aria-label="Multas por persona">
             {porPersona.map(([clave, g]) => (
               <li key={clave}>
-                <div className={styles.grupo}>
+                <div className={styles.grupoPersona}>
                   <button
                     type="button"
                     className={styles.cabeceraGrupo}
@@ -492,59 +512,74 @@ function Registro({
                       </span>
                     </span>
                     <span className={styles.importe}>
-                      {euros(g.pendiente || g.multas.reduce((n, m) => n + m.importeCentimos, 0))}
+                      {soloPendientes
+                        ? euros(g.pendiente)
+                        : g.pendiente > 0
+                          ? `Pendiente ${euros(g.pendiente)}`
+                          : "Al día"}
                     </span>
                   </button>
-                  {desplegadas.has(clave) && g.multas.filter((m) => !m.pagadaEn).length > 1 && (
+                  {desplegadas.has(clave) && (!soloPendientes || g.pendientes > 1) && (
                     <div className={styles.cobrarTodo}>
-                      <Button size="sm" onClick={() => void cobrarTodo(g.persona, g.multas)}>
-                        Cobrar todo ({euros(g.pendiente)})
-                      </Button>
+                      {!soloPendientes && (
+                        <span className={styles.nota}>Cobrado {euros(g.cobrado)}</span>
+                      )}
+                      {g.pendientes > 1 && (
+                        <Button
+                          size="sm"
+                          disabled={cobrando !== null && cobrando !== clave}
+                          pending={cobrando === clave}
+                          pendingLabel="Cobrando…"
+                          onClick={() => void cobrarTodo(clave, g.persona)}
+                        >
+                          Cobrar todo ({euros(g.pendiente)})
+                        </Button>
+                      )}
                     </div>
                   )}
                   {desplegadas.has(clave) && (
-                  <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
-                    {g.multas.map((m) => (
-                      <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>
-                        <button
-                          type="button"
-                          className={styles.quien}
-                          aria-haspopup="dialog"
-                          aria-label={`Ver la multa de ${m.persona}: ${m.concepto}`}
-                          onClick={() => setAbiertaId(m.id)}
-                        >
-                          <strong>{m.concepto}</strong>
-                          <span>
-                            {fechaCorta(m.fecha)}
-                            {m.nota ? ` · ${m.nota}` : ""}
-                          </span>
-                        </button>
-                        <span className={styles.importe}>{euros(m.importeCentimos)}</span>
-                        <div className={styles.accionesFila}>
-                          <Button
-                            size="sm"
-                            variant={m.pagadaEn ? "ghost" : "secondary"}
-                            aria-pressed={Boolean(m.pagadaEn)}
-                            aria-label={
-                              m.pagadaEn
-                                ? `Pagada: ${m.persona}, ${m.concepto}. Volver a pendiente`
-                                : `Cobrar a ${m.persona}: ${m.concepto}`
-                            }
-                            onClick={() => void cobrar(m)}
+                    <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
+                      {g.multas.map((m) => (
+                        <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>
+                          <button
+                            type="button"
+                            className={styles.quien}
+                            aria-haspopup="dialog"
+                            aria-label={`Ver la multa de ${m.persona}: ${m.concepto}`}
+                            onClick={() => setAbiertaId(m.id)}
                           >
-                            {m.pagadaEn ? `Pagada ${fechaCorta(m.pagadaEn)}` : "Cobrar"}
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                            <strong>{m.concepto}</strong>
+                            <span>
+                              {fechaCorta(m.fecha)}
+                              {m.nota ? ` · ${m.nota}` : ""}
+                            </span>
+                          </button>
+                          <span className={styles.importe}>{euros(m.importeCentimos)}</span>
+                          <div className={styles.accionesFila}>
+                            <Button
+                              size="sm"
+                              disabled={cobrando === clave}
+                              variant={m.pagadaEn ? "ghost" : "secondary"}
+                              aria-pressed={Boolean(m.pagadaEn)}
+                              aria-label={
+                                m.pagadaEn
+                                  ? `Pagada: ${m.persona}, ${m.concepto}. Volver a pendiente`
+                                  : `Cobrar a ${m.persona}: ${m.concepto}`
+                              }
+                              onClick={() => void cobrar(m)}
+                            >
+                              {m.pagadaEn ? `Pagada ${fechaCorta(m.pagadaEn)}` : "Cobrar"}
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               </li>
             ))}
           </ul>
         )}
-
       </div>
       {!movil && (
         <section className={styles.altaLateral} aria-labelledby="multas-alta">
@@ -660,7 +695,10 @@ function Resumen({
           <span>Pendiente de cobrar</span>
         </div>
       </div>
-      <Button onClick={() => setEditar("nuevo")}>Anotar gasto</Button>
+      <div className={styles.filtros}>
+        <Button onClick={() => setEditar("nuevo")}>Anotar gasto</Button>
+        <ExportarMultas boteInicial />
+      </div>
       <Dialog
         open={editar !== null}
         onClose={() => setEditar(null)}
@@ -679,7 +717,7 @@ function Resumen({
           />
         )}
       </Dialog>
-      <h4 className={styles.grupo}>Movimientos</h4>
+      <h4 className={styles.tituloGrupo}>Movimientos</h4>
       {resumen.movimientos.length === 0 ? (
         <p className={styles.vacio}>Todavía no hay movimientos esta temporada.</p>
       ) : (
@@ -723,7 +761,7 @@ function Resumen({
           ))}
         </ul>
       )}
-      <h4 className={styles.grupo}>Por persona</h4>
+      <h4 className={styles.tituloGrupo}>Por persona</h4>
       {resumen.personas.length === 0 ? (
         <p className={styles.vacio}>Todavía no hay multas esta temporada.</p>
       ) : (
@@ -810,152 +848,5 @@ function FormularioGasto({
         Guardar gasto
       </Button>
     </form>
-  );
-}
-
-function Normas({
-  conceptos,
-  recargar,
-  showToast,
-}: {
-  conceptos: ConceptoMulta[];
-  recargar: () => Promise<void>;
-  showToast: Props["showToast"];
-}) {
-  return (
-    <div className={styles.seccion}>
-      <p className={styles.nota}>
-        Cambiar una norma no cambia las multas ya puestas. El cuerpo técnico paga el doble.
-      </p>
-      {GRUPOS_MULTA.map((grupo) => (
-        <section key={grupo} aria-label={NOMBRE_GRUPO[grupo]}>
-          <h4 className={styles.grupo}>{NOMBRE_GRUPO[grupo]}</h4>
-          <ul className={styles.normas}>
-            {conceptos
-              .filter((c) => c.grupo === grupo)
-              .map((c) => (
-                <FilaConcepto key={c.id} concepto={c} recargar={recargar} showToast={showToast} />
-              ))}
-            <FilaConcepto
-              key={`nuevo-${grupo}-${conceptos.length}`}
-              concepto={{
-                id: "",
-                nombre: "",
-                grupo,
-                importeCentimos: 0,
-                porUnidad: false,
-                opciones: [],
-                activo: true,
-              }}
-              recargar={recargar}
-              showToast={showToast}
-            />
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function FilaConcepto({
-  concepto,
-  recargar,
-  showToast,
-}: {
-  concepto: ConceptoMulta;
-  recargar: () => Promise<void>;
-  showToast: Props["showToast"];
-}) {
-  const nuevo = concepto.id === "";
-  const inicial = {
-    nombre: concepto.nombre,
-    importe: nuevo ? "" : sinCeros(concepto.importeCentimos),
-    porUnidad: concepto.porUnidad,
-    opciones: concepto.opciones.join(", "),
-    activo: concepto.activo,
-  };
-  const [borrador, setBorrador] = useState(inicial);
-  const [ocupada, setOcupada] = useState(false);
-  const sucio = JSON.stringify(borrador) !== JSON.stringify(inicial);
-  const etiqueta = nuevo ? `nuevo concepto de ${NOMBRE_GRUPO[concepto.grupo]}` : concepto.nombre;
-
-  async function guardar() {
-    const importeCentimos = centimosDe(borrador.importe);
-    if (importeCentimos === null) return showToast("El importe no es válido.", "error");
-    setOcupada(true);
-    try {
-      const r = await guardarConcepto({
-        id: concepto.id || undefined,
-        nombre: borrador.nombre,
-        grupo: concepto.grupo,
-        importeCentimos,
-        porUnidad: borrador.porUnidad,
-        opciones: opcionesDeTexto(borrador.opciones),
-        activo: borrador.activo,
-      });
-      if (!r.ok) return showToast(r.error, "error");
-      await recargar();
-      showToast(nuevo ? "Concepto añadido" : "Norma guardada");
-    } finally {
-      setOcupada(false);
-    }
-  }
-
-  return (
-    <li data-inactivo={!borrador.activo}>
-      <input
-        className={styles.normaNombre}
-        aria-label={`Nombre: ${etiqueta}`}
-        placeholder={nuevo ? "Añadir concepto…" : undefined}
-        value={borrador.nombre}
-        onChange={(e) => setBorrador({ ...borrador, nombre: e.target.value })}
-      />
-      <input
-        className={styles.normaImporte}
-        aria-label={`Importe en euros: ${etiqueta}`}
-        inputMode="decimal"
-        placeholder="€"
-        value={borrador.importe}
-        onChange={(e) => setBorrador({ ...borrador, importe: e.target.value })}
-      />
-      <label className={styles.casilla}>
-        <input
-          type="checkbox"
-          checked={borrador.porUnidad}
-          onChange={(e) => setBorrador({ ...borrador, porUnidad: e.target.checked })}
-        />
-        por unidad
-      </label>
-      {borrador.porUnidad && (
-        <input
-          className={styles.normaOpciones}
-          aria-label={`Opciones para marcar, separadas por comas: ${etiqueta}`}
-          placeholder="Opciones para marcar, separadas por comas (Medias 1ª, Peto…)"
-          value={borrador.opciones}
-          onChange={(e) => setBorrador({ ...borrador, opciones: e.target.value })}
-        />
-      )}
-      {!nuevo && (
-        <label className={styles.casilla}>
-          <input
-            type="checkbox"
-            checked={borrador.activo}
-            onChange={(e) => setBorrador({ ...borrador, activo: e.target.checked })}
-          />
-          en uso
-        </label>
-      )}
-      <Button
-        size="sm"
-        variant={sucio ? "primary" : "secondary"}
-        disabled={!sucio || !borrador.nombre.trim()}
-        pending={ocupada}
-        pendingLabel="…"
-        aria-label={`${nuevo ? "Añadir" : "Guardar"}: ${etiqueta}`}
-        onClick={() => void guardar()}
-      >
-        {nuevo ? "Añadir" : "Guardar"}
-      </Button>
-    </li>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useSyncExternalStore, ViewTransition, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, ViewTransition, type ReactNode } from "react";
 import type { Seccion } from "@/lib/navigation/contexto";
 import { categoriaDe } from "@/lib/navigation/contexto";
 import { plantillaDeDireccion } from "@/components/admin/cartel/types";
@@ -32,12 +32,16 @@ const Callup = dynamic(() => import("@/components/admin/convocatoria/AdminConvoc
 const Live = dynamic(() => import("@/components/admin/directo/AdminDirecto"), {
   loading: loadingScoreboard,
 });
-const Training = dynamic(() => import("@/components/admin/adestramentos/AdminAdestramentos"), { loading });
+const Training = dynamic(() => import("@/components/admin/adestramentos/AdminAdestramentos"), {
+  loading,
+});
 const Fines = dynamic(() => import("@/components/admin/multas/AdminMultas"), { loading });
 const Federation = dynamic(() => import("@/components/admin/federacion/AdminFederacion"), {
   loading,
 });
-const Shields = dynamic(() => import("@/components/admin/federacion/EscudosFederacion"), { loading });
+const Shields = dynamic(() => import("@/components/admin/federacion/EscudosFederacion"), {
+  loading,
+});
 const Posters = dynamic(() => import("@/components/admin/GeneradorCartel"), { loading });
 const PosterCatalog = dynamic(() => import("@/components/admin/cartel/CatalogoCarteles"), {
   loading,
@@ -61,9 +65,18 @@ const clientReady = () => true;
 const serverReady = () => false;
 
 export function StudioSection({ section }: { section: Seccion }) {
-  const { params, showToast, showConfirm, acceso } = useStudio();
+  const { params, setParams, showToast, showConfirm, acceso } = useStudio();
   const hydrated = useSyncExternalStore(subscribeHydration, clientReady, serverReady);
   const category = categoriaDe(params);
+  const adestramentos = section === "adestramentos";
+  useEffect(() => {
+    if (
+      adestramentos &&
+      (params.has("categoria") || params.has("competicion") || params.has("jornada"))
+    ) {
+      setParams({ categoria: null, competicion: null, jornada: null }, true);
+    }
+  }, [adestramentos, params, setParams]);
   const feedback = { showToast, showConfirm };
   // Partidos tampoco: sigue la competición elegida por su cuenta, y remontarla al fijarse la
   // competición en la URL la cargaba dos veces al entrar.
@@ -73,11 +86,13 @@ export function StudioSection({ section }: { section: Seccion }) {
   const contextual = section === "calendario" || section === "clasificacion" || section === "liga";
   // Plantilla y staff son por temporada: cambiar de temporada tiene que volver a montarlos.
   const squad = section === "jugadores" || section === "tecnicos" || section === "directiva";
-  const key = contextual
-    ? `${section}:${category}:${params.get("temporada") ?? ""}:${params.get("competicion") ?? ""}`
-    : squad
-      ? `${section}:${category}:${params.get("temporada") ?? ""}`
-      : `${section}:${category}`;
+  const key = adestramentos
+    ? section
+    : contextual
+      ? `${section}:${category}:${params.get("temporada") ?? ""}:${params.get("competicion") ?? ""}`
+      : squad
+        ? `${section}:${category}:${params.get("temporada") ?? ""}`
+        : `${section}:${category}`;
   // Sin plantilla elegida, Carteles enseña el catálogo.
   const template = plantillaDeDireccion(params.get("plantilla"))?.id ?? null;
   if (!hydrated) {
@@ -86,7 +101,11 @@ export function StudioSection({ section }: { section: Seccion }) {
     return <LoadingState title="Preparando sección…" />;
   }
   return (
-    <div key={key} className={styles.panel} data-desplazamiento-pagina={section === "directo" || undefined}>
+    <div
+      key={key}
+      className={styles.panel}
+      data-desplazamiento-pagina={section === "directo" || undefined}
+    >
       {section === "inicio" && <Home />}
       {section === "partidos" && <Matches categoria={category} />}
       {section === "calendario" && <Calendar {...feedback} categoria={category} />}
@@ -106,8 +125,10 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "alineacion" && (
         <Lineup categoria="Senior" partidoInicial={params.get("partido")} showToast={showToast} />
       )}
-      {section === "directo" && <Live key={params.get("partido")} partidoId={params.get("partido")} />}
-      {section === "adestramentos" && <Training {...feedback} categoria={category} />}
+      {section === "directo" && (
+        <Live key={params.get("partido")} partidoId={params.get("partido")} />
+      )}
+      {adestramentos && <Training showConfirm={showConfirm} />}
       {section === "multas" && <Fines {...feedback} />}
       {section === "equipo" && <TeamCard equipoId={params.get("id")} />}
       {section === "jugador" && <PlayerCard jugadorId={params.get("id")} />}

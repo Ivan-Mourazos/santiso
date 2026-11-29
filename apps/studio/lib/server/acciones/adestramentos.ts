@@ -3,18 +3,20 @@ import { schema as s } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { conceptoDe, cambioDe, type Marca } from "@/lib/adestramentos/modelo";
-import { esDia, importeDeMulta, textoDeConcepto } from "@/lib/multas/modelo";
+import { CATEGORIA_MULTAS, esDia, importeDeMulta, textoDeConcepto } from "@/lib/multas/modelo";
 import { capturar, fallo } from "@/lib/resultado";
 import { obtenerDb } from "../db";
 import { personas } from "../personas-multas";
 
-type Categoria = "Senior" | "Veteranos";
+const SOLO_SENIOR = "Adestramentos solo está disponible para el Senior.";
+
 async function activa(db: Pick<Awaited<ReturnType<typeof obtenerDb>>["db"], "select">) {
   const [t] = await db.select().from(s.temporadas).where(eq(s.temporadas.activa, true));
   if (!t) throw new Error("No hay temporada activa.");
   return t;
 }
-export async function cargarAdestramentos(categoria: Categoria) {
+export async function cargarAdestramentos(categoria: string) {
+  if (categoria !== CATEGORIA_MULTAS) return fallo(SOLO_SENIOR);
   return capturar(
     "No se pudieron cargar los entrenamientos. Comprueba la temporada activa.",
     async () => {
@@ -81,18 +83,16 @@ export async function cargarAdestramentos(categoria: Categoria) {
 }
 export async function guardarAdestramento(entrada: {
   id?: string;
-  categoria: Categoria;
+  categoria: string;
   fecha: string;
   hora?: string;
   nota?: string;
   marcas: Marca[];
 }) {
-  if (
-    !esDia(entrada.fecha) ||
-    !["Senior", "Veteranos"].includes(entrada.categoria) ||
-    (entrada.hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(entrada.hora))
-  )
-    return fallo("Fecha, hora o categoría no válida.");
+  const { categoria } = entrada;
+  if (categoria !== CATEGORIA_MULTAS) return fallo(SOLO_SENIOR);
+  if (!esDia(entrada.fecha) || (entrada.hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(entrada.hora)))
+    return fallo("Fecha u hora no válida.");
   if (
     !Array.isArray(entrada.marcas) ||
     entrada.marcas.some(
@@ -108,7 +108,7 @@ export async function guardarAdestramento(entrada: {
     const { db } = await obtenerDb();
     return db.transaction(async (tx) => {
       const temporada = await activa(tx);
-      const lista = await personas(tx, temporada.id, entrada.categoria);
+      const lista = await personas(tx, temporada.id, categoria);
       const anteriores = entrada.id
         ? await tx.select().from(s.asistencias).where(eq(s.asistencias.entrenamientoId, entrada.id))
         : [];
@@ -121,7 +121,7 @@ export async function guardarAdestramento(entrada: {
             and(
               eq(s.entrenamientos.id, id),
               eq(s.entrenamientos.temporadaId, temporada.id),
-              eq(s.entrenamientos.categoria, entrada.categoria),
+              eq(s.entrenamientos.categoria, categoria),
             ),
           );
         if (!existente || existente.fecha !== entrada.fecha)
@@ -135,7 +135,7 @@ export async function guardarAdestramento(entrada: {
           .insert(s.entrenamientos)
           .values({
             temporadaId: temporada.id,
-            categoria: entrada.categoria,
+            categoria,
             fecha: entrada.fecha,
             hora: entrada.hora?.trim() || null,
             nota: entrada.nota?.trim() || null,
@@ -236,7 +236,13 @@ export async function borrarAdestramento(id: string) {
       const [e] = await tx
         .select()
         .from(s.entrenamientos)
-        .where(and(eq(s.entrenamientos.id, id), eq(s.entrenamientos.temporadaId, temporada.id)));
+        .where(
+          and(
+            eq(s.entrenamientos.id, id),
+            eq(s.entrenamientos.temporadaId, temporada.id),
+            eq(s.entrenamientos.categoria, CATEGORIA_MULTAS),
+          ),
+        );
       if (!e) throw new Error("Entrenamiento no válido");
       const filas = await tx
         .select({ multa: s.multas })

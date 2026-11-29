@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/foundation/Fields";
 import { LoadingState, ErrorState } from "@/components/ui/foundation/States";
 import { conceptoDe, cambioDe, type Marca, type Estado } from "@/lib/adestramentos/modelo";
 import { hoyLocal } from "@/lib/jornada/semana";
-import { euros, importeDeMulta } from "@/lib/multas/modelo";
+import { CATEGORIA_MULTAS, euros, importeDeMulta } from "@/lib/multas/modelo";
 import { sinConexion } from "@/lib/resultado";
 import {
   cargarAdestramentos,
@@ -18,10 +18,8 @@ import VistaAdestramentos from "./VistaAdestramentos";
 import styles from "./Adestramentos.module.css";
 type Carga = Extract<Awaited<ReturnType<typeof cargarAdestramentos>>, { ok: true }>["datos"];
 export default function AdminAdestramentos({
-  categoria,
   showConfirm,
 }: {
-  categoria: "Senior" | "Veteranos";
   showConfirm: (msg: string, fn: () => void) => void;
 }) {
   const [datos, setDatos] = useState<Carga | null>(null);
@@ -36,14 +34,14 @@ export default function AdminAdestramentos({
   const [marcas, setMarcas] = useState<Marca[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const cargar = useCallback(async () => {
-    const r = await cargarAdestramentos(categoria).catch(sinConexion);
+    const r = await cargarAdestramentos(CATEGORIA_MULTAS).catch(sinConexion);
     if (!r.ok) {
       setError(r.error);
       return;
     }
     setDatos(r.datos);
     setError("");
-  }, [categoria]);
+  }, []);
   useEffect(() => {
     const t = setTimeout(() => void cargar(), 0);
     return () => clearTimeout(t);
@@ -116,7 +114,7 @@ export default function AdminAdestramentos({
   });
   async function guardar() {
     setOcupado(true);
-    const r = await guardarAdestramento({ id, categoria, fecha, hora, nota, marcas }).catch(
+    const r = await guardarAdestramento({ id, categoria: CATEGORIA_MULTAS, fecha, hora, nota, marcas }).catch(
       sinConexion,
     );
     if (!r.ok) setError(r.error);
@@ -141,14 +139,13 @@ export default function AdminAdestramentos({
   return (
     <div className={styles.panel}>
       <header className={styles.cabecera}>
-        <h3>Adestramentos · {categoria}</h3>
+        <h3>Adestramentos · {CATEGORIA_MULTAS}</h3>
         <p>{datos.temporada.nombre} · Asistencia y multas automáticas</p>
       </header>
       {error && <p role="alert">{error}</p>}
       {!editor ? (
         <VistaAdestramentos
           datos={datos}
-          categoria={categoria}
           detalleId={detalleId}
           onDetalle={(id) => {
             setDetalleId(id);

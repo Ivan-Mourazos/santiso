@@ -38,7 +38,7 @@ export const multasConceptos = sqliteTable(
 
 /**
  * Multa interna a un jugador o a alguien del cuerpo técnico (uno de los dos). Datos privados
- * del vestuario: no entran en carteles ni en exportaciones. El nombre del concepto y el importe
+ * del vestuario: se consultan en Multas y en su informe PDF. El nombre del concepto y el importe
  * se copian en la multa: cambiar el catálogo después no reescribe lo ya puesto.
  */
 export const multas = sqliteTable(

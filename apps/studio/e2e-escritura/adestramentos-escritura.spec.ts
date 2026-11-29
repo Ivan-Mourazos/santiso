@@ -10,7 +10,9 @@ test("crear entrenamiento, pasar lista y ver multa automática en móvil", async
   // Inicializa catálogo con las normas habituales de Multas.
   await page.goto("/admin/multas");
   await expect(page.getByRole("button", { name: "Nueva multa" })).toBeVisible({ timeout: 30000 });
-  await page.goto("/admin/adestramentos");
+  await page.goto("/admin/adestramentos?categoria=Veteranos");
+  await expect(page).toHaveURL(/\/admin\/adestramentos$/);
+  await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
   await page.getByRole("button", { name: "Crear entrenamiento" }).click();
   await expect(page.getByText("0 multas nuevas", { exact: false })).toBeVisible();
   await page.getByLabel("Fecha", { exact: true }).fill("2026-11-04");
@@ -96,10 +98,9 @@ test("crear entrenamiento, pasar lista y ver multa automática en móvil", async
     timeout: 6000,
   });
   const listaEntrenos = page.getByRole("list", { name: "Entrenamientos" });
-  await listaEntrenos.getByRole("button", { name: "Copiar", exact: true }).first().click();
-  await expect(page.getByRole("region", { name: "Detalle del entrenamiento" })).toHaveCount(0);
+  await expect(listaEntrenos.getByRole("button", { name: "Copiar", exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("entrenos-360.png"), fullPage: true });
-  // Zona de chevron abre el detalle; Copiar, comprobado arriba, no lo abre.
+  // La fila abre el detalle, donde está la acción de copiar.
   const filaEntreno = listaEntrenos.getByRole("listitem").first();
   await filaEntreno.click({ position: { x: (await filaEntreno.boundingBox())!.width - 8, y: 24 } });
   const detalle = page.getByRole("region", { name: "Detalle del entrenamiento" });

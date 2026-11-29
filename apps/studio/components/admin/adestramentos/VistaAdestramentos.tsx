@@ -15,7 +15,7 @@ import {
   type Orden,
 } from "@/lib/adestramentos/asistencia";
 import { hoyLocal } from "@/lib/jornada/semana";
-import { euros } from "@/lib/multas/modelo";
+import { CATEGORIA_MULTAS, euros } from "@/lib/multas/modelo";
 import type { cargarAdestramentos } from "@/lib/server/acciones/adestramentos";
 import styles from "./Adestramentos.module.css";
 type Carga = Extract<Awaited<ReturnType<typeof cargarAdestramentos>>, { ok: true }>["datos"];
@@ -66,7 +66,6 @@ function Copiar({ texto, children = "Copiar" }: { texto: string; children?: Reac
 }
 export default function VistaAdestramentos({
   datos,
-  categoria,
   detalleId,
   onDetalle,
   onCrear,
@@ -75,7 +74,6 @@ export default function VistaAdestramentos({
   ocupado,
 }: {
   datos: Carga;
-  categoria: string;
   detalleId: string | null;
   onDetalle: (id: string | null) => void;
   onCrear: () => void;
@@ -188,7 +186,7 @@ export default function VistaAdestramentos({
         <span aria-hidden="true">← </span>Volver a entrenos
       </a>
       <h3>
-        {fechaLocal(detalle.fecha)} · {categoria}
+        {fechaLocal(detalle.fecha)} · {CATEGORIA_MULTAS}
       </h3>
       {detalle.hora && <p>{detalle.hora}</p>}
       {detalle.nota && <p>{detalle.nota}</p>}
@@ -196,7 +194,7 @@ export default function VistaAdestramentos({
         <Button variant="secondary" onClick={() => onEditar(detalle)}>
           Editar lista
         </Button>
-        <Copiar texto={textoWhatsapp(detalle, categoria, datos.personas, registros)} />
+        <Copiar texto={textoWhatsapp(detalle, CATEGORIA_MULTAS, datos.personas, registros)} />
       </div>
       {(
         [
