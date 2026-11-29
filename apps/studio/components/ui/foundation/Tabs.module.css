@@ -12,23 +12,37 @@
   border-bottom: 1px solid var(--ui-line);
 }
 .tab {
+  position: relative;
   flex: 0 1 auto;
   min-height: 44px;
   max-width: 100%;
   overflow-wrap: anywhere;
   padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ui-muted);
   font: inherit;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.etiqueta {
+  position: relative;
+  z-index: 1;
+}
+.indicador {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-accent);
 }
 .tab[aria-selected="true"] {
-  /* Como las pestañas de Liga: raya amarilla debajo, sin caja. */
-  border-bottom-color: var(--ui-accent);
   color: var(--ui-text);
 }
 /* Segundo nivel: píldora neutra, la elegida en relieve; la raya amarilla queda para el primero. */
@@ -43,11 +57,13 @@
 }
 .segmentado .tab {
   padding: 0 var(--ui-space-4);
-  border-bottom: 0;
   border-radius: var(--ui-radius-pill);
   font-size: var(--ui-text-sm);
 }
-.segmentado .tab[aria-selected="true"] {
+.segmentado .indicador {
+  inset: 0;
+  height: auto;
+  border-radius: var(--ui-radius-pill);
   background: var(--ui-control);
 }
 .tab:disabled {

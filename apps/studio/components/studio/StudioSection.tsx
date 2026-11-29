@@ -136,20 +136,19 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "archivo" && <Archive categoria={category} />}
       {section === "federacion" && <Federation showToast={showToast} categoria={category} />}
       {section === "escudos" && <Shields showToast={showToast} />}
-      {section === "carteles" && !template && (
-        <PantallaDentro>
-          <PosterCatalog />
-        </PantallaDentro>
-      )}
-      {section === "carteles" && template && (
-        <PantallaDentro>
-          <Posters
-            templateId={template}
-            temaInicial={params.get("tema")}
-            partidoInicial={params.get("partido")}
-            rellenarProximos={params.get("rellenar") === "1"}
-            showToast={showToast}
-          />
+      {section === "carteles" && (
+        <PantallaDentro clave={template ?? "catalogo"}>
+          {template ? (
+            <Posters
+              templateId={template}
+              temaInicial={params.get("tema")}
+              partidoInicial={params.get("partido")}
+              rellenarProximos={params.get("rellenar") === "1"}
+              showToast={showToast}
+            />
+          ) : (
+            <PosterCatalog />
+          )}
         </PantallaDentro>
       )}
       {section === "ajustes-graficos" && <Graphics showToast={showToast} />}
@@ -179,9 +178,16 @@ const TIPOS_PANTALLA = {
  * Pantalla que cambia sin cambiar de ruta (del catálogo de carteles a un cartel): se desliza
  * como las demás al entrar y al volver.
  */
-function PantallaDentro({ children }: { children: ReactNode }) {
+function PantallaDentro({ clave, children }: { clave: string; children: ReactNode }) {
   return (
-    <ViewTransition enter={TIPOS_PANTALLA} exit={TIPOS_PANTALLA} default="none">
+    <ViewTransition
+      key={clave}
+      name="carteles-interior"
+      enter={TIPOS_PANTALLA}
+      exit={TIPOS_PANTALLA}
+      share={TIPOS_PANTALLA}
+      default="none"
+    >
       {children}
     </ViewTransition>
   );

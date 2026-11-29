@@ -62,8 +62,16 @@
   font-weight: 700;
   font-size: var(--ui-text-body);
   border-left: 3px solid transparent;
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
 }
 .link:hover {
+  background: var(--ui-raised);
+}
+.link:active {
+  transform: scale(0.98);
   background: var(--ui-raised);
 }
 .link[aria-current="page"] {
@@ -183,20 +191,34 @@
   scrollbar-width: none;
 }
 .subnav a {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--ui-space-3);
-  border-bottom: 2px solid transparent;
   color: var(--ui-muted);
   font-weight: 800;
   font-size: var(--ui-text-body);
-  transition: color var(--ui-duration) var(--ui-ease);
+  transition:
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.subnav a:active {
+  color: var(--ui-text);
+  transform: scale(0.97);
 }
 .subnav a[aria-current="page"] {
-  border-bottom-color: var(--ui-accent);
   color: var(--ui-text);
+}
+.subnavIndicador {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-accent);
 }
 .subnav a:focus-visible {
   outline: 2px solid var(--ui-accent);
@@ -350,7 +372,12 @@
     cursor: pointer;
     transition:
       color var(--ui-duration) var(--ui-ease),
-      background-color var(--ui-duration-md) var(--ui-ease);
+      background-color var(--ui-duration-md) var(--ui-ease),
+      transform var(--ui-duration) var(--ui-ease);
+  }
+  .tab:active {
+    transform: scale(0.96);
+    background: color-mix(in oklch, var(--ui-control) 75%, transparent);
   }
   .tab[data-activa="true"] {
     background: var(--ui-accent-soft);
@@ -517,9 +544,15 @@
   color: var(--ui-accent);
   font-size: var(--ui-text-sm);
   font-weight: 800;
+  transition:
+    border-color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
 }
 .atajoCarteles:hover {
   border-color: var(--ui-accent);
+}
+.atajoCarteles:active {
+  transform: scale(0.97);
 }
 .nav section > section {
   margin-top: var(--ui-space-3);

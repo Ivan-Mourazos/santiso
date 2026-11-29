@@ -130,3 +130,51 @@ test("entrar desliza hacia delante y volver, hacia atrás, también con el atrá
     page.getByRole("banner").getByRole("heading", { level: 1, name: "Resultado" }),
   ).toBeVisible();
 });
+
+test("cambiar de sección anima el panel y desliza el indicador de la subbarra", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Chromium expone las animaciones de las capturas");
+  await page.addInitScript(() => {
+    const original = document.startViewTransition.bind(document);
+    const pseudos: string[][] = [];
+    Object.assign(window, { pseudosSeccion: pseudos });
+    document.startViewTransition = ((argumento: Parameters<Document["startViewTransition"]>[0]) => {
+      const transicion = original(argumento);
+      if (argumento && typeof argumento === "object" && argumento.types?.includes("nav-tab")) {
+        void transicion.ready
+          .then(() => {
+            pseudos.push(
+              document
+                .getAnimations()
+                .flatMap(({ effect }) =>
+                  effect instanceof KeyframeEffect && effect.pseudoElement
+                    ? [effect.pseudoElement]
+                    : [],
+                ),
+            );
+          })
+          .catch(() => pseudos.push([]));
+      }
+      return transicion;
+    }) as Document["startViewTransition"];
+  });
+  await page.goto("/admin/partidos");
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("navigation", { name: "Liga", exact: true })
+    .getByRole("link", { name: "Clasificación", exact: true })
+    .tap();
+  await expect(page.getByRole("heading", { level: 1, name: "Clasificación" })).toBeVisible();
+  const pseudos = () =>
+    page.evaluate(() => (window as Window & { pseudosSeccion?: string[][] }).pseudosSeccion ?? []);
+  await expect.poll(pseudos).toHaveLength(1);
+  expect((await pseudos())[0]).toEqual(
+    expect.arrayContaining([
+      "::view-transition-old(studio-seccion)",
+      "::view-transition-new(studio-seccion)",
+      "::view-transition-group(indicador-subnav-liga)",
+    ]),
+  );
+});

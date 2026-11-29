@@ -44,6 +44,9 @@
   overflow-wrap: break-word;
   hyphens: auto;
 }
+.tarjetas > :only-child {
+  grid-column: 1 / -1;
+}
 @container (width < 380px) {
   .tarjeta[data-ancha] {
     grid-column: 1 / -1;
