@@ -8,18 +8,19 @@ import {
 } from "@/lib/multas/informe";
 import { navegador } from "./chromium";
 
-/** Busca la mayor escala que deja la tabla completa en el área imprimible. */
+/**
+ * Si el informe casi cabe en una hoja, reduce un poco la letra; si ni así cabe, vuelve al
+ * tamaño normal y deja que pagine. Nunca recorta motivos.
+ */
 function ajustarEscala({ altoPagina, escalaMinima }: { altoPagina: number; escalaMinima: number }) {
   const hoja = document.querySelector<HTMLElement>(".hoja")!;
-  const motivos = Array.from(hoja.querySelectorAll(".motivos"));
-  const cabe = () =>
-    hoja.getBoundingClientRect().height <= altoPagina &&
-    motivos.every((motivo) => motivo.scrollHeight <= motivo.clientHeight + 1);
+  const cabe = () => hoja.getBoundingClientRect().height <= altoPagina;
   let escala = 1;
   while (escala > escalaMinima && !cabe()) {
     escala = Math.max(escalaMinima, escala - 0.025);
     hoja.style.setProperty("--escala", String(escala));
   }
+  if (!cabe()) hoja.style.removeProperty("--escala");
 }
 
 export async function renderizarPdfMultas(informe: ReturnType<typeof crearInformeMultas>) {
