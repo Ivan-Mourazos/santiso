@@ -219,7 +219,7 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
             temporadaId: temporada.id,
             concepto,
             importeCentimos: 100 * (j + 1),
-            fecha: "2026-11-20",
+            fecha: j === 0 ? "2026-10-20" : "2026-11-20",
             pagadaEn: i % 7 === 0 || j === 0 ? "2026-11-21" : null,
             nota: "Detalle privado de multa",
           })),
@@ -291,6 +291,8 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
         expect(contenido.split(motivo).length - 1).toBeGreaterThanOrEqual(30);
       }
       expect(contenido.split(motivos[4]!).length - 1).toBeGreaterThanOrEqual(15);
+      expect(contenido.split(`${motivos[0]} (2 veces)`).length - 1).toBe(30);
+      expect(contenido).not.toMatch(/[+×]|En negrita, multas de este mes/);
       expect(contenido).toContain("Multas del Senior");
       expect(contenido).toContain("Recuento a");
       expect(contenido).toContain("Al día");
