@@ -46,22 +46,25 @@ const fecha = "2026-11-29";
 describe("informe de multas", () => {
   it("filtra y ordena como el resumen, con apodo y homónimos en grupos distintos", () => {
     const pendientes = crearInformeMultas(datos, "pendientes", false, fecha);
-    expect(pendientes.resumen).toMatchObject({ multas: 2, totalCentimos: 775, pagadoCentimos: 0 });
-    expect(pendientes.grupos.map((g) => [g.personaClave, g.persona, g.subtotalCentimos])).toEqual([
+    expect(pendientes.resumen).toMatchObject({
+      multas: 2,
+      pendienteCentimos: 775,
+      pagadoCentimos: 0,
+    });
+    expect(pendientes.grupos.map((g) => [g.personaClave, g.persona, g.pendienteCentimos])).toEqual([
       ["staff:1", "Dani", 600],
       ["jugador:1", "Dani", 175],
     ]);
     const pagadas = crearInformeMultas(datos, "pagadas", false, fecha);
-    expect(pagadas.resumen).toMatchObject({ multas: 1, totalCentimos: 205, pendienteCentimos: 0 });
-    expect(pagadas.grupos[0]?.filas[0]).toMatchObject({
+    expect(pagadas.resumen).toMatchObject({ multas: 1, pagadoCentimos: 205, pendienteCentimos: 0 });
+    expect(pagadas.grupos[0]?.motivos[0]).toEqual({
       concepto: "Importe manual",
-      importeCentimos: 205,
-      pagadaEn: "2026-11-29",
+      cantidad: 1,
+      esteMes: 1,
     });
     expect(crearInformeMultas(datos, "todas", false, fecha).resumen).toEqual({
       personas: 2,
       multas: 3,
-      totalCentimos: 980,
       pendienteCentimos: 775,
       pagadoCentimos: 205,
     });
@@ -78,14 +81,34 @@ describe("informe de multas", () => {
     expect(crearInformeMultas(datos, "pendientes", false, fecha).bote).toBeNull();
   });
 
-  it("escapa el texto dinámico y muestra el pago con su fecha", () => {
+  it("escapa el texto dinámico y omite fechas de multas y notas", () => {
     const informe = crearInformeMultas(datos, "todas", true, fecha);
     const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
     expect(html).toContain("Motivo &lt;script&gt;alert(1)&lt;/script&gt;");
     expect(html).toContain("Petos &amp; material");
-    expect(html).toContain("Pagada el 29/11");
+    expect(html).not.toContain("Pagada el");
+    expect(html).not.toContain("28/11");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("nota privada");
+  });
+
+  it("agrupa el mismo motivo y destaca solo las multas del mes del recuento", () => {
+    const motivo = "Chegar tarde (inxustificado)";
+    const multas = [
+      { ...base, concepto: motivo, fecha: "2026-11-01" },
+      { ...base, concepto: motivo, fecha: "2026-11-25" },
+      { ...base, concepto: motivo, fecha: "2026-10-31" },
+      { ...base, concepto: "Non asistir (xustificado)", fecha: "2026-10-22" },
+    ];
+    const informe = crearInformeMultas({ ...datos, multas }, "pendientes", false, fecha);
+    expect(informe.grupos[0]?.motivos).toEqual([
+      { concepto: motivo, cantidad: 3, esteMes: 2 },
+      { concepto: "Non asistir (xustificado)", cantidad: 1, esteMes: 0 },
+    ]);
+    const html = htmlInformeMultas(informe, { marcador: "", manrope: "" });
+    expect(html).toContain(`<strong>${motivo} ×2</strong> + 1, Non asistir (xustificado)`);
+    expect(html).toContain("En negrita, multas de este mes");
+    expect(html).not.toContain("Cobrado");
   });
 
   it("destaca la deuda en Todas y muestra el cobro aparte por persona", () => {
@@ -103,11 +126,21 @@ describe("informe de multas", () => {
       manrope: "",
     });
     expect(html).toContain("<h1>Multas del Senior</h1>");
-    expect(html).toContain('<strong class="total">7,75 €</strong>');
-    expect(html).toContain("<strong>Pendiente 1,75 €</strong>");
+    expect(html).toContain('<p class="total"><span>Pendiente</span><strong>7,75 €</strong></p>');
+    expect(html).toContain("<strong>1,75 €</strong>");
     expect(html).toContain("<small>Cobrado 2,05 €</small>");
     expect(html).toContain("<strong>Al día</strong>");
     expect(html).toContain("<small>Cobrado 4,50 €</small>");
+  });
+
+  it("muestra el cobro por persona en Pagadas y mantiene la deuda a cero", () => {
+    const html = htmlInformeMultas(crearInformeMultas(datos, "pagadas", false, fecha), {
+      marcador: "",
+      manrope: "",
+    });
+    expect(html).toContain('<p class="total"><span>Pendiente</span><strong>0,00 €</strong></p>');
+    expect(html).toContain('<th scope="col" class="saldo">Cobrado</th>');
+    expect(html).toContain('<td class="saldo"><strong>2,05 €</strong></td>');
   });
 
   it("emite un informe vacío si no hay temporada activa", () => {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { createClient } from "@libsql/client";
 import { expect, test } from "@playwright/test";
 import * as schema from "@santiso/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { extractText } from "unpdf";
 import { DIR_ESCRITURA } from "./datos";
@@ -180,13 +180,21 @@ test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page
   );
 });
 
-test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, testInfo) => {
+test("descarga el informe de una página con 30 personas a 360 y 1280 px", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(60_000);
   const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
   const cliente = createClient({ url: `file:${ruta}`, timeout: 5000 });
   const db = drizzle(cliente);
-  let datos: { jugadorId: string; gastoId: string } | undefined;
-  const motivo = "Material incompleto para el partido de prueba con explicación detallada";
+  let datos: { temporadaId: string; jugadorIds: string[]; gastoId: string } | undefined;
+  const motivos = [
+    "Chegar tarde (inxustificado)",
+    "Tarxeta amarela (protesta, etc.)",
+    "Non traer material: Peto",
+    "Vir en mal estado",
+    "Non asistir (inxustificado)",
+  ];
   try {
     await cliente.execute("PRAGMA foreign_keys = ON");
     datos = await db.transaction(async (tx) => {
@@ -195,21 +203,27 @@ test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, 
         .from(schema.temporadas)
         .where(eq(schema.temporadas.activa, true));
       if (!temporada) throw new Error("Falta la temporada de prueba.");
-      const [jugador] = await tx
+      const jugadores = await tx
         .insert(schema.jugadores)
-        .values({ nombre: "Informe PDF Ficticio", apodo: "Exemplo PDF" })
+        .values(
+          Array.from({ length: 30 }, (_, i) => {
+            const numero = String(i + 1).padStart(2, "0");
+            return { nombre: `Informe Ficticio ${numero}`, apodo: `Exemplo ${numero}` };
+          }),
+        )
         .returning({ id: schema.jugadores.id });
-      const jugadorId = jugador!.id;
       await tx.insert(schema.multas).values(
-        Array.from({ length: 48 }, (_, i) => ({
-          jugadorId,
-          temporadaId: temporada.id,
-          concepto: `${motivo} ${i + 1}`,
-          importeCentimos: i === 0 ? 98765 : 123,
-          fecha: "2026-11-20",
-          pagadaEn: i === 0 ? "2026-11-21" : null,
-          nota: "Detalle privado de multa",
-        })),
+        jugadores.flatMap(({ id: jugadorId }, i) =>
+          [...motivos.slice(0, 4 + (i % 2)), motivos[0]!].map((concepto, j) => ({
+            jugadorId,
+            temporadaId: temporada.id,
+            concepto,
+            importeCentimos: 100 * (j + 1),
+            fecha: "2026-11-20",
+            pagadaEn: i % 7 === 0 || j === 0 ? "2026-11-21" : null,
+            nota: "Detalle privado de multa",
+          })),
+        ),
       );
       const [gasto] = await tx
         .insert(schema.boteGastos)
@@ -221,7 +235,11 @@ test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, 
           nota: "Detalle privado de gasto",
         })
         .returning({ id: schema.boteGastos.id });
-      return { jugadorId, gastoId: gasto!.id };
+      return {
+        temporadaId: temporada.id,
+        jugadorIds: jugadores.map((j) => j.id),
+        gastoId: gasto!.id,
+      };
     });
 
     for (const ancho of [360, 1280]) {
@@ -266,35 +284,57 @@ test("descarga el informe de varias páginas a 360 y 1280 px", async ({ page }, 
       const bytes = await readFile(fichero);
       expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
       const { totalPages, text } = await extractText(new Uint8Array(bytes));
-      expect(totalPages).toBeGreaterThan(1);
-      const paginas = text.map((pagina) => pagina.replace(/\s+/g, " ").trim());
-      const contenido = paginas.join(" ");
-      expect(contenido.split(motivo)).toHaveLength(49);
-      expect(contenido).toContain("Exemplo PDF");
-      expect(contenido).toContain("Multas del Senior");
-      expect(contenido).toContain("Pendiente 57,81 €");
-      expect(contenido).toContain("Cobrado 987,65 €");
-      expect(contenido).not.toContain("1045,46 €");
-      expect(paginas[0]).not.toContain("(sigue)");
-      const continuaciones = paginas.slice(1).filter((pagina) => pagina.includes(motivo));
-      expect(continuaciones.length).toBeGreaterThan(0);
-      for (const pagina of continuaciones) {
-        expect(pagina).toMatch(/^Exemplo PDF \(sigue\)/);
+      expect(totalPages).toBe(1);
+      const contenido = text[0]!.replace(/\s+/g, " ");
+      expect(contenido.match(/Exemplo \d{2}\b/g)).toHaveLength(30);
+      for (const motivo of motivos.slice(0, 4)) {
+        expect(contenido.split(motivo).length - 1).toBeGreaterThanOrEqual(30);
       }
-      expect(contenido).toContain("Pagada el 21/11");
-      const anexo = text.find((pagina) => pagina.includes("Bote de la temporada"));
-      expect(anexo).toContain("Petos de prueba");
-      expect(contenido).toContain(`Página 1 de ${totalPages}`);
+      expect(contenido.split(motivos[4]!).length - 1).toBeGreaterThanOrEqual(15);
+      expect(contenido).toContain("Multas del Senior");
+      expect(contenido).toContain("Recuento a");
+      expect(contenido).toContain("Al día");
+      expect(contenido).not.toContain("Pagada el");
+      expect(contenido).toContain("Bote de la temporada");
+      expect(contenido).toContain("Petos de prueba");
+      expect(contenido).toContain("Página 1 de 1");
       expect(contenido).not.toContain("Detalle privado");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
     }
+
+    const { temporadaId } = datos;
+    const adicionales = await db.transaction(async (tx) => {
+      const jugadores = await tx
+        .insert(schema.jugadores)
+        .values(Array.from({ length: 55 }, (_, i) => ({ nombre: `Fila extra ${i + 1}` })))
+        .returning({ id: schema.jugadores.id });
+      await tx.insert(schema.multas).values(
+        jugadores.map(({ id: jugadorId }) => ({
+          temporadaId,
+          jugadorId,
+          concepto: "Non traer material: Peto",
+          importeCentimos: 100,
+          fecha: "2026-11-20",
+        })),
+      );
+      return jugadores.map((j) => j.id);
+    });
+    datos.jugadorIds.push(...adicionales);
+    const largo = await page.request.get("/api/multas/pdf?estado=todas");
+    expect(largo.status()).toBe(200);
+    const { totalPages, text } = await extractText(new Uint8Array(await largo.body()));
+    expect(totalPages).toBeGreaterThan(1);
+    for (const pagina of text) {
+      expect(pagina.replace(/\s+/g, " ")).toContain("Persona Multas Motivos Pendiente");
+    }
+    expect(text.join(" ")).not.toContain("Bote de la temporada");
   } finally {
     try {
       if (datos) {
         await db.delete(schema.boteGastos).where(eq(schema.boteGastos.id, datos.gastoId));
-        await db.delete(schema.jugadores).where(eq(schema.jugadores.id, datos.jugadorId));
+        await db.delete(schema.jugadores).where(inArray(schema.jugadores.id, datos.jugadorIds));
       }
     } finally {
       cliente.close();

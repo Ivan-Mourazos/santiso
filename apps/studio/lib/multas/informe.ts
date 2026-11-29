@@ -5,16 +5,21 @@ import {
   resumirBote,
   resumirMultas,
   type EstadoInformeMultas,
-  type Multa,
   type PantallaMultas,
 } from "./modelo";
 
-export const MEDIDAS_INFORME_MULTAS = { anchoMm: 148, altoMm: 210, margenMm: 12 };
+export const MEDIDAS_INFORME_MULTAS = {
+  anchoMm: 210,
+  altoMm: 297,
+  margenMm: 12,
+  textoPt: 10.5,
+  minimoPt: 8,
+};
 
 type DatosInforme = Pick<PantallaMultas, "temporada" | "multas" | "gastos"> & {
   personas?: Pick<PantallaMultas["personas"][number], "clave" | "nombre">[];
 };
-type Fila = Pick<Multa, "concepto" | "fecha" | "importeCentimos">;
+type Motivo = { concepto: string; cantidad: number; esteMes: number };
 
 export function crearInformeMultas(
   datos: DatosInforme,
@@ -26,11 +31,16 @@ export function crearInformeMultas(
   const multas = datos.multas.filter(
     (multa) => estado === "todas" || Boolean(multa.pagadaEn) === (estado === "pagadas"),
   );
-  const filasPorPersona = new Map<string, (Fila & Pick<Multa, "pagadaEn">)[]>();
-  for (const { personaClave, concepto, fecha, importeCentimos, pagadaEn } of multas) {
-    const filas = filasPorPersona.get(personaClave) ?? [];
-    filas.push({ concepto, fecha, importeCentimos, pagadaEn });
-    filasPorPersona.set(personaClave, filas);
+  const motivosPorPersona = new Map<string, Map<string, Motivo>>();
+  const mes = fecha.slice(0, 7);
+  for (const multa of multas) {
+    const { personaClave, concepto } = multa;
+    const motivos = motivosPorPersona.get(personaClave) ?? new Map<string, Motivo>();
+    const motivo = motivos.get(concepto) ?? { concepto, cantidad: 0, esteMes: 0 };
+    motivo.cantidad++;
+    if (multa.fecha.slice(0, 7) === mes) motivo.esteMes++;
+    motivos.set(concepto, motivo);
+    motivosPorPersona.set(personaClave, motivos);
   }
   const resumen = resumirMultas(
     multas.map((multa) => ({
@@ -66,17 +76,12 @@ export function crearInformeMultas(
     resumen: {
       personas: resumen.personas.length,
       multas: multas.length,
-      totalCentimos: resumen.pendienteCentimos + resumen.boteCentimos,
       pendienteCentimos: resumen.pendienteCentimos,
       pagadoCentimos: resumen.boteCentimos,
     },
     grupos: resumen.personas.map((persona) => ({
-      personaClave: persona.personaClave,
-      persona: persona.persona,
-      subtotalCentimos: persona.pendienteCentimos + persona.pagadoCentimos,
-      pendienteCentimos: persona.pendienteCentimos,
-      pagadoCentimos: persona.pagadoCentimos,
-      filas: filasPorPersona.get(persona.personaClave) ?? [],
+      ...persona,
+      motivos: [...(motivosPorPersona.get(persona.personaClave)?.values() ?? [])],
     })),
     bote,
   };
@@ -109,6 +114,15 @@ const importe = (centimos: number) => escapar(euros(centimos));
 
 type InformeMultas = ReturnType<typeof crearInformeMultas>;
 
+function htmlMotivo({ concepto, cantidad, esteMes }: Motivo): string {
+  const nombre = escapar(concepto);
+  if (!esteMes) return cantidad > 1 ? `${nombre} ×${cantidad}` : nombre;
+  if (esteMes === cantidad) {
+    return `<strong>${nombre}${cantidad > 1 ? ` ×${cantidad}` : ""}</strong>`;
+  }
+  return `<strong>${nombre} ×${esteMes}</strong> + ${cantidad - esteMes}`;
+}
+
 function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
   const gastos = bote.gastos.map(
     (gasto) => `<tr>
@@ -118,12 +132,10 @@ function htmlBote(bote: NonNullable<InformeMultas["bote"]>): string {
     </tr>`,
   );
   return `<section class="bote">
-    <h2>Bote de la temporada</h2>
-    <dl>
-      <div><dt>Cobrado</dt><dd>${importe(bote.cobradoCentimos)}</dd></div>
-      <div><dt>Gastado</dt><dd>${importe(bote.gastadoCentimos)}</dd></div>
-      <div><dt>Saldo</dt><dd>${importe(bote.cajaCentimos)}</dd></div>
-    </dl>
+    <div class="cabecera-bote">
+      <h2>Bote de la temporada</h2>
+      <p>Cobrado <strong>${importe(bote.cobradoCentimos)}</strong> · Gastado <strong>${importe(bote.gastadoCentimos)}</strong> · Saldo <strong>${importe(bote.cajaCentimos)}</strong></p>
+    </div>
     ${
       gastos.length
         ? `<table>
@@ -140,32 +152,18 @@ export function htmlInformeMultas(
   fuentes: { marcador: string; manrope: string },
 ): string {
   const { temporada, estado, fecha, resumen, grupos, bote } = informe;
-  const { anchoMm, altoMm, margenMm } = MEDIDAS_INFORME_MULTAS;
+  const { anchoMm, altoMm, margenMm, textoPt } = MEDIDAS_INFORME_MULTAS;
   const titulo = escapar(`Multas del ${CATEGORIA_MULTAS}`);
   const todas = estado === "todas";
-  const total = todas ? resumen.pendienteCentimos : resumen.totalCentimos;
-  const bloques = grupos.map((grupo) => {
-    const nombre = escapar(grupo.persona);
-    const saldo = todas
-      ? grupo.pendienteCentimos > 0
-        ? `Pendiente ${importe(grupo.pendienteCentimos)}`
-        : "Al día"
-      : importe(grupo.subtotalCentimos);
-    const filas = grupo.filas.map(
-      (fila) => `<li${fila.pagadaEn ? ' class="pagada"' : ""}>
-        <span class="fecha">${escapar(fechaCorta(fila.fecha))}</span>
-        <span>${escapar(fila.concepto)}${fila.pagadaEn ? `<small>Pagada el ${escapar(fechaCorta(fila.pagadaEn))}</small>` : ""}</span>
-        <span class="importe">${importe(fila.importeCentimos)}</span>
-      </li>`,
-    );
-    return `<section class="grupo">
-      <div class="persona">
-        <h2>${nombre}</h2>
-        <div class="saldo"><strong>${saldo}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</div>
-      </div>
-      <ul>${filas.join("")}</ul>
-      <template><p class="continuacion">${nombre} (sigue)</p></template>
-    </section>`;
+  const pagadas = estado === "pagadas";
+  const filas = grupos.map((grupo) => {
+    const saldo = pagadas ? grupo.pagadoCentimos : grupo.pendienteCentimos;
+    return `<tr>
+      <th scope="row">${escapar(grupo.persona)}</th>
+      <td class="cantidad">${grupo.multas}</td>
+      <td><p class="motivos">${grupo.motivos.map(htmlMotivo).join(", ")}</p></td>
+      <td class="saldo"><strong>${todas && saldo === 0 ? "Al día" : importe(saldo)}</strong>${todas ? `<small>Cobrado ${importe(grupo.pagadoCentimos)}</small>` : ""}</td>
+    </tr>`;
   });
   const vacio = estado === "todas" ? "No hay multas." : `No hay multas ${estado}.`;
 
@@ -193,62 +191,67 @@ export function htmlInformeMultas(
       }
       @page { size: ${anchoMm}mm ${altoMm}mm; }
       * { box-sizing: border-box; }
-      body { width: ${anchoMm - 2 * margenMm}mm; margin: 0; background: #ffffff; color: #000000; font: 10.5pt/1.4 Manrope, sans-serif; }
-      h1, h2, p, ul, dl, dd { margin: 0; }
-      header, .persona { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      header, .resumen { break-inside: avoid; }
-      header p { color: var(--secundario); overflow-wrap: anywhere; }
-      h1 { font: 800 39pt/1 Marcador, sans-serif; margin-bottom: 5px; overflow-wrap: anywhere; }
-      .total { background: var(--amarillo); padding: 8px 12px; font: 800 29pt/1 Marcador, sans-serif; }
-      .resumen { margin: 14px 0 16px; padding: 8px 0; border-block: 1px solid var(--filete); }
-      .desglose { display: flex; gap: 16px; margin-top: 4px; }
-      .grupo { margin: 0 0 13px; border-left: 3px solid var(--amarillo); padding-left: 9px; }
-      .persona { break-after: avoid; padding: 0 0 4px; }
-      .persona h2 { font: 700 13pt/1.3 Manrope, sans-serif; overflow-wrap: anywhere; }
-      .saldo { text-align: right; font-variant-numeric: tabular-nums; }
-      .persona strong { font: 800 18pt/1 Marcador, sans-serif; }
-      .pagina-nueva { break-before: page; }
-      .continuacion { break-after: avoid; padding-bottom: 4px; color: var(--secundario); font-size: 9pt; overflow-wrap: anywhere; }
-      ul { padding: 0; list-style: none; }
-      li { display: grid; grid-template-columns: 3.5em minmax(0, 1fr) auto; gap: 6px; }
-      li, tr { break-inside: avoid; }
-      li, td, th { padding: 5px 0; border-top: 1px solid var(--filete); }
-      li span, td { overflow-wrap: anywhere; }
-      .fecha, .importe, .total, .persona strong, dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .importe { text-align: right; }
-      .pagada, .fecha, small, dt { color: var(--secundario); }
-      small { display: block; }
-      .bote { margin-top: 19px; break-inside: avoid; }
-      .bote h2 { font: 800 24pt/1.12 Marcador, sans-serif; break-after: avoid; }
-      dl { display: flex; gap: 22px; margin: 9px 0; break-inside: avoid; }
-      dd { font-weight: 800; }
+      body { width: ${anchoMm - 2 * margenMm}mm; margin: 0; background: #ffffff; color: #000000; font: ${textoPt}pt/1.17 Manrope, sans-serif; }
+      .hoja { display: flow-root; zoom: var(--escala, 1); }
+      h1, h2, p { margin: 0; }
+      header, .cabecera-bote { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      header, .resumen, thead, tr { break-inside: avoid; }
+      header p, .fecha, small, .leyenda { color: var(--secundario); }
+      h1 { font: 800 30pt/1 Marcador, sans-serif; margin-bottom: 3px; }
+      .total { background: var(--amarillo); padding: 6px 10px; color: #000000; text-align: right; min-width: 6em; }
+      .total span { display: block; font-weight: 700; }
+      .total strong { font: 800 24pt/1 Marcador, sans-serif; }
+      .resumen { margin: 6px 0 4px; padding: 5px 0; border-block: 1px solid var(--filete); }
       table { border-collapse: collapse; width: 100%; }
-      th { text-align: left; }
-      td + td, th + th { padding-left: 8px; }
+      thead { display: table-header-group; }
+      th, td { padding: 2px 6px; text-align: left; overflow-wrap: anywhere; }
+      thead th { border-bottom: 1px solid var(--filete); color: var(--secundario); }
+      .multas { table-layout: fixed; }
+      .multas col.persona { width: 17%; }
+      .multas col.recuento { width: 8%; }
+      .multas col.pago { width: 15%; }
+      .multas tbody :is(th, td) { padding-block: 1px; }
+      .multas tbody tr:nth-child(odd) { background: #f5f5f5; }
+      .cantidad { text-align: center; }
+      .motivos { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+      .motivos strong { font-weight: 800; }
+      .saldo, .importe { text-align: right; }
+      .saldo strong { display: block; font: 800 14pt/1 Marcador, sans-serif; }
+      small { display: block; font-size: 1em; line-height: 1; }
+      .fecha, .importe, .total, .saldo, .cantidad, .resumen, .cabecera-bote { font-variant-numeric: tabular-nums; }
+      .fecha, .importe, .total { white-space: nowrap; }
+      .bote { margin-top: 7px; }
+      .cabecera-bote { break-after: avoid; margin-bottom: 3px; }
+      .bote h2 { font: 800 16pt/1 Marcador, sans-serif; }
+      .bote td { border-top: 1px solid var(--filete); }
+      .leyenda { margin-top: 5px; break-before: avoid; }
     </style>
   </head>
   <body>
+  <div class="hoja">
     <header>
       <div>
         <h1>${titulo}</h1>
-        <p>${escapar(temporada ?? "Sin temporada activa")}</p>
-        <p class="fecha">${escapar(NOMBRE_ESTADO_INFORME_MULTAS[estado])} a ${escapar(fechaCorta(fecha))}/${escapar(fecha.slice(0, 4))}</p>
+        <p>${escapar(temporada ?? "Sin temporada activa")} · ${escapar(NOMBRE_ESTADO_INFORME_MULTAS[estado])}</p>
+        <p class="fecha">Recuento a ${escapar(fechaCorta(fecha))}/${escapar(fecha.slice(0, 4))}</p>
       </div>
-      <strong class="total">${importe(total)}</strong>
+      <p class="total"><span>Pendiente</span><strong>${importe(resumen.pendienteCentimos)}</strong></p>
     </header>
     <main>
-      <div class="resumen">
-        <p>${resumen.personas} ${resumen.personas === 1 ? "persona" : "personas"}, ${resumen.multas} ${resumen.multas === 1 ? "multa" : "multas"}</p>
-        ${
-          todas
-            ? `<p class="desglose"><span>Pendiente <strong class="importe">${importe(resumen.pendienteCentimos)}</strong></span>
-          <span>Cobrado <strong class="importe">${importe(resumen.pagadoCentimos)}</strong></span></p>`
-            : ""
-        }
-      </div>
-      ${bloques.length ? bloques.join("") : `<p>${escapar(vacio)}</p>`}
+      <p class="resumen">${resumen.personas} ${resumen.personas === 1 ? "persona" : "personas"}, ${resumen.multas} ${resumen.multas === 1 ? "multa" : "multas"} · Pendiente <strong>${importe(resumen.pendienteCentimos)}</strong>${estado === "pendientes" ? "" : ` · Cobrado <strong>${importe(resumen.pagadoCentimos)}</strong>`}</p>
+      ${
+        filas.length
+          ? `<table class="multas">
+        <colgroup><col class="persona"><col class="recuento"><col><col class="pago"></colgroup>
+        <thead><tr><th scope="col">Persona</th><th scope="col" class="cantidad">Multas</th><th scope="col">Motivos</th><th scope="col" class="saldo">${pagadas ? "Cobrado" : "Pendiente"}</th></tr></thead>
+        <tbody>${filas.join("")}</tbody>
+      </table>`
+          : `<p>${escapar(vacio)}</p>`
+      }
       ${bote ? htmlBote(bote) : ""}
+      ${filas.length ? '<p class="leyenda">En negrita, multas de este mes</p>' : ""}
     </main>
+  </div>
   </body>
   </html>`;
 }

@@ -157,7 +157,7 @@ describe("multas del club", () => {
     );
     expect(informe.grupos[0]).toMatchObject({
       persona: "Veterano Ficticio",
-      subtotalCentimos: 375,
+      pendienteCentimos: 375,
     });
     expect(await db.select().from(s.multasConceptos)).toEqual([]);
 
