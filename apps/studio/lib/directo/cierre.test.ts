@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { EventoDirecto } from "@/lib/directo/tipos";
-import { agruparCierre } from "../../components/admin/directo/modelo";
+import { agruparCierre, descripcion } from "../../components/admin/directo/modelo";
 
 function evento(tipo: EventoDirecto["tipo"], parte: 1 | 2, minuto: number | null): EventoDirecto {
   return {
@@ -37,4 +37,20 @@ test("omite los bloques vacíos", () => {
   const cambio = evento("cambio", 1, 20);
   expect(agruparCierre([cambio])).toEqual([{ titulo: "Cambios", eventos: [cambio] }]);
   expect(agruparCierre([])).toEqual([]);
+});
+
+test("las notas van en su propio bloque, al final", () => {
+  const nota = { ...evento("nota", 1, 30), nota: "Lesión del 4" };
+  const gol = evento("gol", 2, 60);
+  expect(agruparCierre([nota, gol])).toEqual([
+    { titulo: "Goles", eventos: [gol] },
+    { titulo: "Notas", eventos: [nota] },
+  ]);
+});
+
+test("la descripción muestra la nota", () => {
+  expect(descripcion({ ...evento("nota", 1, 30), nota: " Lesión del 4 " }, [])).toBe("Lesión del 4");
+  expect(descripcion({ ...evento("gol", 1, 30), dorsal: 9, nota: "de cabeza" }, [])).toBe(
+    "#9 · de cabeza",
+  );
 });

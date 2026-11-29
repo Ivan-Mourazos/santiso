@@ -53,3 +53,11 @@ describe("posibles repetidos", () => {
     expect([...repetidos(lista)].sort()).toEqual(["a", "b"]);
   });
 });
+
+describe("notas libres", () => {
+  it("nunca se marcan como repetidas", () => {
+    const nota = (id: string) => ev(id, { tipo: "nota", jugadorId: null, dorsal: null, nota: "Falta" });
+    expect(posibleDuplicado(nota("b"), [nota("a")])).toBeNull();
+    expect(repetidos([nota("a"), nota("b")]).size).toBe(0);
+  });
+});

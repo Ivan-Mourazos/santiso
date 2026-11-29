@@ -1,5 +1,5 @@
 "use client";
-import { DURACION_PARTE_MAX, DURACION_PARTE_MIN, type TipoEvento } from "@santiso/domain";
+import { DURACION_PARTE_MAX, DURACION_PARTE_MIN, type TipoDirecto } from "@santiso/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -18,12 +18,11 @@ import { posibleDuplicado, repetidos } from "@/lib/directo/duplicados";
 import type { EventoDirecto, OperacionDirecto, PantallaDirecto } from "@/lib/directo/tipos";
 import { aplicarDirecto, cargarDirecto } from "@/lib/server/acciones/directo";
 import { CierreActa } from "./CierreActa";
-import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
-import { descripcion, marcador } from "./modelo";
+import { ICONO_DIRECTO, NOMBRE_DIRECTO, descripcion, marcador } from "./modelo";
 import { PanelEvento } from "./PanelEvento";
 import s from "./Directo.module.css";
 
-const TIPOS: TipoEvento[] = ["gol", "tarjeta_amarilla", "tarjeta_roja", "cambio"];
+const TIPOS: TipoDirecto[] = ["gol", "tarjeta_amarilla", "tarjeta_roja", "cambio", "nota"];
 const REINTENTO_MS = 20_000;
 /** Cada cuánto se trae lo que haya apuntado el otro móvil (delegado y míster a la vez). */
 const REFRESCO_MS = 10_000;
@@ -181,7 +180,7 @@ export default function AdminDirecto({ partidoId }: { partidoId: string | null }
     if (siguiente !== base) encolar({ op: "reloj", reloj: siguiente });
   }
 
-  function nuevo(tipo: TipoEvento) {
+  function nuevo(tipo: TipoDirecto) {
     const ahoraMismo = minutoActual(reloj, Date.now());
     const parte = ahoraMismo?.parte ?? (reloj.estado === "segunda" || reloj.estado === "final" ? 2 : 1);
     setPanel({
@@ -314,13 +313,13 @@ export default function AdminDirecto({ partidoId }: { partidoId: string | null }
           <div className={s.botones}>
             {TIPOS.map((t) => (
               <button key={t} type="button" className={s.botonEvento} data-tipo={t} onClick={() => nuevo(t)}>
-                <span aria-hidden>{ICONO[t]}</span>
-                {NOMBRE_TIPO[t]}
+                <span aria-hidden>{ICONO_DIRECTO[t]}</span>
+                {NOMBRE_DIRECTO[t]}
               </button>
             ))}
           </div>
           {eventos.length === 0 ? (
-            <p className={s.nota}>Toca un botón para apuntar lo que pase.</p>
+            <p className={s.nota}>Toca un botón para apuntar lo que pase, o «Nota» para escribir lo que quieras.</p>
           ) : (
             <ol className={s.lista} aria-label="Lo apuntado">
               {[...eventos].reverse().map((e) => (
@@ -329,10 +328,16 @@ export default function AdminDirecto({ partidoId }: { partidoId: string | null }
                     <span className={s.minuto}>
                       {etiquetaMinuto(e.parte, e.minuto, reloj.duracionParte) || "—"}
                     </span>
-                    <span aria-hidden>{ICONO[e.tipo]}</span>
+                    <span aria-hidden>{ICONO_DIRECTO[e.tipo]}</span>
                     <span className={s.texto}>
-                      <span className={s.lado}>{e.lado === "propio" ? "Nosotros" : "Rival"}</span>{" "}
-                      {NOMBRE_TIPO[e.tipo]} · {descripcion(e, pantalla.jugadores)}
+                      {e.tipo === "nota" ? (
+                        descripcion(e, pantalla.jugadores)
+                      ) : (
+                        <>
+                          <span className={s.lado}>{e.lado === "propio" ? "Nosotros" : "Rival"}</span>{" "}
+                          {NOMBRE_DIRECTO[e.tipo]} · {descripcion(e, pantalla.jugadores)}
+                        </>
+                      )}
                       {dobles.has(e.id) && <span className={s.repetido}> ¿Repetido?</span>}
                     </span>
                   </button>
@@ -363,7 +368,7 @@ export default function AdminDirecto({ partidoId }: { partidoId: string | null }
             const lado = doble.lado === "propio" ? "Nosotros" : "Rival";
             const minuto = etiquetaMinuto(doble.parte, doble.minuto, reloj.duracionParte) || "—";
             showConfirm(
-              `Parece que ya está apuntado: ${minuto} · ${lado} · ${NOMBRE_TIPO[doble.tipo]} · ${descripcion(doble, pantalla.jugadores)}. ¿Guardarlo igualmente?`,
+              `Parece que ya está apuntado: ${minuto} · ${lado} · ${NOMBRE_DIRECTO[doble.tipo]} · ${descripcion(doble, pantalla.jugadores)}. ¿Guardarlo igualmente?`,
               guardar,
             );
           }}

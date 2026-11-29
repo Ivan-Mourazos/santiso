@@ -253,6 +253,13 @@
       "when": 1795356765481,
       "tag": "0035_escudos-desde-jornada",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1795962194696,
+      "tag": "0036_directo-notas",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,16 @@
 "use client";
-import { MINUTO_MAXIMO, type LadoEvento, type TipoEvento } from "@santiso/domain";
+import { MINUTO_MAXIMO, type LadoEvento, type TipoDirecto } from "@santiso/domain";
 import { useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
-import { Field, Select } from "@/components/ui/foundation/Fields";
+import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { parteDeMinuto } from "@/lib/directo/reloj";
 import type { EventoDirecto, JugadorDirecto } from "@/lib/directo/tipos";
-import { NOMBRE_TIPO } from "../eventos-presentacion";
+import { NOMBRE_DIRECTO } from "./modelo";
 import s from "./Directo.module.css";
+
+/** Igual que en el servidor (`aplicarDirecto`). */
+const NOTA_MAXIMA = 500;
 
 /** Elegir jugador: rejilla de dorsales de los nuestros o teclado de dorsal del rival. */
 function Eleccion({
@@ -88,7 +91,9 @@ export function PanelEvento({
   /** La parte elegida a propósito; el minuto a medio teclear no la cambia por el camino. */
   const [parteElegida, setParteElegida] = useState<1 | 2>(inicial.parte);
   const cambiar = (parche: Partial<EventoDirecto>) => setE((x) => ({ ...x, ...parche }));
-  const tipo: TipoEvento = e.tipo;
+  const tipo: TipoDirecto = e.tipo;
+  const esNota = tipo === "nota";
+  const sinTexto = esNota && e.nota.trim() === "";
   const finParte = duracion * e.parte;
   const descuento = e.minuto !== null && e.minuto > finParte
     ? `Descuento: ${finParte}+${e.minuto - finParte}`
@@ -100,7 +105,7 @@ export function PanelEvento({
     <Dialog
       open
       onClose={onCerrar}
-      title={`${nuevo ? "" : "Editar · "}${NOMBRE_TIPO[tipo]}`}
+      title={`${nuevo ? "" : "Editar · "}${NOMBRE_DIRECTO[tipo]}`}
       mobilePresentation="sheet"
       footer={
         <div className={s.pie}>
@@ -109,11 +114,26 @@ export function PanelEvento({
               Borrar
             </Button>
           )}
-          <Button onClick={() => onGuardar(e)}>Guardar</Button>
+          <Button disabled={sinTexto} onClick={() => onGuardar({ ...e, nota: e.nota.trim() })}>
+            Guardar
+          </Button>
         </div>
       }
     >
       <div className={s.panel}>
+        {esNota && (
+          <Textarea
+            label="Nota"
+            hint="Solo para la libreta: no pasa al acta."
+            rows={3}
+            maxLength={NOTA_MAXIMA}
+            autoFocus
+            value={e.nota}
+            onChange={(ev) => cambiar({ nota: ev.target.value })}
+          />
+        )}
+        {!esNota && (
+        <>
         <div className={s.lados} role="group" aria-label="Equipo">
           {(["propio", "rival"] as const).map((lado) => (
             <button
@@ -154,6 +174,14 @@ export function PanelEvento({
             />
             En propia puerta
           </label>
+        )}
+        <Field
+          label="Nota (opcional)"
+          maxLength={NOTA_MAXIMA}
+          value={e.nota}
+          onChange={(ev) => cambiar({ nota: ev.target.value })}
+        />
+        </>
         )}
 
         <div className={s.fila}>

@@ -1,11 +1,12 @@
 /** Tipos de la libreta en directo, compartidos por servidor y pantalla. */
-import type { LadoEvento, TipoEvento } from "@santiso/domain";
+import type { LadoEvento, TipoDirecto } from "@santiso/domain";
 import type { RelojDirecto } from "./reloj";
 
 export interface EventoDirecto {
   /** Lo genera el móvil: reenviar tras un corte no duplica. */
   id: string;
-  tipo: TipoEvento;
+  /** «nota»: apunte libre, sin jugador; `lado` queda en «propio» y no se muestra. */
+  tipo: TipoDirecto;
   lado: LadoEvento;
   propia: boolean;
   parte: 1 | 2;

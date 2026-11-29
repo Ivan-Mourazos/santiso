@@ -826,6 +826,13 @@ it("libreta directo: id del móvil, cascada y checks", async () => {
   await db
     .insert(s.partidoDirectoEventos)
     .values({ ...base, id: "m-2", tipo: "cambio", lado: "rival", jugadorId: null, dorsal: 9 });
+  // Nota libre: solo texto, sin jugador.
+  await db
+    .insert(s.partidoDirectoEventos)
+    .values({ ...base, id: "m-3", tipo: "nota", jugadorId: null, nota: "Lesión del 4" });
+  await rechaza(
+    db.insert(s.partidoDirectoEventos).values({ ...base, id: "x4", tipo: "otro" as never }),
+  );
   await db.delete(s.jugadores).where(eq(s.jugadores.id, jugador.id));
   const [e] = await db
     .select()

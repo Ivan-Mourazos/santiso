@@ -173,3 +173,45 @@ test("la ficha del partido abre el directo", async ({ page }) => {
     timeout: 30000,
   });
 });
+
+test("una nota libre se apunta, sale en la lista y en el cierre, y no cuenta como gol", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await abrir(page);
+  const marcador = await page.getByLabel("Marcador").textContent();
+  await page.getByRole("button", { name: "Nota", exact: true }).click();
+  const hoja = page.getByRole("dialog");
+  const guardar = hoja.getByRole("button", { name: "Guardar", exact: true });
+  await expect(guardar).toBeDisabled();
+  await hoja.getByLabel("Nota", { exact: true }).fill("El 4 rival se queja del tobillo");
+  await hoja.getByLabel("Minuto").fill("33");
+  await guardar.click();
+  await expect(hoja).toBeHidden();
+
+  const lista = page.getByRole("list", { name: "Lo apuntado" });
+  const fila = lista.getByRole("listitem").filter({ hasText: "El 4 rival se queja del tobillo" });
+  await expect(fila).toContainText("33'");
+  await expect(fila).not.toContainText("Nosotros");
+  await expect(page.getByLabel("Marcador")).toHaveText(marcador ?? "");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  if (process.env.STUDIO_CAPTURA_CIERRE === "1") {
+    const ruta = join(mkdtempSync(join(tmpdir(), "santiso-nota-")), "libreta-nota.png");
+    await page.screenshot({ path: ruta, fullPage: true });
+    console.log(ruta);
+  }
+
+  // Un gol con comentario lo enseña al lado.
+  await page.getByRole("button", { name: "Gol", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Nota (opcional)").fill("de cabeza");
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(lista.getByRole("listitem").filter({ hasText: "de cabeza" })).toHaveCount(1);
+
+  await page.reload();
+  await expect(fila).toBeVisible({ timeout: 30000 });
+  await page.getByRole("tab", { name: "Para cerrar el acta" }).click();
+  const cierre = page.getByRole("region", { name: "Para cerrar el acta" });
+  await expect(cierre.getByRole("list", { name: "Notas" })).toContainText(
+    "El 4 rival se queja del tobillo",
+  );
+});

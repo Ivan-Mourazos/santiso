@@ -18,6 +18,8 @@ function mismaPersona(
 }
 
 function parecidos(a: EventoDirecto, b: EventoDirecto): boolean {
+  // Las notas libres no se comparan: cada una dice lo suyo.
+  if (a.tipo === "nota" || b.tipo === "nota") return false;
   if (a.id === b.id || a.tipo !== b.tipo || a.lado !== b.lado || a.parte !== b.parte) return false;
   if (a.minuto !== null && b.minuto !== null && Math.abs(a.minuto - b.minuto) > MARGEN_MINUTOS)
     return false;

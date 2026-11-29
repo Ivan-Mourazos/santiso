@@ -11,7 +11,7 @@ import {
   ESTADOS_RELOJ,
   LADOS_EVENTO,
   MINUTO_MAXIMO,
-  TIPOS_EVENTO,
+  TIPOS_DIRECTO,
 } from "@santiso/domain";
 import { aliasedTable, and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -25,12 +25,14 @@ import { capturar, exito, fallo, validar, type Resultado } from "@/lib/resultado
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
 import { obtenerDb } from "@/lib/server/db";
 
+/** Las notas libres son más largas que el comentario de un gol o una tarjeta. */
+const NOTA_MAXIMA = 500;
 const entero = (min: number, max: number) => z.number().int().min(min).max(max);
 const dorsal = entero(0, 999).nullable();
 
 const esquemaEvento = z.object({
   id: z.string().min(1).max(64),
-  tipo: z.enum(TIPOS_EVENTO),
+  tipo: z.enum(TIPOS_DIRECTO),
   lado: z.enum(LADOS_EVENTO),
   propia: z.boolean(),
   parte: z.union([z.literal(1), z.literal(2)]),
@@ -39,7 +41,7 @@ const esquemaEvento = z.object({
   jugadorSaleId: z.string().min(1).nullable(),
   dorsal,
   dorsalSale: dorsal,
-  nota: z.string().max(200),
+  nota: z.string().max(NOTA_MAXIMA),
 });
 
 const esquemaReloj = z.object({
