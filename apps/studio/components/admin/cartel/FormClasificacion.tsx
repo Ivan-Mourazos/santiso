@@ -7,7 +7,7 @@ import React, { useEffect, useState } from "react";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
 import { getClasificacionData } from "@/lib/cartel/clasificacion-data";
 import { useCompeticiones } from "@/lib/useCompeticiones";
-import AvisoError from "../AvisoError";
+import { ErrorState } from "@/components/ui/foundation/States";
 import { CategorySelector, SectionLabel, Toggle } from "./Common";
 import { Button } from "@/components/ui/foundation/Button";
 import styles from "./Formularios.module.css";
@@ -174,7 +174,7 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
   return (
     <>
       <CategorySelector value={form.categoria} onChange={(v: string) => set("categoria", v)} />
-      <AvisoError mensaje={errorCompeticiones} />
+      {errorCompeticiones && <ErrorState title={errorCompeticiones} />}
 
       {modoManual ? (
         <div className={styles.clasificacionManual}>

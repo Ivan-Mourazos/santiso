@@ -3,12 +3,13 @@
  * Form panel for the "Cartel de Partido" template.
  */
 
+import { FileTrigger } from "@/components/ui/foundation/FileTrigger";
 import React from "react";
 import { Field } from "@/components/ui/foundation/Fields";
 import { competitionsForCategory, type CompetenciaRow } from "@/lib/competition";
 import { ConPartidoElegido, LadoSantiso, type SelectorMatch } from "./Common";
 import styles from "./Formularios.module.css";
-import { PlegableMovil } from "./PlegableMovil";
+import { Collapsible } from "@/components/ui/foundation/Collapsible";
 import type { FormState } from "./types";
 
 interface Props {
@@ -73,11 +74,15 @@ export const RivalSelector = ({
           ))}
         </datalist>
       </div>
-      <PlegableMovil titulo="Escudo del rival">
+      <Collapsible titulo="Escudo del rival">
         <div className={styles.campo}>
           <span className={styles.etiqueta}>Escudo del rival</span>
           <div className={styles.escudo}>
-            <label className="file-input-label">
+            <FileTrigger
+                accept="image/*"
+                onChange={(e) => {
+                  if (e.target.files?.[0]) handleRivalFile(e.target.files[0]);
+                }}>
               <svg
                 width="14"
                 height="14"
@@ -89,22 +94,14 @@ export const RivalSelector = ({
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
               </svg>
               Subir escudo
-              <input
-                type="file"
-                className="hidden-input"
-                accept="image/*"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) handleRivalFile(e.target.files[0]);
-                }}
-              />
-            </label>
+            </FileTrigger>
             {rivalEscudoUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
               <img className={styles.escudoImagen} src={rivalEscudoUrl} alt="Escudo del rival" />
             )}
           </div>
         </div>
-      </PlegableMovil>
+      </Collapsible>
     </>
   );
 };

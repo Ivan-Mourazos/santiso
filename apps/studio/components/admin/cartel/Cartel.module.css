@@ -229,7 +229,7 @@
     min-height: 44px !important;
     min-width: 44px !important;
   }
-  .formulario :global(.file-input-label) {
+  .formulario [data-file-trigger] {
     min-height: 44px;
   }
   .instagramAcciones {

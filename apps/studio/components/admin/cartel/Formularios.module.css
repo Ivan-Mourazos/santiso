@@ -235,7 +235,7 @@ button.partidoElegido:focus-visible {
   align-items: center;
   gap: var(--ui-space-3, 0.75rem);
 }
-.escudo > :global(.file-input-label) {
+.escudo > [data-file-trigger] {
   flex: 1;
 }
 .escudoImagen {
@@ -477,14 +477,6 @@ button.partidoElegido:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.filaImagen input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 
 .filaImagen button {
   min-width: 44px;

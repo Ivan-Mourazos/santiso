@@ -162,43 +162,7 @@
     outline-offset: 3px;
   }
 
-  /* Subir un fichero: botón secundario en píldora, con texto normal (sin mayúsculas). */
-  .file-input-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    background: var(--ui-control, #26262b);
-    border: 1px solid var(--ui-line, rgb(255 255 255 / 10%));
-    border-radius: var(--ui-radius-pill, 999px);
-    cursor: pointer;
-    color: var(--ui-text, #f4f4f5);
-    font: 700 var(--ui-text-body, 0.95rem) var(--ui-font-body, sans-serif);
-    text-transform: none;
-    letter-spacing: normal;
-    transition:
-      border-color 0.2s ease,
-      background 0.2s ease;
-    min-height: 48px;
-    height: auto;
-    width: 100%;
-    padding: 0 1.25rem;
-    user-select: none;
-  }
-  .file-input-label:hover {
-    border-color: var(--ui-accent, #f5c518);
-  }
-  .file-input-label:focus-within {
-    outline: 2px solid var(--ui-accent, #f5c518);
-    outline-offset: 2px;
-  }
-  .file-input-label svg {
-    flex-shrink: 0;
-    color: var(--ui-accent, #f5c518);
-  }
-  .hidden-input {
-    display: none;
-  }
+
 }
 
 @layer utilities {
@@ -320,6 +284,7 @@
    * arrastrarlo y el toque no llega al botón (pasaba al elegir el once). Lo de dentro de un botón
    * no se arrastra ni recibe el toque: lo recibe el botón, sin esperar al doble toque.
    */
+  a,
   button {
     touch-action: manipulation;
     -webkit-touch-callout: none;

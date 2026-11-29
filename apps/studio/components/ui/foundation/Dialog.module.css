@@ -87,7 +87,6 @@
   font-size: var(--ui-text-2xl);
   line-height: 1.1;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .description {
   color: var(--ui-muted);
@@ -112,31 +111,10 @@
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-5);
 }
-.button,
-.danger {
-  min-height: 44px;
-  min-width: 44px;
-  padding: var(--ui-space-2) var(--ui-space-4);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised);
-  color: var(--ui-text);
-  font: inherit;
-  cursor: pointer;
-}
-.danger {
-  border-color: var(--ui-danger);
-  color: var(--ui-danger);
-}
 /* El foco llega al título al abrir, para el lector de pantalla; a la vista no hace falta marco. */
 .title:focus,
 .title:focus-visible {
   outline: none;
-}
-.button:disabled,
-.danger:disabled {
-  opacity: 0.6;
-  cursor: wait;
 }
 
 .focusGuard {

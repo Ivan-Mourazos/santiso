@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Dialog } from "./Dialog";
-import styles from "./Dialog.module.css";
+import { Button } from "./Button";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -34,25 +34,25 @@ export function ConfirmDialog({
       initialFocusRef={cancelRef}
       footer={
         <>
-          <button
+          <Button
             ref={cancelRef}
             type="button"
-            className={styles.button}
+            variant="secondary"
             disabled={pending}
             onClick={onClose}
           >
             Cancelar
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={styles.danger}
+            variant="danger"
             disabled={pending}
             onClick={() => {
               if (!pending) onConfirm();
             }}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >

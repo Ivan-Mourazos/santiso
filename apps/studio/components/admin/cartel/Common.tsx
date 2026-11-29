@@ -15,7 +15,7 @@ import { porJugarDeCategoria } from "@/lib/jornada/proximos";
 import { formatLiteralMatchDate } from "@/lib/match-date-time";
 import cartel from "./Cartel.module.css";
 import styles from "./Formularios.module.css";
-import { Flecha } from "./PlegableMovil";
+import { Flecha } from "@/components/ui/foundation/Collapsible";
 
 export const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <h4 className={styles.seccion}>{children}</h4>

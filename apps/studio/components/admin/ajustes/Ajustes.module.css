@@ -186,8 +186,8 @@
   }
 }
 
-/* `globals.css` estira la etiqueta de subida a todo el ancho; aquí basta con su texto. */
-.imagenTexto :global(.file-input-label) {
+/* En ajustes basta con el ancho del texto. */
+.imagenTexto [data-file-trigger] {
   width: auto;
   display: inline-flex;
   padding: 0 1rem;
@@ -201,7 +201,7 @@
     width: 100%;
     overflow-wrap: anywhere;
   }
-  .imagenTexto :global(.file-input-label) {
+  .imagenTexto [data-file-trigger] {
     max-width: 100%;
     min-height: 44px;
     white-space: normal;

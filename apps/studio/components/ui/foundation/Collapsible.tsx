@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
-import s from "./PlegableMovil.module.css";
+import s from "./Collapsible.module.css";
 
 /** La misma flecha amarilla que los desplegables del formulario; gira al abrir. */
 export function Flecha() {
@@ -12,7 +12,7 @@ export function Flecha() {
 }
 
 /** Escritorio conserva sus campos; móvil abre opciones sin alargar el formulario inicial. */
-export function PlegableMovil({
+export function Collapsible({
   titulo,
   children,
   grupo,

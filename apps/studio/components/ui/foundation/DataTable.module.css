@@ -1,7 +1,4 @@
 .scroll {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius);
 }
@@ -30,5 +27,5 @@
 }
 .table tbody th {
   font-weight: 700;
-  min-width: 12rem;
+  overflow-wrap: anywhere;
 }

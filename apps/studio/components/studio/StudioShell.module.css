@@ -56,7 +56,7 @@
 .link {
   display: flex;
   align-items: center;
-  min-height: 30px;
+  min-height: 44px;
   padding: 0.3rem 0.75rem;
   border-radius: var(--ui-radius-sm);
   color: var(--ui-text);
@@ -269,6 +269,8 @@
   white-space: nowrap;
 }
 .cuenta button {
+  min-width: 44px;
+  min-height: 44px;
   flex-shrink: 0;
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--ui-border);

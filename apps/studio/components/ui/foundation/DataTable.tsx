@@ -1,4 +1,5 @@
 import type { ReactNode, Key } from "react";
+import { ScrollStrip } from "./ScrollStrip";
 import styles from "./DataTable.module.css";
 export type Column<T> = {
   id: string;
@@ -21,7 +22,7 @@ export function DataTable<T>({
   emptyMessage?: string;
 }) {
   return (
-    <div className={styles.scroll} role="region" aria-label={caption} tabIndex={0}>
+    <ScrollStrip className={styles.scroll} role="region" aria-label={caption} tabIndex={0}>
       <table className={styles.table}>
         <caption>{caption}</caption>
         <thead>
@@ -61,6 +62,6 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
-    </div>
+    </ScrollStrip>
   );
 }

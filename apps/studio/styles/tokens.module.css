@@ -125,14 +125,14 @@
 }
 
 /* Botones planos: al pulsar se encogen un 3 %. Sin relieve ni bordes discontinuos. */
-:where(.theme) :where(button, .file-input-label) {
+:where(.theme) :where(button, [data-file-trigger]) {
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--ui-duration) var(--ui-ease),
     background-color var(--ui-duration) var(--ui-ease),
     opacity var(--ui-duration) var(--ui-ease);
 }
-:where(.theme) :where(button, .file-input-label):not(:disabled):active {
+:where(.theme) :where(button, [data-file-trigger]):not(:disabled):active {
   transform: scale(0.97);
 }
 :where(.theme) :where(button):disabled {
