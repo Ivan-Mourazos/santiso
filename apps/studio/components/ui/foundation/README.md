@@ -1,6 +1,6 @@
 # Componentes base de Studio — Fase 3A
 
-Base aislada, todavía no importada por las pantallas actuales. No sustituye `AdminUI.tsx`.
+Componentes compartidos por las pantallas del panel.
 
 ## Uso
 
