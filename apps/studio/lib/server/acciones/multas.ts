@@ -2,7 +2,7 @@
 
 import { schema } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
   CONCEPTOS_DEL_CLUB,
@@ -15,11 +15,11 @@ import {
   unidadesDe,
   type ConceptoMulta,
   type GrupoMulta,
-  type Multa,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
 import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { personas } from "../personas-multas";
+import { gastosDe, multasDe, temporadaActivaMultas } from "../lecturas-multas";
 import { obtenerDb } from "@/lib/server/db";
 
 type Db = Awaited<ReturnType<typeof obtenerDb>>["db"];
@@ -57,46 +57,12 @@ async function sembrarConceptos(db: Db) {
     .values(CONCEPTOS_DEL_CLUB.map((c, orden) => ({ ...c, clave: claveNombre(c.nombre), orden })));
 }
 
-async function multasDe(db: Db, temporadaId: string): Promise<Multa[]> {
-  const filas = await db
-    .select({
-      id: schema.multas.id,
-      jugadorId: schema.multas.jugadorId,
-      staffId: schema.multas.staffId,
-      jugador: schema.jugadores.nombre,
-      staff: schema.staff.nombre,
-      concepto: schema.multas.concepto,
-      importeCentimos: schema.multas.importeCentimos,
-      fecha: schema.multas.fecha,
-      nota: schema.multas.nota,
-      pagadaEn: schema.multas.pagadaEn,
-    })
-    .from(schema.multas)
-    .leftJoin(schema.jugadores, eq(schema.jugadores.id, schema.multas.jugadorId))
-    .leftJoin(schema.staff, eq(schema.staff.id, schema.multas.staffId))
-    .where(eq(schema.multas.temporadaId, temporadaId))
-    .orderBy(desc(schema.multas.fecha), desc(schema.multas.creadoEn));
-  return filas.map((f) => ({
-    id: f.id,
-    persona: f.jugador ?? f.staff ?? "—",
-    personaClave: f.jugadorId ? `jugador:${f.jugadorId}` : `staff:${f.staffId}`,
-    concepto: f.concepto,
-    importeCentimos: f.importeCentimos,
-    fecha: f.fecha,
-    nota: f.nota,
-    pagadaEn: f.pagadaEn,
-  }));
-}
-
 /** Todo lo de la pantalla de Multas, de la temporada activa, en un viaje. */
 export async function cargarPantallaMultas(): Promise<Resultado<PantallaMultas>> {
   return capturar("No se pudieron cargar las multas.", async () => {
     const { db } = await obtenerDb();
     await sembrarConceptos(db);
-    const [temporada] = await db
-      .select({ id: schema.temporadas.id, nombre: schema.temporadas.nombre })
-      .from(schema.temporadas)
-      .where(eq(schema.temporadas.activa, true));
+    const temporada = await temporadaActivaMultas(db);
     if (!temporada) {
       return {
         temporada: null,
@@ -111,10 +77,7 @@ export async function cargarPantallaMultas(): Promise<Resultado<PantallaMultas>>
       conceptos: await conceptos(db),
       personas: await personas(db, temporada.id),
       multas: await multasDe(db, temporada.id),
-      gastos: await db
-        .select()
-        .from(schema.boteGastos)
-        .where(eq(schema.boteGastos.temporadaId, temporada.id)),
+      gastos: await gastosDe(db, temporada.id),
     };
   });
 }

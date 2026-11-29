@@ -3,6 +3,11 @@ import { and, asc, eq, isNull, or } from "drizzle-orm";
 import type { PersonaMulta } from "@/lib/multas/modelo";
 import type { obtenerDb } from "./db";
 type Db = Pick<Awaited<ReturnType<typeof obtenerDb>>["db"], "select">;
+
+export function nombreJugadorMultas(jugador: { apodo: string | null; nombre: string }): string {
+  return jugador.apodo?.trim() || jugador.nombre;
+}
+
 /** Plantilla y cuerpo técnico de la temporada; cada persona una vez. */
 export async function personas(
   db: Db,
@@ -51,9 +56,10 @@ export async function personas(
 
   const lista = new Map<string, PersonaMulta>();
   // Por categoría y, dentro, por el nombre que se ve (el apodo).
-  const visible = (j: (typeof jugadores)[number]) => j.apodo?.trim() || j.nombre;
   const ordenados = [...jugadores].sort(
-    (a, b) => a.categoria.localeCompare(b.categoria) || visible(a).localeCompare(visible(b), "es"),
+    (a, b) =>
+      a.categoria.localeCompare(b.categoria) ||
+      nombreJugadorMultas(a).localeCompare(nombreJugadorMultas(b), "es"),
   );
   for (const j of ordenados) {
     const clave = `jugador:${j.id}`;
@@ -63,7 +69,7 @@ export async function personas(
       tipo: "jugador",
       id: j.id,
       // Fuera de la ficha, el jugador sale por su apodo.
-      nombre: visible(j),
+      nombre: nombreJugadorMultas(j),
       detalle: `${j.categoria}${j.dorsal === null ? "" : ` · ${j.dorsal}`}`,
       adestrador: false,
     });

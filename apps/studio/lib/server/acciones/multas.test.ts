@@ -119,9 +119,9 @@ describe("multas del club", () => {
     expect(multas.map((m) => [m.persona, m.concepto, m.importeCentimos, m.nota])).toEqual([
       ["Manuel Adestrador", "Tarxeta amarela (protesta, etc.)", 600, "protestou"],
       // «Chegar tarde» existe en los dos grupos: este es el de partido (1,50 €).
-      ["Brais Rei", "Chegar tarde (inxustificado)", 150, null],
-      ["Brais Rei", "Non traer material: Medias 1ª, Peto", 200, null],
-      ["Brais Rei", "Non ir no bus", 1000, null],
+      ["Bareto", "Chegar tarde (inxustificado)", 150, null],
+      ["Bareto", "Non traer material: Medias 1ª, Peto", 200, null],
+      ["Bareto", "Non ir no bus", 1000, null],
     ]);
   });
 

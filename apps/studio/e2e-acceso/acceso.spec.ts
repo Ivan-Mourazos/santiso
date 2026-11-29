@@ -32,6 +32,7 @@ test("sin sesión no se ve nada: ni pantallas, ni datos, ni imágenes", async ({
   expect((await request.get("/api/estado")).status()).toBe(401);
   expect((await request.get("/media/equipos/no-existe.png")).status()).toBe(401);
   expect((await request.post("/api/carteles/png", { data: {} })).status()).toBe(401);
+  expect((await request.get("/api/multas/pdf")).status()).toBe(401);
   expect((await request.get("/api/avisos")).status()).toBe(401);
   // Las acciones de servidor son POST a una página: tampoco pasan.
   expect((await request.post("/admin/multas", { data: "[]" })).status()).toBe(401);
@@ -47,6 +48,7 @@ test("una cookie inventada no abre nada", async ({ browser }) => {
   await expect(page).toHaveURL(/\/entrar$/);
   expect((await contexto.request.get("/api/estado")).status()).toBe(401);
   expect((await contexto.request.get("/media/equipos/no-existe.png")).status()).toBe(401);
+  expect((await contexto.request.get("/api/multas/pdf")).status()).toBe(401);
   await contexto.close();
 });
 
@@ -147,6 +149,27 @@ test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
       .evaluateAll((items) => items.filter((i) => i.scrollWidth > i.clientWidth + 1).length);
     expect(desbordadas).toBe(0);
     await contexto.close();
+  }
+});
+
+test("administrador y técnico pueden descargar el PDF de multas", async ({ browser }) => {
+  for (const quien of [ADMIN, MISTER]) {
+    const { contexto } = await sesionDe(browser, quien);
+    try {
+      const respuesta = await contexto.request.get("/api/multas/pdf");
+      expect(respuesta.status()).toBe(200);
+      expect(respuesta.headers()["content-type"]).toBe("application/pdf");
+      expect(respuesta.headers()["cache-control"]).toBe("private, no-store");
+      expect(respuesta.headers()["content-disposition"]).toMatch(
+        /^attachment; filename="santiso-multas-2026-27-pendientes-\d{4}-\d{2}-\d{2}\.pdf"$/,
+      );
+      expect((await respuesta.body()).subarray(0, 5).toString()).toBe("%PDF-");
+      for (const consulta of ["estado=otro", "bote=2", "estado=pagadas&estado=todas"]) {
+        expect((await contexto.request.get(`/api/multas/pdf?${consulta}`)).status()).toBe(400);
+      }
+    } finally {
+      await contexto.close();
+    }
   }
 });
 
