@@ -8,7 +8,10 @@ import {
 } from "@/lib/multas/informe";
 import { navegador } from "./chromium";
 
-/** Reduce la escala con los motivos completos antes de probar el recorte. */
+/**
+ * Si el informe casi cabe en una hoja, reduce un poco la letra; si ni así cabe, vuelve al
+ * tamaño normal y deja que pagine. Nunca recorta motivos.
+ */
 function ajustarEscala({ altoPagina, escalaMinima }: { altoPagina: number; escalaMinima: number }) {
   const hoja = document.querySelector<HTMLElement>(".hoja")!;
   const cabe = () => hoja.getBoundingClientRect().height <= altoPagina;
@@ -17,10 +20,7 @@ function ajustarEscala({ altoPagina, escalaMinima }: { altoPagina: number; escal
     escala = Math.max(escalaMinima, escala - 0.025);
     hoja.style.setProperty("--escala", String(escala));
   }
-  if (cabe()) return;
-  hoja.classList.add("motivos-recortados");
-  // Si el recorte no evita la paginación, conserva los motivos completos.
-  if (!cabe()) hoja.classList.remove("motivos-recortados");
+  if (!cabe()) hoja.style.removeProperty("--escala");
 }
 
 export async function renderizarPdfMultas(informe: ReturnType<typeof crearInformeMultas>) {

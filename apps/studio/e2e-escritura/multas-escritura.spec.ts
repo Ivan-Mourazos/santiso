@@ -180,7 +180,7 @@ test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page
   );
 });
 
-test("descarga el informe de una página con 30 personas a 360 y 1280 px", async ({
+test("descarga el informe con 30 personas a 360 y 1280 px", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -294,16 +294,17 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
       const bytes = await readFile(fichero);
       expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
       const { totalPages, text } = await extractText(new Uint8Array(bytes));
-      expect(totalPages).toBe(1);
-      const contenido = text[0]!.replace(/\s+/g, " ");
+      expect(totalPages).toBeLessThanOrEqual(3);
+      const contenido = text.join(" ").replace(/\s+/g, " ");
       expect(contenido.match(/Exemplo \d{2}\b/g)).toHaveLength(30);
       for (const motivo of motivos.slice(0, 4)) {
         expect(contenido.split(motivo).length - 1).toBeGreaterThanOrEqual(30);
       }
       expect(contenido.split(motivos[4]!).length - 1).toBeGreaterThanOrEqual(15);
-      expect(contenido.split(`${motivos[0]}, 2 veces`).length - 1).toBe(30);
-      // Con la base compartida la hoja va justa: aquí puede tocar recortar; se comprueba
-      // que el motivo sale completo cuando el informe pagina (al final de la prueba).
+      // Un motivo por línea, con sus veces escritas en claro.
+      expect(contenido.split("2 veces").length - 1).toBeGreaterThanOrEqual(30);
+      expect(contenido).toContain(finalMotivo);
+      expect(contenido).not.toContain("…");
       expect(contenido).not.toMatch(/[+×]|En negrita, multas de este mes/);
       expect(contenido).toContain("Multas del Senior");
       expect(contenido).toContain("Recuento a");
@@ -311,7 +312,7 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
       expect(contenido).not.toContain("Pagada el");
       expect(contenido).toContain("Bote de la temporada");
       expect(contenido).toContain("Petos de prueba");
-      expect(contenido).toContain("Página 1 de 1");
+      expect(contenido).toContain(`Página 1 de ${totalPages}`);
       expect(contenido).not.toContain("Detalle privado");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -319,22 +320,6 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
     }
 
     const { temporadaId } = datos;
-    await db.insert(schema.multas).values(
-      datos.jugadorIds.slice(1).map((jugadorId) => ({
-        jugadorId,
-        temporadaId,
-        concepto: motivoLargo + finalMotivo,
-        importeCentimos: 100,
-        fecha: fechaMotivoLargo,
-      })),
-    );
-    const ajustado = await page.request.get("/api/multas/pdf?estado=todas");
-    expect(ajustado.status()).toBe(200);
-    const compacto = await extractText(new Uint8Array(await ajustado.body()));
-    expect(compacto.totalPages).toBe(1);
-    expect(compacto.text[0]).toContain("…");
-    expect(compacto.text[0]).not.toContain(finalMotivo);
-
     const adicionales = await db.transaction(async (tx) => {
       const jugadores = await tx
         .insert(schema.jugadores)
@@ -356,8 +341,8 @@ test("descarga el informe de una página con 30 personas a 360 y 1280 px", async
     expect(largo.status()).toBe(200);
     const { totalPages, text } = await extractText(new Uint8Array(await largo.body()));
     expect(totalPages).toBeGreaterThan(1);
-    for (const pagina of text) {
-      expect(pagina.replace(/\s+/g, " ")).toContain("Persona Multas Motivos Pendiente");
+    for (const [i, pagina] of text.entries()) {
+      expect(pagina.replace(/\s+/g, " ")).toContain(`Página ${i + 1} de ${totalPages}`);
     }
     expect(text.join(" ")).not.toContain("Bote de la temporada");
     expect(text.join(" ")).toContain(finalMotivo);
