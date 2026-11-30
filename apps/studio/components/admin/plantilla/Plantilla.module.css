@@ -2,6 +2,8 @@
 
 .panel {
   background: var(--surface);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
   box-shadow: var(--sombra-panel);
   border: 0;
   border-radius: var(--ui-radius-lg);
@@ -114,10 +116,37 @@
 /* ─── Herramientas: buscador, filtros y contador ─── */
 .herramientas {
   display: grid;
-  grid-template-columns: minmax(12rem, 26rem) minmax(10rem, 14rem) auto 1fr;
+  grid-template-columns: minmax(12rem, 22rem) repeat(auto-fit, minmax(10rem, 13rem));
   align-items: end;
   gap: var(--ui-space-3);
   margin-bottom: var(--ui-space-3);
+}
+.busquedaFila {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.busquedaFila > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.altaMovil {
+  display: none;
+}
+.barraOrden {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2) var(--ui-space-3);
+}
+.resumenFiltros {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
 }
 .casilla {
   display: flex;
@@ -128,9 +157,7 @@
   white-space: nowrap;
 }
 .contador {
-  margin: 0 0 0.55rem;
-  justify-self: end;
-  grid-column: -2;
+  margin: 0;
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
   font-variant-numeric: tabular-nums;
@@ -508,6 +535,8 @@
     padding: 0;
     border: 0;
     background: none;
+    --ui-field-face: var(--surface);
+    --ui-field-shadow: var(--sombra-campo);
     box-shadow: none;
   }
   .tablaSuperficie {
@@ -520,6 +549,19 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+  }
+  /* A 360 px, temporada y añadir de la anterior se guardan tras «Más filtros». */
+  .panel[data-con-jugadores][data-mas="false"] .cabecera,
+  .panel[data-con-jugadores][data-mas="false"] .temporadaAnterior {
+    display: none;
+  }
+  .altaEscritorio {
+    display: none;
+  }
+  .altaMovil {
+    display: inline-flex;
+    flex: none;
+    min-height: 44px;
   }
   /* El título sigue para el lector de pantalla. */
   .cabecera > div:first-child:not(.temporada) {
@@ -540,7 +582,7 @@
     min-width: 0;
   }
   .temporada label,
-  .herramientas > :first-child label {
+  .busquedaFila label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -550,8 +592,18 @@
     white-space: nowrap;
   }
   .herramientas {
-    gap: 0.25rem 0.5rem;
-    margin-bottom: 0.25rem;
+    gap: var(--ui-space-2);
+    margin-bottom: var(--ui-space-2);
+  }
+  .barraOrden {
+    display: grid;
+    gap: var(--ui-space-2);
+  }
+  .orden {
+    margin-block: 0;
+  }
+  .resumenFiltros {
+    width: 100%;
   }
   .contador {
     margin: 0;
@@ -561,7 +613,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    justify-self: start;
+    justify-self: end;
     width: fit-content;
     min-height: 44px;
     padding: 0 1rem;
@@ -630,9 +682,10 @@
   width: 100%;
   min-height: 38px;
   padding: 0.3rem 0.5rem;
-  border: 1px solid var(--campo-borde);
+  border: 0;
   border-radius: var(--ui-radius);
-  background: var(--surface);
+  background: var(--ui-field-face);
+  box-shadow: var(--ui-field-shadow);
   color: var(--text);
   font: inherit;
 }

@@ -234,6 +234,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     );
   }
 
+  const listo = Boolean(temporadaId) && !errorCompeticiones && !errorCarga;
+
   let contenido: React.ReactNode;
   if (errorCompeticiones) {
     contenido = (
@@ -294,22 +296,25 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           aria-label="Filtrar la plantilla"
           data-mas={masFiltros}
         >
-          <Field
-            label="Buscar"
-            type="search"
-            placeholder="Nombre, apodo o dorsal"
-            value={filtro.texto}
-            onChange={(e) => setFiltro((f) => ({ ...f, texto: e.target.value }))}
-          />
-          {/* Solo en móvil: lo poco usado se pliega para que la lista empiece antes. */}
-          <button
-            type="button"
-            className={styles.masFiltros}
-            aria-expanded={masFiltros}
-            onClick={() => setMasFiltros((v) => !v)}
-          >
-            {masFiltros ? "Menos filtros" : "Más filtros"}
-          </button>
+          <div className={styles.busquedaFila}>
+            <Field
+              label="Buscar"
+              type="search"
+              placeholder="Nombre, apodo o dorsal"
+              value={filtro.texto}
+              onChange={(e) => setFiltro((f) => ({ ...f, texto: e.target.value }))}
+            />
+            {listo && editable && (
+              <Button
+                size="sm"
+                className={styles.altaMovil}
+                aria-label="Añadir jugador"
+                onClick={() => abrirEditor(null)}
+              >
+                + Jugador
+              </Button>
+            )}
+          </div>
           <div className={styles.filtroExtra}>
             <Select
               label="Posición"
@@ -324,6 +329,22 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
               ))}
             </Select>
           </div>
+          {(datos?.competiciones.length ?? 0) > 1 && (
+            <div className={styles.filtroExtra}>
+              <Select
+                label="Competición"
+                value={competicion ?? ""}
+                onChange={(e) => setParams({ torneo: e.target.value || null }, true)}
+              >
+                <option value="">Todas</option>
+                {datos?.competiciones.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nombre}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           <label className={`${styles.casilla} ${styles.filtroExtra}`}>
             <input
               type="checkbox"
@@ -333,48 +354,46 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
             />
             Solo sin foto
           </label>
-          <p className={styles.contador} role="status">
-            {visibles.length === jugadores.length
-              ? `${jugadores.length} jugadores`
-              : `${visibles.length} de ${jugadores.length} jugadores`}
-          </p>
-        </div>
-
-        <div className={styles.orden} role="group" aria-label="Orden de plantilla">
-          {["Línea", "PJ", "Goles", "Tarjetas", "Dorsal"].map((o) => (
-            <button
-              key={o}
-              type="button"
-              aria-pressed={orden === o}
-              onClick={() => startTransition(() => void setParams({ orden: o }, true))}
-            >
-              {orden === o && (
-                <ViewTransition
-                  name="indicador-orden-plantilla"
-                  share="indicador-subnav"
-                  default="none"
+          <div className={styles.barraOrden}>
+            <div className={styles.orden} role="group" aria-label="Orden de plantilla">
+              {["Línea", "PJ", "Goles", "Tarjetas", "Dorsal"].map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  aria-pressed={orden === o}
+                  onClick={() => startTransition(() => void setParams({ orden: o }, true))}
                 >
-                  <span className={styles.ordenIndicador} aria-hidden="true" />
-                </ViewTransition>
-              )}
-              <span>{o}</span>
-            </button>
-          ))}
+                  {orden === o && (
+                    <ViewTransition
+                      name="indicador-orden-plantilla"
+                      share="indicador-subnav"
+                      default="none"
+                    >
+                      <span className={styles.ordenIndicador} aria-hidden="true" />
+                    </ViewTransition>
+                  )}
+                  <span>{o}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.resumenFiltros}>
+              <p className={styles.contador} role="status">
+                {visibles.length === jugadores.length
+                  ? `${jugadores.length} jugadores`
+                  : `${visibles.length} de ${jugadores.length} jugadores`}
+              </p>
+              {/* Solo en móvil: temporada, competición y filtros extra se pliegan para empezar antes. */}
+              <button
+                type="button"
+                className={styles.masFiltros}
+                aria-expanded={masFiltros}
+                onClick={() => setMasFiltros((v) => !v)}
+              >
+                {masFiltros ? "Menos filtros" : "Más filtros"}
+              </button>
+            </div>
+          </div>
         </div>
-        {(datos?.competiciones.length ?? 0) > 1 && (
-          <Select
-            label="Competición"
-            value={competicion ?? ""}
-            onChange={(e) => setParams({ torneo: e.target.value || null }, true)}
-          >
-            <option value="">Todas</option>
-            {datos?.competiciones.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.nombre}
-              </option>
-            ))}
-          </Select>
-        )}
         {visibles.length === 0 ? (
           <EmptyState
             title="Ningún jugador coincide con la búsqueda."
@@ -397,7 +416,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                   <th>PJ</th>
                   <th>G</th>
                   <th>TA</th>
-                  <th className={styles.amplia}>TR</th>
+                  <th className={orden === "Tarjetas" ? undefined : styles.amplia}>TR</th>
                   <th className={styles.amplia}>Conv.</th>
                   <th className={styles.amplia}>G. propia</th>
                 </tr>
@@ -465,7 +484,9 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                       </td>
                       <td>{f?.cifras?.goles ?? "—"}</td>
                       <td>{f?.cifras?.amarillas ?? "—"}</td>
-                      <td className={styles.amplia}>{f?.cifras?.rojas ?? "—"}</td>
+                      <td className={orden === "Tarjetas" ? undefined : styles.amplia}>
+                        {f?.cifras?.rojas ?? "—"}
+                      </td>
                       <td className={styles.amplia}>{f?.cifras?.convocados ?? "—"}</td>
                       <td className={styles.amplia}>{f?.cifras?.golesPropia ?? "—"}</td>
                     </tr>
@@ -479,10 +500,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     );
   }
 
-  const listo = Boolean(temporadaId) && !errorCompeticiones && !errorCarga;
-
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-mas={masFiltros} data-con-jugadores={jugadores.length > 0 || undefined}>
       <div className={styles.cabecera}>
         <div>
           <h3>Plantilla {categoria}</h3>
@@ -503,7 +522,12 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                 Añadir de {candidatos?.origen}
               </Button>
             )}
-            <Button size="sm" aria-label="Añadir jugador" onClick={() => abrirEditor(null)}>
+            <Button
+              size="sm"
+              className={styles.altaEscritorio}
+              aria-label="Añadir jugador"
+              onClick={() => abrirEditor(null)}
+            >
               + Jugador
             </Button>
           </div>
