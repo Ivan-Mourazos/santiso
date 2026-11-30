@@ -78,7 +78,9 @@ test("si no se pueden buscar los carteles de un partido, lo dice y deja reintent
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
   cortar = true;
   await nuestro.click();
-  const carteles = page.getByRole("dialog").getByRole("region", { name: "Carteles del partido" });
+  const carteles = page
+    .locator("[data-detalle-partido]")
+    .getByRole("region", { name: "Carteles del partido" });
   await expect(carteles.getByRole("alert")).toContainText("No se pudo conectar", {
     timeout: 15000,
   });

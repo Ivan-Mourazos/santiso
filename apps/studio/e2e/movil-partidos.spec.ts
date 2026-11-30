@@ -36,11 +36,12 @@ for (const ancho of [360, 390]) {
     for (const caja of await filas.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
       expect(caja.height).toBeGreaterThanOrEqual(44);
     await filas.first().click();
-    const hoja = page.getByRole("dialog");
-    await expect(hoja).toBeVisible();
-    await expect(hoja.getByRole("link", { name: /^Ficha de / }).first()).toBeVisible();
-    await hoja.getByRole("button", { name: "Cerrar partido" }).click();
-    await expect(hoja).toBeHidden();
+    await expect(filas.first()).toHaveAttribute("aria-expanded", "true");
+    const detalle = page.locator("[data-detalle-partido]");
+    await expect(detalle).toBeVisible();
+    await expect(detalle.getByRole("link", { name: /^Ficha de / }).first()).toBeVisible();
+    await filas.first().click();
+    await expect(detalle).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       ancho,
     );
@@ -61,7 +62,9 @@ test("partidos: nuestro partido de otra jornada lleva sus carteles", async ({ pa
   const nuestro = page.locator("button[data-propio]").first();
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
   await nuestro.click();
-  const carteles = page.getByRole("dialog").getByRole("region", { name: "Carteles del partido" });
+  const carteles = page
+    .locator("[data-detalle-partido]")
+    .getByRole("region", { name: "Carteles del partido" });
   await expect(carteles).toBeVisible();
   const resultado = carteles.getByRole("link", { name: /^(Hacer|Rehacer) Resultado$/ });
   // Lo de después se hace junto, en el carrusel.
@@ -110,20 +113,19 @@ test("partidos: nuestro partido jugado sin acta a mano y se abre por enlace", as
   const nuestro = page.locator("button[data-propio]").first();
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
   await nuestro.click();
-  const hoja = page.getByRole("dialog");
+  const hoja = page.locator("[data-detalle-partido]");
   await expect(hoja.getByRole("link", { name: /^(Corregir acta|Meter acta a mano)$/ })).toHaveCount(0);
   const directo = hoja.getByRole("link", { name: "Directo", exact: true });
   await expect(directo).toHaveAttribute("href", /\/admin\/directo\?.*partido=[^&]+/);
   await expect(hoja.getByRole("link", { name: /^Hacer (Convocatoria|Once)/ })).toHaveCount(0);
-  const titulo = await hoja.getByRole("heading").first().textContent();
   const id = new URL((await directo.getAttribute("href"))!, page.url()).searchParams.get("partido")!;
 
   await page.goto(`/admin/partidos?partido=${encodeURIComponent(id)}`);
-  const abierta = page.getByRole("dialog");
-  await expect(abierta.getByRole("heading").first()).toHaveText(titulo!);
+  const abierta = page.locator(`[data-detalle-partido="${id}"]`);
+  await expect(abierta).toBeVisible();
   await expect(page).not.toHaveURL(/partido=/);
-  await abierta.getByRole("button", { name: "Cerrar partido" }).click();
-  await expect(abierta).toBeHidden();
+  await page.locator(`button[data-id-partido="${id}"]`).click();
+  await expect(abierta).toHaveCount(0);
 });
 
 /** La barra de Liga lleva a Archivo y solo arrastra el contexto (categoría), no `j=` ni `id=`. */

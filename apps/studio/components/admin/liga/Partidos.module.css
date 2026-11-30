@@ -78,26 +78,54 @@
   color: var(--text-muted);
   font: 600 var(--ui-text-xs) / 1.2 var(--ui-font-body);
 }
-/* Cada fila comparte el cruce y los datos de la hoja. */
+/* Cada partido es una fila-tarjeta que se despliega en el sitio. */
+.item {
+  border-bottom: 1px solid var(--linea);
+  min-width: 0;
+}
+.item:last-child {
+  border-bottom: 0;
+}
+.item[data-propio] {
+  background: var(--marca-suave);
+}
 .fila {
   display: grid;
-  gap: var(--ui-space-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2);
   width: 100%;
   min-height: var(--ui-row);
   padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
-  border-bottom: 1px solid var(--linea);
   background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.fila:last-child {
-  border-bottom: 0;
+.fila::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--text-muted);
+  mask: var(--icono-chevron) center / contain no-repeat;
+  transition: rotate var(--ui-duration) var(--ui-ease);
 }
-.fila[data-propio] {
-  background: var(--marca-suave);
+.fila[aria-expanded="true"]::after {
+  rotate: 180deg;
+  background: var(--marca-texto);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fila::after {
+    transition: none;
+  }
+}
+.filaCuerpo {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
 }
 .fila:active {
   background: var(--relleno);
@@ -106,7 +134,7 @@
   .fila:hover {
     background: var(--relleno);
   }
-  .fila[data-propio]:hover {
+  .item[data-propio] .fila:hover {
     background: color-mix(in srgb, var(--marca) 20%, var(--surface));
   }
 }
@@ -141,9 +169,17 @@
 }
 .escudo {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
+}
+.sinEscudo {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--relleno);
+  color: var(--text-muted);
+  font: 600 9px / 1 var(--ui-font-body);
 }
 .tantos,
 .hora {
@@ -168,28 +204,45 @@
   font-size: var(--ui-text-xs);
 }
 
-/* ── Detalle en hoja ─────────────────────────────────────────────── */
+/* ── Detalle desplegado en el sitio ─────────────────────────────── */
 .detalle {
   display: grid;
-  gap: var(--ui-space-4);
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+  border-top: 1px solid var(--linea);
+  background: var(--surface);
 }
-.cabeceraPartido {
-  display: grid;
+.fichasEquipos {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--ui-space-2);
 }
-.equipo:is(a) {
+.enlaceFicha {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
   min-height: 44px;
-  width: fit-content;
   max-width: 100%;
+  padding: 0 var(--ui-space-3);
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
   color: var(--text);
+  font-size: var(--ui-text-sm);
+  font-weight: 500;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.cabeceraPartido .escudo {
-  width: 28px;
-  height: 28px;
+.enlaceFicha[data-propio] {
+  font-weight: 600;
 }
-.cabeceraPartido :is(.tantos, .hora:not([data-final]):not([data-provisional])) {
-  font-size: var(--ui-text-xl);
+@media (hover: hover) {
+  .enlaceFicha:hover {
+    background: var(--relleno-encima);
+  }
+}
+.enlaceFicha:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .cuando {
   display: flex;
@@ -349,7 +402,7 @@
   border-radius: var(--ui-radius-pill);
   background: var(--relleno);
 }
-/* Una línea por cartel: nombre a la izquierda; descargar y rehacer, en píldora, a la derecha. */
+/* Una línea por cartel: nombre a la izquierda; compartir y rehacer, en píldora, a la derecha. */
 .carteles li {
   display: flex;
   flex-wrap: wrap;
@@ -380,7 +433,11 @@
 .accionesCartel {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--ui-space-2);
+}
+.accionesCartel button {
+  min-height: 44px;
 }
 .accionesCartel a {
   display: inline-flex;
@@ -398,20 +455,12 @@
   white-space: nowrap;
   text-decoration: none;
 }
-.accionesCartel a[download] {
-  background: var(--marca);
-  color: var(--sobre-marca);
-  font-weight: 700;
-}
 .accionesCartel a[data-rehacer] {
   font-size: var(--ui-text-base);
 }
 @media (hover: hover) {
   .accionesCartel a:hover {
     background: var(--relleno-encima);
-  }
-  .accionesCartel a[download]:hover {
-    background: var(--marca-hover);
   }
 }
 .accionesCartel a:focus-visible {

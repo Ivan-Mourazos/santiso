@@ -12,7 +12,9 @@ test("Carteles abre con el partido de la URL ya cargado", async ({ page }) => {
   await expect(nuestro).toBeVisible({ timeout: 30000 });
   const texto = (await nuestro.getAttribute("aria-label")) ?? "";
   await nuestro.click();
-  const directo = page.getByRole("dialog").getByRole("link", { name: "Directo", exact: true });
+  const directo = page
+    .locator("[data-detalle-partido]")
+    .getByRole("link", { name: "Directo", exact: true });
   const id = new URL((await directo.getAttribute("href"))!, page.url()).searchParams.get("partido");
   expect(id).toBeTruthy();
 

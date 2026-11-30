@@ -35,8 +35,9 @@ for (const [ancho, alto] of [
     // Tocar la tarjeta abre ese partido en Liga → Partidos, con su detalle.
     await partido.tap();
     await expect(page).toHaveURL(/\/admin\/partidos/);
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("button", { name: "Cerrar partido" }).tap();
+    const detalle = page.locator("[data-detalle-partido]");
+    await expect(detalle).toBeVisible();
+    await page.locator('button[aria-expanded="true"]').tap();
     await page.goto("/admin/inicio");
     await expect(abrir.first()).toBeVisible();
 
