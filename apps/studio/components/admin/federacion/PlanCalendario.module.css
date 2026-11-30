@@ -29,7 +29,7 @@
   padding: 0.25rem 0.6rem;
   border-radius: var(--ui-radius-pill);
   background: rgb(245 197 24 / 10%);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-size: var(--ui-text-xs);
   font-weight: 800;
 }
@@ -83,7 +83,7 @@
   margin: 0;
 }
 .nota a {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 700;
 }
 @media (max-width: 900px) {
@@ -228,7 +228,7 @@
   display: block;
   font: 900 var(--ui-text-xl) var(--ui-font-title, sans-serif);
   line-height: 1;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .dato[data-tono="bien"] strong {
   color: var(--ui-success, #4ade80);

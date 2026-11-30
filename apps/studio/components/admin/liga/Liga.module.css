@@ -39,7 +39,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 .fila[data-propio="true"] .quien strong {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .puesto {
   width: 1.75rem;

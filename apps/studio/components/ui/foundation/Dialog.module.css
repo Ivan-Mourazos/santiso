@@ -185,6 +185,6 @@
   cursor: pointer;
 }
 .cerrar:focus-visible {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }

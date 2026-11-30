@@ -35,7 +35,7 @@
 }
 .equipos button[aria-pressed="true"] {
   border-color: var(--ui-accent);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   background: rgb(245 197 24 / 6%);
 }
 .categoria,
@@ -159,7 +159,7 @@
   padding: 10px 18px;
   border: 1px solid var(--ui-accent);
   border-radius: var(--ui-radius-pill);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   text-decoration: none;
   font-weight: 700;
 }
@@ -356,8 +356,8 @@ button.acceso {
   font-size: var(--ui-text-base);
 }
 .pantalla :is(a, button, summary, select):focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .pantalla :is(a, button, summary) {
   -webkit-tap-highlight-color: transparent;
@@ -366,7 +366,7 @@ button.acceso {
   .acceso:hover,
   .paso a:hover,
   .clasificacion:hover {
-    color: var(--ui-accent);
+    color: var(--marca-texto);
   }
   .principal:hover {
     filter: brightness(1.05);
@@ -581,7 +581,7 @@ button.acceso {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 
 /* Enlace a Federación: se toca con el dedo, 44 px como el resto de controles. */

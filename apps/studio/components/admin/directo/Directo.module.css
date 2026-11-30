@@ -40,7 +40,7 @@
 .marcador strong {
   font: 850 1.875rem / 1 var(--ui-font-title);
   font-variant-numeric: tabular-nums;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .reloj {
   display: flex;
@@ -83,7 +83,7 @@
 .pendiente {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 
 .vistas {
@@ -184,7 +184,7 @@
 .repetido {
   font-size: 0.75rem;
   font-weight: 800;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .nota {
   margin: 0;

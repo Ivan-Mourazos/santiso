@@ -40,5 +40,3 @@ El test de confirmación mantiene la operación pendiente deliberadamente. Recar
 ## Integración pendiente — 3B
 
 Aplicar tokens y fuentes al shell, navegación por URL, menú agrupado, guardia de borradores, eliminar styled-jsx y activar React Compiler. Actualizar e2e de pantallas en el mismo cambio. Referencia: `data/referencias/antes-fase-3/`.
-
-Las fuentes locales usan nombres internos generados por Next. El canvas sigue usando `Outfit` y `Nunito` literales: no retirar el Google Fonts actual sin resolver ese contrato y comparar carteles. Esta entrega no modifica fuentes ni aspecto de carteles activos.

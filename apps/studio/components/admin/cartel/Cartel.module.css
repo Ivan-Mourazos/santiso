@@ -79,7 +79,7 @@
   resize: vertical;
 }
 .instagram textarea:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .instagramContador {
@@ -144,7 +144,7 @@
   border-radius: var(--ui-radius);
 }
 .pie a {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 700;
 }
 
@@ -301,7 +301,7 @@
 }
 .seccion > summary:focus-visible,
 .seccionInterior > summary:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .seccionContenido {

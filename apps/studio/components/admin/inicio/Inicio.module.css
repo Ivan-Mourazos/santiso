@@ -106,7 +106,7 @@
   font: 900 var(--ui-text-base) / 1 var(--ui-font-title);
 }
 .puesto:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .cruce {
@@ -240,8 +240,8 @@
   outline: none;
 }
 .tarjeta:has(.partidoCuando a:focus-visible) {
-  outline: 3px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .tarjeta,

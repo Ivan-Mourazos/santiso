@@ -54,8 +54,8 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--ui-radius);
-  background: rgb(0 0 0 / 35%);
-  color: var(--ui-muted, #aaa);
+  background: var(--visor-oscuro);
+  color: var(--visor-texto);
   font-size: var(--ui-text-xs);
   text-align: center;
 }
@@ -133,7 +133,7 @@
   font-size: var(--ui-text-sm);
 }
 .nota a {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 700;
 }
 .barra {
@@ -159,9 +159,10 @@
 .barra li::before {
   content: counter(puesto);
   font-weight: 900;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .barra img {
+  background: var(--visor-oscuro);
   width: 3rem;
   height: 2rem;
   object-fit: contain;

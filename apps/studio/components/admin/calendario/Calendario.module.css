@@ -25,7 +25,7 @@
   font-size: var(--ui-text-sm);
 }
 .nota a {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 700;
 }
 
@@ -485,7 +485,7 @@
     cursor: pointer;
   }
   .resumenPropio:focus-visible {
-    outline: 3px solid var(--ui-accent);
+    outline: 2px solid var(--marca);
     outline-offset: 2px;
   }
   .textoPropio {
@@ -508,7 +508,7 @@
   }
   .marcadorPropio {
     flex-shrink: 0;
-    color: var(--ui-accent);
+    color: var(--marca-texto);
     font-size: var(--ui-text-base);
   }
   .partido.detallePropio .desplegar {
@@ -522,7 +522,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 
 .fase,

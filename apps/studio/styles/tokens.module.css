@@ -1,42 +1,12 @@
 @layer tokens {
   .theme {
-    --bg: light-dark(#f4f4f5, #000);
-    --surface: light-dark(#fff, #18181b);
-    --relleno: light-dark(#e9e9ec, #2a2a2e);
-    --relleno-encima: light-dark(#dedee3, #34343a);
-    --text: light-dark(#18181b, #fafafa);
-    --text-muted: light-dark(#52525b, #a1a1aa);
-    --pildora: light-dark(#fff, #45454c);
-    --linea: light-dark(#d7d7dc, #39393f);
-    --campo-borde: light-dark(#82828a, #71717a);
-    --ok: light-dark(#166534, #86efac);
-    --pendiente: light-dark(#854d0e, #fcd34d);
-    --problema: light-dark(#a51d33, #fda4af);
-    --marca-50: light-dark(#f0fdf4, #fefce8);
-    --marca-100: light-dark(#dcfce7, #fef9c3);
-    --marca-200: light-dark(#bbf7d0, #fef08a);
-    --marca-300: light-dark(#86efac, #fde047);
-    --marca-400: light-dark(#369452, #facc15);
-    --marca-500: light-dark(#26834a, #eab308);
-    --marca-600: light-dark(#18703c, #ca8a04);
-    --marca-700: light-dark(#166534, #a16207);
-    --marca-800: light-dark(#14532d, #854d0e);
-    --marca-900: light-dark(#124428, #713f12);
-    --marca-950: light-dark(#062b16, #422006);
-    --marca-texto: light-dark(var(--marca-800), var(--marca-300));
-    --sobre-marca: #101713;
-    --velo: rgb(0 0 0 / 60%);
-    --sombra-panel:
-      0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
-      0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
-      0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));
     --ui-paper: var(--surface);
     --ui-ink: var(--text);
     --ui-bg: var(--bg);
     --ui-control: var(--relleno);
     --ui-raised: var(--relleno);
     --ui-muted: var(--text-muted);
-    --ui-accent: var(--marca-400);
+    --ui-accent: var(--marca);
     --ui-surface: var(--surface);
     --ui-text: var(--text);
     --ui-border: var(--linea);
@@ -47,12 +17,12 @@
     --ui-success: var(--ok);
     --ui-warning: var(--pendiente);
     --ui-control-face: var(--relleno);
-    --ui-primary-face: var(--marca-400);
+    --ui-primary-face: var(--marca);
     --ui-field-face: var(--surface);
     --ui-panel-face: var(--surface);
     --ui-panel-shadow: var(--sombra-panel);
     --ui-shadow: var(--sombra-panel);
-    --ui-accent-soft: color-mix(in srgb, var(--marca-400) 15%, var(--surface));
+    --ui-accent-soft: var(--marca-suave);
     --ui-radius-sm: 14px;
     --ui-radius: 14px;
     --ui-radius-lg: 24px;
@@ -75,14 +45,8 @@
     --icono-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22/%3E%3C/svg%3E");
     /* Lo que ocupa abajo la barra del móvil (65 px y la zona segura): lo fijo va justo encima. */
     --studio-barra-abajo: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-    --ui-font-body: var(--font-geist, "Nunito"), system-ui, sans-serif;
+    --ui-font-body: var(--font-geist, system-ui), system-ui, sans-serif;
     --ui-font-title: var(--ui-font-body);
-    /* Los campos heredados del panel también toman el tema activo. */
-    --muted: var(--text-muted);
-    --text-1: var(--text);
-    --text-2: var(--text-muted);
-    --text-3: var(--text-muted);
-    --hairline: var(--campo-borde);
     --ui-font-mono: var(--font-geist-mono, monospace), monospace;
     --ui-text-xs: 12px;
     --ui-text-sm: 13px;
@@ -102,20 +66,13 @@
     --ui-control-shadow: none;
     --ui-control-pressed: none;
     --ui-primary-shadow: none;
-    --ui-field-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
-    color-scheme: light dark;
+    --ui-field-shadow: var(--sombra-campo);
     color: var(--ui-text);
     background: var(--bg);
     font-family: var(--ui-font-body);
     font-size: var(--ui-text-body);
     line-height: 1.45;
   }
-}
-:global(html[data-tema="claro"]) .theme {
-  color-scheme: light;
-}
-:global(html[data-tema="oscuro"]) .theme {
-  color-scheme: dark;
 }
 .theme *,
 .theme *::before,
@@ -124,7 +81,7 @@
 }
 .theme :focus-visible {
   outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 @layer components {
   /* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
@@ -154,7 +111,7 @@
     color: var(--text);
   }
   .theme select option:checked {
-    background: var(--marca-400);
+    background: var(--marca);
     color: var(--sobre-marca);
   }
   .theme :where(code, kbd, samp, input[type="number"]) {

@@ -1,35 +1,81 @@
 @layer reset, tokens, legacy, components, utilities;
 
-/* Fuentes locales (ver app/fonts/README.md): la herramienta funciona sin conexión a internet. */
-@font-face {
-  font-family: "Outfit";
-  src: url("./fonts/Outfit-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Nunito";
-  src: url("./fonts/Nunito-latin.woff2") format("woff2");
-  font-weight: 200 1000;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer tokens {
   :root {
-    --background: #0b0b0c;
-    --foreground: #f2f2f0;
-    --primary: #f5c518;
-    --primary-foreground: #0b0b0c;
-    --secondary: rgba(23, 23, 23, 0.7);
-    --accent: #f5c518;
-    --muted: #171717;
-    --border: rgba(255, 255, 255, 0.1);
-    --glass: rgba(255, 255, 255, 0.03);
-    --glass-border: rgba(255, 255, 255, 0.08);
+    --verde-50: #f0fdf4;
+    --verde-100: #dcfce7;
+    --verde-200: #bbf7d0;
+    --verde-300: #6ee79a;
+    --verde-400: #189947;
+    --verde-500: #158a40;
+    --verde-600: #157438;
+    --verde-700: #155e30;
+    --verde-800: #14532d;
+    --verde-900: #0f3f22;
+    --verde-950: #052e16;
+    --amarillo-50: #fefce8;
+    --amarillo-100: #fef9c3;
+    --amarillo-200: #fef08a;
+    --amarillo-300: #fde047;
+    --amarillo-400: #f5c518;
+    --amarillo-500: #eab308;
+    --amarillo-600: #ca8a04;
+    --amarillo-700: #a16207;
+    --amarillo-800: #854d0e;
+    --amarillo-900: #713f12;
+    --amarillo-950: #422006;
 
-    /* ── Design system (Apple / redondeado / glass) ───────────────── */
+    /* light-dark resuelve ambos modos con el color-scheme elegido en la raíz. */
+    color-scheme: light;
+    --bg: light-dark(#f4f4f5, #000000);
+    --surface: light-dark(#ffffff, #18181b);
+    --relleno: light-dark(#e9e9ec, #2a2a2e);
+    --relleno-encima: light-dark(#dedee3, #34343a);
+    --text: light-dark(#18181b, #fafafa);
+    --text-muted: light-dark(#52525b, #a1a1aa);
+    --marca: light-dark(var(--verde-400), var(--amarillo-400));
+    --marca-texto: light-dark(var(--verde-800), var(--amarillo-300));
+    --marca-hover: light-dark(var(--verde-300), var(--amarillo-300));
+    --sobre-marca: #18181b;
+    --marca-suave: color-mix(in srgb, var(--marca) 15%, var(--surface));
+    --pildora: light-dark(#fff, #45454c);
+    --linea: light-dark(#d7d7dc, #39393f);
+    --campo-borde: light-dark(#82828a, #71717a);
+    --ok: light-dark(#15803d, #4ade80);
+    --pendiente: light-dark(#b45309, #fbbf24);
+    --problema: light-dark(#b91c1c, #f87171);
+    --sombra-panel: 0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
+      0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
+      0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));
+    --sombra-campo: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
+    --velo: rgb(0 0 0 / 60%);
+    --visor-oscuro: #242427;
+    --visor-texto: #fafafa;
+    --halo-neutro: light-dark(rgb(0 0 0 / 35%), rgb(255 255 255 / 45%));
+
+    /* Alias para los controles heredados. */
+    --background: var(--bg);
+    --foreground: var(--text);
+    --primary: var(--marca);
+    --primary-foreground: var(--sobre-marca);
+    --secondary: var(--relleno);
+    --accent: var(--marca);
+    --muted: var(--text-muted);
+    --border: var(--linea);
+    --glass: var(--surface);
+    --glass-border: var(--linea);
+    --surface-1: var(--surface);
+    --surface-2: var(--relleno);
+    --hairline: var(--campo-borde);
+    --hairline-strong: var(--campo-borde);
+    --text-1: var(--text);
+    --text-2: var(--text-muted);
+    --text-3: var(--text-muted);
+    --shadow-sm: var(--sombra-campo);
+    --shadow-md: var(--sombra-panel);
+    --shadow-lg: var(--sombra-panel);
+    --ring: 0 0 0 2px var(--marca);
+    --blur: 0px;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 12px;
@@ -41,23 +87,11 @@
     --space-3: 1.25rem;
     --space-4: 2rem;
 
-    /* Superficies glass */
-    --surface-1: rgba(255, 255, 255, 0.04);
-    --surface-2: rgba(255, 255, 255, 0.065);
-    --hairline: rgba(255, 255, 255, 0.10);
-    --hairline-strong: rgba(255, 255, 255, 0.16);
-    --blur: 20px;
-
-    --text-1: #f5f6f7;
-    --text-2: #9aa0a6;
-    --text-3: #6b7077;
-
-    --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 30px 70px rgba(0, 0, 0, 0.55);
-    --ring: 0 0 0 4px rgba(245, 197, 24, 0.16);
-
     --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+  :root[data-tema="oscuro"] { color-scheme: dark; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) { color-scheme: dark; }
   }
   @media (prefers-reduced-motion: no-preference) {
     :root {
@@ -92,7 +126,7 @@
     width: 100%;
     background: var(--background);
     color: var(--foreground);
-    font-family: "Nunito", "Outfit", sans-serif;
+    font-family: system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     /* `clip` y no `hidden`: `hidden` convierte la página en su propia caja de scroll y deja
@@ -109,7 +143,7 @@
     padding: 0.85rem 1rem;
     border-radius: var(--radius-sm);
     border: 1px solid var(--hairline);
-    background: rgba(0, 0, 0, 0.28);
+    background: var(--surface);
     color: var(--text-1);
     font-family: inherit;
     font-size: max(16px, 1rem);
@@ -123,32 +157,28 @@
   select {
     width: 100%;
     padding: 0.85rem 1rem;
-    background-color: rgba(0, 0, 0, 0.28);
+    background-color: var(--surface);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-sm);
     color: var(--text-1);
     font-family: inherit;
     font-size: max(16px, 1rem);
     cursor: pointer;
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 1rem center;
-    background-size: 1.2rem;
+    appearance: auto;
     transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
   }
 
 
   /* Fix para el menú desplegable en todos los navegadores */
   select option {
-    background-color: #111;
-    color: white;
+    background-color: var(--surface);
+    color: var(--text);
     padding: 1rem;
   }
 
   select option:checked {
     background-color: var(--primary);
-    color: black;
+    color: var(--sobre-marca);
   }
 
   /* Quitar flechas de los inputs numéricos */
@@ -163,8 +193,8 @@
   }
 
   :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):focus-visible {
-    outline: 3px solid var(--ui-accent, #f5c518);
-    outline-offset: 3px;
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
   }
 
 

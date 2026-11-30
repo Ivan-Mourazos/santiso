@@ -110,18 +110,18 @@
 
 .banco button[aria-pressed="true"] {
   border-color: var(--ui-accent, #f5c518);
-  background: color-mix(in srgb, var(--ui-accent, #f5c518) 14%, #1a1a1a);
+  background: var(--marca-suave);
 }
 
 .banco button:focus-visible {
-  outline: 3px solid var(--ui-accent, #f5c518);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 
 .banco b {
   flex: none;
   width: 22px;
-  color: var(--ui-accent, #f5c518);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
 }
 

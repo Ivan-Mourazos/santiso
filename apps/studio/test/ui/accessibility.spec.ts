@@ -6,9 +6,12 @@ const plugin = require.resolve("eslint-plugin-jsx-a11y", {
   paths: [require.resolve("eslint-config-next")],
 });
 const axePath = require.resolve("axe-core/axe.min.js", { paths: [plugin] });
+for (const colorScheme of ["light", "dark"] as const) {
 for (const view of ["galería", "diálogo", "confirmación"])
-  test(`axe: ${view}`, async ({ page }) => {
+  test(`axe: ${view} (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.goto("/");
+    await expect(page.locator("html")).toHaveCSS("color-scheme", colorScheme);
     if (view !== "galería")
       await page
         .getByRole("button", {
@@ -32,3 +35,4 @@ for (const view of ["galería", "diálogo", "confirmación"])
     });
     expect(violations).toEqual([]);
   });
+}

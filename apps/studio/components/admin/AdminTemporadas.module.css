@@ -52,7 +52,7 @@
   padding: 2px 10px;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 800;
   font-size: var(--ui-text-sm);
 }

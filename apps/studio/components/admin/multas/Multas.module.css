@@ -97,7 +97,7 @@
 }
 .cifra strong {
   font: 900 2.5rem/1 var(--ui-font-title, sans-serif);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
 }
 .cifra span {
@@ -288,7 +288,7 @@
 
 .totales strong {
   font: 900 var(--ui-text-xl) var(--ui-font-title, sans-serif);
-  color: var(--ui-accent, #f5c518);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
 }
 

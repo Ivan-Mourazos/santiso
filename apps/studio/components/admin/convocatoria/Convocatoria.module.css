@@ -25,7 +25,7 @@
 }
 .contador {
   font-weight: 800;
-  color: var(--ui-accent, #f5c518);
+  color: var(--marca-texto);
 }
 .jugadores {
   display: grid;
@@ -85,7 +85,7 @@
 }
 .jugadores button:focus-visible,
 .detalles summary:focus-visible {
-  outline: 3px solid var(--ui-accent, #f5c518);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .detalles {

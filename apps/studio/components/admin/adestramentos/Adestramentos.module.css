@@ -161,7 +161,7 @@
   border-radius: 0.4rem;
 }
 .abrirEntreno:focus-visible::after {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .abrirEntreno span {
@@ -343,7 +343,7 @@
 }
 
 .pistaFechas span {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 
 .pistaFechas[data-final="true"] {

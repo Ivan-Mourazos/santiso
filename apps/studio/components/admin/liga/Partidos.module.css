@@ -39,7 +39,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -97,8 +97,8 @@
   }
 }
 .fila:focus-visible {
-  outline: 3px solid var(--ui-accent);
-  outline-offset: -3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .cruce {
   display: grid;
@@ -142,7 +142,7 @@
 .hora {
   min-width: 3rem;
   text-align: end;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .hora[data-final] {
   color: var(--ui-muted);
@@ -228,7 +228,7 @@
   text-decoration: none;
 }
 .acciones > a:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 /* Goles y tarjetas: minuto, equipo y suceso, con sitio para nombres largos. */
@@ -369,13 +369,13 @@
 }
 .accionesCartel a[download] {
   background: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .accionesCartel a[data-rehacer] {
   font-size: var(--ui-text-base);
 }
 .accionesCartel a:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .nota {
@@ -432,7 +432,7 @@
   font-size: var(--ui-text-sm);
 }
 .carteles li[data-estado="hecho"] span {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .accionesCartel {
   display: flex;

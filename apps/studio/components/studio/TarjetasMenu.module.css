@@ -69,7 +69,7 @@
   height: 36px;
   border-radius: var(--ui-radius-sm);
   background: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .tarjeta[aria-current="page"] {
   border-color: var(--ui-accent);
@@ -102,11 +102,11 @@
 }
 .pastilla[aria-current="page"] {
   border-color: var(--ui-accent);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .tarjeta:focus-visible,
 .pastilla:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .icono::before {

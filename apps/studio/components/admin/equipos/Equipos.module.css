@@ -447,5 +447,5 @@
 }
 
 .abrir:hover .nombre {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }

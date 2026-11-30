@@ -59,7 +59,7 @@
 }
 @media (hover: hover) {
   .primary:not(:disabled):hover {
-    background: var(--marca-300);
+    background: var(--marca-hover);
   }
   .secondary:not(:disabled):hover {
     background: var(--relleno-encima);
@@ -70,8 +70,8 @@
   }
 }
 .button:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .button:not(:disabled):active {
   transform: scale(0.97);

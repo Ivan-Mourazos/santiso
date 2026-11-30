@@ -108,7 +108,7 @@
 .dorsal {
   /* Dorsal en letra gruesa: con la de marcador el 1 parecía una raya. */
   font: 800 var(--ui-text-lg) var(--ui-font-body, sans-serif);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
 }
 .repetido {
@@ -153,7 +153,7 @@
 }
 @media (hover: hover) {
   .abrirFicha:hover strong {
-    color: var(--ui-accent);
+    color: var(--marca-texto);
   }
 }
 

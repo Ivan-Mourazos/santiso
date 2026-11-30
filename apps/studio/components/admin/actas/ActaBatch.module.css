@@ -101,7 +101,7 @@
 .status[data-status="detecting"],
 .status[data-status="analyzing"],
 .status[data-status="saving"] {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .notice {
   display: grid;

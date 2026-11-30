@@ -189,7 +189,7 @@
   font-weight: 700;
 }
 .cuadroAcento strong {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .lista {
   display: grid;
@@ -447,7 +447,7 @@
 }
 .tablaClasificacion tr[data-propio="true"] {
   background: var(--ui-raised);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 800;
 }
 
@@ -467,7 +467,7 @@
 }
 .temporada > summary::after {
   content: "+";
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .temporada[open] > summary::after {
   content: "−";
@@ -522,7 +522,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font: inherit;
   font-weight: 700;
   cursor: pointer;

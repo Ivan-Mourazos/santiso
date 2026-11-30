@@ -72,8 +72,8 @@
   cursor: pointer;
 }
 .control .subir:focus-within {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .control img {
   display: block;
@@ -96,6 +96,6 @@
   font: inherit;
 }
 .control :is(input, button, summary):focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }

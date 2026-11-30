@@ -79,6 +79,7 @@ export function Select({
   const control = useField(id, hint, error, describedBy);
   return (
     <Frame id={control.id} label={label} hint={hint} error={error}>
+      <div className={styles.selectMarco} data-flecha={!props.multiple && (props.size ?? 1) <= 1 || undefined}>
       <select
         {...props}
         id={control.id}
@@ -88,6 +89,7 @@ export function Select({
       >
         {children}
       </select>
+      </div>
     </Frame>
   );
 }

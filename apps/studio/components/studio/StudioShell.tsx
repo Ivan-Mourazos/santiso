@@ -240,13 +240,7 @@ export function StudioShell({
               </Link>
             ) : (
               <section key={pestana.id}>
-                <h2 className={styles.group}>
-                  {pestana.id === "mas" ? (
-                    <button className={styles.abrirMas} type="button" aria-haspopup="dialog" onClick={() => setHoja("mas")}>
-                      {pestana.label}
-                    </button>
-                  ) : pestana.label}
-                </h2>
+                <h2 className={styles.group}>{pestana.label}</h2>
                 {gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
                   g.entradas.map((entrada) => (
                     <Link
@@ -338,6 +332,7 @@ export function StudioShell({
             </button>
           </div>
         )}
+        <SelectorTema />
       </aside>
       <div className={styles.main}>
         <header className={styles.header}>

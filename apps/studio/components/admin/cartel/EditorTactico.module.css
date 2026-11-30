@@ -5,16 +5,22 @@
 }
 
 .campo {
+  color-scheme: dark;
+  --campo-cesped: #16281d;
+  --campo-linea: #a8bbb0;
+  --campo-hueco: var(--amarillo-300);
+  --campo-foco: var(--amarillo-400);
+  --campo-texto: #fff;
+  --campo-etiqueta: #132019;
+  --campo-secundario: #c4d3ca;
   position: relative;
   width: 100%;
   max-width: 520px;
   aspect-ratio: 68 / 90;
   margin: 0 auto;
-  border: 2px solid rgb(255 255 255 / 55%);
+  border: 2px solid var(--campo-linea);
   border-radius: 10px;
-  background:
-    radial-gradient(70% 55% at 50% 40%, rgb(245 197 24 / 12%), transparent 75%),
-    linear-gradient(180deg, #17201a, #0c120e);
+  background: var(--campo-cesped);
   overflow: hidden;
 }
 .medio {
@@ -22,7 +28,7 @@
   left: 0;
   right: 0;
   top: 50%;
-  border-top: 2px solid rgb(255 255 255 / 40%);
+  border-top: 2px solid var(--campo-linea);
 }
 .circulo {
   position: absolute;
@@ -30,7 +36,7 @@
   top: 50%;
   width: 26%;
   aspect-ratio: 1;
-  border: 2px solid rgb(255 255 255 / 40%);
+  border: 2px solid var(--campo-linea);
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
@@ -40,14 +46,14 @@
   right: 22%;
   bottom: 0;
   height: 15%;
-  border: 2px solid rgb(255 255 255 / 40%);
+  border: 2px solid var(--campo-linea);
   border-bottom: 0;
 }
 .area.arriba {
   top: 0;
   bottom: auto;
   border-top: 0;
-  border-bottom: 2px solid rgb(255 255 255 / 40%);
+  border-bottom: 2px solid var(--campo-linea);
 }
 
 /* Cada hueco: botón de al menos 44 px de alto, centrado en su punto del sistema. */
@@ -62,12 +68,13 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #fff;
+  color: var(--campo-texto);
   transform: translate(-50%, -55%);
   cursor: pointer;
 }
-.hueco:focus-visible {
-  outline: 2px solid #f5c518;
+.campo .hueco:focus-visible {
+  outline: 2px solid var(--campo-foco);
+  outline-offset: 2px;
 }
 .hueco:disabled {
   cursor: default;
@@ -75,16 +82,15 @@
 .camiseta {
   width: clamp(34px, 11vw, 54px);
   height: clamp(34px, 11vw, 54px);
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 55%));
 }
 .mas {
   display: grid;
   place-items: center;
   width: clamp(34px, 11vw, 50px);
   height: clamp(34px, 11vw, 50px);
-  border: 2px dashed rgb(245 197 24 / 70%);
+  border: 2px dashed var(--campo-hueco);
   border-radius: 50%;
-  color: #f5c518;
+  color: var(--campo-hueco);
   font-size: 24px;
   line-height: 1;
 }
@@ -92,7 +98,7 @@
   max-width: 100%;
   overflow: hidden;
   border-radius: 6px;
-  background: rgb(6 8 11 / 85%);
+  background: var(--campo-etiqueta);
   padding: 0 6px;
   font-size: 12px;
   font-weight: 700;
@@ -102,7 +108,7 @@
   white-space: nowrap;
 }
 .hueco[data-vacio] .nombre {
-  color: rgb(255 255 255 / 60%);
+  color: var(--campo-secundario);
 }
 
 .grupo {
@@ -136,7 +142,7 @@
 }
 .opcionDorsal {
   min-width: 2ch;
-  color: #f5c518;
+  color: var(--marca-texto);
   font-weight: 800;
 }
 
@@ -158,8 +164,8 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #f5c518;
-  color: #0b0b0c;
+  background: var(--campo-hueco);
+  color: var(--campo-etiqueta);
   font-size: 12px;
   font-weight: 800;
   line-height: 1;

@@ -66,7 +66,7 @@
   transform: rotate(180deg);
 }
 .manual > summary:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 /* Partido elegido del cartel: el cruce con su marcador, como se verá en el cartel. */
@@ -97,7 +97,7 @@ button.partidoElegido:hover {
   background: rgb(245 197 24 / 12%);
 }
 button.partidoElegido:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .elegirPartido ul {
@@ -153,7 +153,7 @@ button.partidoElegido:focus-visible {
 }
 .partidoElegidoCruce > b {
   /* A la altura de los escudos. */
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font: 850 var(--ui-text-xl) / 56px var(--ui-font-title);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -181,7 +181,7 @@ button.partidoElegido:focus-visible {
   width: 44px;
   height: 44px;
   border-radius: var(--ui-radius-sm);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-size: 1.25rem;
   cursor: pointer;
   list-style: none;
@@ -193,7 +193,7 @@ button.partidoElegido:focus-visible {
   background: rgb(245 197 24 / 18%);
 }
 .editarPartido > summary:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .editarPartido > .manualContenido {
@@ -390,7 +390,7 @@ button.partidoElegido:focus-visible {
   align-self: center;
   font-size: var(--ui-text-sm);
   font-weight: 800;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 
 .filaClasificacion > button {
@@ -659,7 +659,7 @@ button.partidoElegido:focus-visible {
   color: var(--ui-on-accent);
 }
 .categorias > button:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 

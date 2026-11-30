@@ -1,22 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useSyncExternalStore } from "react";
 import styles from "./StudioShell.module.css";
 
 const opciones = ["Sistema", "Claro", "Oscuro"] as const;
 
-/** La hoja se monta al abrir Más, después de aplicar la preferencia inicial. */
+function observarTema(actualizar: () => void) {
+  const observador = new MutationObserver(actualizar);
+  observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+  return () => observador.disconnect();
+}
+
+function leerTema() {
+  return document.documentElement.dataset.tema ?? "sistema";
+}
+
 export function SelectorTema() {
-  const [tema, setTema] = useState(() => document.documentElement.dataset.tema ?? "sistema");
+  const grupo = useId();
+  const tema = useSyncExternalStore(observarTema, leerTema, () => "sistema");
 
   function elegir(valor: string) {
     const raiz = document.documentElement;
     if (valor === "sistema") delete raiz.dataset.tema;
     else raiz.dataset.tema = valor;
-    setTema(valor);
     try {
-      if (valor === "sistema") localStorage.removeItem("studio-tema");
-      else localStorage.setItem("studio-tema", valor);
+      if (valor === "sistema") localStorage.removeItem("santiso-tema");
+      else localStorage.setItem("santiso-tema", valor);
     } catch {
       // La elección sigue activa durante esta visita si el navegador bloquea el almacenamiento.
     }
@@ -30,7 +39,7 @@ export function SelectorTema() {
           <label key={opcion}>
             <input
               type="radio"
-              name="tema"
+              name={grupo}
               value={opcion.toLowerCase()}
               checked={tema === opcion.toLowerCase()}
               onChange={(e) => elegir(e.target.value)}

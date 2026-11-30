@@ -100,7 +100,7 @@
 }
 .propio .posicion,
 .propio .equipo {
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .posicion {
   width: 2.5rem;
@@ -154,7 +154,7 @@
 }
 @media (hover: hover) {
   .verDetalle:hover {
-    color: var(--ui-accent);
+    color: var(--marca-texto);
   }
 }
 
