@@ -43,10 +43,11 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   } | null>(null);
   const pestana = params.get("vista") === "carrera" ? "carrera" : "actual";
   const setPestana = (vista:string) => setParams({vista},true);
-  const [editor, setEditor] = useState(false);
-  const [plantilla, setPlantilla] = useState<Awaited<ReturnType<typeof cargarPlantilla>> | null>(
-    null,
-  );
+  const [editor, setEditor] = useState<{
+    jugadorId: string;
+    plantilla: Awaited<ReturnType<typeof cargarPlantilla>>;
+  } | null>(null);
+  const [cargandoEditor, setCargandoEditor] = useState(false);
   const [trayendo, setTrayendo] = useState(false);
   const [trayendoCifras, setTrayendoCifras] = useState(false);
   const cargar = useCallback(async (id: string) => {
@@ -67,21 +68,6 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     };
   }, [jugadorId]);
 
-  const senior = estado?.ficha?.actual.find((x) => x.categoria === "Senior")?.temporadaId;
-  useEffect(() => {
-    if (!senior) return;
-    let vigente = true;
-    void cargarPlantilla("Senior", senior)
-      .then((p) => {
-        if (vigente) setPlantilla(p);
-      })
-      .catch(() => {
-        if (vigente) showToast("No se pudo cargar la inscripción.", "error");
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [senior, showToast, estado]);
   if (!jugadorId) return <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />;
   if (!estado || estado.id !== jugadorId) return <LoadingState title="Cargando la ficha…" />;
   if (estado.error) return <EmptyState title={estado.error} />;
@@ -97,11 +83,30 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     )
       ? inscripcionReciente.dorsal
       : null;
+  const senior = f.actual.find((x) => x.categoria === "Senior")?.temporadaId;
+  const plantilla = editor?.jugadorId === j.id ? editor.plantilla : null;
   const activa = plantilla?.filas.find((fila) => fila.jugador.id === j.id);
   const admin = acceso?.rol !== "tecnico";
   const datosPersonales = [edad(j.fechaNacimiento), j.posicionesConocidas.join(", ")].filter(
     Boolean,
   );
+
+  async function editar() {
+    if (!senior || cargandoEditor) return;
+    setCargandoEditor(true);
+    try {
+      const datos = await cargarPlantilla("Senior", senior);
+      if (!datos.temporada || !datos.filas.some((fila) => fila.jugador.id === j.id)) {
+        showToast("El jugador ya no está inscrito en el Senior actual.", "error");
+        return;
+      }
+      setEditor({ jugadorId: j.id, plantilla: datos });
+    } catch {
+      showToast("No se pudo cargar la inscripción.", "error");
+    } finally {
+      setCargandoEditor(false);
+    }
+  }
 
   async function traer() {
     setTrayendo(true);
@@ -150,22 +155,26 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             ))}
           </div>
         </IdentidadJugador>
-        {activa?.disciplina
-          .filter((d) => d.situacion)
-          .map((d) => (
+        {f.avisosDisciplina.map((d) => (
             <p key={d.competicionId} className={styles.avisoDisciplina} data-situacion={d.situacion ?? undefined}>
               {d.situacion} · {d.motivo}
             </p>
           ))}
-        {activa && params.get("origen") !== "veteranos" && (
+        {senior && params.get("origen") !== "veteranos" && (
           <div className={styles.acciones}>
-            <Button variant="secondary" size="sm" onClick={() => setEditor(true)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              pending={cargandoEditor}
+              pendingLabel="Cargando…"
+              onClick={() => void editar()}
+            >
               Editar
             </Button>
           </div>
         )}
       </header>
-      {editor && activa && plantilla?.temporada && (
+      {activa && plantilla?.temporada && (
         <EditorJugador
           jugador={activa.jugador}
           destino={{
@@ -180,14 +189,14 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
               ),
             )
           }
-          onCerrar={() => setEditor(false)}
+          onCerrar={() => setEditor(null)}
           onGuardado={() => {
-            setEditor(false);
+            setEditor(null);
             void cargar(j.id);
             showToast("Cambios guardados");
           }}
           onQuitar={() => {
-            setEditor(false);
+            setEditor(null);
             showConfirm(`¿Quitar a ${j.nombre} del Senior actual?`, async () => {
               const r = await quitarJugadorDeTemporada(activa.jugador.inscripcion_id);
               if (r.ok) navigate("/admin/jugadores");

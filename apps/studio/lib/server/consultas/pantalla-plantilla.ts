@@ -1,6 +1,8 @@
 import "server-only";
+import type { Db, TransaccionDb } from "@santiso/db";
 import type { Categoria } from "@santiso/domain";
 import { jugadorSeguro } from "@/lib/actas/enlazar";
+import type { JugadorDto } from "@/lib/dto";
 import { hoyLocal } from "@/lib/jornada/semana";
 import { resolverTemporada } from "../temporada";
 import { partidosDelClub } from "./alineacion";
@@ -22,26 +24,11 @@ export async function pantallaPlantilla(
     partidosDelClub(temporada.id, "Senior", hoyLocal(), null),
   ]);
   const seleccion = competiciones.filter((c) => !competicionId || c.id === competicionId);
-  const [estadisticas, ligas] = await conLecturaEstadisticas((tx) =>
+  const [estadisticas, disciplina] = await conLecturaEstadisticas((tx) =>
     Promise.all([
       leerEstadisticasJugadores(tx, { categoria, temporadaId: temporada.id, competicionId }),
-      Promise.all(
-        seleccion.map(async (competicion) => ({
-          competicionId: competicion.id,
-          liga: await pantallaLiga(competicion.id, { apodos: false }, tx),
-        })),
-      ),
+      disciplinaDeCompeticiones(seleccion, plantilla, tx),
     ]),
-  );
-  const disciplina = ligas.flatMap(({ competicionId, liga }) =>
-    liga.disciplina
-      .filter((d) => liga.propios.includes(d.equipoId))
-      .map((d) => ({
-        ...d,
-        competicionId,
-        ciclo: liga.ciclo,
-        jugadorId: jugadorSeguro(d.persona, plantilla)?.id ?? null,
-      })),
   );
   const cifras = new Map(estadisticas.filas.map((f) => [f.jugadorId, f]));
 
@@ -81,4 +68,38 @@ export async function pantallaPlantilla(
     };
   });
   return { temporada, filas, competiciones, proximo: partidos[0] ?? null, disciplina };
+}
+
+async function disciplinaDeCompeticiones(
+  competiciones: { id: string }[],
+  plantilla: JugadorDto[],
+  lectura?: Db | TransaccionDb,
+) {
+  const ligas = await Promise.all(
+    competiciones.map(async ({ id: competicionId }) => ({
+      competicionId,
+      liga: await pantallaLiga(competicionId, { apodos: false }, lectura),
+    })),
+  );
+  return ligas.flatMap(({ competicionId, liga }) =>
+    liga.disciplina
+      .filter((d) => liga.propios.includes(d.equipoId))
+      .map((d) => ({
+        ...d,
+        competicionId,
+        ciclo: liga.ciclo,
+        jugadorId: jugadorSeguro(d.persona, plantilla)?.id ?? null,
+      })),
+  );
+}
+
+export async function avisosDisciplinaJugador(temporadaId: string, jugadorId: string) {
+  const [plantilla, competiciones] = await Promise.all([
+    listarJugadores("Senior", temporadaId),
+    listarCompeticionesDeTemporada(temporadaId, "Senior"),
+  ]);
+  const disciplina = await disciplinaDeCompeticiones(competiciones, plantilla);
+  return disciplina
+    .filter((d) => d.jugadorId === jugadorId && d.situacion)
+    .map(({ competicionId, situacion, motivo }) => ({ competicionId, situacion, motivo }));
 }
