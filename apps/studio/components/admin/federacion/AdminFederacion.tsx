@@ -110,16 +110,14 @@ function Opcion({
   texto,
   ultima,
   children,
-  destacada = false,
 }: {
-  destacada?: boolean;
   titulo: string;
   texto: string;
   ultima?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={s.opcion} data-destacada={destacada || undefined}>
+    <div className={s.opcion}>
       <div>
         <strong>{titulo}</strong>
         <span>{texto}</span>
@@ -375,7 +373,6 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
           </div>
           <Opcion
             titulo="Ponerse al día"
-            destacada={alDiaDestacado}
             texto={
               pendientes > 0
                 ? `${pendientes} ${pendientes === 1 ? "partido pendiente" : "partidos pendientes"}. Actualiza los datos de Senior y Veteranos.`

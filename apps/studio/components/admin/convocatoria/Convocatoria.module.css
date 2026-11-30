@@ -97,7 +97,6 @@
 .jugadores button[aria-pressed="true"] {
   background: var(--marca-suave);
   color: var(--text);
-  box-shadow: inset 0 0 0 1.5px var(--marca);
 }
 .marcaSeleccion {
   color: var(--marca-texto);
