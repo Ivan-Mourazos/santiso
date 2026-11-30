@@ -16,6 +16,12 @@ import { obtenerDb } from "@/lib/server/db";
 import { guardarImagenOpcional } from "@/lib/server/imagen";
 import { resolverTemporada } from "@/lib/server/temporada";
 
+import { pantallaPlantilla } from "../consultas/pantalla-plantilla";
+
+export async function cargarPlantilla(categoria: string, temporadaId: string, competicion?: string) {
+  return pantallaPlantilla(normalizarCategoria(categoria), competicion, temporadaId);
+}
+
 /** Plantilla de una temporada; sin `temporadaId`, la activa. */
 export async function cargarJugadores(
   categoria: string,

@@ -105,12 +105,6 @@ export const MENU: readonly PestanaMenu[] = [
             icono: I.balon,
           },
           {
-            seccion: "estadisticas",
-            label: "Estadísticas",
-            detalle: "Del equipo",
-            icono: I.barras,
-          },
-          {
             seccion: "archivo",
             label: "Archivo",
             detalle: "Temporadas pasadas",
@@ -124,15 +118,21 @@ export const MENU: readonly PestanaMenu[] = [
     id: "equipo",
     label: "Equipo",
     icono: I.equipo,
-    directa: "convocatoria",
+    directa: "jugadores",
     grupos: [
       {
         titulo: "Esta semana",
         entradas: [
+          {
+            seccion: "jugadores",
+            label: "Plantilla",
+            detalle: "Fichas y dorsales",
+            icono: I.persona,
+          },
           { seccion: "convocatoria", label: "Convocatoria", detalle: "Quién va", icono: I.lista },
           {
             seccion: "alineacion",
-            label: "Once inicial",
+            label: "Once",
             detalle: "Titulares y capitán",
             icono: I.campo,
           },
@@ -144,14 +144,8 @@ export const MENU: readonly PestanaMenu[] = [
         titulo: "Plantilla",
         entradas: [
           {
-            seccion: "jugadores",
-            label: "Jugadores",
-            detalle: "Fichas y dorsales",
-            icono: I.persona,
-          },
-          {
             seccion: "tecnicos",
-            label: "Cuerpo técnico",
+            label: "Técnicos",
             detalle: "Entrenadores",
             icono: I.silbato,
           },
@@ -242,6 +236,7 @@ export const MENU: readonly PestanaMenu[] = [
 
 /** Secciones sin entrada propia en el menú y la pestaña a la que pertenecen. */
 const PESTANA_DE_OCULTA: Partial<Record<Seccion, IdPestana>> = {
+  veteranos: "liga",
   equipo: "liga",
   jugador: "liga",
   // Se abre desde el partido en Liga → Partidos.

@@ -2,15 +2,15 @@ import "server-only";
 import type { Categoria } from "@santiso/domain";
 import { jugadorSeguro } from "@/lib/actas/enlazar";
 import { hoyLocal } from "@/lib/jornada/semana";
-import { temporadaActiva } from "../temporada";
+import { resolverTemporada } from "../temporada";
 import { partidosDelClub } from "./alineacion";
 import { listarCompeticionesDeTemporada } from "./competiciones";
 import { conLecturaEstadisticas, leerEstadisticasJugadores } from "./estadisticas-jugadores";
 import { listarJugadores } from "./jugadores";
 import { pantallaLiga } from "./liga";
 
-export async function pantallaPlantilla(categoria: Categoria = "Senior", competicionId?: string) {
-  const temporada = await temporadaActiva();
+export async function pantallaPlantilla(categoria: Categoria = "Senior", competicionId?: string, temporadaId?: string) {
+  const temporada = await resolverTemporada(temporadaId);
   if (!temporada) return { temporada, filas: [], competiciones: [], proximo: null, disciplina: [] };
   const [plantilla, competiciones, partidos] = await Promise.all([
     listarJugadores(categoria, temporada.id),

@@ -385,7 +385,7 @@
     box-shadow: none;
   }
   .cabecera {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
   }
@@ -403,7 +403,7 @@
     display: none;
   }
   .temporada {
-    flex: 1;
+    flex: 1 0 10rem;
     margin-left: 0;
     min-width: 0;
   }
@@ -631,3 +631,24 @@ span.foto {
     align-content: center;
   }
 }
+
+.orden { display:flex; gap:.3rem; flex-wrap:wrap; margin-block:.75rem; }
+.orden button { background:var(--ui-raised); color:inherit; border:1px solid var(--ui-border); border-radius:2rem; padding:.45rem .65rem; }
+.orden button[aria-pressed="true"] { background:var(--ui-accent); color:#172622; }
+.fantasy { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.fantasy caption { text-align:right; color:var(--ui-muted); font-size:.8rem; }
+.fantasy td,.fantasy th { border-bottom:1px solid var(--ui-border); padding:.4rem .18rem; text-align:center; }
+.fantasy th:first-child,.fantasy td:first-child { text-align:left; }
+.fantasy tr { position:relative; }
+.filaFantasy { display:flex; align-items:center; gap:.55rem; text-decoration:none; color:inherit; overflow-wrap:anywhere; }
+.filaFantasy::after { content:""; position:absolute; inset:0; }
+.escudete { display:grid; place-items:center; flex:0 0 44px; height:44px; overflow:hidden; border-left:3px solid var(--ui-muted); border-radius:7px; background:var(--ui-raised); font:800 1.25rem var(--ui-font-body,sans-serif); }
+.escudete img { width:100%; height:44px; object-fit:cover; }
+.escudete[data-linea="POR"] { border-color:#f5c518; }
+.escudete[data-linea="DEF"] { border-color:#71c7dd; }
+.escudete[data-linea="MED"] { border-color:#88c987; }
+.escudete[data-linea="DEL"] { border-color:#ed9d87; }
+.fantasy small { display:block; font-size:.78rem; color:var(--ui-muted); }
+.fantasy [data-estado] { color:#ffaaa2; }
+.fantasy [data-estado="apercibido"] { color:#ffd073; }
+@media(max-width:640px) { .fantasy .amplia { display:none; } }

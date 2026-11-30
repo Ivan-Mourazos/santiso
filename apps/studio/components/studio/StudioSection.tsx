@@ -47,9 +47,6 @@ const PosterCatalog = dynamic(() => import("@/components/admin/cartel/CatalogoCa
   loading,
 });
 const Graphics = dynamic(() => import("@/components/admin/ajustes/AjustesGraficos"), { loading });
-const Stats = dynamic(() => import("@/components/admin/estadisticas/AdminEstadisticas"), {
-  loading: loadingTable,
-});
 const LeagueTables = dynamic(() => import("@/components/admin/liga/AdminLiga"), { loading });
 const TeamCard = dynamic(() => import("@/components/admin/fichas/FichaEquipoPantalla"), {
   loading,
@@ -112,7 +109,7 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "calendario" && <Calendar {...feedback} categoria={category} />}
       {section === "clasificacion" && <League categoria={category} />}
       {section === "liga" && <LeagueTables showToast={showToast} categoria={category} />}
-      {section === "estadisticas" && <Stats showToast={showToast} categoria={category} />}
+      {section === "veteranos" && <Players {...feedback} categoria="Veteranos" />}
       {section === "jugadores" && <Players {...feedback} categoria={category} />}
       {section === "tecnicos" && <Staff {...feedback} tipo="Tecnico" categoria={category} />}
       {section === "directiva" && <Staff {...feedback} tipo="Directiva" />}

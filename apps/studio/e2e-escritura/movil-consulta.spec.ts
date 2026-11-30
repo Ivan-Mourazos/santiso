@@ -155,32 +155,15 @@ test("clasificación móvil prioriza columnas, despliega detalle y guarda varias
 test("estadísticas móviles muestran métricas principales, detalle, orden y búsqueda", async ({
   page,
 }) => {
-  await abrirConsulta(page, "estadisticas");
-  const tabla = page.getByRole("table", { name: "Estadísticas de Veteranos", exact: true });
-  const fila = tabla
-    .getByRole("row")
-    .filter({ hasText: "Xoán Xogador de Proba Móbil con Nome Moi Longo" });
-  await expect(fila).toBeVisible();
-  for (const etiqueta of ["Convocatorias", "Goles", "Amarillas", "Rojas"]) {
-    await expect(fila.locator(`td[data-etiqueta="${etiqueta}"]`)).toBeVisible();
-  }
-  await expect(fila.locator('td[data-etiqueta="Titularidades"]')).toBeHidden();
-  await expect(fila.locator('td[data-etiqueta="Amarillas"]')).toHaveText("1");
-  await expect(fila.locator('td[data-etiqueta="Rojas"]')).toHaveText("1");
-  // Las demás cifras están en la ficha, que se abre tocando el nombre.
-  await fila.getByRole("button", { name: /^Ver ficha de / }).click();
-  const ficha = page.getByRole("dialog");
-  await expect(ficha).toBeVisible();
-  await ficha.getByRole("button", { name: "Cerrar diálogo" }).click();
-  await expect(ficha).toBeHidden();
-  await comprobarControles(page, tabla);
-  await page.getByRole("button", { name: /^Filtros: / }).click();
-  const filtros = page.getByRole("dialog", { name: "Filtros" });
-  await filtros.getByLabel("Ordenar por", { exact: true }).selectOption("jugador");
-  await expect(tabla.locator("tbody tr").first()).toContainText("Antón Consulta Móbil");
-  await filtros.getByRole("button", { name: "Cambiar sentido de ordenación", exact: true }).click();
-  await expect(tabla.locator("tbody tr").first()).toContainText("Xoán Xogador");
-  await filtros.getByRole("button", { name: "Listo" }).click();
+  await page.goto("/admin/estadisticas?categoria=Veteranos");
+  await page.getByLabel("Temporada",{exact:true}).selectOption({label:"2025/26"});
+  const tabla = page.getByRole("table", {name:/Plantilla Veteranos/});
+  const fila = tabla.getByRole("row").filter({hasText:"Xoán Xogador"});
+  await expect(fila.locator("td").nth(3)).toHaveText("1");
+  await page.getByRole("button",{name:"Goles",exact:true}).click();
+  await fila.getByRole("link").click();
+  await expect(page.getByRole("article")).toBeVisible();
+  await page.goBack();
   await page.getByLabel("Buscar", { exact: true }).fill("sin-coincidencias");
   await expect(
     page.getByText("Ningún jugador coincide con la búsqueda.", { exact: true }),

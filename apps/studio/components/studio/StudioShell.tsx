@@ -48,7 +48,6 @@ const SUBNAV_LIGA = [
   { id: "partidos", label: "Partidos" },
   { id: "clasificacion", label: "Clasificación" },
   { id: "liga", label: "Goleadores" },
-  { id: "estadisticas", label: "Estadísticas" },
   { id: "archivo", label: "Archivo" },
 ] as const;
 /** Lo que la barra de Liga lleva de una pantalla a otra: el contexto, no lo propio de cada una. */
@@ -265,8 +264,8 @@ export function StudioShell({
                 {pestana.id === "liga" && (
                   <section aria-label="Consulta de Veteranos">
                     <h2 className={styles.group}>Veteranos</h2>
-                    {SUBNAV_LIGA.filter((item) =>
-                      ["partidos", "clasificacion", "estadisticas"].includes(item.id),
+                    {[...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const].filter((item) =>
+                      ["partidos", "clasificacion", "veteranos"].includes(item.id),
                     ).map((item) => {
                       const href = rutaSeccion(
                         item.id,
