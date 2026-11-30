@@ -196,42 +196,6 @@ export default function EditorJugador({
         )}
 
         <fieldset className={styles.grupo} disabled={pendiente}>
-          <legend>Persona</legend>
-          {!alta && (
-            <p className={styles.alcance}>
-              Estos datos son los mismos en todas las temporadas en las que haya jugado.
-            </p>
-          )}
-          <Field
-            ref={nombreRef}
-            label="Nombre completo"
-            value={borrador.nombre}
-            onChange={campo("nombre")}
-            error={errores.nombre}
-            autoComplete="off"
-            required
-          />
-          <div className={styles.dosColumnas}>
-            <Field
-              label="Apodo"
-              value={borrador.apodo}
-              onChange={campo("apodo")}
-              autoComplete="off"
-            />
-            <Field
-              label="Fecha de nacimiento"
-              type="date"
-              value={borrador.fechaNacimiento}
-              onChange={campo("fechaNacimiento")}
-            />
-          </div>
-          <EditorHistorial
-            valor={borrador.historial}
-            onCambiar={(historial) => setBorrador((actual) => ({ ...actual, historial }))}
-          />
-        </fieldset>
-
-        <fieldset className={styles.grupo} disabled={pendiente}>
           <legend>
             {destino.categoria} {destino.temporadaNombre}
           </legend>
@@ -263,6 +227,7 @@ export default function EditorJugador({
               ))}
             </Select>
           </div>
+          <Field label="Orden de capitanía" type="number" min={1} value={borrador.capitania} onChange={campo("capitania")} hint="El 1 identifica al primer capitán." />
           <FotoFormulario
             actual={jugador?.foto_url ?? null}
             archivo={foto}
@@ -271,6 +236,44 @@ export default function EditorJugador({
             deshabilitado={pendiente}
           />
         </fieldset>
+
+        <fieldset className={styles.grupo} disabled={pendiente}>
+          <legend>Persona</legend>
+          {!alta && (
+            <p className={styles.alcance}>
+              Estos datos son los mismos en todas las temporadas en las que haya jugado.
+            </p>
+          )}
+          <Field
+            ref={nombreRef}
+            label="Nombre completo"
+            value={borrador.nombre}
+            onChange={campo("nombre")}
+            error={errores.nombre}
+            autoComplete="off"
+            required
+          />
+          <div className={styles.dosColumnas}>
+            <Field
+              label="Apodo"
+              value={borrador.apodo}
+              onChange={campo("apodo")}
+              autoComplete="off"
+            />
+            <Field
+              label="Fecha de nacimiento"
+              type="date"
+              value={borrador.fechaNacimiento}
+              onChange={campo("fechaNacimiento")}
+            />
+          </div>
+          <Field label="Otros puestos" value={borrador.posicionesConocidas} onChange={campo("posicionesConocidas")} hint="Siglas separadas por comas, por ejemplo LI, DFC." />
+          <EditorHistorial
+            valor={borrador.historial}
+            onCambiar={(historial) => setBorrador((actual) => ({ ...actual, historial }))}
+          />
+        </fieldset>
+
       </form>
     </Dialog>
   );

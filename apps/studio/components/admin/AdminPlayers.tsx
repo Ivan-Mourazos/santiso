@@ -16,7 +16,7 @@ import {
 } from "@/lib/plantilla/modelo";
 import {
   cargarCandidatosJugadores,
-  cargarPlantilla,
+  cargarPlantilla, consultarSeniorAnterior, incorporarAlSeniorActual,
   incorporarJugadores,
   quitarJugadorDeTemporada,
 } from "@/lib/server/acciones/jugadores";
@@ -73,6 +73,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     null,
   );
   const [cargandoCandidatos, setCargandoCandidatos] = useState(false);
+  const [anterior,setAnterior] = useState<Awaited<ReturnType<typeof consultarSeniorAnterior>>>(null);
   const [incorporando, setIncorporando] = useState(false);
   const [otrasCategorias, setOtrasCategorias] = useState(false);
   const [filtro, setFiltro] = useState<FiltroJugadores>({...FILTRO_VACIO, texto: params.get("buscar") ?? ""});
@@ -355,7 +356,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           <p>Jugadores, dorsales, posiciones y fotos de la temporada elegida.</p>
         </div>
         <div className={styles.temporada}>
-          <BarraTemporada
+          <BarraTemporada soloConsulta
             temporadas={temporadas}
             seleccionada={temporadaId}
             onCambiar={(id) => setParams({ temporada: id, torneo: null })}
@@ -376,6 +377,17 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
       </div>
 
 
+      {editable && <details onToggle={e=>{if(e.currentTarget.open) void consultarSeniorAnterior().then(setAnterior).catch(()=>showToast("No se pudo consultar la temporada anterior.","error"));}}>
+        <summary>Temporada anterior</summary>
+        {anterior ? <section aria-label={anterior.curso}><h4>{anterior.curso}</h4>
+        {anterior.personas.length===0 && <p>Sin inscripciones ni convocatorias registradas.</p>}
+        {anterior.personas.map(j=><p key={j.id}><Link href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=equipo`}>{j.nombre}</Link>{" "}
+          {j.inscrito ? "Ya inscrito" : <Button size="sm" variant="secondary" onClick={async()=>{
+            const r = await incorporarAlSeniorActual(j.id);
+            if(!r.ok) return showToast(r.error,"error");
+            setAnterior(await consultarSeniorAnterior()); await fetchJugadores(); await fetchCandidatos(false);
+          }}>Incorporar al Senior actual</Button>}</p>)}</section> : <p>Cargando…</p>}
+      </details>}
       {contenido}
 
       {candidatos && (

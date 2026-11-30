@@ -8,6 +8,7 @@ import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import {
   candidatosDeTemporadaAnterior,
   jugadoresParecidos,
+  seniorAnterior,
   listarJugadores,
   type CandidatosJugador,
   type ParecidoJugador,
@@ -82,6 +83,14 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     return fallo("Posición desconocida.", { posicion: "No válida" });
   }
   const posicion = posicionTexto;
+  const orden = texto(formulario, "capitania");
+  const capitania = orden ? Number(orden) : null;
+  if (capitania !== null && (!Number.isSafeInteger(capitania) || capitania < 1))
+    return fallo("La capitanía debe ser un número positivo.");
+  const posicionesConocidas = [...new Set((texto(formulario,"posicionesConocidas") ?? "")
+    .toUpperCase().split(/[\s,]+/).filter(Boolean))];
+  if (posicionesConocidas.some(p => !esValorDe(POSICIONES,p))) return fallo("Puesto alternativo desconocido.");
+
 
   const temporada = await resolverTemporada(texto(formulario, "temporadaId"));
   if (!temporada) return fallo("No hay temporada a la que inscribir al jugador. Crea una antes.");
@@ -108,6 +117,7 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
         apodo: texto(formulario, "apodo"),
         fechaNacimiento: texto(formulario, "fechaNacimiento"),
         historial,
+        ...(formulario.has("posicionesConocidas") ? { posicionesConocidas } : {}),
       };
       let jugadorId = id;
       if (jugadorId) {
@@ -128,6 +138,7 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
 
       const inscripcion = {
         dorsal: dorsal.dorsal,
+        ...(formulario.has("capitania") ? { capitania } : {}),
         posicion,
         ...(imagen.datos ? { foto: imagen.datos } : {}),
       };
@@ -244,11 +255,27 @@ export async function quitarJugadorDeTemporada(inscripcionId: string): Promise<R
         .from(schema.partidoEventos)
         .where(eq(schema.partidoEventos.jugadorSaleId, inscripcion.jugadorId))
         .limit(1);
-      if (!otraInscripcion && !convocatoria && !evento && !cambio) {
+      const archivo = await tx.select({ id: schema.rfgfHistorico.jugadorId }).from(schema.rfgfHistorico)
+        .where(eq(schema.rfgfHistorico.jugadorId,inscripcion.jugadorId)).limit(1).get();
+      if (!archivo && !otraInscripcion && !convocatoria && !evento && !cambio) {
         await tx.delete(schema.jugadores).where(eq(schema.jugadores.id, inscripcion.jugadorId));
       }
       return null;
     }),
   );
   return resultado.ok ? exito(null) : resultado;
+}
+
+export async function consultarSeniorAnterior() {
+  return seniorAnterior();
+}
+
+export async function incorporarAlSeniorActual(jugadorId:string) {
+  const anterior = await seniorAnterior();
+  if (!anterior?.personas.some(j=>j.id===jugadorId && !j.inscrito)) return fallo("Ya inscrito o sin convocatoria en la temporada anterior.");
+  const {db} = await obtenerDb();
+  return capturar("No se pudo incorporar al jugador.", async ()=>{
+    await db.insert(schema.jugadoresTemporada).values({temporadaId:anterior.temporadaId,categoria:"Senior",jugadorId}).onConflictDoNothing();
+    return null;
+  });
 }

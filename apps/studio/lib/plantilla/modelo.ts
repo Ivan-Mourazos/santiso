@@ -78,6 +78,8 @@ export function dorsalesRepetidos(lista: JugadorDto[]): Set<number> {
  */
 export interface BorradorJugador {
   jugadorId: string;
+  capitania: string;
+  posicionesConocidas: string;
   nombre: string;
   apodo: string;
   fechaNacimiento: string;
@@ -89,6 +91,8 @@ export interface BorradorJugador {
 export function borradorDeJugador(jugador: JugadorDto | null): BorradorJugador {
   return {
     jugadorId: jugador?.id ?? "",
+    capitania: jugador?.capitania?.toString() ?? "",
+    posicionesConocidas: jugador?.posicionesConocidas.join(", ") ?? "",
     nombre: jugador?.nombre ?? "",
     apodo: jugador?.apodo ?? "",
     fechaNacimiento: jugador?.fecha_nacimiento ?? "",
@@ -110,6 +114,8 @@ export function formularioDeJugador(
 ): FormData {
   const f = new FormData();
   f.set("id", borrador.jugadorId);
+  f.set("capitania", borrador.capitania);
+  f.set("posicionesConocidas", borrador.posicionesConocidas);
   f.set("temporadaId", destino.temporadaId);
   f.set("categoria", destino.categoria);
   f.set("nombre", borrador.nombre);

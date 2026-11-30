@@ -89,7 +89,8 @@ export function StudioShell({
   const sinPermiso = !!section && reservada(section.id, acceso);
   // La hoja abierta: la de la pestaña tocada, o ninguna.
   const [hoja, setHoja] = useState<IdPestana | null>(null);
-  const pestanaActiva = pestanaDe(section?.id);
+  const fichaEquipo = section?.id === "jugador" && params.get("origen") === "equipo";
+  const pestanaActiva = fichaEquipo ? "equipo" : pestanaDe(section?.id);
   // Solo en sus propias pantallas: en una ficha no quedaría ninguna marcada.
   const subnavLiga = SUBNAV_LIGA.some((item) => item.id === section?.id);
   const subnavEquipo = pestanaActiva === "equipo";
@@ -142,7 +143,7 @@ export function StudioShell({
   });
   const seccionVisual = destinoOptimista.seccion;
   const categoriaVisual = destinoOptimista.categoria;
-  const pestanaVisual = pestanaDe(seccionVisual);
+  const pestanaVisual = seccionVisual === "jugador" && fichaEquipo ? "equipo" : pestanaDe(seccionVisual);
   const categories = ["Senior", "Veteranos"] as const;
   const filtroLocal = ["equipos", "federacion", "calendario"].some((id) => id === section?.id);
   const selector = (

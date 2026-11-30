@@ -1,4 +1,6 @@
 "use client";
+import EditorJugador from "../plantilla/EditorJugador";
+import { cargarPlantilla, quitarJugadorDeTemporada } from "@/lib/server/acciones/jugadores";
 import OtrosClubes from "./OtrosClubes";
 import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
@@ -33,12 +35,15 @@ function edad(nacimiento: string | null) {
  * cifras oficiales de la federación y los otros equipos en los que se le ha visto en actas.
  */
 export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string | null }) {
-  const { acceso, showToast } = useStudio();
+  const { acceso, showToast, params, showConfirm, navigate } = useStudio();
   const [estado, setEstado] = useState<{
     id: string;
     ficha: FichaCompletaDeJugador | null;
     error: string | null;
   } | null>(null);
+  const [pestana, setPestana] = useState<"actual" | "carrera">("actual");
+  const [editor, setEditor] = useState(false);
+  const [plantilla, setPlantilla] = useState<Awaited<ReturnType<typeof cargarPlantilla>> | null>(null);
   const [trayendo, setTrayendo] = useState(false);
   const [trayendoCifras, setTrayendoCifras] = useState(false);
   const cargar = useCallback(async (id: string) => {
@@ -59,6 +64,13 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     };
   }, [jugadorId]);
 
+  const senior = estado?.ficha?.actual.find(x=>x.categoria === "Senior")?.temporadaId;
+  useEffect(() => {
+    if (!senior) return;
+    let vigente = true;
+    void cargarPlantilla("Senior", senior).then(p => { if (vigente) setPlantilla(p); }).catch(() => { if (vigente) showToast("No se pudo cargar la inscripción.", "error"); });
+    return () => { vigente = false; };
+  }, [senior, showToast, estado]);
   if (!jugadorId) return <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />;
   if (!estado || estado.id !== jugadorId) return <LoadingState title="Cargando la ficha…" />;
   if (estado.error) return <EmptyState title={estado.error} />;
@@ -69,6 +81,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   const dorsal = inscripcionReciente && !j.inscripciones.some(
     (i) => i.temporada === inscripcionReciente.temporada && i.dorsal !== inscripcionReciente.dorsal,
   ) ? inscripcionReciente.dorsal : null;
+  const activa = plantilla?.filas.find(fila => fila.jugador.id === j.id);
   const admin = acceso?.rol !== "tecnico";
   const datosPersonales = [edad(j.fechaNacimiento), j.posicionesConocidas.join(", ")].filter(
     Boolean,
@@ -121,7 +134,22 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             ))}
           </div>
         </IdentidadJugador>
+        {activa?.disciplina.filter(d=>d.situacion).map(d=><p key={d.competicionId}>{d.situacion} · {d.motivo}</p>)}
+        {activa && params.get("origen") !== "veteranos" && <Button onClick={()=>setEditor(true)}>Editar</Button>}
       </header>
+      {editor && activa && plantilla?.temporada && <EditorJugador jugador={activa.jugador}
+        destino={{temporadaId:plantilla.temporada.id,temporadaNombre:plantilla.temporada.nombre,categoria:"Senior"}}
+        dorsalesOcupados={new Map(plantilla.filas.flatMap(({jugador:j})=>j.dorsal !== null && j.id !== jugadorId ? [[j.dorsal,j.nombre] as const] : []))}
+        onCerrar={()=>setEditor(false)} onGuardado={()=>{setEditor(false);void cargar(j.id);showToast("Cambios guardados");}}
+        onQuitar={()=>{setEditor(false);showConfirm(`¿Quitar a ${j.nombre} del Senior actual?`,async()=>{
+          const r = await quitarJugadorDeTemporada(activa.jugador.inscripcion_id);
+          if (r.ok) navigate("/admin/jugadores"); else showToast(r.error,"error");
+        });}} />}
+      <div className={styles.acciones} role="group" aria-label="Vista de la ficha">
+        <Button variant="secondary" aria-pressed={pestana==="actual"} onClick={()=>setPestana("actual")}>Esta temporada</Button>
+        <Button variant="secondary" aria-pressed={pestana==="carrera"} onClick={()=>setPestana("carrera")}>Carrera</Button>
+      </div>
+      {pestana==="carrera" && <>
 
       <section className={styles.bloque} aria-label="En la federación">
         <h3>Toda su carrera en la federación</h3>
@@ -225,18 +253,21 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
         </section>
       )}
 
-      {f.actual.map(({ temporadaId, categoria, ficha }) => (
+      </>}
+      {pestana==="actual" && !f.actual.length && <p>Sin inscripción esta temporada.</p>}
+      {pestana==="actual" && f.actual.map(({ temporadaId, categoria, ficha }) => (
         <section
           key={`${temporadaId}-${categoria}`}
           className={styles.bloque}
           aria-label={`Esta temporada · ${categoria}`}
         >
           <h3>Esta temporada · {categoria}</h3>
+          {ficha.partidos.length > 0 && <p>{ficha.partidos.filter(p=>p.jugo).length} PJ · {ficha.partidos.filter(p=>p.titular).length} titularidades · {ficha.partidos.reduce((n,p)=>n+p.goles,0)} goles</p>}
           {ficha.partidos.length === 0 ? (
             <p className={styles.nota}>Todavía sin partidos con acta.</p>
           ) : (
             <ul className={styles.lista}>
-              {ficha.partidos.slice(0, 10).map((p) => {
+              {ficha.partidos.map((p) => {
                 const r =
                   p.golesSantiso === null || p.golesRival === null
                     ? null
@@ -272,6 +303,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
         </section>
       ))}
 
+      {pestana==="carrera" && <>
       <OtrosClubes filas={f.otrosClubes} admin={admin} recargar={() => cargar(jugadorId!)} />
 
       {(f.clubesVistos.length > 0 || j.historial.length > 0) && (
@@ -315,6 +347,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           </p>
         </section>
       )}
+      </>}
     </article>
   );
 }

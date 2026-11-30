@@ -7,6 +7,7 @@ interface Props {
   seleccionada: string;
   onCambiar: (id: string) => void;
   deshabilitada?: boolean;
+  soloConsulta?: boolean;
 }
 
 /**
@@ -17,7 +18,7 @@ export default function BarraTemporada({
   temporadas,
   seleccionada,
   onCambiar,
-  deshabilitada,
+  deshabilitada, soloConsulta,
 }: Props) {
   const actual = temporadas.find((t) => t.id === seleccionada);
   return (
@@ -53,7 +54,7 @@ export default function BarraTemporada({
       )}
       {actual && !actual.activa && (
         <p role="status" style={{ margin: 0, color: "#f59e0b", fontSize: "0.85rem" }}>
-          Estás viendo {actual.nombre}. Lo que cambies se guarda en esa temporada, no en la actual.
+          {soloConsulta ? "Temporada anterior · Solo lectura" : <> Estás viendo {actual.nombre}. Lo que cambies se guarda en esa temporada, no en la actual. </>}
         </p>
       )}
     </div>

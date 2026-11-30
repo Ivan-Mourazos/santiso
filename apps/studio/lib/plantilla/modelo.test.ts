@@ -157,6 +157,8 @@ describe("borradores de jugador", () => {
     const f = formularioDeJugador(b, { temporadaId: "t26", categoria: "Senior" }, null);
     expect(Object.fromEntries(f.entries())).toEqual({
       id: "p1",
+      capitania: "",
+      posicionesConocidas: "",
       temporadaId: "t26",
       categoria: "Senior",
       nombre: "Brais Rei",
