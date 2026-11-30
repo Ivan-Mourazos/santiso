@@ -65,7 +65,10 @@ test("después del partido: resultado y O Noso 11 juntos, con el once en el camp
     // Al volver: el carrusel sigue guardado y la colocación de después también.
     await page.reload();
     await abrirPlegables();
-    await expect(carrusel.getByText(/Carrusel generado/)).toBeVisible({ timeout: 30000 });
+    await expect(carrusel.getByRole("list", { name: "Imágenes del carrusel" }).getByRole("status"))
+      .toHaveText(["Lista", "Lista"], { timeout: 30000 });
+    await expect(carrusel.getByRole("button", { name: "Ver en grande: Resultado" })).toBeVisible();
+    await expect(carrusel.getByRole("button", { name: "Ver en grande: O Noso 11" })).toBeVisible();
     await expect(campo.getByLabel("Sistema")).toHaveValue("4-3-3");
     expect(errores).toEqual([]);
   } finally {
