@@ -13,12 +13,12 @@
   min-width: 0;
   min-height: 40px;
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--ui-field-border);
+  border: 0;
   border-radius: var(--ui-radius);
   background: var(--ui-field-face);
   box-shadow: var(--ui-field-shadow);
   transition:
-    border-color var(--ui-duration) var(--ui-ease),
+    background-color var(--ui-duration) var(--ui-ease),
     box-shadow var(--ui-duration) var(--ui-ease);
   color: var(--ui-text);
   font: inherit;
@@ -29,7 +29,7 @@
   outline-offset: 2px;
 }
 .control[aria-invalid="true"] {
-  border-color: var(--ui-danger);
+  box-shadow: 0 0 0 1.5px var(--ui-danger);
 }
 .control:disabled {
   opacity: 0.45;

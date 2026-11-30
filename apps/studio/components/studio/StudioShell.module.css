@@ -156,6 +156,11 @@
 .barraSeccion {
   margin-bottom: var(--ui-space-3);
 }
+@media (min-width: 901px) {
+  .barraSeccion[data-solo-movil] {
+    display: none;
+  }
+}
 .barraSeccion[data-con-categoria] {
   display: flex;
   align-items: center;

@@ -147,12 +147,13 @@
     width: 100%;
     padding: 0.85rem 1rem;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--hairline);
-    background: var(--surface);
+    border: 0;
+    background: var(--ui-field-face, var(--surface));
+    box-shadow: var(--ui-field-shadow, var(--sombra-campo));
     color: var(--text-1);
     font-family: inherit;
     font-size: max(16px, 1rem);
-    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+    transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease);
   }
 
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])::placeholder,
@@ -162,15 +163,16 @@
   select {
     width: 100%;
     padding: 0.85rem 1rem;
-    background-color: var(--surface);
-    border: 1px solid var(--hairline);
+    background-color: var(--ui-field-face, var(--surface));
+    border: 0;
     border-radius: var(--radius-sm);
+    box-shadow: var(--ui-field-shadow, var(--sombra-campo));
     color: var(--text-1);
     font-family: inherit;
     font-size: max(16px, 1rem);
     cursor: pointer;
     appearance: auto;
-    transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
+    transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease);
   }
 
 

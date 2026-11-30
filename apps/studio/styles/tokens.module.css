@@ -94,16 +94,17 @@
       select,
       textarea
     ) {
+    border: 0;
     background: var(--ui-field-face);
     border-radius: var(--ui-radius);
     box-shadow: var(--ui-field-shadow);
     transition:
-      border-color var(--ui-duration) var(--ui-ease),
+      background-color var(--ui-duration) var(--ui-ease),
       box-shadow var(--ui-duration) var(--ui-ease);
   }
   :where(.theme) :where(select:not([multiple])) {
     appearance: auto;
-    background: var(--surface);
+    background: var(--ui-field-face);
     padding-inline-end: 0.75rem;
   }
   .theme select option {

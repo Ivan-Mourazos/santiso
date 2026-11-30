@@ -93,12 +93,18 @@ export function StudioShell({
   const fichaEquipo = section?.id === "jugador" && params.get("origen") === "equipo";
   const pestanaActiva = fichaEquipo ? "equipo" : pestanaDe(section?.id);
   // Solo en sus propias pantallas: en una ficha no quedaría ninguna marcada.
-  const liga = categoriaDe(params) === "Veteranos" ? [...SUBNAV_LIGA,{id:"veteranos",label:"Plantilla"} as const] : SUBNAV_LIGA;
+  const liga =
+    categoriaDe(params) === "Veteranos"
+      ? [...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const]
+      : SUBNAV_LIGA;
   const subnavLiga = liga.some((item) => item.id === section?.id);
-  const subnavEquipo = pestanaActiva === "equipo";
-  const enlaces = subnavEquipo
-    ? MENU.find((p) => p.id === "equipo")!.grupos!.flatMap((g) => g.entradas.map((e) => ({ id: e.seccion, label: e.label })))
-    : liga;
+  const enlacesEquipo = gruposVisibles(
+    MENU.find((p) => p.id === "equipo")!,
+    visibles,
+    tecnico,
+  ).flatMap((g) => g.entradas.map((e) => ({ id: e.seccion, label: e.label })));
+  const subnavEquipo = enlacesEquipo.some((item) => item.id === section?.id);
+  const enlaces = subnavEquipo ? enlacesEquipo : liga;
   const contextoLiga = new URLSearchParams(
     [...params].filter(([clave]) => CONTEXTO_LIGA.includes(clave)),
   );
@@ -377,6 +383,7 @@ export function StudioShell({
                 <div
                   className={styles.barraSeccion}
                   data-con-categoria={subnavLiga || undefined}
+                  data-solo-movil={(subnavEquipo && !subnavLiga) || undefined}
                 >
                   {subnavLiga && (
                     <div className={styles.filtrosCategoria}>
