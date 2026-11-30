@@ -220,7 +220,7 @@ export function CartelesDelPaso({
         onClick={() => void generar()}
       >
         {fallo ? "Reintentar generación" : estado === "pendiente"
-          ? "Generar cartel"
+          ? (paso === "once" ? "Guardar y generar historia 9:16" : "Generar cartel")
           : estado === "desactualizado"
             ? "Actualizar cartel"
             : "Volver a generar"}

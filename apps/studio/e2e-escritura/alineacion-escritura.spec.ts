@@ -41,13 +41,13 @@ test("elegir titulares, suplente y capitán, generar la historia y recuperarla a
   // tocando a otro colocado.
   await expect(enCampo("Dous")).toHaveAccessibleName(/\(capitán\)/);
   await enCampo("Uno Aliñación Ficticio").click();
-  await hoja.getByRole("button", { name: "Hacer capitán" }).click();
+  await campo.getByRole("button", { name: "Hacer capitán" }).click();
   await expect(enCampo("Uno Aliñación Ficticio")).toHaveAccessibleName(/\(capitán\)/);
   await expect(enCampo("Dous")).not.toHaveAccessibleName(/\(capitán\)/);
 
   // «Generar cartel» guarda la alineación y la historia 9:16, que queda guardada con el partido.
   const panel = page.getByRole("region", { name: "Once inicial: carteles guardados" });
-  await panel.getByRole("button", { name: "Generar cartel", exact: true }).click();
+  await panel.getByRole("button", { name: "Guardar y generar historia 9:16", exact: true }).click();
   await panel.getByRole("button", { name: "Ver en grande: Historia" }).click({ timeout: 60000 });
   const historia = page.getByRole("dialog").getByRole("img", { name: "Once inicial · Historia" });
   await expect(historia).toBeVisible();
@@ -82,7 +82,7 @@ test("colocar el once en el campo: sistema, meter a un suplente en un hueco y re
   await page.goto("/admin/alineacion?partido=alineacion-e2e");
   const campo = page.getByRole("region", { name: "Once en el campo" });
   await expect(campo).toBeVisible({ timeout: 30000 });
-  await campo.getByLabel("Sistema").selectOption("4-3-3");
+  await campo.getByRole("button",{name:"4-3-3",exact:true}).click();
 
   // Un hueco vacío: se elige al suplente, que entra de titular.
   await campo.getByRole("button", { name: "Delantero: vacío. Elegir jugador" }).first().click();
@@ -95,14 +95,14 @@ test("colocar el once en el campo: sistema, meter a un suplente en un hueco y re
   await expect(page.getByText("Alineación guardada")).toBeVisible();
 
   await page.reload();
-  await expect(campo.getByLabel("Sistema")).toHaveValue("4-3-3", { timeout: 30000 });
+  await expect(campo.getByRole("button",{name:"4-3-3",exact:true})).toHaveAttribute("aria-pressed","true", { timeout: 30000 });
   await expect(
     campo.getByRole("button", { name: "Delantero: Tres Aliñación Ficticio. Cambiar" }),
   ).toBeVisible();
 
   // Quitar del campo lo devuelve al banco.
   await campo.getByRole("button", { name: "Delantero: Tres Aliñación Ficticio. Cambiar" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Quitar del campo" }).click();
+  await campo.getByRole("button", { name: "Al banco" }).click();
   await expect(page.getByText("2 / 11 titulares")).toBeVisible();
   expect(errores).toEqual([]);
 });

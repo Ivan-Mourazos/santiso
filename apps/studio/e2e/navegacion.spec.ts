@@ -11,7 +11,7 @@ test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async
     .getByRole("link", { name: "Clasificación", exact: true })
     .click();
   await expect(page).toHaveURL(/\/admin\/clasificacion\?categoria=Veteranos/);
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/jugadores$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
   await page.getByRole("link", { name: "Directiva", exact: true }).click();
@@ -39,7 +39,7 @@ test("borrador bloquea sección, categoría y atrás sin perder texto", async ({
   const nuevo = (await marcador.inputValue()) === "17" ? "18" : "17";
   await marcador.fill(nuevo);
   page.on("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
   await expect(page).toHaveURL(/calendario/);
   await expect(marcador).toHaveValue(nuevo);
   await page
@@ -89,7 +89,7 @@ test("el marcador sin guardar bloquea cambiar de sección", async ({ page }) => 
   await score.fill("17");
   const prompt = page.waitForEvent("dialog");
   page.once("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
   await prompt;
   await expect(page).toHaveURL(/calendario/);
   await expect(score).toHaveValue("17");
@@ -119,7 +119,7 @@ test("pulsar la sección actual conserva la guardia", async ({ page }) => {
   });
   await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
   expect(dialogs).toBe(0);
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
   await expect.poll(() => dialogs).toBe(1);
   await expect(marcador).toHaveValue(nuevo);
 });

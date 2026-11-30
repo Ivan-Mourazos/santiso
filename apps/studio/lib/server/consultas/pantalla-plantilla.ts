@@ -9,7 +9,11 @@ import { conLecturaEstadisticas, leerEstadisticasJugadores } from "./estadistica
 import { listarJugadores } from "./jugadores";
 import { pantallaLiga } from "./liga";
 
-export async function pantallaPlantilla(categoria: Categoria = "Senior", competicionId?: string, temporadaId?: string) {
+export async function pantallaPlantilla(
+  categoria: Categoria = "Senior",
+  competicionId?: string,
+  temporadaId?: string,
+) {
   const temporada = await resolverTemporada(temporadaId);
   if (!temporada) return { temporada, filas: [], competiciones: [], proximo: null, disciplina: [] };
   const [plantilla, competiciones, partidos] = await Promise.all([
@@ -18,27 +22,63 @@ export async function pantallaPlantilla(categoria: Categoria = "Senior", competi
     partidosDelClub(temporada.id, "Senior", hoyLocal(), null),
   ]);
   const seleccion = competiciones.filter((c) => !competicionId || c.id === competicionId);
-  const [estadisticas, ligas] = await conLecturaEstadisticas((tx) => Promise.all([
-    leerEstadisticasJugadores(tx, { categoria, temporadaId: temporada.id, competicionId }),
-    Promise.all(seleccion.map(async (competicion) => ({
-      competicionId: competicion.id,
-      liga: await pantallaLiga(competicion.id, { apodos: false }, tx),
-    }))),
-  ]));
+  const [estadisticas, ligas] = await conLecturaEstadisticas((tx) =>
+    Promise.all([
+      leerEstadisticasJugadores(tx, { categoria, temporadaId: temporada.id, competicionId }),
+      Promise.all(
+        seleccion.map(async (competicion) => ({
+          competicionId: competicion.id,
+          liga: await pantallaLiga(competicion.id, { apodos: false }, tx),
+        })),
+      ),
+    ]),
+  );
   const disciplina = ligas.flatMap(({ competicionId, liga }) =>
-    liga.disciplina.filter((d) => liga.propios.includes(d.equipoId)).map((d) => ({
-      ...d,
-      competicionId,
-      ciclo: liga.ciclo,
-      jugadorId: jugadorSeguro(d.persona, plantilla)?.id ?? null,
-    })),
+    liga.disciplina
+      .filter((d) => liga.propios.includes(d.equipoId))
+      .map((d) => ({
+        ...d,
+        competicionId,
+        ciclo: liga.ciclo,
+        jugadorId: jugadorSeguro(d.persona, plantilla)?.id ?? null,
+      })),
   );
   const cifras = new Map(estadisticas.filas.map((f) => [f.jugadorId, f]));
-  const participaciones = estadisticas.filas.some((f) => f.convocados > 0);
-  const filas = plantilla.map((jugador) => ({
-    jugador,
-    cifras: participaciones ? cifras.get(jugador.id) ?? null : null,
-    disciplina: disciplina.filter((d) => d.jugadorId === jugador.id),
-  }));
+
+  const filas = plantilla.map((jugador) => {
+    const fila = cifras.get(jugador.id);
+    const tarjetas = disciplina.filter((d) => d.jugadorId === jugador.id);
+    const amarillas = tarjetas.reduce((n, d) => n + d.amarillas, 0);
+    const rojas = tarjetas.reduce((n, d) => n + d.expulsiones, 0);
+    const participa = Boolean(fila?.convocados);
+    const hayDatos =
+      participa ||
+      fila?.goles ||
+      fila?.golesPropia ||
+      fila?.amarillas ||
+      fila?.rojas ||
+      tarjetas.length;
+    return {
+      jugador,
+      disciplina: tarjetas,
+      cifras: hayDatos
+        ? {
+            convocados: participa ? fila!.convocados : null,
+            partidosJugados: participa ? fila!.partidosJugados : null,
+            titularidades: participa ? fila!.titularidades : null,
+            goles: participa || fila?.goles ? fila!.goles : null,
+            golesPropia: participa || fila?.golesPropia ? fila!.golesPropia : null,
+            amarillas:
+              participa || tarjetas.length || fila?.amarillas
+                ? Math.max(amarillas, fila?.amarillas ?? 0)
+                : null,
+            rojas:
+              participa || tarjetas.length || fila?.rojas
+                ? Math.max(rojas, fila?.rojas ?? 0)
+                : null,
+          }
+        : null,
+    };
+  });
   return { temporada, filas, competiciones, proximo: partidos[0] ?? null, disciplina };
 }

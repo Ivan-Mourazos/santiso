@@ -5,6 +5,7 @@ test("otros clubes compacto a 360 px, elegir club sin red", async ({ page }, tes
 
   await page.goto("/admin/jugador?id=jugador-otros-clubes");
 
+  await page.getByRole("button", {name:"Carrera",exact:true}).click();
   const bloque = page.getByRole("region", { name: "Otros clubes", exact: true });
 
   await expect(bloque).toBeVisible({ timeout: 30000 });

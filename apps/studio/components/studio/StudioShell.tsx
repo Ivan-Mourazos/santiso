@@ -92,11 +92,12 @@ export function StudioShell({
   const fichaEquipo = section?.id === "jugador" && params.get("origen") === "equipo";
   const pestanaActiva = fichaEquipo ? "equipo" : pestanaDe(section?.id);
   // Solo en sus propias pantallas: en una ficha no quedaría ninguna marcada.
-  const subnavLiga = SUBNAV_LIGA.some((item) => item.id === section?.id);
+  const liga = categoriaDe(params) === "Veteranos" ? [...SUBNAV_LIGA,{id:"veteranos",label:"Plantilla"} as const] : SUBNAV_LIGA;
+  const subnavLiga = liga.some((item) => item.id === section?.id);
   const subnavEquipo = pestanaActiva === "equipo";
   const enlaces = subnavEquipo
     ? MENU.find((p) => p.id === "equipo")!.grupos!.flatMap((g) => g.entradas.map((e) => ({ id: e.seccion, label: e.label })))
-    : SUBNAV_LIGA;
+    : liga;
   const contextoLiga = new URLSearchParams(
     [...params].filter(([clave]) => CONTEXTO_LIGA.includes(clave)),
   );
@@ -155,6 +156,7 @@ export function StudioShell({
           variant="ghost"
           aria-pressed={categoriaVisual === value}
           onClick={() => {
+            if (section?.id === "veteranos" && value === "Senior") { saltar("/admin/jugadores","jugadores"); return; }
             if (setParams({ categoria: value, partido: null, id: null })) {
               iniciarTransicion(() =>
                 marcarDestino({ seccion: section?.id, categoria: value }),

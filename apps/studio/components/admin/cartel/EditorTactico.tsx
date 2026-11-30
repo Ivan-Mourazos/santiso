@@ -8,6 +8,8 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Select } from "@/components/ui/foundation/Fields";
 import {
   cambiarSistema,
+  completar,
+  afinidad,
   huecosDe,
   ponerEnHueco,
   quitarDeHueco,
@@ -22,6 +24,7 @@ export interface JugadorTactico {
   nombre: string;
   dorsal: number | null;
   posicion: Posicion | null;
+  posicionesConocidas?: string[];
 }
 
 const LINEA = { POR: "Portero", DEF: "Defensa", MED: "Medio", DEL: "Delantero" } as const;
@@ -49,21 +52,28 @@ export function EditorTactico({
   colocacion,
   onCambio,
   soloLectura = false,
+  modoOnce = false,
   capitanId = null,
   onCapitan,
+  onQuitar,
 }: {
   jugadores: JugadorTactico[];
   colocacion: Colocacion;
   onCambio: (c: Colocacion) => void;
   soloLectura?: boolean;
+  modoOnce?: boolean;
   capitanId?: string | null;
   onCapitan?: (jugadorId: string) => void;
+  onQuitar?: (id: string, c: Colocacion) => void;
 }) {
+  const [cambiar, setCambiar] = useState(false);
   const [elegido, setElegido] = useState<number | null>(null);
   const porId = new Map(jugadores.map((j) => [j.id, j]));
   const puntos = huecosDe(colocacion.sistema);
   const ocupante = elegido === null ? null : (colocacion.huecos[elegido] ?? null);
   const fuera = jugadores.filter((j) => !colocacion.huecos.includes(j.id));
+  if (modoOnce && elegido !== null)
+    fuera.sort((a, b) => afinidad(puntos[elegido]!, a) - afinidad(puntos[elegido]!, b));
   const enCampo = jugadores.filter((j) => colocacion.huecos.includes(j.id) && j.id !== ocupante);
 
   function elegir(jugadorId: string) {
@@ -79,26 +89,49 @@ export function EditorTactico({
   }
 
   function sistema(nuevo: Sistema) {
-    const actuales = colocacion.huecos
-      .filter((id): id is string => id !== null)
-      .map((id) => ({ id, posicion: porId.get(id)?.posicion ?? null }));
-    onCambio({ sistema: nuevo, huecos: cambiarSistema(colocacion.huecos, nuevo, actuales) });
+    onCambio({ sistema: nuevo, huecos: cambiarSistema(colocacion.huecos, nuevo, jugadores) });
   }
 
   return (
     <section className={s.editor} aria-label="Once en el campo">
-      <Select
-        label="Sistema"
-        value={colocacion.sistema}
-        disabled={soloLectura}
-        onChange={(e) => sistema(e.target.value as Sistema)}
-      >
-        {SISTEMAS.map((x) => (
-          <option key={x} value={x}>
-            {x}
-          </option>
-        ))}
-      </Select>
+      {modoOnce ? (
+        <div className={s.sistemas} role="group" aria-label="Sistema">
+          {SISTEMAS.map((x) => (
+            <button
+              key={x}
+              disabled={soloLectura}
+              aria-pressed={x === colocacion.sistema}
+              onClick={() => sistema(x)}
+            >
+              {x}
+            </button>
+          ))}
+          <Button
+            disabled={soloLectura}
+            onClick={() =>
+              onCambio({
+                ...colocacion,
+                huecos: completar(colocacion.sistema, colocacion.huecos, jugadores),
+              })
+            }
+          >
+            Autocompletar 11
+          </Button>
+        </div>
+      ) : (
+        <Select
+          label="Sistema"
+          value={colocacion.sistema}
+          disabled={soloLectura}
+          onChange={(e) => sistema(e.target.value as Sistema)}
+        >
+          {SISTEMAS.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </Select>
+      )}
 
       <div className={s.campo}>
         <div className={s.medio} />
@@ -117,8 +150,19 @@ export function EditorTactico({
               style={{ left: `${p.x}%`, top: `${p.y}%` }}
               data-vacio={!j || undefined}
               disabled={soloLectura}
-              onClick={() => setElegido(i)}
-              aria-label={j ? `${LINEA[p.linea]}: ${nombre}${id === capitanId ? " (capitán)" : ""}. Cambiar` : `${LINEA[p.linea]}: vacío. Elegir jugador`}
+              onClick={() => {
+                setCambiar(false);
+                if (modoOnce && ocupante && elegido !== null && elegido !== i) {
+                  onCambio({ ...colocacion, huecos: ponerEnHueco(colocacion.huecos, i, ocupante) });
+                  setElegido(null);
+                } else setElegido(elegido === i ? null : i);
+              }}
+              aria-pressed={modoOnce && id ? elegido === i : undefined}
+              aria-label={
+                j
+                  ? `${LINEA[p.linea]}: ${nombre}${id === capitanId ? " (capitán)" : ""}. Cambiar`
+                  : `${LINEA[p.linea]}: vacío. Elegir jugador`
+              }
             >
               {j ? (
                 <Camiseta
@@ -142,8 +186,39 @@ export function EditorTactico({
         })}
       </div>
 
+      {modoOnce && ocupante && !cambiar && (
+        <div role="group" aria-label="Titular seleccionado" className={s.sistemas}>
+          <strong>{porId.get(ocupante)?.nombre}</strong>
+          {onCapitan && (
+            <Button
+              onClick={() => {
+                onCapitan(ocupante);
+                setElegido(null);
+              }}
+            >
+              {ocupante === capitanId ? "Quitar capitanía" : "Hacer capitán"}
+            </Button>
+          )}
+          <Button onClick={quitar}>Al banco</Button>
+          {onQuitar && elegido !== null && (
+            <Button
+              onClick={() => {
+                onQuitar(ocupante, {
+                  ...colocacion,
+                  huecos: quitarDeHueco(colocacion.huecos, elegido),
+                });
+                setElegido(null);
+              }}
+            >
+              Quitar
+            </Button>
+          )}
+          <Button onClick={() => setCambiar(true)}>Cambiar jugador</Button>
+          <Button onClick={() => setElegido(null)}>Cancelar</Button>
+        </div>
+      )}
       <Dialog
-        open={elegido !== null}
+        open={elegido !== null && (!modoOnce || !ocupante || cambiar)}
         onClose={() => setElegido(null)}
         title={
           elegido === null

@@ -164,3 +164,21 @@
   font-weight: 800;
   line-height: 1;
 }
+
+.sistemas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.sistemas button[aria-pressed] {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  color: inherit;
+  background: var(--ui-raised);
+  border: 1px solid var(--ui-border);
+  border-radius: 2rem;
+}
+.sistemas button[aria-pressed="true"] {
+  color: #172622;
+  background: var(--ui-accent);
+}

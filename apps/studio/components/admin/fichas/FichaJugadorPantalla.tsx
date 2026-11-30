@@ -35,15 +35,18 @@ function edad(nacimiento: string | null) {
  * cifras oficiales de la federación y los otros equipos en los que se le ha visto en actas.
  */
 export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string | null }) {
-  const { acceso, showToast, params, showConfirm, navigate } = useStudio();
+  const { acceso, showToast, params, showConfirm, navigate, setParams } = useStudio();
   const [estado, setEstado] = useState<{
     id: string;
     ficha: FichaCompletaDeJugador | null;
     error: string | null;
   } | null>(null);
-  const [pestana, setPestana] = useState<"actual" | "carrera">("actual");
+  const pestana = params.get("vista") === "carrera" ? "carrera" : "actual";
+  const setPestana = (vista:string) => setParams({vista},true);
   const [editor, setEditor] = useState(false);
-  const [plantilla, setPlantilla] = useState<Awaited<ReturnType<typeof cargarPlantilla>> | null>(null);
+  const [plantilla, setPlantilla] = useState<Awaited<ReturnType<typeof cargarPlantilla>> | null>(
+    null,
+  );
   const [trayendo, setTrayendo] = useState(false);
   const [trayendoCifras, setTrayendoCifras] = useState(false);
   const cargar = useCallback(async (id: string) => {
@@ -64,12 +67,20 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     };
   }, [jugadorId]);
 
-  const senior = estado?.ficha?.actual.find(x=>x.categoria === "Senior")?.temporadaId;
+  const senior = estado?.ficha?.actual.find((x) => x.categoria === "Senior")?.temporadaId;
   useEffect(() => {
     if (!senior) return;
     let vigente = true;
-    void cargarPlantilla("Senior", senior).then(p => { if (vigente) setPlantilla(p); }).catch(() => { if (vigente) showToast("No se pudo cargar la inscripción.", "error"); });
-    return () => { vigente = false; };
+    void cargarPlantilla("Senior", senior)
+      .then((p) => {
+        if (vigente) setPlantilla(p);
+      })
+      .catch(() => {
+        if (vigente) showToast("No se pudo cargar la inscripción.", "error");
+      });
+    return () => {
+      vigente = false;
+    };
   }, [senior, showToast, estado]);
   if (!jugadorId) return <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />;
   if (!estado || estado.id !== jugadorId) return <LoadingState title="Cargando la ficha…" />;
@@ -78,10 +89,15 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   if (!f) return <EmptyState title="Ese jugador ya no está." />;
   const j = f.jugador;
   const inscripcionReciente = j.inscripciones[0];
-  const dorsal = inscripcionReciente && !j.inscripciones.some(
-    (i) => i.temporada === inscripcionReciente.temporada && i.dorsal !== inscripcionReciente.dorsal,
-  ) ? inscripcionReciente.dorsal : null;
-  const activa = plantilla?.filas.find(fila => fila.jugador.id === j.id);
+  const dorsal =
+    inscripcionReciente &&
+    !j.inscripciones.some(
+      (i) =>
+        i.temporada === inscripcionReciente.temporada && i.dorsal !== inscripcionReciente.dorsal,
+    )
+      ? inscripcionReciente.dorsal
+      : null;
+  const activa = plantilla?.filas.find((fila) => fila.jugador.id === j.id);
   const admin = acceso?.rol !== "tecnico";
   const datosPersonales = [edad(j.fechaNacimiento), j.posicionesConocidas.join(", ")].filter(
     Boolean,
@@ -134,220 +150,273 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             ))}
           </div>
         </IdentidadJugador>
-        {activa?.disciplina.filter(d=>d.situacion).map(d=><p key={d.competicionId}>{d.situacion} · {d.motivo}</p>)}
-        {activa && params.get("origen") !== "veteranos" && <Button onClick={()=>setEditor(true)}>Editar</Button>}
+        {activa?.disciplina
+          .filter((d) => d.situacion)
+          .map((d) => (
+            <p key={d.competicionId}>
+              {d.situacion} · {d.motivo}
+            </p>
+          ))}
+        {activa && params.get("origen") !== "veteranos" && (
+          <Button onClick={() => setEditor(true)}>Editar</Button>
+        )}
       </header>
-      {editor && activa && plantilla?.temporada && <EditorJugador jugador={activa.jugador}
-        destino={{temporadaId:plantilla.temporada.id,temporadaNombre:plantilla.temporada.nombre,categoria:"Senior"}}
-        dorsalesOcupados={new Map(plantilla.filas.flatMap(({jugador:j})=>j.dorsal !== null && j.id !== jugadorId ? [[j.dorsal,j.nombre] as const] : []))}
-        onCerrar={()=>setEditor(false)} onGuardado={()=>{setEditor(false);void cargar(j.id);showToast("Cambios guardados");}}
-        onQuitar={()=>{setEditor(false);showConfirm(`¿Quitar a ${j.nombre} del Senior actual?`,async()=>{
-          const r = await quitarJugadorDeTemporada(activa.jugador.inscripcion_id);
-          if (r.ok) navigate("/admin/jugadores"); else showToast(r.error,"error");
-        });}} />}
+      {editor && activa && plantilla?.temporada && (
+        <EditorJugador
+          jugador={activa.jugador}
+          destino={{
+            temporadaId: plantilla.temporada.id,
+            temporadaNombre: plantilla.temporada.nombre,
+            categoria: "Senior",
+          }}
+          dorsalesOcupados={
+            new Map(
+              plantilla.filas.flatMap(({ jugador: j }) =>
+                j.dorsal !== null && j.id !== jugadorId ? [[j.dorsal, j.nombre] as const] : [],
+              ),
+            )
+          }
+          onCerrar={() => setEditor(false)}
+          onGuardado={() => {
+            setEditor(false);
+            void cargar(j.id);
+            showToast("Cambios guardados");
+          }}
+          onQuitar={() => {
+            setEditor(false);
+            showConfirm(`¿Quitar a ${j.nombre} del Senior actual?`, async () => {
+              const r = await quitarJugadorDeTemporada(activa.jugador.inscripcion_id);
+              if (r.ok) navigate("/admin/jugadores");
+              else showToast(r.error, "error");
+            });
+          }}
+        />
+      )}
       <div className={styles.acciones} role="group" aria-label="Vista de la ficha">
-        <Button variant="secondary" aria-pressed={pestana==="actual"} onClick={()=>setPestana("actual")}>Esta temporada</Button>
-        <Button variant="secondary" aria-pressed={pestana==="carrera"} onClick={()=>setPestana("carrera")}>Carrera</Button>
+        <Button
+          variant="secondary"
+          aria-pressed={pestana === "actual"}
+          onClick={() => setPestana("actual")}
+        >
+          Esta temporada
+        </Button>
+        <Button
+          variant="secondary"
+          aria-pressed={pestana === "carrera"}
+          onClick={() => setPestana("carrera")}
+        >
+          Carrera
+        </Button>
       </div>
-      {pestana==="carrera" && <>
-
-      <section className={styles.bloque} aria-label="En la federación">
-        <h3>Toda su carrera en la federación</h3>
-        <CuadrosCifras cifras={f.total} />
-        {(f.porLeer > 0 || admin) && (
-          <div className={styles.acciones}>
-            {admin && (
-              <Button
-                variant="secondary"
-                size="sm"
-                pending={trayendoCifras}
-                pendingLabel="Trayendo…"
-                onClick={() => void traerCifras()}
-              >
-                Traer cifras de esta temporada
-              </Button>
+      {pestana === "carrera" && (
+        <>
+          <section className={styles.bloque} aria-label="En la federación">
+            <h3>Toda su carrera en la federación</h3>
+            <CuadrosCifras cifras={f.total} />
+            {(f.porLeer > 0 || admin) && (
+              <div className={styles.acciones}>
+                {admin && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    pending={trayendoCifras}
+                    pendingLabel="Trayendo…"
+                    onClick={() => void traerCifras()}
+                  >
+                    Traer cifras de esta temporada
+                  </Button>
+                )}
+                {f.porLeer > 0 && (
+                  <p className={styles.nota}>
+                    {f.porLeer} {f.porLeer === 1 ? "temporada" : "temporadas"} por leer de la
+                    federación.
+                  </p>
+                )}
+                {admin && f.porLeer > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    pending={trayendo}
+                    pendingLabel="Trayendo…"
+                    onClick={() => void traer()}
+                  >
+                    Traer lo que falte
+                  </Button>
+                )}
+              </div>
             )}
-            {f.porLeer > 0 && (
-              <p className={styles.nota}>
-                {f.porLeer} {f.porLeer === 1 ? "temporada" : "temporadas"} por leer de la
-                federación.
+          </section>
+
+          {f.temporadas.length > 0 && (
+            <section className={styles.bloque} aria-label="Temporadas">
+              <h3>Temporadas</h3>
+              <div className={styles.tablaCaja}>
+                <table className={styles.tabla}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Competición</th>
+                      <th scope="col" title="Jugados">
+                        PJ
+                      </th>
+                      <th scope="col" title="Titular">
+                        Tit
+                      </th>
+                      <th scope="col" title="Goles">
+                        G
+                      </th>
+                      <th scope="col" title="Amarillas">
+                        TA
+                      </th>
+                      <th scope="col" title="Rojas">
+                        TR
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {f.temporadas.map((t) => [
+                      <tr key={t.temporada} className={styles.filaTemporada}>
+                        <td>{t.temporada}</td>
+                        <td>{t.total.jugados}</td>
+                        <td>{t.total.titular}</td>
+                        <td>{t.total.goles}</td>
+                        <td>{t.total.amarillas + t.total.doblesAmarillas}</td>
+                        <td>{t.total.rojas}</td>
+                      </tr>,
+                      ...t.grupos.map((g) => (
+                        <tr key={`${t.temporada}-${g.competicion}-${g.grupo}`}>
+                          <td>
+                            {g.competicion}
+                            <br />
+                            <small className={styles.nota}>
+                              {/* Sin grupo (liga de grupo único) no queda un «·» colgando. */}
+                              {[g.categoria, g.grupo].filter(Boolean).join(" · ")}
+                            </small>
+                          </td>
+                          {g.cifras ? (
+                            <>
+                              <td>{g.cifras.jugados}</td>
+                              <td>{g.cifras.titular}</td>
+                              <td>{g.cifras.goles ?? "—"}</td>
+                              <td>{g.cifras.amarillas + g.cifras.doblesAmarillas}</td>
+                              <td>{g.cifras.rojas}</td>
+                            </>
+                          ) : (
+                            <td colSpan={5}>Por leer</td>
+                          )}
+                        </tr>
+                      )),
+                    ])}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+      {pestana === "actual" && !f.actual.length && <p>Sin inscripción esta temporada.</p>}
+      {pestana === "actual" &&
+        f.actual.map(({ temporadaId, categoria, ficha }) => (
+          <section
+            key={`${temporadaId}-${categoria}`}
+            className={styles.bloque}
+            aria-label={`Esta temporada · ${categoria}`}
+          >
+            <h3>Esta temporada · {categoria}</h3>
+            {ficha.partidos.length > 0 && (
+              <p>
+                {ficha.partidos.filter((p) => p.jugo).length} PJ ·{" "}
+                {ficha.partidos.filter((p) => p.titular).length} titularidades ·{" "}
+                {ficha.partidos.reduce((n, p) => n + p.goles, 0)} goles
               </p>
             )}
-            {admin && f.porLeer > 0 && (
-              <Button
-                variant="secondary"
-                size="sm"
-                pending={trayendo}
-                pendingLabel="Trayendo…"
-                onClick={() => void traer()}
-              >
-                Traer lo que falte
-              </Button>
-            )}
-          </div>
-        )}
-      </section>
-
-      {f.temporadas.length > 0 && (
-        <section className={styles.bloque} aria-label="Temporadas">
-          <h3>Temporadas</h3>
-          <div className={styles.tablaCaja}>
-            <table className={styles.tabla}>
-              <thead>
-                <tr>
-                  <th scope="col">Competición</th>
-                  <th scope="col" title="Jugados">
-                    PJ
-                  </th>
-                  <th scope="col" title="Titular">
-                    Tit
-                  </th>
-                  <th scope="col" title="Goles">
-                    G
-                  </th>
-                  <th scope="col" title="Amarillas">
-                    TA
-                  </th>
-                  <th scope="col" title="Rojas">
-                    TR
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {f.temporadas.map((t) => [
-                  <tr key={t.temporada} className={styles.filaTemporada}>
-                    <td>{t.temporada}</td>
-                    <td>{t.total.jugados}</td>
-                    <td>{t.total.titular}</td>
-                    <td>{t.total.goles}</td>
-                    <td>{t.total.amarillas + t.total.doblesAmarillas}</td>
-                    <td>{t.total.rojas}</td>
-                  </tr>,
-                  ...t.grupos.map((g) => (
-                    <tr key={`${t.temporada}-${g.competicion}-${g.grupo}`}>
-                      <td>
-                        {g.competicion}
-                        <br />
-                        <small className={styles.nota}>
-                          {/* Sin grupo (liga de grupo único) no queda un «·» colgando. */}
-                          {[g.categoria, g.grupo].filter(Boolean).join(" · ")}
+            {ficha.partidos.length === 0 ? (
+              <p className={styles.nota}>Todavía sin partidos con acta.</p>
+            ) : (
+              <ul className={styles.lista}>
+                {ficha.partidos.map((p) => {
+                  const r =
+                    p.golesSantiso === null || p.golesRival === null
+                      ? null
+                      : p.golesSantiso > p.golesRival
+                        ? "G"
+                        : p.golesSantiso < p.golesRival
+                          ? "P"
+                          : "E";
+                  const papel = !p.jugo ? "No jugó" : p.titular ? "Titular" : "Suplente";
+                  const extras = [
+                    p.goles ? `${p.goles} ${p.goles === 1 ? "gol" : "goles"}` : "",
+                    p.amarillas ? "amarilla" : "",
+                    p.rojas ? "roja" : "",
+                  ].filter(Boolean);
+                  return (
+                    <li key={p.partidoId}>
+                      <span>
+                        {p.local ? "vs" : "en"} {p.rival}
+                        <small>
+                          J{p.jornada} · {fechaCorta(p.fecha)} · {papel}
+                          {extras.length ? ` · ${extras.join(", ")}` : ""}
                         </small>
-                      </td>
-                      {g.cifras ? (
-                        <>
-                          <td>{g.cifras.jugados}</td>
-                          <td>{g.cifras.titular}</td>
-                          <td>{g.cifras.goles ?? "—"}</td>
-                          <td>{g.cifras.amarillas + g.cifras.doblesAmarillas}</td>
-                          <td>{g.cifras.rojas}</td>
-                        </>
-                      ) : (
-                        <td colSpan={5}>Por leer</td>
-                      )}
-                    </tr>
-                  )),
-                ])}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                      </span>
+                      <span className={styles.marcador}>
+                        {p.golesSantiso ?? "–"}–{p.golesRival ?? "–"}
+                        <Resultado r={r} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ))}
+
+      {pestana === "carrera" && (
+        <>
+          <OtrosClubes filas={f.otrosClubes} admin={admin} recargar={() => cargar(jugadorId!)} />
+
+          {(f.clubesVistos.length > 0 || j.historial.length > 0) && (
+            <section className={styles.bloque} aria-label="Otros equipos">
+              <h3>Otros equipos</h3>
+              {f.clubesVistos.length > 0 && (
+                <ul className={styles.lista}>
+                  {f.clubesVistos.map((c) => (
+                    <li key={`${c.temporada}-${c.competicion}-${c.equipo}`}>
+                      <span>
+                        {c.equipoId ? (
+                          <Link
+                            href={`/admin/equipo?id=${encodeURIComponent(c.equipoId)}`}
+                            transitionTypes={["nav-forward"]}
+                          >
+                            {c.equipo}
+                          </Link>
+                        ) : (
+                          c.equipo
+                        )}
+                        <small>
+                          {c.temporada} · {c.competicion} · visto en {c.alineaciones + c.eventos}{" "}
+                          actas
+                        </small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {j.historial.length > 0 && (
+                <ul className={styles.lista} aria-label="Historial apuntado">
+                  {j.historial.map((linea) => (
+                    <li key={linea}>
+                      <span>{linea}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className={styles.nota}>
+                La federación no publica los clubes anteriores de cada jugador: salen de las actas
+                en las que se le ha visto y del historial apuntado en su ficha.
+              </p>
+            </section>
+          )}
+        </>
       )}
-
-      </>}
-      {pestana==="actual" && !f.actual.length && <p>Sin inscripción esta temporada.</p>}
-      {pestana==="actual" && f.actual.map(({ temporadaId, categoria, ficha }) => (
-        <section
-          key={`${temporadaId}-${categoria}`}
-          className={styles.bloque}
-          aria-label={`Esta temporada · ${categoria}`}
-        >
-          <h3>Esta temporada · {categoria}</h3>
-          {ficha.partidos.length > 0 && <p>{ficha.partidos.filter(p=>p.jugo).length} PJ · {ficha.partidos.filter(p=>p.titular).length} titularidades · {ficha.partidos.reduce((n,p)=>n+p.goles,0)} goles</p>}
-          {ficha.partidos.length === 0 ? (
-            <p className={styles.nota}>Todavía sin partidos con acta.</p>
-          ) : (
-            <ul className={styles.lista}>
-              {ficha.partidos.map((p) => {
-                const r =
-                  p.golesSantiso === null || p.golesRival === null
-                    ? null
-                    : p.golesSantiso > p.golesRival
-                      ? "G"
-                      : p.golesSantiso < p.golesRival
-                        ? "P"
-                        : "E";
-                const papel = !p.jugo ? "No jugó" : p.titular ? "Titular" : "Suplente";
-                const extras = [
-                  p.goles ? `${p.goles} ${p.goles === 1 ? "gol" : "goles"}` : "",
-                  p.amarillas ? "amarilla" : "",
-                  p.rojas ? "roja" : "",
-                ].filter(Boolean);
-                return (
-                  <li key={p.partidoId}>
-                    <span>
-                      {p.local ? "vs" : "en"} {p.rival}
-                      <small>
-                        J{p.jornada} · {fechaCorta(p.fecha)} · {papel}
-                        {extras.length ? ` · ${extras.join(", ")}` : ""}
-                      </small>
-                    </span>
-                    <span className={styles.marcador}>
-                      {p.golesSantiso ?? "–"}–{p.golesRival ?? "–"}
-                      <Resultado r={r} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      ))}
-
-      {pestana==="carrera" && <>
-      <OtrosClubes filas={f.otrosClubes} admin={admin} recargar={() => cargar(jugadorId!)} />
-
-      {(f.clubesVistos.length > 0 || j.historial.length > 0) && (
-        <section className={styles.bloque} aria-label="Otros equipos">
-          <h3>Otros equipos</h3>
-          {f.clubesVistos.length > 0 && (
-            <ul className={styles.lista}>
-              {f.clubesVistos.map((c) => (
-                <li key={`${c.temporada}-${c.competicion}-${c.equipo}`}>
-                  <span>
-                    {c.equipoId ? (
-                      <Link
-                        href={`/admin/equipo?id=${encodeURIComponent(c.equipoId)}`}
-                        transitionTypes={["nav-forward"]}
-                      >
-                        {c.equipo}
-                      </Link>
-                    ) : (
-                      c.equipo
-                    )}
-                    <small>
-                      {c.temporada} · {c.competicion} · visto en {c.alineaciones + c.eventos} actas
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {j.historial.length > 0 && (
-            <ul className={styles.lista} aria-label="Historial apuntado">
-              {j.historial.map((linea) => (
-                <li key={linea}>
-                  <span>{linea}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className={styles.nota}>
-            La federación no publica los clubes anteriores de cada jugador: salen de las actas en
-            las que se le ha visto y del historial apuntado en su ficha.
-          </p>
-        </section>
-      )}
-      </>}
     </article>
   );
 }

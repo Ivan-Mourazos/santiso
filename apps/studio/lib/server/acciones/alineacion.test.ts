@@ -125,6 +125,49 @@ describe("alineación anunciada", () => {
     expect(pantalla.ok && pantalla.datos.colocacion).toEqual(previa);
   });
 
+  it("revierte los titulares si falla la escritura de la colocación", async () => {
+    const { acciones, proximoId, ids } = await entorno();
+    const lectura = await acciones.cargarPantallaAlineacion("Senior", proximoId);
+    if (!lectura.ok || !lectura.datos.version) throw new Error("Sin lectura previa");
+    const { cliente } = await (await import("@/lib/server/db")).obtenerDb();
+    await cliente.execute(
+      "CREATE TRIGGER fallo_dibujo BEFORE INSERT ON partido_colocaciones BEGIN SELECT RAISE(ABORT, 'fallo simulado'); END",
+    );
+    const titulares = ids.slice(0, 11);
+    const r = await acciones.guardarAlineacion(
+      proximoId,
+      { titulares, suplentes: [], capitanId: null },
+      { version: lectura.datos.version, colocacion: { sistema: "4-4-2", huecos: titulares } },
+    );
+    expect(r.ok).toBe(false);
+    expect(await acciones.cargarPantallaAlineacion("Senior", proximoId)).toMatchObject({
+      datos: { alineacion: { titulares: [] }, colocacion: null },
+    });
+  });
+
+  it("un segundo móvil con la versión anterior conserva titulares y colocación del primero", async () => {
+    const { acciones, proximoId, ids } = await entorno();
+    const leer = async () => {
+      const r = await acciones.cargarPantallaAlineacion("Senior", proximoId);
+      if (!r.ok || !r.datos.version) throw new Error("Sin versión del once");
+      return r.datos;
+    };
+    const version = (await leer()).version!;
+    const a = { titulares: ids.slice(0, 11), suplentes: [], capitanId: null };
+    const colocacion = { sistema: "4-3-3" as const, huecos: a.titulares };
+    expect(await acciones.guardarAlineacion(proximoId, a, { colocacion, version })).toMatchObject({
+      ok: true,
+    });
+    const segundo = { ...a, titulares: ids.slice(1, 12) };
+    expect(
+      await acciones.guardarAlineacion(proximoId, segundo, {
+        colocacion: { ...colocacion, huecos: segundo.titulares },
+        version,
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/Recarga/) });
+    expect(await leer()).toMatchObject({ alineacion: a, colocacion });
+  });
+
   it("guarda y recupera la alineación en su orden, sin crear convocatoria de acta", async () => {
     const { acciones, proximoId, ids } = await entorno();
     const alineacion = {

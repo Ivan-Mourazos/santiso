@@ -115,7 +115,12 @@ describe("estadísticas por ámbito", () => {
     });
     expect(pantalla.filas.some((f) => f.jugador.id === "inactivo")).toBe(false);
     await conexion.db.delete(s.partidoParticipaciones);
-    expect((await pantallaPlantilla()).filas.every((f) => f.cifras === null)).toBe(true);
+    const sinParticipaciones = await pantallaPlantilla();
+    expect(sinParticipaciones.filas.every(f=>f.cifras?.partidosJugados == null)).toBe(true);
+    expect(sinParticipaciones.filas.find(f=>f.jugador.id==="autor")?.cifras?.goles).toBe(4);
+    await conexion.db.insert(s.ligaEventos).values({partidoId:"actual-Senior-liga",equipoId:"actual-Senior-liga-local",persona:"Zoe",personaClave:"zoe",tipo:"amarilla"});
+    const conTarjeta = await pantallaPlantilla("Senior","actual-Senior-liga");
+    expect(conTarjeta.filas.find(f=>f.jugador.id==="autor")?.disciplina).toMatchObject([{amarillas:1,situacion:null,ciclo:5}]);
   });
 
   it("delimita año y categoría, sin multiplicar participaciones ni filtrar estados", async () => {

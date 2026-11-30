@@ -7,7 +7,6 @@ import { Field, Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import type { JugadorDto } from "@/lib/dto";
 import {
-
   ETIQUETAS_POSICION,
   FILTRO_VACIO,
   filtrarJugadores,
@@ -16,7 +15,9 @@ import {
 } from "@/lib/plantilla/modelo";
 import {
   cargarCandidatosJugadores,
-  cargarPlantilla, consultarSeniorAnterior, incorporarAlSeniorActual,
+  cargarPlantilla,
+  consultarSeniorAnterior,
+  incorporarAlSeniorActual,
   incorporarJugadores,
   quitarJugadorDeTemporada,
 } from "@/lib/server/acciones/jugadores";
@@ -65,7 +66,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   const porId = useMemo(() => new Map(datos?.filas.map((f) => [f.jugador.id, f])), [datos]);
   const competicion = params.get("torneo") || undefined;
   const orden = params.get("orden") || "Línea";
-  const editable = categoria === "Senior" && temporadas.some(t => t.id === temporadaId && t.activa);
+  const editable =
+    categoria === "Senior" && temporadas.some((t) => t.id === temporadaId && t.activa);
 
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -73,10 +75,16 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     null,
   );
   const [cargandoCandidatos, setCargandoCandidatos] = useState(false);
-  const [anterior,setAnterior] = useState<Awaited<ReturnType<typeof consultarSeniorAnterior>>>(null);
+  const [anterior, setAnterior] =
+    useState<Awaited<ReturnType<typeof consultarSeniorAnterior>>>(null);
   const [incorporando, setIncorporando] = useState(false);
   const [otrasCategorias, setOtrasCategorias] = useState(false);
-  const [filtro, setFiltro] = useState<FiltroJugadores>({...FILTRO_VACIO, texto: params.get("buscar") ?? ""});
+  const [filtro, setFiltro] = useState<FiltroJugadores>({
+    ...FILTRO_VACIO,
+    texto: params.get("buscar") ?? "",
+    posicion: params.get("puesto") ?? "",
+    soloSinFoto: params.has("sinfoto"),
+  });
   const [masFiltros, setMasFiltros] = useState(false);
   const [editor, setEditor] = useState<EstadoEditor>(null);
 
@@ -131,17 +139,37 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   }, [fetchJugadores, fetchCandidatos]);
 
   const linea = (j: JugadorDto) => lineaDe(j.posicion as Posicion | null) ?? "—";
-  const visibles = filtrarJugadores(jugadores, filtro).sort((a,b) => {
+  const visibles = filtrarJugadores(jugadores, filtro).sort((a, b) => {
     const lineas = ["POR", "DEF", "MED", "DEL", "—"];
     if (orden === "Línea") return lineas.indexOf(linea(a)) - lineas.indexOf(linea(b));
-    const clave = ({ PJ: "partidosJugados", Goles: "goles", Tarjetas: "amarillas" } as const)[orden as "PJ" | "Goles" | "Tarjetas"];
-    return clave ? (porId.get(b.id)?.cifras?.[clave] ?? -1) - (porId.get(a.id)?.cifras?.[clave] ?? -1) : 0;
+    if (orden === "Tarjetas") {
+      const total = (j: JugadorDto) => {
+        const cifras = porId.get(j.id)?.cifras;
+        return cifras?.amarillas == null && cifras?.rojas == null
+          ? -1
+          : (cifras?.amarillas ?? 0) + (cifras?.rojas ?? 0);
+      };
+      return total(b) - total(a);
+    }
+    const clave = ({ PJ: "partidosJugados", Goles: "goles", Tarjetas: "amarillas" } as const)[
+      orden as "PJ" | "Goles" | "Tarjetas"
+    ];
+    return clave
+      ? (porId.get(b.id)?.cifras?.[clave] ?? -1) - (porId.get(a.id)?.cifras?.[clave] ?? -1)
+      : 0;
   });
   useEffect(() => {
     if (!datos) return;
     const id = sessionStorage.getItem("plantilla-fila");
-    if (id) document.getElementById(`fila-${id}`)?.scrollIntoView({block:"nearest"});
+    const fila = id ? document.getElementById(`fila-${id}`) : null;
+    if (fila) {
+      const main = fila.closest("main");
+      const scroll = main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+      const altura = Number(sessionStorage.getItem("plantilla-altura"));
+      scroll?.scrollBy({top:fila.getBoundingClientRect().top - altura,behavior:"instant"});
+    }
     sessionStorage.removeItem("plantilla-fila");
+    sessionStorage.removeItem("plantilla-altura");
   }, [datos]);
   const dorsalesOcupados = useMemo(() => {
     const mapa = new Map<number, string>();
@@ -239,16 +267,20 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
             ? `Trae a quien sigue de ${candidatos?.origen} y da de alta a los nuevos.`
             : "Da de alta a los jugadores de esta temporada."
         }
-        action={editable && (
-          <div className={styles.acciones}>
-            {hayCandidatos && (
-              <Button onClick={() => setIncorporando(true)}>Añadir de {candidatos?.origen}</Button>
-            )}
-            <Button variant="secondary" onClick={() => abrirEditor(null)}>
-              Añadir jugador
-            </Button>
-          </div>
-        )}
+        action={
+          editable && (
+            <div className={styles.acciones}>
+              {hayCandidatos && (
+                <Button onClick={() => setIncorporando(true)}>
+                  Añadir de {candidatos?.origen}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => abrirEditor(null)}>
+                Añadir jugador
+              </Button>
+            </div>
+          )
+        }
       />
     );
   } else {
@@ -307,10 +339,30 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
         </div>
 
         <div className={styles.orden} role="group" aria-label="Orden de plantilla">
-          {["Línea","PJ","Goles","Tarjetas","Dorsal"].map(o => <button key={o} aria-pressed={orden === o} onClick={() => setParams({orden:o}, true)}>{o}</button>)}
+          {["Línea", "PJ", "Goles", "Tarjetas", "Dorsal"].map((o) => (
+            <button
+              key={o}
+              aria-pressed={orden === o}
+              onClick={() => setParams({ orden: o }, true)}
+            >
+              {o}
+            </button>
+          ))}
         </div>
-        {(datos?.competiciones.length ?? 0) > 1 && <Select label="Competición" value={competicion ?? ""} onChange={e => setParams({torneo:e.target.value || null}, true)}>
-          <option value="">Todas</option>{datos?.competiciones.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</Select>}
+        {(datos?.competiciones.length ?? 0) > 1 && (
+          <Select
+            label="Competición"
+            value={competicion ?? ""}
+            onChange={(e) => setParams({ torneo: e.target.value || null }, true)}
+          >
+            <option value="">Todas</option>
+            {datos?.competiciones.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nombre}
+              </option>
+            ))}
+          </Select>
+        )}
         {visibles.length === 0 ? (
           <EmptyState
             title="Ningún jugador coincide con la búsqueda."
@@ -321,25 +373,86 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
             }
           />
         ) : (
-          <table className={styles.fantasy} aria-label={`Plantilla ${categoria} ${temporadaNombre}`}>
+          <table
+            className={styles.fantasy}
+            aria-label={`Plantilla ${categoria} ${temporadaNombre}`}
+          >
             <caption>Según actas</caption>
-            <thead><tr><th>Jugador</th><th>PJ</th><th>G</th><th>TA</th><th className={styles.amplia}>TR</th></tr></thead>
-            <tbody>{visibles.map(j => {
-              const f = porId.get(j.id);
-              const estado = f?.disciplina.find(d => d.situacion === "expulsado" || d.situacion === "sancionado") ?? f?.disciplina.find(d => d.situacion);
-              return <tr key={j.id}>
-                <td><Link className={styles.filaFantasy} href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
-                  onClick={() => { const url = new URL(location.href); url.searchParams.set("buscar",filtro.texto); history.replaceState(history.state,"",url); sessionStorage.setItem("plantilla-fila", j.id); }}
-                  id={`fila-${j.id}`} aria-label={`Ver ficha de ${apodo(j)}`} transitionTypes={["nav-forward"]}>
-                  <span className={styles.escudete} data-linea={linea(j)}>{j.foto_url ?
-                    // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
-                    <img src={j.foto_url} alt="" /> : j.dorsal ?? iniciales(apodo(j))}</span>
-                  <span><strong>{apodo(j)}</strong> {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
-                  <small title={nombrePosicion(j.posicion)}>{linea(j)} · {j.posicion ?? "Sin puesto"}</small>
-                  {estado && <small data-estado={estado.situacion} title={estado.motivo}>⚑ {estado.situacion}{estado.situacion === "apercibido" && ` ${estado.amarillas % estado.ciclo}/${estado.ciclo}`}</small>}</span>
-                </Link></td><td>{f?.cifras?.partidosJugados ?? "—"}<small>{f?.cifras?.titularidades ?? "—"} tit.</small></td><td>{f?.cifras?.goles ?? "—"}</td><td>{f?.cifras?.amarillas ?? "—"}</td><td className={styles.amplia}>{f?.cifras?.rojas ?? "—"}</td>
-              </tr>;
-            })}</tbody>
+            <thead>
+              <tr>
+                <th>Jugador</th>
+                <th>PJ</th>
+                <th>G</th>
+                <th>TA</th>
+                <th className={styles.amplia}>TR</th>
+                <th className={styles.amplia}>Conv.</th>
+                <th className={styles.amplia}>G. propia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibles.map((j) => {
+                const f = porId.get(j.id);
+                const estado =
+                  f?.disciplina.find(
+                    (d) => d.situacion === "expulsado" || d.situacion === "sancionado",
+                  ) ?? f?.disciplina.find((d) => d.situacion);
+                return (
+                  <tr key={j.id}>
+                    <td>
+                      <Link
+                        className={styles.filaFantasy}
+                        href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
+                        onClick={(event) => {
+                          const url = new URL(location.href);
+                          url.searchParams.set("buscar", filtro.texto);
+                          url.searchParams.set("puesto", filtro.posicion);
+                          if (filtro.soloSinFoto) url.searchParams.set("sinfoto", "1");
+                          else url.searchParams.delete("sinfoto");
+                          history.replaceState(history.state, "", url);
+                          sessionStorage.setItem("plantilla-fila", j.id);
+                          sessionStorage.setItem("plantilla-altura",String(event.currentTarget.getBoundingClientRect().top));
+                        }}
+                        id={`fila-${j.id}`}
+                        aria-label={`Ver ficha de ${apodo(j)}`}
+                        transitionTypes={["nav-forward"]}
+                      >
+                        <span className={styles.escudete} data-linea={linea(j)}>
+                          {j.foto_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
+                            <img src={j.foto_url} alt="" />
+                          ) : (
+                            (j.dorsal ?? iniciales(apodo(j)))
+                          )}
+                        </span>
+                        <span>
+                          <strong>{apodo(j)}</strong>{" "}
+                          {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
+                          <small title={nombrePosicion(j.posicion)}>
+                            {j.posicion ? `${linea(j)} · ${j.posicion}` : "Sin puesto"}
+                          </small>
+                          {estado && (
+                            <small data-estado={estado.situacion} title={estado.motivo}>
+                              ⚑ {estado.situacion}
+                              {estado.situacion === "apercibido" &&
+                                ` ${estado.amarillas % estado.ciclo}/${estado.ciclo}`}
+                            </small>
+                          )}
+                        </span>
+                      </Link>
+                    </td>
+                    <td>
+                      {f?.cifras?.partidosJugados ?? "—"}
+                      <small>{f?.cifras?.titularidades ?? "—"} tit.</small>
+                    </td>
+                    <td>{f?.cifras?.goles ?? "—"}</td>
+                    <td>{f?.cifras?.amarillas ?? "—"}</td>
+                    <td className={styles.amplia}>{f?.cifras?.rojas ?? "—"}</td>
+                    <td className={styles.amplia}>{f?.cifras?.convocados ?? "—"}</td>
+                    <td className={styles.amplia}>{f?.cifras?.golesPropia ?? "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
           </table>
         )}
       </>
@@ -356,7 +469,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           <p>Jugadores, dorsales, posiciones y fotos de la temporada elegida.</p>
         </div>
         <div className={styles.temporada}>
-          <BarraTemporada soloConsulta
+          <BarraTemporada
+            soloConsulta
             temporadas={temporadas}
             seleccionada={temporadaId}
             onCambiar={(id) => setParams({ temporada: id, torneo: null })}
@@ -376,18 +490,52 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
         )}
       </div>
 
-
-      {editable && <details onToggle={e=>{if(e.currentTarget.open) void consultarSeniorAnterior().then(setAnterior).catch(()=>showToast("No se pudo consultar la temporada anterior.","error"));}}>
-        <summary>Temporada anterior</summary>
-        {anterior ? <section aria-label={anterior.curso}><h4>{anterior.curso}</h4>
-        {anterior.personas.length===0 && <p>Sin inscripciones ni convocatorias registradas.</p>}
-        {anterior.personas.map(j=><p key={j.id}><Link href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=equipo`}>{j.nombre}</Link>{" "}
-          {j.inscrito ? "Ya inscrito" : <Button size="sm" variant="secondary" onClick={async()=>{
-            const r = await incorporarAlSeniorActual(j.id);
-            if(!r.ok) return showToast(r.error,"error");
-            setAnterior(await consultarSeniorAnterior()); await fetchJugadores(); await fetchCandidatos(false);
-          }}>Incorporar al Senior actual</Button>}</p>)}</section> : <p>Cargando…</p>}
-      </details>}
+      {editable && (
+        <details
+          onToggle={(e) => {
+            if (e.currentTarget.open)
+              void consultarSeniorAnterior()
+                .then(setAnterior)
+                .catch(() => showToast("No se pudo consultar la temporada anterior.", "error"));
+          }}
+        >
+          <summary>Temporada anterior</summary>
+          {anterior ? (
+            <section aria-label={anterior.curso}>
+              <h4>{anterior.curso}</h4>
+              {anterior.personas.length === 0 && (
+                <p>Sin inscripciones ni convocatorias registradas.</p>
+              )}
+              {anterior.personas.map((j) => (
+                <p key={j.id}>
+                  <Link href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=equipo`}>
+                    {j.nombre}
+                  </Link>{" "}
+                  {j.inscrito ? (
+                    "Ya inscrito"
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        const r = await incorporarAlSeniorActual(j.id);
+                        if (!r.ok) return showToast(r.error, "error");
+                        setAnterior(await consultarSeniorAnterior());
+                        await fetchJugadores();
+                        await fetchCandidatos(false);
+                      }}
+                    >
+                      Incorporar al Senior actual
+                    </Button>
+                  )}
+                </p>
+              ))}
+            </section>
+          ) : (
+            <p>Cargando…</p>
+          )}
+        </details>
+      )}
       {contenido}
 
       {candidatos && (

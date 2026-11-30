@@ -121,16 +121,16 @@ for (const ancho of [360, 390]) {
     expect(
       await campo.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16);
-    // Equipo abre siempre Convocatoria del Senior y su subbarra permite ir a Jugadores de un toque.
+    // Equipo abre siempre Plantilla del Senior y su subbarra permite ir a Convocatoria de un toque.
     const equipo = page
       .getByRole("navigation", { name: "Accesos rápidos" })
       .getByRole("button", { name: "Equipo", exact: true });
     await expect(equipo).not.toHaveAttribute("aria-haspopup");
     await equipo.click();
-    await expect(page).toHaveURL(/\/admin\/convocatoria$/);
-    const subnavEquipo = page.getByRole("navigation", { name: "Equipo", exact: true });
-    await subnavEquipo.getByRole("link", { name: "Jugadores", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/jugadores$/);
+    const subnavEquipo = page.getByRole("navigation", { name: "Equipo", exact: true });
+    await subnavEquipo.getByRole("link", { name: "Convocatoria", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/convocatoria$/);
     await menuButton.click();
     await expect(page).toHaveURL(/\/admin\/inicio$/);
   });
@@ -217,36 +217,15 @@ for (const ancho of [360, 390]) {
   test(`estadísticas: métricas, detalle y ordenación a ${ancho}px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page, "estadisticas");
-    const tabla = page.getByRole("table", { name: /^Estadísticas de / });
-    if ((await tabla.count()) === 0) {
-      await expect(page.getByText(/^Todavía no hay datos de /)).toBeVisible();
-      return;
-    }
+    const tabla = page.getByRole("table",{name:/Plantilla Senior/});
+    await expect(tabla).toBeVisible();
+    await page.getByRole("button",{name:"Goles",exact:true}).click();
     const fila = tabla.locator("tbody tr").first();
-    for (const etiqueta of ["Convocatorias", "Goles", "Amarillas", "Rojas"]) {
-      await expect(fila.locator(`td[data-etiqueta="${etiqueta}"]`)).toBeVisible();
-    }
-    // El resto de cifras no ocupa sitio en la lista: está en la ficha, tocando el nombre.
-    await expect(fila.locator('td[data-etiqueta="Titularidades"]')).toBeHidden();
-    expect((await fila.boundingBox())!.height).toBeLessThanOrEqual(56);
-    await fila.getByRole("button", { name: /^Ver ficha de / }).click();
-    const ficha = page.getByRole("dialog");
-    await expect(ficha).toBeVisible();
-    await ficha.getByRole("button", { name: "Cerrar diálogo" }).click();
-    await expect(ficha).toBeHidden();
-    // Temporada, competición y orden van en la hoja de filtros.
-    await page.getByRole("button", { name: /^Filtros: / }).click();
-    const filtros = page.getByRole("dialog", { name: "Filtros" });
-    await filtros.getByLabel("Ordenar por", { exact: true }).selectOption("goles");
-    const sentido = filtros.getByRole("button", {
-      name: "Cambiar sentido de ordenación",
-      exact: true,
-    });
-    await expect(sentido).toHaveText("Descendente");
-    await sentido.click();
-    await expect(sentido).toHaveText("Ascendente");
-    await filtros.getByRole("button", { name: "Listo" }).click();
-    await expect(filtros).toBeHidden();
+    expect((await fila.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await fila.getByRole("link").click();
+    await expect(page.getByRole("article")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("button",{name:"Goles",exact:true})).toHaveAttribute("aria-pressed","true");
     await comprobarAncho(page);
   });
 }
@@ -332,7 +311,7 @@ for (const ancho of [360, 390]) {
 }
 
 for (const ancho of [360, 390]) {
-  for (const seccion of ["jugadores", "tecnicos", "directiva"]) {
+  for (const seccion of ["tecnicos", "directiva"]) {
     test(`${seccion}: fila compacta con dato principal y foto a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: 844 });
       await abrir(page, seccion);
@@ -349,13 +328,8 @@ for (const ancho of [360, 390]) {
         expect(Math.round(caja.width)).toBeGreaterThanOrEqual(44);
         expect(Math.round(caja.height)).toBeGreaterThanOrEqual(44);
       }
-      if (seccion !== "jugadores") {
-        const nombre = (await fila.locator("td:nth-child(2)").boundingBox())!;
-        expect(nombre.x - (imagen.x + imagen.width)).toBeLessThanOrEqual(20);
-      } else {
-        const posicion = (await fila.locator("td:nth-child(4)").textContent())!;
-        await expect(fila.locator("td:nth-child(3)")).toContainText(posicion);
-      }
+      const nombre = (await fila.locator("td:nth-child(2)").boundingBox())!;
+      expect(nombre.x - (imagen.x + imagen.width)).toBeLessThanOrEqual(20);
       const buscar = page.getByLabel("Buscar", { exact: true });
       await buscar.fill("zzz-sin-coincidencias");
       await expect(buscar).toBeVisible();

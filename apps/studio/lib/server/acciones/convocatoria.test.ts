@@ -105,11 +105,11 @@ it("selección por defecto, sustitución, reapertura y paso a alineación sin pi
   const ali = await import("./alineacion");
   const antes = await ali.cargarPantallaAlineacion("Senior", p!.id);
   expect(antes.ok && antes.datos.jugadores.map((j) => j.id)).toEqual([ids[1]]);
-  const seleccion = { titulares: [ids[0]!], suplentes: [], capitanId: null };
+  const seleccion = { titulares: [ids[1]!], suplentes: [], capitanId: null };
   await ali.guardarAlineacion(p!.id, seleccion);
   const despues = await ali.cargarPantallaAlineacion("Senior", p!.id);
   expect(despues.ok && despues.datos.alineacion).toEqual(seleccion);
-  expect(despues.ok && despues.datos.jugadores.map((j) => j.id)).toEqual(ids);
+  expect(despues.ok && despues.datos.jugadores.map((j) => j.id)).toEqual([ids[1]]);
   const { db: consulta } = await (await import("@/lib/server/db")).obtenerDb();
   expect(await consulta.select().from(s.partidoParticipaciones)).toHaveLength(0);
   // Una baja conserva persona e historial, pero no puede dejar un ID invisible seleccionado.
