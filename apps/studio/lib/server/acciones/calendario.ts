@@ -18,7 +18,6 @@ import {
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { equiposDeCompeticion } from "@/lib/server/consultas/equipos";
 import { obtenerDb } from "@/lib/server/db";
-import { competicionFederada } from "@/lib/server/consultas/competicion-federada";
 import {
   cambiarCampoPartido as escribirCampoPartido,
   cambiarFechaPartido as escribirFechaPartido,
@@ -49,20 +48,28 @@ async function estaEnlazada(competicionId: string): Promise<boolean> {
 async function jornadaFederada(id: string) {
   const { db } = await obtenerDb();
   const [fila] = await db
-    .select({ federada: competicionFederada })
+    .select({ id: schema.rfgfCompeticiones.competicionId })
     .from(schema.jornadas)
+    .innerJoin(
+      schema.rfgfCompeticiones,
+      eq(schema.rfgfCompeticiones.competicionId, schema.jornadas.competicionId),
+    )
     .where(eq(schema.jornadas.id, id));
-  return fila?.federada ?? false;
+  return Boolean(fila);
 }
 
 async function partidoFederado(id: string) {
   const { db } = await obtenerDb();
   const [fila] = await db
-    .select({ federada: competicionFederada })
+    .select({ id: schema.rfgfCompeticiones.competicionId })
     .from(schema.partidos)
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .innerJoin(
+      schema.rfgfCompeticiones,
+      eq(schema.rfgfCompeticiones.competicionId, schema.jornadas.competicionId),
+    )
     .where(eq(schema.partidos.id, id));
-  return fila?.federada ?? false;
+  return Boolean(fila);
 }
 
 const falloFederada = () => fallo("Esta competición se actualiza desde Federación.");

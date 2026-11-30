@@ -26,11 +26,13 @@ import {
 import { sinConexion, type Resultado } from "@/lib/resultado";
 import type { PartidoFederacion } from "@/lib/server/rfgf/estado";
 import type { ResultadoClasificacionRfgf } from "@/lib/server/rfgf/demanda";
-import { ArchivoPartidos } from "./ArchivoPartidos";
 import TraerCalendario from "./TraerCalendario";
 import s from "./Federacion.module.css";
 
-type Pantalla = Extract<Awaited<ReturnType<typeof cargarPantallaFederacion>>, { ok: true }>["datos"];
+type Pantalla = Extract<
+  Awaited<ReturnType<typeof cargarPantallaFederacion>>,
+  { ok: true }
+>["datos"];
 
 type Historico = Extract<
   Awaited<ReturnType<typeof cargarEstadoHistoricoRfgf>>,
@@ -240,11 +242,20 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
   const completas = jugadas.filter((j) => j.estado === "completa").length;
   const pendientes = jugadas.reduce((total, jornada) => total + jornada.pendientes, 0);
   const alDiaDestacado = Boolean(actual.enlace && (pendientes > 0 || porRevisar.length > 0));
-  const contextoActas = new Map(jornadas.flatMap((j) =>
-    j.encuentros.flatMap((p) => p.acta.codActa
-      ? [[p.acta.codActa, { jornada: j.numero, fecha: p.fecha ?? j.fecha, partidoId: p.id }] as const]
-      : []),
-  ));
+  const contextoActas = new Map(
+    jornadas.flatMap((j) =>
+      j.encuentros.flatMap((p) =>
+        p.acta.codActa
+          ? [
+              [
+                p.acta.codActa,
+                { jornada: j.numero, fecha: p.fecha ?? j.fecha, partidoId: p.id },
+              ] as const,
+            ]
+          : [],
+      ),
+    ),
+  );
   const comparacion = estado?.competicion.clasificacion ?? null;
   const sinPartidos = estado !== null && jornadas.every((j) => j.partidos === 0);
   // Por defecto, la última jornada jugada (la que más se suele querer repasar).
@@ -365,9 +376,11 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
           <Opcion
             titulo="Ponerse al día"
             destacada={alDiaDestacado}
-            texto={pendientes > 0
-              ? `${pendientes} ${pendientes === 1 ? "partido pendiente" : "partidos pendientes"}. Actualiza los datos de Senior y Veteranos.`
-              : "Actualiza resultados, horarios, actas, clasificación y cifras de jugadores de Senior y Veteranos."}
+            texto={
+              pendientes > 0
+                ? `${pendientes} ${pendientes === 1 ? "partido pendiente" : "partidos pendientes"}. Actualiza los datos de Senior y Veteranos.`
+                : "Actualiza resultados, horarios, actas, clasificación y cifras de jugadores de Senior y Veteranos."
+            }
             ultima={momento(actual.comprobadoEn)}
           >
             <Button
@@ -603,31 +616,31 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
       </section>
 
       <section aria-label="Temporadas pasadas">
-          <details
-            className={s.bloque}
-            onToggle={(e) => {
-              if (e.currentTarget.open && !historico && !errorHistorico) void cargarHistorico();
-            }}
-          >
-            <summary>
-              <h3>Temporadas pasadas</h3>
-            </summary>
-            <p className={s.nota}>
-              Las cifras de los jugadores de temporadas anteriores se repasan solas, poco a poco.
-              Los partidos del Santiso de cada temporada se traen solo si los pides: tardan unas
-              horas, para no saturar a la federación, y se guardan aparte del calendario actual.
-            </p>
-            {errorHistorico ? (
-              <ErrorState
-                title="No se pudieron cargar las temporadas pasadas"
-                detail={errorHistorico}
-                action={<Button onClick={() => void cargarHistorico()}>Reintentar</Button>}
-              />
-            ) : !historico ? (
-              <LoadingState title="Cargando temporadas pasadas…" />
-            ) : historico.length === 0 ? (
-              <p className={s.nota}>Sin temporadas pasadas.</p>
-            ) : (
+        <details
+          className={s.bloque}
+          onToggle={(e) => {
+            if (e.currentTarget.open && !historico && !errorHistorico) void cargarHistorico();
+          }}
+        >
+          <summary>
+            <h3>Temporadas pasadas</h3>
+          </summary>
+          <p className={s.nota}>
+            Las cifras de los jugadores de temporadas anteriores se repasan solas, poco a poco. Los
+            partidos del Santiso de cada temporada se traen solo si los pides: tardan unas horas,
+            para no saturar a la federación, y se guardan aparte del calendario actual.
+          </p>
+          {errorHistorico ? (
+            <ErrorState
+              title="No se pudieron cargar las temporadas pasadas"
+              detail={errorHistorico}
+              action={<Button onClick={() => void cargarHistorico()}>Reintentar</Button>}
+            />
+          ) : !historico ? (
+            <LoadingState title="Cargando temporadas pasadas…" />
+          ) : historico.length === 0 ? (
+            <p className={s.nota}>Sin temporadas pasadas.</p>
+          ) : (
             <ul className={s.historico}>
               {historico.map((g) => (
                 <li key={g.codGrupo}>
@@ -667,7 +680,12 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
                         Traer partidos
                       </Button>
                     ) : (
-                      <ArchivoPartidos codGrupo={g.codGrupo} />
+                      <Link
+                        href={`/admin/archivo?categoria=${encodeURIComponent(g.categoria)}`}
+                        aria-label={`Ver en Archivo: ${g.temporada} · ${g.competicion}`}
+                      >
+                        Ver en Archivo
+                      </Link>
                     )}
                   </div>
                   {g.estado !== "listo" && (
@@ -696,9 +714,9 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
                 </li>
               ))}
             </ul>
-            )}
-          </details>
-        </section>
+          )}
+        </details>
+      </section>
 
       <details className={s.bloque}>
         <summary>Enlaces con la federación</summary>

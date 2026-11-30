@@ -40,7 +40,12 @@ async function preparar() {
     .insert(s.equipos)
     .values([
       { nombre: "C.D. Berres", clave: "c d berres", categoria: "Senior" },
-      { nombre: "U.D. Santiso F.C.", clave: "u d santiso f c", categoria: "Senior", esPropio: true },
+      {
+        nombre: "U.D. Santiso F.C.",
+        clave: "u d santiso f c",
+        categoria: "Senior",
+        esPropio: true,
+      },
     ])
     .returning();
   const [jornada] = await db
@@ -70,7 +75,10 @@ it("enlaza, valida y desenlaza una competición; solo lista la temporada activa"
   expect(await acciones.guardarEnlaceRfgf(ligaId, "https://ejemplo.com/calendario")).toMatchObject({
     ok: false,
   });
-  expect(await acciones.guardarEnlaceRfgf(ligaId, `  ${ENLACE}  `)).toEqual({ ok: true, datos: null });
+  expect(await acciones.guardarEnlaceRfgf(ligaId, `  ${ENLACE}  `)).toEqual({
+    ok: true,
+    datos: null,
+  });
   expect(await acciones.cargarEstadoRfgf()).toMatchObject({
     ok: true,
     datos: [{ competicionId: ligaId, enlace: ENLACE }],
@@ -95,6 +103,27 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     },
     { codActa: "2", competicionId: ligaId, partidoId: null, estado: "resultado", detalle: "1–0" },
   ]);
+
+  // Un acta de otro partido no debe ocultar la incidencia de este.
+  const [cruce] = await db.select().from(s.partidos);
+  const [otraJornada] = await db
+    .insert(s.jornadas)
+    .values({ competicionId: ligaId, numero: 3 })
+    .returning();
+  const [otroPartido] = await db
+    .insert(s.partidos)
+    .values({
+      jornadaId: otraJornada!.id,
+      equipoLocalId: cruce!.equipoLocalId,
+      equipoVisitanteId: cruce!.equipoVisitanteId,
+    })
+    .returning();
+  await db.insert(s.partidoParticipaciones).values({
+    partidoId: otroPartido!.id,
+    jugadorId,
+    titular: true,
+    jugo: true,
+  });
 
   expect(await acciones.cargarEstadoRfgf()).toMatchObject({
     ok: true,
@@ -122,7 +151,9 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
   await db
     .insert(s.rfgfActas)
     .values({ codActa: "3", competicionId: ligaId, partidoId, estado: "revisar", detalle: "x" });
-  await db.insert(s.partidoParticipaciones).values({ partidoId, jugadorId, titular: true, jugo: true });
+  await db
+    .insert(s.partidoParticipaciones)
+    .values({ partidoId, jugadorId, titular: true, jugo: true });
   const final = await acciones.cargarEstadoRfgf();
   expect(final.ok && final.datos[0]?.revisar).toEqual([]);
 });

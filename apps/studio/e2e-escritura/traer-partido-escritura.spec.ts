@@ -39,20 +39,17 @@ test("Liga permite traer el partido propio o ajeno desde su ficha", async ({ pag
   await expect(traer).toBeEnabled();
 });
 
-test("Calendario muestra el botón al abrir la fila de un partido ajeno enlazado", async ({
-  page,
-}) => {
+test("Amistosos remite una competición federada a Federación", async ({ page }) => {
   await page.goto("/admin/calendario");
   await page.getByRole("button", { name: /^Filtros/ }).click();
   await page.getByLabel("Competición", { exact: true }).selectOption("vestiario-copa");
-  const jornada = page.getByLabel("Jornada", { exact: true });
-  await expect(jornada).toHaveValue("vestiario-j1");
-  const partido = page.getByRole("region", {
-    name: "Escudo Escritorio Ficticio - Escudo Móvil Ficticio",
-  });
-  await partido.getByRole("button", { name: /Ver campo, fecha y estado/ }).click();
-  await expect(partido.getByRole("button", { name: BOTON })).toBeVisible();
+  const enlace = page.getByRole("link", { name: "Abrir Federación" });
+  await expect(enlace).toBeVisible();
+  await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Añadir partido" })).toHaveCount(0);
   await comprobarAncho(page);
+  await enlace.click();
+  await expect(page).toHaveURL(/\/admin\/federacion\?competicion=vestiario-copa/);
 });
 
 test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazado", async ({

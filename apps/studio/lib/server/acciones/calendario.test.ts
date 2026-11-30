@@ -93,7 +93,8 @@ describe("acciones de calendario", () => {
     const { db } = await (await import("@/lib/server/db")).obtenerDb();
     await db.insert(schema.rfgfCompeticiones).values({
       competicionId,
-      enlace: "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=30&codgrupo=300",
+      enlace:
+        "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=30&codgrupo=300",
     });
 
     for (const escribir of [
@@ -101,7 +102,14 @@ describe("acciones de calendario", () => {
       () => acciones.crearJornadasEnLote(competicionId, 3),
       () => acciones.borrarJornada(jornadaId),
       () => acciones.crearPartido({ ...entrada, equipoVisitanteId: idDe("Gamma") }),
-      () => acciones.guardarPartidoDeJornada({ ...entrada, golesLocal: "1", golesVisitante: "0", campoNombre: "Un campo", campoPoblacion: "" }),
+      () =>
+        acciones.guardarPartidoDeJornada({
+          ...entrada,
+          golesLocal: "1",
+          golesVisitante: "0",
+          campoNombre: "Un campo",
+          campoPoblacion: "",
+        }),
       () => acciones.borrarPartido(id),
       () => acciones.guardarMarcador(id, "1", "0"),
       () => acciones.cambiarEstadoPartido(id, "aplazado"),
@@ -121,6 +129,34 @@ describe("acciones de calendario", () => {
     expect(pantalla.partidos).toEqual([{ ...partido.datos, federacion: true }]);
     expect(pantalla.descansos).toEqual([]);
     expect(pantalla.campos).toEqual([]);
+  });
+
+  it("permite escribir en amistosos aunque otra competición tenga enlace federativo", async () => {
+    const { acciones, competicionId, idDe } = await entorno();
+    const jornadaId = await conJornada(acciones, competicionId);
+    const { schema } = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    const [temporada] = await db.select({ id: schema.temporadas.id }).from(schema.temporadas);
+    const [federada] = await db
+      .insert(schema.competiciones)
+      .values({ temporadaId: temporada!.id, categoria: "Senior", nombre: "Otra liga" })
+      .returning();
+    await db.insert(schema.rfgfCompeticiones).values({
+      competicionId: federada!.id,
+      enlace:
+        "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=30&codgrupo=300",
+    });
+
+    expect(
+      await acciones.crearPartido({
+        jornadaId,
+        equipoLocalId: idDe("Alfa"),
+        equipoVisitanteId: idDe("Beta"),
+        fecha: "",
+        campoId: "",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await acciones.borrarJornada(jornadaId)).toEqual({ ok: true, datos: null });
   });
 
   it("rechaza una jornada con número repetido", async () => {

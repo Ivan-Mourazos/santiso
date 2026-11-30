@@ -16,7 +16,6 @@ import {
   guardarMarcador,
 } from "@/lib/server/acciones/calendario";
 import { matchDateTimeLocalInput, matchLocalDateTimeToIso } from "../cartel/matchDateTime";
-import { TraerPartidoRfgf } from "../federacion/TraerPartidoRfgf";
 import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import styles from "./Calendario.module.css";
@@ -25,7 +24,6 @@ interface Props {
   /** Qué jornada es, cuando la lista mezcla varias (vista «Partidos del Santiso»). */
   contexto?: string;
   partido: LeagueMatch;
-  competicionEnlazadaId: string | null;
   local: string;
   visitante: string;
   escudoLocal: string;
@@ -78,7 +76,6 @@ const golesDelCampo = (texto: string): number | null => {
 export default function FilaPartido({
   contexto,
   partido: p,
-  competicionEnlazadaId,
   local,
   visitante,
   escudoLocal,
@@ -311,13 +308,6 @@ export default function FilaPartido({
           ✕
         </Button>
       </div>
-      <TraerPartidoRfgf
-        className={styles.traerPartido}
-        partidoId={p.id}
-        competicionId={competicionEnlazadaId}
-        onNovedades={onRecargar}
-        enDialogo={movilPropio}
-      />
     </section>
   );
   if (!movilPropio) return fila;

@@ -878,6 +878,7 @@ export interface PartidoDeArchivo {
   resultado: ResultadoSantiso | null;
   estado: (typeof schema.ESTADOS_PARTIDO_HISTORICO)[number];
   aviso: string;
+  eventos: Pick<typeof schema.rfgfHistoricoEventos.$inferSelect, "tipo" | "persona" | "minuto">[];
   /** El PDF del acta en la federación, si se conoce su código. */
   enlaceActa: string | null;
 }
@@ -938,7 +939,27 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
       asc(schema.rfgfHistoricoPartidos.fechaNominal),
     );
 
-  const clasificaciones = await db.select().from(schema.rfgfHistoricoClasificaciones);
+  const tablaEventos = schema.rfgfHistoricoEventos;
+  const [clasificaciones, eventos] = await Promise.all([
+    db.select().from(schema.rfgfHistoricoClasificaciones),
+    (await soloAdmin())
+      ? []
+      : db
+          .select({
+            partidoId: tablaEventos.partidoId,
+            tipo: tablaEventos.tipo,
+            persona: tablaEventos.persona,
+            minuto: tablaEventos.minuto,
+          })
+          .from(tablaEventos)
+          .orderBy(sql`rowid`),
+  ]);
+  const eventosPorPartido = new Map<string, PartidoDeArchivo["eventos"]>();
+  for (const { partidoId, ...evento } of eventos) {
+    const lista = eventosPorPartido.get(partidoId);
+    if (lista) lista.push(evento);
+    else eventosPorPartido.set(partidoId, [evento]);
+  }
   const porTemporada = new Map<string, GrupoDeArchivo[]>();
   for (const grupo of grupos) {
     const suyos = partidos.filter((p) => p.codGrupo === grupo.codGrupo);
@@ -980,6 +1001,7 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
         estado: p.estado,
         aviso: p.aviso,
         enlaceActa: enlace(p.codActa),
+        eventos: eventosPorPartido.get(p.id) ?? [],
       })),
     };
     porTemporada.set(grupo.temporada, [...(porTemporada.get(grupo.temporada) ?? []), fila]);

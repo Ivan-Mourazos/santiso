@@ -216,3 +216,46 @@ test.describe("con la hora de Madrid", () => {
     );
   });
 });
+
+test("el marcador sin guardar bloquea cambiar de sección", async ({ page }) => {
+  await abrir(page);
+  await expect(page.getByRole("button", { name: "Guardar", exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/jornada=/);
+  const score = page.locator('input[type="number"]').first();
+  await score.fill("17");
+  const prompt = page.waitForEvent("dialog");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
+  await prompt;
+  await expect(page).toHaveURL(/calendario/);
+  await expect(score).toHaveValue("17");
+  await page.route("**/admin/calendario**", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "Guardar", exact: true }).first().click();
+  await expect(
+    page.getByText(
+      "No se pudieron guardar todos los cambios. Revisa el partido y vuelve a intentarlo.",
+    ),
+  ).toBeVisible();
+  await expect(score).toHaveValue("17");
+});
+
+test("pulsar la sección actual conserva la guardia", async ({ page }) => {
+  await abrir(page);
+  await expect(page).toHaveURL(/jornada=/);
+  const marcador = page.locator('input[type="number"]').first();
+  await expect(marcador).toBeVisible();
+  const nuevo = (await marcador.inputValue()) === "17" ? "18" : "17";
+  await marcador.fill(nuevo);
+  let dialogs = 0;
+  page.on("dialog", async (dialog) => {
+    dialogs++;
+    await dialog.dismiss();
+  });
+  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
+  expect(dialogs).toBe(0);
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
+  await expect.poll(() => dialogs).toBe(1);
+  await expect(marcador).toHaveValue(nuevo);
+});

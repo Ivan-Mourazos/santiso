@@ -169,7 +169,13 @@ for (const ancho of [360, 390]) {
     await abrir(page, "calendario?vista=santiso");
     const lista = page.getByRole("region", { name: "Partidos del Santiso", exact: true });
     const filas = lista.locator("[data-contexto=true][data-cambios]");
-    await expect(filas.first()).toBeVisible();
+    const federacion = page.getByRole("link", { name: "Abrir Federación" });
+    await expect(filas.first().or(federacion)).toBeVisible();
+    if (await federacion.isVisible()) {
+      expect((await federacion.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+      return;
+    }
     const caja = (await filas.first().boundingBox())!;
     expect(caja.y + caja.height).toBeLessThanOrEqual(600);
     expect(
