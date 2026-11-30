@@ -1,55 +1,64 @@
-/* Calendario (6G). Tokens de la Fase 3A. */
+/* Amistosos y torneos (Calendario). Superficies limpias y tokens del tema. */
 
 .panel {
   display: grid;
   gap: 1rem;
 }
+
 .bloque {
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border: 0;
   border-radius: var(--ui-radius-lg);
   padding: 1rem 1.25rem;
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
+
 .titulo {
-  margin: 0 0 var(--ui-space-3, 0.75rem);
+  margin: 0 0 var(--ui-space-3);
   font-size: var(--ui-text-xs);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--ui-muted);
+  letter-spacing: 0.08em;
+  color: var(--texto-secundario);
 }
+
 .nota {
   margin: 0;
-  color: var(--ui-muted, #aaa);
+  color: var(--texto-secundario);
   font-size: var(--ui-text-sm);
 }
+
 .nota a {
   color: var(--marca-texto);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ─── Cabecera: selección y accesos ─── */
 .selectores {
   display: grid;
   grid-template-columns: minmax(9rem, 11rem) minmax(0, 1.6fr) minmax(9rem, 1fr) auto;
-  gap: var(--ui-space-3, 0.75rem);
+  gap: var(--ui-space-3);
   align-items: end;
 }
+
 .vistas {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding-bottom: 0.2rem;
 }
-/* Segmentado neutro: el amarillo queda para lo que se guarda. */
+
+/* Carril de píldoras neutro sin bordes. */
 .segmento {
   display: flex;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
+  background: var(--relleno);
 }
+
 .segmento button {
   flex: 1;
   min-height: 40px;
@@ -57,22 +66,27 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--texto-secundario);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
+
 .segmento button[aria-pressed="true"] {
-  background: var(--ui-control);
-  color: var(--ui-text);
+  background: var(--pildora);
+  color: var(--texto);
+  box-shadow: var(--sombra-pildora);
 }
+
 .acciones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2);
   margin-top: 0.75rem;
 }
+
 .acciones .nota {
   margin-left: auto;
 }
@@ -81,9 +95,10 @@
 .fila {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--ui-space-3, 0.75rem);
+  gap: var(--ui-space-3);
   align-items: end;
 }
+
 .fila > button {
   justify-self: start;
 }
@@ -92,27 +107,30 @@
 .descansos {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ui-space-2, 0.5rem);
-  margin: var(--ui-space-3, 0.75rem) 0 0;
+  gap: var(--ui-space-2);
+  margin: var(--ui-space-3) 0 0;
   padding: 0;
   list-style: none;
 }
+
 .descansos li {
   display: flex;
   align-items: center;
-  gap: var(--ui-space-2, 0.5rem);
-  padding: 0.3rem 0.3rem 0.3rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised, #242424);
-  font-weight: 700;
+  gap: var(--ui-space-2);
+  padding: 0.3rem 0.3rem 0.3rem 0.85rem;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  font-weight: 600;
+  font-size: var(--ui-text-sm);
 }
 
 /* ─── Partidos: una línea por partido, columnas nombradas una vez arriba ─── */
 .partidos {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.45rem;
 }
+
 .partido,
 .partidoCabecera {
   display: grid;
@@ -122,67 +140,83 @@
   gap: 0.5rem;
   align-items: center;
 }
+
 .partido[data-contexto="true"],
 .partidoCabecera[data-contexto="true"] {
   grid-template-columns:
     4.5rem minmax(0, 1fr) 6rem minmax(0, 1fr) minmax(7rem, 9.5rem) 10.75rem
     6.75rem auto;
 }
+
 .partidoCabecera {
-  padding: 0 0.6rem;
-  color: var(--ui-muted, #aaa);
+  padding: 0 0.65rem;
+  color: var(--texto-secundario);
   font-size: var(--ui-text-xs);
-  font-weight: 800;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
+
 .partido {
-  padding: 0.35rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 6%);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-raised, #242424);
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--ui-radius-md);
+  background: var(--relleno);
+  --ui-field-face: var(--surface);
+  --ui-field-shadow: var(--sombra-campo);
 }
+
 .partido[data-cambios="true"] {
-  border-color: rgb(245 158 11 / 65%);
+  box-shadow: 0 0 0 1.5px var(--pendiente);
 }
+
 .local {
   justify-content: flex-end;
   text-align: right;
 }
+
 .centro {
   text-align: center;
 }
+
 .equipo {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--ui-text-sm);
-  line-height: 1.15;
+  line-height: 1.2;
 }
+
 .equipo span {
   overflow-wrap: break-word;
   min-width: 0;
 }
+
 .equipo img {
   width: 1.5rem;
   height: 1.5rem;
   object-fit: contain;
   flex: none;
 }
+
 .goles {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
 }
+
 .goles input {
   width: 2.6rem;
   padding-inline: 0.25rem;
   text-align: center;
-  font-weight: 900;
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
+
 /* En la fila las etiquetas existen para el lector de pantalla; a la vista las da la cabecera. */
 .partido label,
 .oculto {
@@ -193,34 +227,38 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
 .partido > div,
 .goles > div {
   margin: 0;
   min-width: 0;
 }
+
 .partido input,
 .partido select {
-  min-height: 2rem;
+  min-height: 2.1rem;
   padding: 0.2rem 0.45rem;
   font-size: var(--ui-text-sm);
 }
+
 .accionesFila {
   display: flex;
   gap: 0.3rem;
   justify-content: flex-end;
 }
+
 .partido > div:has(> [role="status"]) {
   grid-column: 1 / -1;
 }
+
 .borrar:hover {
-  color: var(--ui-danger, #f87171);
-  border-color: currentColor;
+  color: var(--problema);
 }
 
 .separador {
-  margin: var(--ui-space-4, 1rem) 0;
+  margin: var(--ui-space-4) 0;
   border: 0;
-  border-top: 1px solid rgb(255 255 255 / 8%);
+  border-top: 1px solid var(--linea);
 }
 
 /* Solo existen en móvil. */
@@ -241,12 +279,14 @@
   .fila > * {
     min-width: 0;
   }
-  /* En móvil sobra el marco de cada bloque: cada px de ancho cuenta. */
+  /* En móvil sobra el marco exterior; cada partido lleva su propia superficie limpia. */
   .bloque {
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
+    --ui-field-face: var(--surface);
+    --ui-field-shadow: var(--sombra-campo);
   }
   .titulo {
     margin: 0.5rem 0 0.35rem;
@@ -284,8 +324,9 @@
     height: 48px;
     border: 0;
     border-radius: 50%;
-    background: var(--ui-control);
-    color: var(--ui-text);
+    background: var(--surface);
+    box-shadow: var(--sombra-campo);
+    color: var(--texto);
     font-size: var(--ui-text-base);
     cursor: pointer;
   }
@@ -312,7 +353,11 @@
     display: none;
   }
   .partidos {
-    gap: 0.5rem;
+    gap: 0.65rem;
+  }
+  .descansos li {
+    background: var(--surface);
+    box-shadow: var(--sombra-campo);
   }
   /*
    * Como en la app de la federación: local arriba y visitante abajo, cada uno con sus goles.
@@ -331,8 +376,18 @@
       "estado estado estado"
       "acciones acciones acciones";
     align-items: center;
-    padding: 0.5rem;
-    gap: 0.25rem 0.5rem;
+    padding: 0.75rem;
+    gap: 0.3rem 0.5rem;
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    border-radius: var(--ui-radius-lg);
+    --ui-field-face: var(--relleno);
+    --ui-field-shadow: none;
+  }
+  .partido[data-cambios="true"] {
+    box-shadow:
+      var(--sombra-panel),
+      0 0 0 1.5px var(--pendiente);
   }
   .partido > * {
     min-width: 0;
@@ -371,18 +426,19 @@
   .goles > :last-child {
     grid-area: golesVisitante;
   }
-  /* Marcador como en Partidos: cifra grande sin caja; el borde sale solo al editarla. */
+  /* Marcador como en Partidos: cifra grande sin caja; el relleno sale solo al editarla. */
   .goles input {
     width: 44px;
     padding-inline: 0;
-    border-color: transparent;
+    border: 0;
     background: transparent;
     box-shadow: none;
-    font: 900 1.6rem / 1 var(--ui-font-title);
+    font: 700 1.45rem / 1 var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .goles input:focus {
-    border-color: var(--ui-accent);
-    background: var(--ui-field-face);
+    background: var(--relleno);
+    box-shadow: 0 0 0 2px var(--marca);
   }
   .partido .desplegar {
     display: grid;
@@ -394,9 +450,9 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: var(--ui-control);
+    background: var(--relleno);
     box-shadow: none;
-    color: var(--ui-muted, #aaa);
+    color: var(--texto-secundario);
     cursor: pointer;
   }
   .partido[data-abierta="true"] .desplegar svg {
@@ -406,7 +462,7 @@
     display: block;
     grid-area: resumen;
     margin: 0;
-    color: var(--ui-muted, #aaa);
+    color: var(--texto-secundario);
     font-size: var(--ui-text-xs);
     overflow-wrap: anywhere;
   }
@@ -459,9 +515,13 @@
   .accionesFila > button:first-of-type {
     flex: 1;
   }
+  .partido .fechaInterrumpida {
+    display: none;
+  }
 }
+
 .vacio {
-  margin-top: var(--ui-space-3, 0.75rem);
+  margin-top: var(--ui-space-3);
 }
 
 @media (max-width: 900px) {
@@ -471,11 +531,12 @@
     gap: 0.5rem;
     width: 100%;
     min-height: 64px;
-    padding: 0.5rem;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-surface);
-    color: var(--ui-text);
+    padding: 0.75rem;
+    border: 0;
+    border-radius: var(--ui-radius-lg);
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    color: var(--texto);
     text-align: left;
     cursor: pointer;
   }
@@ -496,15 +557,19 @@
   }
   .textoPropio strong {
     font-size: var(--ui-text-sm);
+    font-weight: 600;
   }
   .textoPropio > span {
     font-size: var(--ui-text-xs);
-    color: var(--ui-muted);
+    color: var(--texto-secundario);
   }
   .marcadorPropio {
     flex-shrink: 0;
     color: var(--marca-texto);
+    font-family: var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: var(--ui-text-base);
+    font-weight: 700;
   }
   .partido.detallePropio .desplegar {
     display: none;
@@ -514,20 +579,14 @@
 .contextoFila {
   margin: 0;
   font-size: var(--ui-text-xs);
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--marca-texto);
 }
 
 .fase,
 .resumenFila strong {
-  color: var(--ui-text);
-  font-weight: 800;
-}
-
-@media (max-width: 760px) {
-  .partido .fechaInterrumpida {
-    display: none;
-  }
+  color: var(--texto);
+  font-weight: 600;
 }
