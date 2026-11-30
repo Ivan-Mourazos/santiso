@@ -57,11 +57,32 @@
 .temporadaAnterior > summary {
   display: flex;
   align-items: center;
+  gap: var(--ui-space-2);
+  list-style: none;
   min-height: 44px;
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
   font-weight: 600;
   cursor: pointer;
+}
+.temporadaAnterior > summary::-webkit-details-marker {
+  display: none;
+}
+.temporadaAnterior > summary::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--marca-texto);
+  mask: var(--icono-chevron) center / contain no-repeat;
+}
+.temporadaAnterior[open] > summary::after {
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .temporadaAnterior > summary::after {
+    transition: rotate var(--ui-duration) var(--ui-ease);
+  }
 }
 .temporadaAnterior > summary:focus-visible {
   outline: 2px solid var(--marca);
@@ -870,12 +891,12 @@ span.foto {
   outline-offset: -2px;
 }
 .escudete {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 40px;
   height: 40px;
   overflow: hidden;
-  border-left: 3px solid var(--text-muted);
   border-radius: 10px;
   background: var(--relleno);
   font: 600 var(--ui-text-base) var(--ui-font-mono);
@@ -886,17 +907,27 @@ span.foto {
   height: 40px;
   object-fit: cover;
 }
-.escudete[data-linea="POR"] {
-  border-color: var(--linea-por);
+.escudete[data-linea="POR"]::before,
+.escudete[data-linea="DEF"]::before,
+.escudete[data-linea="MED"]::before,
+.escudete[data-linea="DEL"]::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
 }
-.escudete[data-linea="DEF"] {
-  border-color: var(--linea-def);
+.escudete[data-linea="POR"]::before {
+  background: var(--linea-por);
 }
-.escudete[data-linea="MED"] {
-  border-color: var(--linea-med);
+.escudete[data-linea="DEF"]::before {
+  background: var(--linea-def);
 }
-.escudete[data-linea="DEL"] {
-  border-color: var(--linea-del);
+.escudete[data-linea="MED"]::before {
+  background: var(--linea-med);
+}
+.escudete[data-linea="DEL"]::before {
+  background: var(--linea-del);
 }
 .fantasy small {
   display: block;

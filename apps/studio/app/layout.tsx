@@ -4,7 +4,12 @@ import "./globals.css";
 // Se ejecuta antes de hidratar. La barra del navegador sigue también los cambios del sistema.
 const iniciarTema = `(() => {
   const raiz = document.documentElement;
-  const meta = document.querySelector('meta[name="theme-color"]');
+  let meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.appendChild(meta);
+  }
   const sistema = matchMedia("(prefers-color-scheme: dark)");
   function actualizarBarra() {
     const oscuro = raiz.dataset.tema === "oscuro" || (!raiz.dataset.tema && sistema.matches);
@@ -46,7 +51,6 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#f4f4f5" />
         <script dangerouslySetInnerHTML={{ __html: iniciarTema }} />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="UD Santiso" />

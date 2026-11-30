@@ -18,7 +18,7 @@
   position: sticky;
   top: 0;
   height: 100dvh;
-  overflow-y: auto;
+  overflow: hidden;
 }
 /* Logo a la izquierda; a su derecha, «UD SANTISO» sobre «Studio». */
 .brand {
@@ -26,44 +26,50 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0 0.6rem;
-  padding: 0 0.75rem 0.9rem;
+  padding: 0 0.75rem 0.75rem;
 }
 .logo {
   grid-row: span 2;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--ui-radius-sm);
   box-shadow: var(--ui-control-shadow, none);
 }
 .brand span {
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  letter-spacing: 0.12em;
+  font: 700 var(--ui-text-xs) var(--ui-font-body);
+  letter-spacing: 0.1em;
   color: var(--marca-texto);
 }
 .brand strong {
-  font: 800 var(--ui-text-xl) var(--ui-font-title);
+  font: 700 var(--ui-text-lg) var(--ui-font-title);
+  letter-spacing: -0.02em;
 }
 .nav {
   display: grid;
   align-content: start;
-  gap: 0.6rem;
-  margin-bottom: auto;
+  gap: 0.35rem;
+}
+.sidebar > .nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .group {
   color: var(--ui-muted);
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  margin: 0 0 0.15rem;
+  font: 600 var(--ui-text-xs) var(--ui-font-body);
+  margin: 0 0 0.1rem;
   padding: 0 0.75rem;
   text-transform: none;
 }
 .link {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0.3rem 0.75rem;
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
   border-radius: var(--ui-radius-sm);
   color: var(--ui-text);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--ui-text-body);
 
   transition:
@@ -113,12 +119,12 @@
 }
 .heading h1 {
   margin: 0;
-  font: 900 var(--ui-text-2xl)/1.05 var(--ui-font-title);
-  letter-spacing: normal;
+  font: 700 var(--ui-text-xl)/1.15 var(--ui-font-title);
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .eyebrow {
-  color: var(--ui-ink);
+  color: var(--ui-muted);
   font-size: var(--ui-text-xs);
   margin: 0;
 }
@@ -139,7 +145,7 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   color: var(--ui-muted);
-  font-weight: 800;
+  font-weight: 600;
 }
 .categories button[aria-pressed="true"],
 .categories button[aria-pressed="true"]:not(:disabled) {
@@ -159,10 +165,9 @@
 .barraSeccion[data-con-categoria] .filtrosCategoria {
   flex: none;
   margin-bottom: 0;
-  padding-bottom: 4px;
 }
 .barraSeccion[data-con-categoria] .subnavMarco {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   margin-bottom: 0;
   border-bottom: 0;
@@ -170,32 +175,25 @@
 /* Pestañas de Liga o Equipo, bajo la cabecera. */
 .subnavMarco {
   position: relative;
-  padding-bottom: 3px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
   border-bottom: 0;
 }
-.subnavMarco[data-hay-inicio]::before,
-.subnavMarco[data-hay-final]::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 1rem;
-  height: 2px;
-  border-radius: var(--ui-radius-pill);
-  background: var(--text-muted);
-  pointer-events: none;
+.subnavMarco[data-hay-final]:not([data-hay-inicio]) .subnav {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
-.subnavMarco[data-hay-inicio]::before {
-  left: 0;
+.subnavMarco[data-hay-inicio]:not([data-hay-final]) .subnav {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
 }
-.subnavMarco[data-hay-final]::after {
-  right: 0;
+.subnavMarco[data-hay-inicio][data-hay-final] .subnav {
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 .subnav {
-  width: fit-content;
   max-width: 100%;
   padding: 4px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
   display: flex;
   gap: var(--ui-space-1);
   overflow-x: auto;
@@ -211,7 +209,7 @@
   min-height: 44px;
   padding: 0 var(--ui-space-3);
   color: var(--ui-muted);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--ui-text-body);
   transition:
     color var(--ui-duration) var(--ui-ease),
@@ -462,7 +460,7 @@
     outline-offset: 2px;
   }
   .heading h1 {
-    font-size: var(--ui-text-xl);
+    font-size: var(--ui-text-lg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -575,7 +573,7 @@
   outline-offset: 2px;
 }
 .nav section > section {
-  margin-top: var(--ui-space-3);
+  margin-top: var(--ui-space-2);
 }
 
 /* Segmentos de igual ancho. El indicador sigue la selección también sin View Transitions. */
@@ -639,8 +637,15 @@
   outline-offset: 2px;
 }
 .sidebar > .tema {
-  margin: 1rem 0 0;
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ui-line);
   min-width: 0;
+}
+.cuenta + .tema {
+  margin-top: 0.6rem;
+  padding-top: 0;
+  border-top: 0;
 }
 .sidebar .tema .categories {
   width: 100%;
