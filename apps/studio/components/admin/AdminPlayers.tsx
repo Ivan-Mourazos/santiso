@@ -9,6 +9,7 @@ import type { JugadorDto } from "@/lib/dto";
 import {
   ETIQUETAS_POSICION,
   FILTRO_VACIO,
+  compararPorDorsal,
   filtrarJugadores,
   POSICIONES,
   type FiltroJugadores,
@@ -140,6 +141,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
 
   const linea = (j: JugadorDto) => lineaDe(j.posicion as Posicion | null) ?? "—";
   const visibles = filtrarJugadores(jugadores, filtro).sort((a, b) => {
+    if (orden === "Dorsal") return compararPorDorsal(a, b);
     const lineas = ["POR", "DEF", "MED", "DEL", "—"];
     if (orden === "Línea") return lineas.indexOf(linea(a)) - lineas.indexOf(linea(b));
     if (orden === "Tarjetas") {

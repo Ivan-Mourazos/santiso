@@ -49,6 +49,13 @@ export function filtrarJugadores(lista: JugadorDto[], filtro: FiltroJugadores): 
   });
 }
 
+export function compararPorDorsal(a: JugadorDto, b: JugadorDto): number {
+  if (a.dorsal === b.dorsal) return a.nombre.localeCompare(b.nombre, "es");
+  if (a.dorsal === null) return 1;
+  if (b.dorsal === null) return -1;
+  return a.dorsal - b.dorsal;
+}
+
 /** Busca por nombre o cargo, sin tildes ni mayúsculas. */
 export function filtrarStaff(lista: StaffDto[], texto: string): StaffDto[] {
   const buscado = claveNombre(texto);
