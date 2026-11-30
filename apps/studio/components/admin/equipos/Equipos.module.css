@@ -1,25 +1,30 @@
 /* Catálogo deportivo: misma paleta y tipografía que Plantilla, con contexto por competición. */
 .panel {
   padding: 1.25rem 1.5rem;
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
-  border: 1px solid var(--ui-border, #666);
-  border-radius: var(--ui-radius);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
+
 .cabecera,
 .contexto,
 .acciones,
 .herramientas,
 .vistas {
   display: flex;
-  gap: var(--ui-space-3, 0.75rem);
+  gap: var(--ui-space-3);
   flex-wrap: wrap;
   align-items: center;
 }
+
 .cabecera {
   justify-content: space-between;
   margin-bottom: 1rem;
 }
+
 .barra {
   display: flex;
   flex-wrap: wrap;
@@ -27,100 +32,130 @@
   gap: 0.75rem 1.5rem;
   margin-bottom: 0.75rem;
 }
+
 .barra > .contexto {
   flex: 1 1 28rem;
   margin: 0;
 }
+
 .cabecera h3 {
   margin: 0 0 0.3rem;
   font-family: var(--ui-font-title);
+  font-weight: 700;
 }
+
 .contexto {
   align-items: end;
   margin-bottom: 1rem;
 }
+
 .contexto > :first-child {
   flex: 1;
   min-width: min(100%, 12rem);
 }
-/* Segmentado neutro: el amarillo queda para la acción principal de la pantalla. */
+
+/* Carril de píldoras neutro sin bordes. */
 .vistas {
   gap: 2px;
   width: fit-content;
   margin: 0 0 0.2rem;
-  padding: 2px;
+  padding: 3px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
+  background: var(--relleno);
 }
+
 .vistas button {
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--texto-secundario);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
+
 .vistas button[aria-pressed="true"] {
-  background: var(--ui-control);
-  color: var(--ui-text);
+  background: var(--pildora);
+  color: var(--texto);
+  box-shadow: var(--sombra-pildora);
 }
+
 .vistas button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+
 .herramientas {
   margin-bottom: 0.5rem;
   align-items: end;
 }
+
 .herramientas .contador {
   margin: 0 0 0.55rem auto;
 }
+
 .herramientas > :first-child {
   flex: 0 1 28rem;
   min-width: min(100%, 14rem);
 }
+
 .casilla {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 38px;
 }
+
 .check {
   width: auto;
   margin: 0;
   padding: 0;
   flex: none;
+  accent-color: var(--marca);
 }
+
 .detalle {
   display: block;
   margin: 0.15rem 0;
-  color: var(--ui-muted, #aaa);
+  color: var(--texto-secundario);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
+
 .contador {
-  color: var(--ui-muted, #aaa);
+  color: var(--texto-secundario);
   font-variant-numeric: tabular-nums;
 }
+
 .tabla {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
+
 .tabla th {
   text-align: left;
-  color: var(--ui-muted, #aaa);
-  font-size: var(--ui-text-sm);
+  color: var(--texto-secundario);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
+
 .tabla th,
 .tabla td {
-  padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--linea);
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
+
+.tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 /* Una sola línea con puntos suspensivos; el texto completo va en `title`. */
 .unaLinea {
   overflow: hidden;
@@ -128,34 +163,43 @@
   text-overflow: ellipsis;
   overflow-wrap: normal;
 }
+
 .tabla th:first-child {
   width: 64px;
 }
+
 .tabla th:nth-child(2) {
   width: 32%;
 }
+
 .tabla .numero {
   width: 5.5rem;
   text-align: right;
+  font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
-/* Acciones de fila en una línea, a la derecha. En móvil se reparten (ver más abajo). */
+
+/* Acciones de fila en una línea, a la derecha. */
 .tabla .acciones {
   flex-wrap: nowrap;
   justify-content: flex-end;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2);
 }
+
 .tabla th:last-child {
   width: 16rem;
   text-align: right;
 }
+
 .escudo {
-  background: var(--ui-raised, #242424);
+  background: var(--relleno);
   border-radius: var(--ui-radius-sm);
 }
+
 .nombre {
-  font-weight: 800;
+  font-weight: 600;
 }
+
 .editor {
   display: grid;
   gap: 1rem;
@@ -164,53 +208,196 @@
   border: 0;
   padding: 0;
 }
+
 .editor legend {
-  font-weight: 800;
+  font-weight: 600;
   margin-bottom: 0.75rem;
 }
+
 .editor > * {
   min-width: 0;
 }
+
 /* FotoFormulario se reutiliza sin alterar su presentación en Plantilla. */
 .editor input[type="file"] {
   width: 100%;
   min-width: 0;
 }
+
 .error {
-  color: var(--ui-danger, #f87171);
-  /* Aviso con borde fino de su color y fondo tintado, sin franja lateral. */
-  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  color: var(--problema);
+  border: 1px solid color-mix(in srgb, var(--problema) 45%, transparent);
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--problema) 10%, transparent);
   padding: 0.75rem;
+  font-size: var(--ui-text-sm);
 }
+
 .candidatos {
   border: 0;
   margin: 1rem 0 0;
   padding: 0;
   min-width: 0;
 }
+
 .candidatos legend {
-  font-weight: 800;
+  font-weight: 600;
   margin-bottom: 0.5rem;
 }
+
 .candidato {
   display: flex;
   gap: 0.75rem;
   align-items: start;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--ui-border, #666);
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--linea);
   overflow-wrap: anywhere;
 }
+
+.candidato:last-child {
+  border-bottom: 0;
+}
+
 .candidato input {
   margin-top: 0.3rem;
 }
+
+/* Color del equipo en el editor: casilla y muestra en la misma línea. */
+.color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.color .detalle {
+  margin: 0;
+}
+
+.muestra {
+  width: 3rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+/* «Más opciones»: solo existe en móvil; en escritorio todo está siempre a la vista. */
+.masFiltros {
+  display: none;
+}
+
+/* Equipos por enlazar con su club de la federación: una fila plegada; dentro, sus candidatos. */
+.porEnlazar {
+  margin-bottom: var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-md);
+  background: var(--relleno);
+}
+
+.porEnlazar summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  list-style: none;
+  min-height: 44px;
+  padding: 0 var(--ui-space-4);
+  color: var(--texto);
+  font-weight: 600;
+  font-size: var(--ui-text-sm);
+  cursor: pointer;
+}
+
+.porEnlazar summary::-webkit-details-marker {
+  display: none;
+}
+
+.porEnlazar summary::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--texto-secundario);
+  mask: var(--icono-chevron) center / contain no-repeat;
+  transition: transform var(--ui-duration) var(--ui-ease);
+}
+
+.porEnlazar details[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.porEnlazar details > p,
+.porEnlazar details > ul {
+  margin: 0 var(--ui-space-4) var(--ui-space-3);
+}
+
+.porEnlazar ul {
+  display: grid;
+  gap: var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.porEnlazar li {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.candidatos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.codigoClub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-space-2);
+}
+
+.codigoClub input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-md);
+  background: var(--surface);
+  box-shadow: var(--sombra-campo);
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* El nombre del equipo es el botón que abre su editor. */
+.abrir {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.abrir:hover .nombre {
+  color: var(--marca-texto);
+}
+
 @media (max-width: 640px) {
-  /* En móvil sobra el marco y el título: ya está en la cabecera de la página. */
+  /* En móvil sobra el marco exterior; la tabla lleva su propia superficie limpia. */
   .panel {
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
+    --ui-field-face: var(--surface);
+    --ui-field-shadow: var(--sombra-campo);
   }
   .cabecera > div:first-child {
     display: none;
@@ -224,9 +411,23 @@
     padding-inline: 0.5rem;
     font-size: var(--ui-text-sm);
   }
+  .cabecera .detalle {
+    display: none;
+  }
+  .porEnlazar {
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    border-radius: var(--ui-radius-lg);
+  }
   .tabla,
   .tabla tbody {
     display: block;
+  }
+  .tabla {
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    border-radius: var(--ui-radius-lg);
+    padding: 0 var(--ui-space-3);
   }
   .tabla thead {
     display: none;
@@ -237,7 +438,10 @@
     align-items: center;
     gap: var(--ui-space-2);
     min-height: 64px;
-    border-bottom: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--linea);
+  }
+  .tabla tbody tr:last-child {
+    border-bottom: 0;
   }
   .tabla td {
     padding: 0;
@@ -246,12 +450,14 @@
   }
   .tabla td:nth-child(3) {
     width: auto;
-    color: var(--ui-muted);
+    color: var(--texto-secundario);
     font-size: var(--ui-text-xs);
+    font-family: var(--ui-font-mono);
     font-variant-numeric: tabular-nums;
   }
   .tabla td:nth-child(3)::before {
     content: "Partidos: ";
+    font-family: var(--ui-font-body);
   }
   .tabla td:nth-child(4) {
     display: none;
@@ -260,33 +466,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* Color del equipo en el editor: casilla y muestra en la misma línea. */
-.color {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-.color .detalle {
-  margin: 0;
-}
-.muestra {
-  width: 3rem;
-  height: 2rem;
-  padding: 0;
-  border: 1px solid var(--ui-border, #666);
-  border-radius: var(--ui-radius-sm);
-  background: none;
-  cursor: pointer;
-}
-
-@media (max-width: 640px) {
   .herramientas {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
+    gap: 0.35rem;
   }
   .herramientas > :first-child {
     min-width: 0;
@@ -316,16 +499,6 @@
   .muestra {
     font-size: var(--ui-text-base);
   }
-}
-
-/* «Más opciones»: solo existe en móvil; en escritorio todo está siempre a la vista. */
-.masFiltros {
-  display: none;
-}
-@media (max-width: 640px) {
-  .cabecera .detalle {
-    display: none;
-  }
   .masFiltros {
     display: inline-flex;
     align-items: center;
@@ -334,118 +507,30 @@
     width: fit-content;
     min-height: 44px;
     padding: 0 1rem;
-    border: 1px solid var(--ui-line);
+    border: 0;
     border-radius: var(--ui-radius-pill);
-    background: var(--ui-control);
-    color: var(--ui-text);
+    background: var(--surface);
+    box-shadow: var(--sombra-campo);
+    color: var(--texto);
     font: inherit;
-    font-weight: 700;
+    font-size: var(--ui-text-sm);
+    font-weight: 600;
     cursor: pointer;
   }
-  /* La flecha amarilla de los plegables; gira al abrir. */
   .masFiltros::after {
     content: "";
     width: 14px;
     height: 14px;
-    background: var(--ui-accent);
+    background: var(--texto-secundario);
     mask: var(--icono-chevron) center / contain no-repeat;
     transition: transform var(--ui-duration) var(--ui-ease);
   }
   .masFiltros[aria-expanded="true"]::after {
     transform: rotate(180deg);
   }
-  /* Plegado: fuera «Sin escudo», crear o eliminar competición y añadir o crear equipo: los
-     equipos llegan de la federación y esto queda para amistosos y torneos. */
   .herramientas[data-mas="false"] .filtroExtra,
   .barra[data-mas="false"] .contexto .acciones,
   .panel[data-mas="false"] > .cabecera .acciones {
     display: none;
   }
-}
-/* Equipos por enlazar con su club de la federación: una fila plegada; dentro, sus candidatos. */
-.porEnlazar {
-  margin-bottom: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-panel-face);
-}
-.porEnlazar summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-3);
-  list-style: none;
-  min-height: 44px;
-  padding: 0 var(--ui-space-4);
-  color: var(--ui-text);
-  font-weight: 800;
-  font-size: var(--ui-text-sm);
-  cursor: pointer;
-}
-.porEnlazar summary::-webkit-details-marker {
-  display: none;
-}
-.porEnlazar summary::after {
-  content: "";
-  flex: none;
-  width: 16px;
-  height: 16px;
-  background: var(--ui-accent);
-  mask: var(--icono-chevron) center / contain no-repeat;
-  transition: transform var(--ui-duration) var(--ui-ease);
-}
-.porEnlazar details[open] summary::after {
-  transform: rotate(180deg);
-}
-.porEnlazar details > p,
-.porEnlazar details > ul {
-  margin: 0 var(--ui-space-4) var(--ui-space-3);
-}
-.porEnlazar ul {
-  display: grid;
-  gap: var(--ui-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.porEnlazar li {
-  display: grid;
-  gap: var(--ui-space-2);
-}
-.candidatos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-2);
-}
-.codigoClub {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--ui-space-2);
-}
-.codigoClub input {
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 var(--ui-space-3);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
-  color: var(--ui-text);
-  font: inherit;
-  font-size: 16px;
-}
-
-/* El nombre del equipo es el botón que abre su editor. */
-.abrir {
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.abrir:hover .nombre {
-  color: var(--marca-texto);
 }
