@@ -68,11 +68,26 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     };
   }, [jugadorId]);
 
-  if (!jugadorId) return <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />;
+  if (!jugadorId)
+    return (
+      <div className={styles.ficha}>
+        <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />
+      </div>
+    );
   if (!estado || estado.id !== jugadorId) return <LoadingState title="Cargando la ficha…" />;
-  if (estado.error) return <EmptyState title={estado.error} />;
+  if (estado.error)
+    return (
+      <div className={styles.ficha}>
+        <EmptyState title={estado.error} />
+      </div>
+    );
   const f = estado.ficha;
-  if (!f) return <EmptyState title="Ese jugador ya no está." />;
+  if (!f)
+    return (
+      <div className={styles.ficha}>
+        <EmptyState title="Ese jugador ya no está." />
+      </div>
+    );
   const j = f.jugador;
   const inscripcionReciente = j.inscripciones[0];
   const dorsal =
@@ -87,9 +102,11 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   const plantilla = editor?.jugadorId === j.id ? editor.plantilla : null;
   const activa = plantilla?.filas.find((fila) => fila.jugador.id === j.id);
   const admin = acceso?.rol !== "tecnico";
-  const datosPersonales = [edad(j.fechaNacimiento), j.posicionesConocidas.join(", ")].filter(
-    Boolean,
-  );
+  const datosPersonales = [
+    j.apodo ? j.nombre : null,
+    edad(j.fechaNacimiento),
+    j.posicionesConocidas.join(", "),
+  ].filter(Boolean);
 
   async function editar() {
     if (!senior || cargandoEditor) return;
@@ -142,24 +159,31 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           dorsal={dorsal}
           completa
         >
-          <p>
-            {j.apodo ? `${j.nombre} · ` : ""}
-            {datosPersonales.join(" · ") || "Sin datos personales"}
-          </p>
+          {datosPersonales.length > 0 && <p>{datosPersonales.join(" · ")}</p>}
           <div className={styles.chips}>
             {j.inscripciones.slice(0, 4).map((i) => (
               <span key={`${i.temporada}-${i.categoria}`} className={styles.chip}>
                 {i.temporada} · {i.categoria}
-                {i.dorsal !== null ? ` · ${i.dorsal}` : ""}
+                {i.dorsal !== null && i.dorsal !== dorsal ? ` · ${i.dorsal}` : ""}
               </span>
             ))}
           </div>
         </IdentidadJugador>
-        {f.avisosDisciplina.map((d) => (
-            <p key={d.competicionId} className={styles.avisoDisciplina} data-situacion={d.situacion ?? undefined}>
-              {d.situacion} · {d.motivo}
+        {f.avisosDisciplina.map((d) => {
+          const motivo = d.motivo.trim();
+          const redundante =
+            !d.situacion ||
+            motivo.toLocaleLowerCase("es").startsWith(d.situacion.toLocaleLowerCase("es"));
+          return (
+            <p
+              key={d.competicionId}
+              className={styles.avisoDisciplina}
+              data-situacion={d.situacion ?? undefined}
+            >
+              {redundante ? motivo : `${d.situacion} · ${motivo}`}
             </p>
-          ))}
+          );
+        })}
         {senior && params.get("origen") !== "veteranos" && (
           <div className={styles.acciones}>
             <Button
@@ -336,7 +360,9 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           )}
         </>
       )}
-      {pestana === "actual" && !f.actual.length && <p>Sin inscripción esta temporada.</p>}
+      {pestana === "actual" && !f.actual.length && (
+        <EmptyState title="Sin inscripción esta temporada." />
+      )}
       {pestana === "actual" &&
         f.actual.map(({ temporadaId, categoria, ficha }) => (
           <section
