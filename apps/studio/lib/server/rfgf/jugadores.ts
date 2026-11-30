@@ -1,5 +1,5 @@
 import { jugadoresDeActaHtml, parsearEstadisticasJugador } from "@santiso/actas";
-import { schema } from "@santiso/db";
+import { schema, type Db } from "@santiso/db";
 import { aliasedTable, and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { jugadorSeguro } from "@/lib/actas/enlazar";
@@ -236,12 +236,13 @@ export async function codigosDeJugador(jugadorId: string) {
 }
 
 /** Los jugadores del club que la federación tiene apuntados en una competición, para elegir uno. */
-export async function jugadoresApuntados(competicionId: string) {
-  const { db } = await obtenerDb();
+export async function jugadoresApuntados(db: Db, competicionId: string) {
   const filas = await db
     .select({
       codigo: schema.rfgfJugadores.codigo,
       nombreRfgf: schema.rfgfJugadores.nombre,
+      jugadorId: schema.rfgfJugadores.jugadorId,
+      tieneCifras: sql`${schema.rfgfJugadores.cifras} is not null`.mapWith(Boolean),
       nombre: schema.jugadores.nombre,
       apodo: schema.jugadores.apodo,
       leidoEn: schema.rfgfJugadores.leidoEn,
@@ -252,6 +253,8 @@ export async function jugadoresApuntados(competicionId: string) {
   return filas
     .map((f) => ({
       codigo: f.codigo,
+      jugadorId: f.jugadorId,
+      tieneCifras: f.tieneCifras,
       nombre: f.apodo || f.nombre || f.nombreRfgf,
       leidoEn: f.leidoEn,
     }))

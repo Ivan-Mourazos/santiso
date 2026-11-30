@@ -568,13 +568,20 @@ export async function compararConOficial(
   ahora: Date,
   /** Bajo demanda se puede contrastar incluso si faltan todos los resultados locales. */
   jornadaPedida?: number,
+  leidas?: Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>,
 ) {
-  const partidos = await partidosDeCompeticion(competicionId);
-  const jugadas = partidos.filter((p) => p.conMarcador).map((p) => p.jornada);
-  if (jugadas.length === 0 && jornadaPedida === undefined) return null;
-  const oficial = await parsearClasificacionPdf(
-    await descargador.pdf(urlClasificacionPdf(grupo, jornadaPedida ?? Math.max(...jugadas))),
-  );
+  if (jornadaPedida === undefined) {
+    const partidos = await partidosDeCompeticion(competicionId);
+    const jugadas = partidos.filter((p) => p.conMarcador).map((p) => p.jornada);
+    if (!jugadas.length) return null;
+    jornadaPedida = Math.max(...jugadas);
+  }
+  const url = urlClasificacionPdf(grupo, jornadaPedida);
+  let oficial = leidas?.get(url);
+  if (!oficial) {
+    oficial = await parsearClasificacionPdf(await descargador.pdf(url));
+    leidas?.set(url, oficial);
+  }
   if (oficial.filas.length === 0) return null;
   const propia = await clasificacionDeCompeticion(competicionId);
   return {

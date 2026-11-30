@@ -1,13 +1,14 @@
 "use server";
 
-import { schema } from "@santiso/db";
+import { schema, type Db } from "@santiso/db";
+import { CATEGORIAS, esValorDe } from "@santiso/domain";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 import { sincronizarCompeticion, sincronizarTodo } from "@/lib/server/rfgf/sincronizar";
-import { estadoFederacion, type EstadoFederacion } from "@/lib/server/rfgf/estado";
+import { competicionesFederacion, detalleFederacion, estadoFederacion, type EstadoFederacion } from "@/lib/server/rfgf/estado";
 import {
   actualizarClasificacion,
   traerActa,
@@ -23,8 +24,9 @@ import {
   traerTemporadaHistorica,
   type ResumenHistoricoRfgf,
 } from "@/lib/server/rfgf/historico";
+import { contarEscudosPropuestos } from "@/lib/server/rfgf/escudos";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
-import { codigosDeJugador, jugadoresApuntados } from "@/lib/server/rfgf/jugadores";
+import { codigosDeJugador } from "@/lib/server/rfgf/jugadores";
 import { pedirPartidosHistoricos, partidosHistoricos } from "@/lib/server/rfgf/historico-partidos";
 import {
   elegirClubDeEquipo,
@@ -36,6 +38,8 @@ import {
 
 export interface ActaPorRevisar {
   codActa: string;
+  partidoId: string | null;
+  competicionId: string;
   partido: string;
   motivo: string;
   /** `acta`: el acta del Santiso no se pudo guardar. `datos`: faltan goles y tarjetas. `red`: no llegó. */
@@ -57,33 +61,24 @@ export interface CompeticionRfgf {
   revisar: ActaPorRevisar[];
 }
 
-/** Las competiciones de la temporada activa y cómo va su sincronización con la federación. */
-export async function cargarEstadoRfgf(): Promise<Resultado<CompeticionRfgf[]>> {
-  return capturar("No se pudo cargar el estado de la federación.", async () => {
-    const { db } = await obtenerDb();
-    const competiciones = await db
-      .select({
-        competicionId: schema.competiciones.id,
-        nombre: schema.competiciones.nombre,
-        categoria: schema.competiciones.categoria,
-        enlace: schema.rfgfCompeticiones.enlace,
-        comprobadoEn: schema.rfgfCompeticiones.comprobadoEn,
-        resumen: schema.rfgfCompeticiones.resumen,
-      })
-      .from(schema.competiciones)
-      .innerJoin(schema.temporadas, eq(schema.temporadas.id, schema.competiciones.temporadaId))
-      .leftJoin(
-        schema.rfgfCompeticiones,
-        eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id),
-      )
-      .where(eq(schema.temporadas.activa, true))
-      .orderBy(asc(schema.competiciones.categoria), asc(schema.competiciones.orden));
-
-    const pendientes = await db
+function leerActasFederacion(db: Db, competiciones: string[], actualId?: string) {
+  if (!competiciones.length) return Promise.resolve([]);
+  const pendiente = or(
+    and(
+      eq(schema.rfgfActas.estado, "revisar"),
+      // Deja de estar pendiente en cuanto el partido tiene su acta, venga de donde venga.
+      sql`not exists (select 1 from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.rfgfActas.partidoId})`,
+    ),
+    eq(schema.rfgfActas.estado, "error"),
+    ne(schema.rfgfActas.aviso, ""),
+  );
+  return db
       .select({
         codActa: schema.rfgfActas.codActa,
         competicionId: schema.rfgfActas.competicionId,
-        motivo: schema.rfgfActas.detalle,
+        detalle: schema.rfgfActas.detalle,
+        partidoId: schema.rfgfActas.partidoId,
+        pendiente: sql`(${pendiente})`.mapWith(Boolean),
         aviso: schema.rfgfActas.aviso,
         estado: schema.rfgfActas.estado,
         local: sql<
@@ -94,40 +89,42 @@ export async function cargarEstadoRfgf(): Promise<Resultado<CompeticionRfgf[]>> 
         >`(select e.nombre from ${schema.partidos} p join ${schema.equipos} e on e.id = p.equipo_visitante_id where p.id = ${schema.rfgfActas.partidoId})`,
       })
       .from(schema.rfgfActas)
-      .where(
-        or(
-          and(
-            eq(schema.rfgfActas.estado, "revisar"),
-            // Deja de estar pendiente en cuanto el partido tiene su acta, venga de donde venga.
-            sql`not exists (select 1 from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.rfgfActas.partidoId})`,
-          ),
-          eq(schema.rfgfActas.estado, "error"),
-          ne(schema.rfgfActas.aviso, ""),
-        ),
-      );
+      .where(and(
+        inArray(schema.rfgfActas.competicionId, competiciones),
+        or(pendiente, actualId ? eq(schema.rfgfActas.competicionId, actualId) : undefined),
+      ))
+      .orderBy(asc(schema.rfgfActas.actualizadoEn), asc(schema.rfgfActas.codActa));
+}
 
+function resumirCompeticiones(
+  competiciones: Awaited<ReturnType<typeof competicionesFederacion>>,
+  actas: Awaited<ReturnType<typeof leerActasFederacion>>,
+): CompeticionRfgf[] {
+  const pendientes = actas.filter((p) => p.pendiente);
     return competiciones.map((c) => ({
-      competicionId: c.competicionId,
+      competicionId: c.id,
       nombre: c.nombre,
       categoria: c.categoria,
       enlace: c.enlace ?? "",
       comprobadoEn: c.comprobadoEn ?? null,
       resumen: c.resumen ?? "",
       revisar: pendientes
-        .filter((p) => p.competicionId === c.competicionId)
+        .filter((p) => p.competicionId === c.id)
         .map((p) => {
           const grupo = grupoDeEnlace(c.enlace ?? "");
           // En un fallo de red el cruce va delante del motivo: aún no se casó con un partido.
-          const [cruce, ...resto] = p.estado === "error" ? p.motivo.split(": ") : [];
+          const [cruce, ...resto] = p.estado === "error" ? p.detalle.split(": ") : [];
           return {
             codActa: p.codActa,
+            partidoId: p.partidoId,
+            competicionId: c.id,
             partido:
               p.local && p.visitante
                 ? `${p.local} – ${p.visitante}`
                 : cruce && resto.length
                   ? cruce
                   : "Partido sin identificar",
-            motivo: p.estado === "error" ? resto.join(": ") || p.motivo : p.aviso || p.motivo,
+            motivo: p.estado === "error" ? resto.join(": ") || p.detalle : p.aviso || p.detalle,
             tipo:
               p.estado === "error"
                 ? ("red" as const)
@@ -138,6 +135,41 @@ export async function cargarEstadoRfgf(): Promise<Resultado<CompeticionRfgf[]>> 
           };
         }),
     }));
+}
+
+export async function cargarEstadoRfgf(): Promise<Resultado<CompeticionRfgf[]>> {
+  return capturar("No se pudo cargar el estado de la federación.", async () => {
+    const { db } = await obtenerDb();
+    const competiciones = await competicionesFederacion(db, eq(schema.temporadas.activa, true));
+    return resumirCompeticiones(competiciones, await leerActasFederacion(db, competiciones.map((c) => c.id)));
+  });
+}
+
+export async function cargarPantallaFederacion(categoria: string, competicionId: string | null) {
+  if (!esValorDe(CATEGORIAS, categoria)) return fallo("Categoría no válida.");
+  return capturar("No se pudo cargar el estado de la federación.", async () => {
+    const { db } = await obtenerDb();
+    const [competiciones, sinPermiso] = await Promise.all([
+      competicionesFederacion(db, and(eq(schema.temporadas.activa, true), eq(schema.competiciones.categoria, categoria))!),
+      soloAdmin(),
+    ]);
+    const actual = competiciones.find((c) => c.id === competicionId)
+      ?? competiciones.find((c) => c.enlace)
+      ?? competiciones[0];
+    const [actas, porDecidir] = await Promise.all([
+      leerActasFederacion(db, competiciones.map((c) => c.id), actual?.id),
+      sinPermiso ? null : contarEscudosPropuestos(db),
+    ]);
+    const detalle = actual
+      ? await detalleFederacion(db, actual, actas.filter((a) => a.competicionId === actual.id))
+      : null;
+    return {
+      competiciones: resumirCompeticiones(competiciones, actas),
+      actualId: actual?.id ?? null,
+      estado: detalle?.estado ?? null,
+      jugadores: sinPermiso ? [] : detalle?.jugadores ?? [],
+      porDecidir,
+    };
   });
 }
 
@@ -327,17 +359,6 @@ export async function traerCifrasDelJugadorRfgf(jugadorId: string): Promise<Resu
     }
     return leidas;
   });
-}
-
-/** Los jugadores del club que la federación tiene apuntados en la competición. Solo lee. */
-export async function cargarJugadoresRfgf(
-  competicionId: string,
-): Promise<Resultado<Awaited<ReturnType<typeof jugadoresApuntados>>>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron cargar los jugadores de la federación.", () =>
-    jugadoresApuntados(competicionId),
-  );
 }
 
 export async function actualizarClasificacionRfgf(

@@ -172,3 +172,38 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
   for (const codActa of ["10", "11", "12"]) await acciones.reintentarActaRfgf(codActa);
   expect((await db.select().from(s.rfgfActas)).map((a) => a.codActa)).toEqual(["12"]);
 });
+
+it("carga en bloque la competición elegida, las incidencias, el selector y los escudos sin red", async () => {
+  const { s, acciones, leer, ligaId, partidoId, jugadorId } = await preparar();
+  const db = await leer();
+  await db.insert(s.rfgfCompeticiones).values({ competicionId: ligaId, enlace: ENLACE });
+  await db.insert(s.rfgfActas).values({
+    codActa: "123",
+    competicionId: ligaId,
+    partidoId,
+    estado: "error",
+  });
+  await db.insert(s.rfgfJugadores).values({
+    codigo: "10",
+    competicionId: ligaId,
+    jugadorId,
+    codActa: "123",
+    nombre: "NOMBRE OFICIAL",
+  });
+  const peticiones = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Red desactivada"));
+  try {
+    expect(await acciones.cargarPantallaFederacion("Senior", "ausente")).toMatchObject({
+      ok: true,
+      datos: {
+        actualId: ligaId,
+        competiciones: [{ revisar: [{ codActa: "123", partidoId, competicionId: ligaId }] }],
+        estado: { jornadas: [{ encuentros: [{ id: partidoId, acta: { codActa: "123" } }] }] },
+        jugadores: [{ codigo: "10", nombre: "Iago" }],
+        porDecidir: 0,
+      },
+    });
+    expect(peticiones).toHaveBeenCalledTimes(0);
+  } finally {
+    peticiones.mockRestore();
+  }
+});

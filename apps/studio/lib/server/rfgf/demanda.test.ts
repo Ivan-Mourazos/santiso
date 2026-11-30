@@ -358,8 +358,14 @@ it("clasificación cuadrada solo compara: no pide jornadas ni actas", async () =
   expect(urls[0]).toContain("NFG_VisClasificacion");
 });
 
-it("clasificación sin resultados locales trae jornada pendiente y vuelve a comparar", async () => {
-  const { competicionId } = await preparar();
+it.each([true, false])("clasificación repara el resultado y reutiliza el PDF solo si coincide la URL (%s)", async (mismaJornada) => {
+  const { db, s, competicionId, partidos } = await preparar();
+  if (mismaJornada) {
+    await db
+      .update(s.partidos)
+      .set({ fecha: "2026-11-10T12:00" })
+      .where(eq(s.partidos.id, partidos[1]!.id));
+  }
   simulacion.oficial = [oficial("EQUIPO LOCAL", 3, 8, 2), oficial("EQUIPO VISITANTE", 0, 2, 8)];
   const { actualizarClasificacion } = await import("./demanda");
   const { descargador, urls } = descargadorDe();
@@ -367,7 +373,10 @@ it("clasificación sin resultados locales trae jornada pendiente y vuelve a comp
     cuadra: true,
     diferencias: [],
   });
-  expect(urls.filter((u) => u.includes("NFG_VisClasificacion"))).toHaveLength(2);
+  const peticionesClasificacion = urls.filter((u) => u.includes("NFG_VisClasificacion"));
+  expect(peticionesClasificacion.map((u) => new URL(u).searchParams.get("CodJornada"))).toEqual(
+    mismaJornada ? ["1"] : ["2", "1"],
+  );
   expect(urls.filter((u) => u.includes("NFG_CmpJornada"))).toHaveLength(1);
 });
 

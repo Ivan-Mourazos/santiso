@@ -1,6 +1,7 @@
 import "server-only";
 
 import { schema } from "@santiso/db";
+import type { parsearClasificacionPdf } from "@santiso/actas";
 import { and, eq } from "drizzle-orm";
 import { parecido } from "@/lib/importar/emparejar";
 import { grupoDeEnlace, urlJornada } from "@/lib/rfgf/enlace";
@@ -361,6 +362,7 @@ export async function actualizarClasificacion(
         return { ...vacio, avisos: ["Todavía no hay jornadas jugadas que comparar."] };
       const jornada = Math.max(...jugados.map((p) => p.jornada));
       const errores: string[] = [];
+      const leidas = new Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>();
       try {
         let comparacion = await compararConOficial(
           competicionId,
@@ -368,6 +370,7 @@ export async function actualizarClasificacion(
           descargador,
           ahora,
           jornada,
+          leidas,
         );
         if (!comparacion)
           return {
@@ -397,6 +400,7 @@ export async function actualizarClasificacion(
               descargador,
               ahora,
               comparacion.jornada,
+              leidas,
             );
             if (nueva) comparacion = nueva;
             else errores.push("No se pudo volver a contrastar la clasificación oficial.");

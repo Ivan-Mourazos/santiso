@@ -9,10 +9,8 @@ import { Field, Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import {
   actualizarClasificacionRfgf,
-  cargarEstadoFederacion,
   cargarEstadoHistoricoRfgf,
-  cargarEstadoRfgf,
-  cargarJugadoresRfgf,
+  cargarPantallaFederacion,
   comprobarRfgfAhora,
   guardarEnlaceRfgf,
   pedirPartidosHistoricosRfgf,
@@ -26,17 +24,13 @@ import {
   type CompeticionRfgf,
 } from "@/lib/server/acciones/rfgf";
 import { sinConexion, type Resultado } from "@/lib/resultado";
-import { contarEscudosRfgf } from "@/lib/server/acciones/escudos-rfgf";
-import type { EstadoFederacion, PartidoFederacion } from "@/lib/server/rfgf/estado";
+import type { PartidoFederacion } from "@/lib/server/rfgf/estado";
 import type { ResultadoClasificacionRfgf } from "@/lib/server/rfgf/demanda";
 import { ArchivoPartidos } from "./ArchivoPartidos";
 import TraerCalendario from "./TraerCalendario";
 import s from "./Federacion.module.css";
 
-type JugadoresRfgf = Extract<
-  Awaited<ReturnType<typeof cargarJugadoresRfgf>>,
-  { ok: true }
->["datos"];
+type Pantalla = Extract<Awaited<ReturnType<typeof cargarPantallaFederacion>>, { ok: true }>["datos"];
 
 type Historico = Extract<
   Awaited<ReturnType<typeof cargarEstadoHistoricoRfgf>>,
@@ -139,41 +133,15 @@ interface PropsFederacion {
   showToast: (msg: string, type?: "success" | "error") => void;
 }
 
-export default function AdminFederacion(props: PropsFederacion) {
-  const [porDecidir, setPorDecidir] = useState<number | null>(null);
-  useEffect(() => {
-    let vigente = true;
-    void contarEscudosRfgf()
-      .catch(sinConexion)
-      .then((r) => {
-        if (vigente && r.ok) setPorDecidir(r.datos);
-      });
-    return () => {
-      vigente = false;
-    };
-  }, []);
-
-  return (
-    <div className={s.panel}>
-      <Link href="/admin/escudos" className={s.accesoEscudos}>
-        Escudos{porDecidir !== null && ` · ${porDecidir} por decidir`}
-      </Link>
-      <VolverATraer {...props} />
-    </div>
-  );
-}
-
-/** Controles para repasar los datos federativos de una competición. */
-function VolverATraer({ categoria, showToast }: PropsFederacion) {
-  const [competiciones, setCompeticiones] = useState<CompeticionRfgf[] | null>(null);
+export default function AdminFederacion({ categoria, showToast }: PropsFederacion) {
+  const [pantalla, setPantalla] = useState<Pantalla | null>(null);
   const { params } = useStudio();
   // Al llegar desde crear una competición, viene elegida en la dirección.
   const [elegida, setElegida] = useState<string | null>(params.get("competicion"));
-  const [estado, setEstado] = useState<EstadoFederacion | null>(null);
   const [historico, setHistorico] = useState<Historico | null>(null);
   const [clasificacion, setClasificacion] = useState<ResultadoClasificacionRfgf | null>(null);
   const [enlaces, setEnlaces] = useState<Record<string, string>>({});
-  const [jugadores, setJugadores] = useState<JugadoresRfgf>([]);
+  const [errorHistorico, setErrorHistorico] = useState<string | null>(null);
   // Lo elegido en los selectores de «Una jornada o un partido» y «Jugadores».
   const [jornadaElegida, setJornadaElegida] = useState<number | null>(null);
   const [partidoElegido, setPartidoElegido] = useState("");
@@ -182,58 +150,39 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
   // Qué se está trayendo ahora mismo; nunca dos a la vez (la federación corta si se le pide mucho).
   const [trayendo, setTrayendo] = useState<string | null>(null);
   const turno = useRef(0);
+  const leyendoHistorico = useRef(false);
 
-  const cargarCompeticiones = useCallback(async () => {
-    const r = await cargarEstadoRfgf();
-    if (!r.ok) return setError(r.error);
-    setCompeticiones(r.datos);
-    setEnlaces(Object.fromEntries(r.datos.map((c) => [c.competicionId, c.enlace])));
-  }, []);
-
-  const cargarEstado = useCallback(async (competicionId: string) => {
+  const cargarPantalla = useCallback(async () => {
     const esta = ++turno.current;
-    const r = await cargarEstadoFederacion(competicionId);
+    const r = await cargarPantallaFederacion(categoria, elegida).catch(sinConexion);
     if (esta !== turno.current) return;
     if (!r.ok) return setError(r.error);
     setError(null);
-    setEstado(r.datos);
-    const j = await cargarJugadoresRfgf(competicionId);
-    if (esta === turno.current) setJugadores(j.ok ? j.datos : []);
-  }, []);
+    setPantalla(r.datos);
+    setEnlaces(Object.fromEntries(r.datos.competiciones.map((c) => [c.competicionId, c.enlace])));
+  }, [categoria, elegida]);
 
   const cargarHistorico = useCallback(async () => {
-    const r = await cargarEstadoHistoricoRfgf();
+    if (leyendoHistorico.current) return;
+    leyendoHistorico.current = true;
+    setErrorHistorico(null);
+    const r = await cargarEstadoHistoricoRfgf().catch(sinConexion);
+    leyendoHistorico.current = false;
     if (r.ok) setHistorico(r.datos);
+    else setErrorHistorico(r.error);
   }, []);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      void cargarCompeticiones();
-      void cargarHistorico();
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [cargarCompeticiones, cargarHistorico]);
-
-  const deCategoria = (competiciones ?? []).filter((c) => c.categoria === categoria);
-  const actual =
-    deCategoria.find((c) => c.competicionId === elegida) ??
-    deCategoria.find((c) => c.enlace) ??
-    deCategoria[0] ??
-    null;
-  const actualId = actual?.competicionId ?? null;
-
-  useEffect(() => {
-    if (!actualId) return;
-    const id = window.setTimeout(() => {
-      setEstado(null);
+      setPantalla(null);
       setClasificacion(null);
       setJornadaElegida(null);
       setPartidoElegido("");
       setJugadorElegido("");
-      void cargarEstado(actualId);
+      void cargarPantalla();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [actualId, cargarEstado]);
+  }, [cargarPantalla]);
 
   /** Lanza una petición a la federación, avisa de lo que trajo y refresca lo que se ve. */
   async function traer<T>(
@@ -247,7 +196,7 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
       const r = await accion();
       if (!r.ok) return showToast(r.error, "error");
       showToast(resumen(r.datos));
-      await Promise.all([actualId ? cargarEstado(actualId) : null, cargarCompeticiones()]);
+      await cargarPantalla();
     } catch {
       showToast("No se pudo hablar con la federación. Vuelve a intentarlo en un rato.", "error");
     } finally {
@@ -260,17 +209,27 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
       <ErrorState
         title="No se pudo cargar la federación"
         detail={error}
-        action={<Button onClick={() => void cargarCompeticiones()}>Reintentar</Button>}
+        action={<Button onClick={() => void cargarPantalla()}>Reintentar</Button>}
       />
     );
   }
-  if (!competiciones) return <LoadingState title="Cargando la federación…" />;
+  if (!pantalla) return <LoadingState title="Cargando la federación…" />;
+  const { competiciones: deCategoria, actualId, estado, jugadores, porDecidir } = pantalla;
+  const actual = deCategoria.find((c) => c.competicionId === actualId);
+  const escudos = (
+    <Link href="/admin/escudos" className={s.accesoEscudos}>
+      Escudos{porDecidir !== null && ` · ${porDecidir} por decidir`}
+    </Link>
+  );
   if (!actual) {
     return (
-      <EmptyState
-        title={`${categoria} no tiene competiciones esta temporada.`}
-        detail="Créalas en Equipos o al importar el calendario."
-      />
+      <div className={s.panel}>
+        {escudos}
+        <EmptyState
+          title={`${categoria} no tiene competiciones esta temporada.`}
+          detail="Créalas en Equipos o al importar el calendario."
+        />
+      </div>
     );
   }
 
@@ -283,7 +242,7 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
   const alDiaDestacado = Boolean(actual.enlace && (pendientes > 0 || porRevisar.length > 0));
   const contextoActas = new Map(jornadas.flatMap((j) =>
     j.encuentros.flatMap((p) => p.acta.codActa
-      ? [[p.acta.codActa, { jornada: j.numero, fecha: p.fecha ?? j.fecha }] as const]
+      ? [[p.acta.codActa, { jornada: j.numero, fecha: p.fecha ?? j.fecha, partidoId: p.id }] as const]
       : []),
   ));
   const comparacion = estado?.competicion.clasificacion ?? null;
@@ -327,7 +286,18 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
       contexto={contextoActas}
       reintentando={trayendo?.startsWith("reintentar:") ? trayendo.slice(11) : null}
       ocupado={ocupado}
-      onReintentar={(codActa) =>
+      onReintentar={(codActa) => {
+        const acta = porRevisar.find((a) => a.codActa === codActa);
+        if (!acta) return;
+        const partidoId = acta.partidoId ?? contextoActas.get(codActa)?.partidoId;
+        if (partidoId) {
+          void traer(
+            `reintentar:${codActa}`,
+            () => traerActaRfgf(acta.competicionId, partidoId),
+            frase,
+          );
+          return;
+        }
         void traer(
           `reintentar:${codActa}`,
           async () => {
@@ -335,20 +305,24 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
             return preparado.ok ? comprobarRfgfAhora() : preparado;
           },
           (texto) => texto,
-        )
-      }
+        );
+      }}
     />
   );
 
   return (
     <div className={s.panel}>
+      {escudos}
       <header className={s.cabecera}>
         {deCategoria.length > 1 && (
           <Select
             label="Competición"
             value={actual.competicionId}
             disabled={ocupado}
-            onChange={(e) => setElegida(e.target.value)}
+            onChange={(e) => {
+              ++turno.current;
+              setElegida(e.target.value);
+            }}
           >
             {deCategoria.map((c) => (
               <option key={c.competicionId} value={c.competicionId}>
@@ -413,9 +387,7 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
             sinPartidos={sinPartidos && !alDiaDestacado}
             bloqueado={ocupado && trayendo !== "calendario"}
             onOcupado={(si) => setTrayendo(si ? "calendario" : null)}
-            onHecho={async () => {
-              await Promise.all([cargarEstado(actual.competicionId), cargarCompeticiones()]);
-            }}
+            onHecho={cargarPantalla}
             showToast={showToast}
           />
           <Opcion
@@ -630,9 +602,13 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
         </details>
       </section>
 
-      {historico && historico.length > 0 && (
-        <section aria-label="Temporadas pasadas">
-          <details className={s.bloque}>
+      <section aria-label="Temporadas pasadas">
+          <details
+            className={s.bloque}
+            onToggle={(e) => {
+              if (e.currentTarget.open && !historico && !errorHistorico) void cargarHistorico();
+            }}
+          >
             <summary>
               <h3>Temporadas pasadas</h3>
             </summary>
@@ -641,6 +617,17 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
               Los partidos del Santiso de cada temporada se traen solo si los pides: tardan unas
               horas, para no saturar a la federación, y se guardan aparte del calendario actual.
             </p>
+            {errorHistorico ? (
+              <ErrorState
+                title="No se pudieron cargar las temporadas pasadas"
+                detail={errorHistorico}
+                action={<Button onClick={() => void cargarHistorico()}>Reintentar</Button>}
+              />
+            ) : !historico ? (
+              <LoadingState title="Cargando temporadas pasadas…" />
+            ) : historico.length === 0 ? (
+              <p className={s.nota}>Sin temporadas pasadas.</p>
+            ) : (
             <ul className={s.historico}>
               {historico.map((g) => (
                 <li key={g.codGrupo}>
@@ -709,9 +696,9 @@ function VolverATraer({ categoria, showToast }: PropsFederacion) {
                 </li>
               ))}
             </ul>
+            )}
           </details>
         </section>
-      )}
 
       <details className={s.bloque}>
         <summary>Enlaces con la federación</summary>
