@@ -228,20 +228,6 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
         />
       ) : (
         <>
-          {/* El cartel queda al final, tras el campo y el banco: desde arriba se llega de un toque. */}
-          {alineacion.titulares.length > 0 && (
-            <Button
-              variant="secondary"
-              className={styles.irCartel}
-              onClick={() =>
-                document
-                  .getElementById("cartel-once")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-            >
-              {carteles?.length ? "Compartir el cartel del once ↓" : "Generar el cartel del once ↓"}
-            </Button>
-          )}
           {enCampo && (
             <div className={styles.titulares}>
               <h4 className={styles.tituloGrupo}>

@@ -29,6 +29,16 @@ export interface JugadorTactico {
 
 const LINEA = { POR: "Portero", DEF: "Defensa", MED: "Medio", DEL: "Delantero" } as const;
 
+/** En 4-4-2 abre ligeramente los medios para que los centrales no pisen el círculo central. */
+function posicionEnCampo(sistema: Sistema, indice: number, x: number, y: number) {
+  if (sistema !== "4-4-2") return { x, y };
+  if (indice === 5) return { x: 12, y };
+  if (indice === 6) return { x: 33, y };
+  if (indice === 7) return { x: 67, y };
+  if (indice === 8) return { x: 88, y };
+  return { x, y };
+}
+
 function Opcion({ j, onElegir }: { j: JugadorTactico; onElegir: (id: string) => void }) {
   return (
     <li>
@@ -156,12 +166,13 @@ export function EditorTactico({
           const id = colocacion.huecos[i] ?? null;
           const j = id ? porId.get(id) : undefined;
           const nombre = j?.nombre ?? "";
+          const pos = posicionEnCampo(colocacion.sistema, i, p.x, p.y);
           return (
             <button
               key={i}
               type="button"
               className={s.hueco}
-              style={{ left: `${p.x}%`, top: `${p.y}%` }}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
               data-vacio={!j || undefined}
               disabled={soloLectura}
               onClick={() => {
