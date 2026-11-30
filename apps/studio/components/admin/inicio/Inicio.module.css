@@ -13,13 +13,13 @@
   font-size: var(--ui-text-body);
   font-weight: 600;
 }
+@media (min-width: 901px) {
+  .firma {
+    display: none;
+  }
+}
 .firma img {
   border-radius: 10px;
-}
-.espera {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--ui-text-sm);
 }
 .espera {
   margin: 0;
@@ -41,7 +41,8 @@
 /* Una tarjeta por equipo: cruce, día y campo. */
 .tarjeta {
   position: relative;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--ui-space-3);
   min-width: 0;
   padding: var(--ui-space-4);
@@ -51,7 +52,9 @@
   box-shadow: var(--sombra-panel);
 }
 .partido {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   gap: var(--ui-space-2);
 }
 .partidoContexto {
@@ -81,7 +84,6 @@
   margin-block: calc(-1 * var(--ui-space-1));
   border-radius: var(--ui-radius-pill);
   color: var(--text-muted);
-  font-family: var(--ui-font-mono);
   font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
@@ -96,6 +98,10 @@
 .puesto strong {
   color: var(--text);
   font: 600 var(--ui-text-sm) / 1 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.puntosCifra {
+  font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
 .puesto:focus-visible {
@@ -148,8 +154,12 @@
   object-fit: contain;
 }
 .sinEscudo {
+  display: grid;
+  place-items: center;
   border-radius: 8px;
   background: var(--relleno);
+  color: var(--text-muted);
+  font: 600 10px / 1 var(--ui-font-body);
 }
 .gol {
   flex: none;
@@ -171,15 +181,25 @@
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
+.partidoCuando[data-con-accion] {
+  display: flex;
+  flex: 1;
+}
 .partidoCuando a {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--ui-space-2) var(--ui-space-1);
+  flex-direction: column;
+  flex: 1;
+  gap: var(--ui-space-3);
   color: inherit;
   text-decoration: none;
 }
-.partidoCuando a > span:first-child::first-letter {
+.cuandoMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ui-space-1);
+}
+.cuandoMeta > span:first-child::first-letter {
   text-transform: uppercase;
 }
 .campo::before {
@@ -196,6 +216,7 @@
   display: flex;
   width: 100%;
   min-height: 44px;
+  margin-top: auto;
   align-items: center;
   justify-content: space-between;
   gap: var(--ui-space-2);
@@ -266,9 +287,9 @@
 }
 @container (min-width: 42.5rem) {
   .partidos {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ui-space-4);
-    align-items: start;
+    align-items: stretch;
   }
   .tarjeta {
     padding: var(--ui-space-5);

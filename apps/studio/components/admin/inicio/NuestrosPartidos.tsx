@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
+import { iniciales } from "@/lib/iniciales";
 import { fechaPartido } from "@/lib/jornada/fecha";
 import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
@@ -197,7 +198,8 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                     transitionTypes={["nav-forward"]}
                     aria-label={`Clasificación: ${p.clasificacion.posicion}º con ${p.clasificacion.puntos} puntos`}
                   >
-                    <strong>{p.clasificacion.posicion}º</strong> · {p.clasificacion.puntos} pts
+                    <strong>{p.clasificacion.posicion}º</strong> ·{" "}
+                    <span className={styles.puntosCifra}>{p.clasificacion.puntos}</span> pts
                   </Link>
                 ) : null}
               </p>
@@ -209,7 +211,9 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                         // eslint-disable-next-line @next/next/no-img-element -- escudo de la media local
                         <img src={e.escudo} alt="" width={24} height={24} />
                       ) : (
-                        <span className={styles.sinEscudo} aria-hidden="true" />
+                        <span className={styles.sinEscudo} aria-hidden="true">
+                          {iniciales(e.nombre)}
+                        </span>
                       )}
                       <span className={styles.nombreEquipo}>{e.nombre}</span>
                       {resultado && <span className={styles.gol}>{e.goles}</span>}
@@ -223,15 +227,17 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                 )}
               </div>
               {estadoTarea && <p className={styles.tarea}>{estadoTarea}</p>}
-              <p className={styles.partidoCuando}>
+              <p className={styles.partidoCuando} data-con-accion={!principal || undefined}>
                 <Link
                   href={abrir}
                   transitionTypes={["nav-forward"]}
                   aria-label={`Ver partido de ${categoria} contra ${p.rival.nombre}: ${rotulo ?? cuando.dia}${p.campo ? `, ${p.campo}` : ""}`}
                   data-abrir-partido
                 >
-                  {!rotulo && <span>{cuando.dia}</span>}
-                  {p.campo && <span className={styles.campo}>{p.campo}</span>}
+                  <span className={styles.cuandoMeta}>
+                    {!rotulo && <span>{cuando.dia}</span>}
+                    {p.campo && <span className={styles.campo}>{p.campo}</span>}
+                  </span>
                   {!principal && (
                     <span className={styles.accion}>
                       Ver partido <span aria-hidden="true">→</span>
