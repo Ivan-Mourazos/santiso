@@ -34,6 +34,7 @@ import { plantillaDeDireccion } from "@/components/admin/cartel/types";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { useStudio } from "./StudioContext";
+import { SelectorTema } from "./SelectorTema";
 import { TarjetasMenu } from "./TarjetasMenu";
 import styles from "./StudioShell.module.css";
 const TITULO_TEMA: Record<string, string> = {
@@ -239,7 +240,13 @@ export function StudioShell({
               </Link>
             ) : (
               <section key={pestana.id}>
-                <h2 className={styles.group}>{pestana.label}</h2>
+                <h2 className={styles.group}>
+                  {pestana.id === "mas" ? (
+                    <button className={styles.abrirMas} type="button" aria-haspopup="dialog" onClick={() => setHoja("mas")}>
+                      {pestana.label}
+                    </button>
+                  ) : pestana.label}
+                </h2>
                 {gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
                   g.entradas.map((entrada) => (
                     <Link
@@ -492,6 +499,7 @@ export function StudioShell({
           {/* Solo montada mientras está abierta: si no, las entradas salen dos veces. */}
           {abierta && (
             <>
+              {abierta.id === "mas" && <SelectorTema />}
               <TarjetasMenu
                 grupos={gruposVisibles(abierta, visibles, tecnico)}
                 alElegir={() => setHoja(null)}

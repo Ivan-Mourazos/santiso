@@ -8,26 +8,19 @@
   font-family: var(--ui-font-body);
 }
 .tarjeta {
-  --ui-text: var(--ui-ink);
-  --ui-muted: #3c5656;
-  --ui-raised: #fffdf6;
-  --ui-field-border: #69817c;
-  --ui-danger: #962b32;
-  --ui-field-face: linear-gradient(var(--ui-raised), var(--ui-raised));
-  color-scheme: light;
   color: var(--ui-ink);
   width: min(100%, 24rem);
   display: grid;
   gap: 1rem;
   padding: 1.75rem 1.5rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
   background: var(--ui-paper);
   box-shadow: var(--ui-panel-shadow, none);
 }
 .logo {
   justify-self: center;
-  border-radius: var(--ui-radius);
+  border-radius: var(--ui-radius-lg);
 }
 .tarjeta h1 {
   margin: 0;
@@ -53,5 +46,3 @@
   min-height: 48px;
   width: 100%;
 }
-
-.tarjeta :focus-visible { outline-color: var(--ui-ink); }

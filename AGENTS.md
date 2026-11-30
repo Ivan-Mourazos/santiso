@@ -24,6 +24,7 @@
 - Textos de equipos, campos, competiciones y personas: reglas en `@santiso/domain` (`normalizar*`). Lo que se guarde nuevo debe pasar por ellas.
 - **Escritorio y móvil** (decisión del usuario, 05/10/2026): la web se diseña y se prueba en escritorio desde 1280×720 y en móvil desde 360 px de ancho. Desde el 13/10/2026 no queda nada reservado a escritorio: el usuario quiere poder hacerlo todo desde el móvil. Desde el 15/11/2026 no se meten actas ni jornadas a mano (ni capturas ni PDF): todo llega de la federación y se vuelve a traer en **Federación → Volver a traer**; «Amistosos y torneos» (ruta `calendario`) es solo para crear lo que no está en futgal.es. Los carteles se piensan para verse en el móvil (Instagram).
 - Las capturas de `data/referencias/antes-fase-2/` son la referencia visual para validar las Fases 2B y 2C. Cubren las 9 secciones del panel (escritorio y móvil) y 3 de las 7 plantillas de cartel: partido, proximos y resumo.
+- **Estilo de la interfaz:** antes de tocar la interfaz, lee `docs/ESTILO.md` y síguelo. Es el estilo general, no una copia de otra app. Color de marca (decisión del usuario, 30/11/2026): verde en el tema claro (blanco y verde, los colores de siempre del Santiso) y amarillo en el oscuro (amarillo y negro, la primera equipación actual).
 
 <!-- END:tooling-env -->
 

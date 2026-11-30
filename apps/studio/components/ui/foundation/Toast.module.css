@@ -63,7 +63,7 @@
 }
 .action {
   padding: 0 var(--ui-space-3);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 800;
 }
 .close {

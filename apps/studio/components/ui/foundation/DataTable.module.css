@@ -1,6 +1,7 @@
 .scroll {
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border-radius: var(--ui-radius-lg);
 }
 .table {
   border-collapse: collapse;
@@ -23,6 +24,7 @@
   background: var(--ui-raised);
 }
 .table .numeric {
+  font-family: var(--ui-font-mono);
   text-align: right;
 }
 .table tbody th {

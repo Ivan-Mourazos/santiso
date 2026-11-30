@@ -6,9 +6,9 @@
   width: 100%;
   min-height: 44px;
   padding: 0.4rem 0.75rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-bg);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
   color: var(--ui-text);
   font: 700 var(--ui-text-body) var(--ui-font-body);
   text-align: left;
@@ -26,7 +26,7 @@
 }
 .resumen svg {
   flex-shrink: 0;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .resumen:focus-visible {
   outline: 2px solid var(--ui-accent);

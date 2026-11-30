@@ -14,7 +14,7 @@
   min-height: 40px;
   padding: 0 var(--ui-space-3);
   border: 1px solid var(--ui-field-border);
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-radius);
   background: var(--ui-field-face);
   box-shadow: var(--ui-field-shadow);
   transition:
@@ -25,7 +25,7 @@
   font-size: var(--ui-text-body);
 }
 .control:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
 }
 .control[aria-invalid="true"] {
@@ -53,18 +53,8 @@ input.control::-webkit-date-and-time-value {
 }
 
 select.control:not([multiple]) {
-  appearance: none;
-  padding-right: 2rem;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
-    var(--ui-field-face);
-  background-repeat: no-repeat;
-  background-position:
-    right 0.7rem center,
-    center;
-  background-size:
-    12px 8px,
-    100% 100%;
+  appearance: auto;
+  background: var(--surface);
 }
 .control::placeholder {
   color: var(--ui-muted);
@@ -116,7 +106,7 @@ select.control:not([multiple]) {
   position: relative;
   justify-content: center;
   padding-inline: 1rem;
-  border: 1px solid var(--ui-field-border);
+  border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-control);
   color: var(--ui-text);
@@ -132,6 +122,6 @@ select.control:not([multiple]) {
   cursor: pointer;
 }
 .fileTrigger:has(:focus-visible) {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
 }

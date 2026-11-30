@@ -1,84 +1,121 @@
 @layer tokens {
-.theme {
-  --ui-paper: #f4efdf;
-  --ui-ink: #172622;
-  --ui-bg: #18343d;
-  --ui-control: #284953;
-  --ui-muted: #b9d6d1;
-  --ui-accent: #f5c518;
-  --ui-surface: color-mix(in oklch, var(--ui-bg) 62%, var(--ui-control));
-  --ui-raised: var(--ui-control);
-  --ui-text: var(--ui-paper);
-  --ui-border: color-mix(in oklch, var(--ui-muted) 55%, var(--ui-bg));
-  --ui-field-border: color-mix(in oklch, var(--ui-muted) 68%, var(--ui-bg));
-  --ui-line: color-mix(in oklch, var(--ui-muted) 25%, var(--ui-bg));
-  --ui-accent-soft: color-mix(in oklch, var(--ui-accent) 15%, var(--ui-bg));
-  --ui-on-accent: var(--ui-ink);
-  --ui-danger: #f87171;
-  --ui-success: #4ade80;
-  --ui-warning: #f59e0b;
-  /* Campos, paneles y hojas. */
-  --ui-radius-sm: 8px;
-  --ui-radius: 14px;
-  --ui-radius-lg: 18px;
-  --ui-radius-pill: 999px;
-  /* Espaciado de 4 en 4. */
-  --ui-space-1: 4px;
-  --ui-space-2: 8px;
-  --ui-space-3: 12px;
-  --ui-space-4: 16px;
-  --ui-space-5: 24px;
-  --ui-space-6: 32px;
-  /* Alturas: fila de lista, fila de tabla, control y control pequeño. */
-  --ui-row: 56px;
-  --ui-row-table: 44px;
-  --ui-control-h: 48px;
-  /* Iconos de acción y de plegable, como máscaras: toman el color del texto. */
-  --icono-editar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016v4ZM13.5%206.5l4%204%22/%3E%3C/svg%3E");
-  --icono-quitar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M10%2011v6M14%2011v6M6%207l1%2013h10l1-13M9%207V4h6v3%22/%3E%3C/svg%3E");
-  --icono-retirar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22/%3E%3C/svg%3E");
-  --icono-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22/%3E%3C/svg%3E");
-  /* Lo que ocupa abajo la barra del móvil (65 px y la zona segura): lo fijo va justo encima. */
-  --studio-barra-abajo: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-  /* Letra: Big Shoulders (marcador de estadio) para títulos y números; Manrope para leer. */
-  --ui-font-body: var(--font-manrope), system-ui, sans-serif;
-  --ui-font-title: var(--font-marcador), "Arial Narrow", sans-serif;
-  /* Siete tamaños y ninguno más. */
-  --ui-text-xs: 12px;
-  --ui-text-sm: 13px;
-  --ui-text-body: 16px;
-  --ui-text-base: 16px;
-  --ui-text-lg: 20px;
-  --ui-text-xl: 24px;
-  --ui-text-2xl: 32px;
-  --ui-text-title: var(--ui-text-2xl);
-  --ui-shadow: 0 8px 24px rgb(0 0 0 / 24%);
-  --ui-glow: none;
-  --ui-halo: none;
-  --ui-duration: 120ms;
-  --ui-duration-md: 180ms;
-  --ui-duration-lg: 240ms;
-  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
-  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
-  /* Superficies. Como degradado, para que valgan también en `background-image`. */
-  --ui-control-face: linear-gradient(var(--ui-control), var(--ui-control));
-  --ui-control-shadow: none;
-  --ui-control-pressed: none;
-  --ui-primary-face: linear-gradient(var(--ui-accent), var(--ui-accent));
-  --ui-primary-shadow: var(--ui-glow);
-  --ui-field-face: linear-gradient(var(--ui-raised), var(--ui-raised));
-  --ui-field-shadow: none;
-  --ui-panel-face: linear-gradient(var(--ui-surface), var(--ui-surface));
-  --ui-panel-shadow: none;
-  color-scheme: dark;
-  color: var(--ui-text);
-  background:
-    var(--ui-halo) no-repeat,
-    var(--ui-bg);
-  font-family: var(--ui-font-body);
-  font-size: var(--ui-text-body);
-  line-height: 1.45;
+  .theme {
+    --bg: light-dark(#f4f4f5, #000);
+    --surface: light-dark(#fff, #18181b);
+    --relleno: light-dark(#e9e9ec, #2a2a2e);
+    --relleno-encima: light-dark(#dedee3, #34343a);
+    --text: light-dark(#18181b, #fafafa);
+    --text-muted: light-dark(#52525b, #a1a1aa);
+    --pildora: light-dark(#fff, #45454c);
+    --linea: light-dark(#d7d7dc, #39393f);
+    --campo-borde: light-dark(#82828a, #71717a);
+    --ok: light-dark(#166534, #86efac);
+    --pendiente: light-dark(#854d0e, #fcd34d);
+    --problema: light-dark(#a51d33, #fda4af);
+    --marca-50: light-dark(#f0fdf4, #fefce8);
+    --marca-100: light-dark(#dcfce7, #fef9c3);
+    --marca-200: light-dark(#bbf7d0, #fef08a);
+    --marca-300: light-dark(#86efac, #fde047);
+    --marca-400: light-dark(#369452, #facc15);
+    --marca-500: light-dark(#26834a, #eab308);
+    --marca-600: light-dark(#18703c, #ca8a04);
+    --marca-700: light-dark(#166534, #a16207);
+    --marca-800: light-dark(#14532d, #854d0e);
+    --marca-900: light-dark(#124428, #713f12);
+    --marca-950: light-dark(#062b16, #422006);
+    --marca-texto: light-dark(var(--marca-800), var(--marca-300));
+    --sobre-marca: #101713;
+    --velo: rgb(0 0 0 / 60%);
+    --sombra-panel:
+      0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
+      0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
+      0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));
+    --ui-paper: var(--surface);
+    --ui-ink: var(--text);
+    --ui-bg: var(--bg);
+    --ui-control: var(--relleno);
+    --ui-raised: var(--relleno);
+    --ui-muted: var(--text-muted);
+    --ui-accent: var(--marca-400);
+    --ui-surface: var(--surface);
+    --ui-text: var(--text);
+    --ui-border: var(--linea);
+    --ui-field-border: var(--campo-borde);
+    --ui-line: var(--linea);
+    --ui-on-accent: var(--sobre-marca);
+    --ui-danger: var(--problema);
+    --ui-success: var(--ok);
+    --ui-warning: var(--pendiente);
+    --ui-control-face: var(--relleno);
+    --ui-primary-face: var(--marca-400);
+    --ui-field-face: var(--surface);
+    --ui-panel-face: var(--surface);
+    --ui-panel-shadow: var(--sombra-panel);
+    --ui-shadow: var(--sombra-panel);
+    --ui-accent-soft: color-mix(in srgb, var(--marca-400) 15%, var(--surface));
+    --ui-radius-sm: 14px;
+    --ui-radius: 14px;
+    --ui-radius-lg: 24px;
+    --ui-radius-pill: 999px;
+    /* Espaciado de 4 en 4. */
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+    --ui-space-6: 32px;
+    /* Alturas: fila de lista, fila de tabla, control y control pequeño. */
+    --ui-row: 56px;
+    --ui-row-table: 44px;
+    --ui-control-h: 48px;
+    /* Iconos de acción y de plegable, como máscaras: toman el color del texto. */
+    --icono-editar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016v4ZM13.5%206.5l4%204%22/%3E%3C/svg%3E");
+    --icono-quitar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M10%2011v6M14%2011v6M6%207l1%2013h10l1-13M9%207V4h6v3%22/%3E%3C/svg%3E");
+    --icono-retirar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22/%3E%3C/svg%3E");
+    --icono-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22/%3E%3C/svg%3E");
+    /* Lo que ocupa abajo la barra del móvil (65 px y la zona segura): lo fijo va justo encima. */
+    --studio-barra-abajo: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    --ui-font-body: var(--font-geist, "Nunito"), system-ui, sans-serif;
+    --ui-font-title: var(--ui-font-body);
+    /* Los campos heredados del panel también toman el tema activo. */
+    --muted: var(--text-muted);
+    --text-1: var(--text);
+    --text-2: var(--text-muted);
+    --text-3: var(--text-muted);
+    --hairline: var(--campo-borde);
+    --ui-font-mono: var(--font-geist-mono, monospace), monospace;
+    --ui-text-xs: 12px;
+    --ui-text-sm: 13px;
+    --ui-text-body: 14px;
+    --ui-text-base: 16px;
+    --ui-text-lg: 20px;
+    --ui-text-xl: 24px;
+    --ui-text-2xl: 32px;
+    --ui-text-title: var(--ui-text-2xl);
+    --ui-glow: none;
+    --ui-halo: none;
+    --ui-duration: 180ms;
+    --ui-duration-md: 180ms;
+    --ui-duration-lg: 240ms;
+    --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+    --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --ui-control-shadow: none;
+    --ui-control-pressed: none;
+    --ui-primary-shadow: none;
+    --ui-field-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
+    color-scheme: light dark;
+    color: var(--ui-text);
+    background: var(--bg);
+    font-family: var(--ui-font-body);
+    font-size: var(--ui-text-body);
+    line-height: 1.45;
+  }
 }
+:global(html[data-tema="claro"]) .theme {
+  color-scheme: light;
+}
+:global(html[data-tema="oscuro"]) .theme {
+  color-scheme: dark;
 }
 .theme *,
 .theme *::before,
@@ -86,38 +123,43 @@
   box-sizing: border-box;
 }
 .theme :focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--ui-accent);
   outline-offset: 3px;
 }
-@layer legacy {
+@layer components {
   /* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
   :where(.theme)
     :where(
       input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
-          [type="hidden"], [type="file"]
+          [type="hidden"],
+          [type="file"]
         ),
       select,
       textarea
     ) {
     background: var(--ui-field-face);
+    border-radius: var(--ui-radius);
     box-shadow: var(--ui-field-shadow);
     transition:
       border-color var(--ui-duration) var(--ui-ease),
       box-shadow var(--ui-duration) var(--ui-ease);
   }
   :where(.theme) :where(select:not([multiple])) {
-    appearance: none;
-    padding-right: 2rem;
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
-      var(--ui-field-face);
-    background-repeat: no-repeat;
-    background-position:
-      right 0.7rem center,
-      center;
-    background-size:
-      12px 8px,
-      100% 100%;
+    appearance: auto;
+    background: var(--surface);
+    padding-inline-end: 0.75rem;
+  }
+  .theme select option {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .theme select option:checked {
+    background: var(--marca-400);
+    color: var(--sobre-marca);
+  }
+  .theme :where(code, kbd, samp, input[type="number"]) {
+    font-family: var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   :where(.theme) :where(input, select, textarea):disabled {
     opacity: 0.45;
@@ -196,6 +238,13 @@
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
+  .theme *,
+  .theme *::before,
+  .theme *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
   .theme {
     --ui-duration: 0ms;
     --ui-duration-md: 0ms;

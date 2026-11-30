@@ -9,15 +9,20 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--ui-line);
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
 }
 .tab {
   position: relative;
-  flex: 0 1 auto;
+  flex: none;
   min-height: 44px;
   max-width: 100%;
   overflow-wrap: anywhere;
-  padding: var(--ui-space-3) var(--ui-space-4);
+  padding: 0 var(--ui-space-4);
+  border-radius: var(--ui-radius-pill);
   border: 0;
   background: transparent;
   color: var(--ui-muted);
@@ -35,37 +40,14 @@
 }
 .indicador {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ui-accent);
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pildora);
 }
 .tab[aria-selected="true"] {
   color: var(--ui-text);
 }
-/* Segundo nivel: píldora neutra, la elegida en relieve; la raya amarilla queda para el primero. */
-.segmentado {
-  gap: 2px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 2px;
-  border-bottom: 0;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
-}
-.segmentado .tab {
-  padding: 0 var(--ui-space-4);
-  border-radius: var(--ui-radius-pill);
-  font-size: var(--ui-text-sm);
-}
-.segmentado .indicador {
-  inset: 0;
-  height: auto;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-control);
-}
+.segmentado .tab { font-size: var(--ui-text-sm); }
 .tab:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -73,7 +55,7 @@
 .tab:focus-visible,
 .panel:focus-visible {
   outline: 2px solid var(--ui-accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .panel {
   padding-block: var(--ui-space-4);
