@@ -48,7 +48,7 @@ import {
   cambiarCampoPartido,
   cambiarFechaPartido,
   guardarMarcador,
-} from "@/lib/server/acciones/calendario";
+} from "@/lib/server/partidos";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";

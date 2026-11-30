@@ -76,6 +76,53 @@ describe("acciones de calendario", () => {
     expect(pantalla.equipos).toHaveLength(3);
   });
 
+  it("bloquea las escrituras manuales sobre una competición federada", async () => {
+    const { acciones, competicionId, idDe } = await entorno();
+    const jornadaId = await conJornada(acciones, competicionId);
+    const entrada = {
+      jornadaId,
+      equipoLocalId: idDe("Alfa"),
+      equipoVisitanteId: idDe("Beta"),
+      fecha: "",
+      campoId: "",
+    };
+    const partido = await acciones.crearPartido(entrada);
+    if (!partido.ok) throw new Error(partido.error);
+    const { id } = partido.datos;
+    const { schema } = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    await db.insert(schema.rfgfCompeticiones).values({
+      competicionId,
+      enlace: "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=30&codgrupo=300",
+    });
+
+    for (const escribir of [
+      () => acciones.crearJornada({ competicionId, numero: "2", fechaInicio: "", nombreFase: "" }),
+      () => acciones.crearJornadasEnLote(competicionId, 3),
+      () => acciones.borrarJornada(jornadaId),
+      () => acciones.crearPartido({ ...entrada, equipoVisitanteId: idDe("Gamma") }),
+      () => acciones.guardarPartidoDeJornada({ ...entrada, golesLocal: "1", golesVisitante: "0", campoNombre: "Un campo", campoPoblacion: "" }),
+      () => acciones.borrarPartido(id),
+      () => acciones.guardarMarcador(id, "1", "0"),
+      () => acciones.cambiarEstadoPartido(id, "aplazado"),
+      () => acciones.cambiarFechaPartido(id, "2026-10-10T16:00"),
+      () => acciones.cambiarCampoPartido(id, ""),
+      () => acciones.anadirDescanso(jornadaId, idDe("Gamma")),
+      () => acciones.quitarDescanso(jornadaId, idDe("Gamma")),
+    ]) {
+      expect(await escribir()).toEqual({
+        ok: false,
+        error: "Esta competición se actualiza desde Federación.",
+      });
+    }
+    const pantalla = await acciones.cargarPantallaCalendario(competicionId, jornadaId);
+    expect(pantalla.competicionEnlazada).toBe(true);
+    expect(pantalla.jornadas).toHaveLength(1);
+    expect(pantalla.partidos).toEqual([{ ...partido.datos, federacion: true }]);
+    expect(pantalla.descansos).toEqual([]);
+    expect(pantalla.campos).toEqual([]);
+  });
+
   it("rechaza una jornada con número repetido", async () => {
     const { acciones, competicionId } = await entorno();
     await acciones.crearJornada({ competicionId, numero: "1", fechaInicio: "", nombreFase: "" });

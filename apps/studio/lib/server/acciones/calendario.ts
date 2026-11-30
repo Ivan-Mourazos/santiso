@@ -1,10 +1,9 @@
 "use server";
 
 import { schema } from "@santiso/db";
-import { ESTADOS_PARTIDO, esValorDe, fechaHoraDePartido } from "@santiso/domain";
+import { ESTADOS_PARTIDO, esValorDe } from "@santiso/domain";
 import { and, eq, or } from "drizzle-orm";
 import type { JornadaDto, PantallaCalendario, PartidoDto } from "@/lib/dto";
-import { grupoDeEnlace } from "@/lib/rfgf/enlace";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import {
@@ -19,15 +18,13 @@ import {
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { equiposDeCompeticion } from "@/lib/server/consultas/equipos";
 import { obtenerDb } from "@/lib/server/db";
-
-/** Toda fecha de partido entra por aquí: hora de pared sin zona, o un error que se enseña. */
-function leerFecha(valor: string): Resultado<string | null> {
-  try {
-    return exito(fechaHoraDePartido(valor));
-  } catch (error) {
-    return fallo(error instanceof Error ? error.message : "Fecha u hora no válida.");
-  }
-}
+import { competicionFederada } from "@/lib/server/consultas/competicion-federada";
+import {
+  cambiarCampoPartido as escribirCampoPartido,
+  cambiarFechaPartido as escribirFechaPartido,
+  guardarMarcador as escribirMarcador,
+  leerFecha,
+} from "@/lib/server/partidos";
 
 /** Partidos de una jornada suelta, para los consumidores que no cargan la pantalla entera. */
 export async function cargarPartidosDeJornada(jornadaId: string): Promise<PartidoDto[]> {
@@ -43,11 +40,32 @@ async function estaEnlazada(competicionId: string): Promise<boolean> {
   if (!competicionId) return false;
   const { db } = await obtenerDb();
   const [fila] = await db
-    .select({ enlace: schema.rfgfCompeticiones.enlace })
+    .select({ id: schema.rfgfCompeticiones.competicionId })
     .from(schema.rfgfCompeticiones)
     .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-  return Boolean(fila && grupoDeEnlace(fila.enlace));
+  return Boolean(fila);
 }
+
+async function jornadaFederada(id: string) {
+  const { db } = await obtenerDb();
+  const [fila] = await db
+    .select({ federada: competicionFederada })
+    .from(schema.jornadas)
+    .where(eq(schema.jornadas.id, id));
+  return fila?.federada ?? false;
+}
+
+async function partidoFederado(id: string) {
+  const { db } = await obtenerDb();
+  const [fila] = await db
+    .select({ federada: competicionFederada })
+    .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .where(eq(schema.partidos.id, id));
+  return fila?.federada ?? false;
+}
+
+const falloFederada = () => fallo("Esta competición se actualiza desde Federación.");
 
 /** Carga de la pantalla en una sola acción: Next despacha las del cliente en serie. */
 export async function cargarPantallaCalendario(
@@ -78,6 +96,7 @@ export async function crearJornada(entrada: {
   }
   if (!entrada.competicionId) return fallo("Elige una competición antes de crear jornadas.");
 
+  if (await estaEnlazada(entrada.competicionId)) return falloFederada();
   const { db } = await obtenerDb();
   const [existente] = await db
     .select({ id: schema.jornadas.id })
@@ -113,6 +132,7 @@ export async function crearJornadasEnLote(
   if (!Number.isInteger(hasta) || hasta <= 0) return fallo("Indica cuántas jornadas quieres.");
   if (!competicionId) return fallo("Elige una competición antes de crear jornadas.");
 
+  if (await estaEnlazada(competicionId)) return falloFederada();
   return capturar("No se pudieron crear las jornadas.", async () => {
     const { db } = await obtenerDb();
     const existentes = await db
@@ -129,6 +149,7 @@ export async function crearJornadasEnLote(
 
 /** Borra la jornada. Partidos y descansos caen con ella por cascada. */
 export async function borrarJornada(id: string): Promise<Resultado<null>> {
+  if (await jornadaFederada(id)) return falloFederada();
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudo borrar la jornada.", async () => {
     await db.delete(schema.jornadas).where(eq(schema.jornadas.id, id));
@@ -153,6 +174,7 @@ export async function crearPartido(entrada: {
   const fecha = leerFecha(entrada.fecha);
   if (!fecha.ok) return fecha;
 
+  if (await jornadaFederada(jornadaId)) return falloFederada();
   const { db } = await obtenerDb();
   const enJornada = await db
     .select({
@@ -225,6 +247,7 @@ export async function guardarPartidoDeJornada(entrada: {
   const fecha = leerFecha(entrada.fecha);
   if (!fecha.ok) return fecha;
 
+  if (await jornadaFederada(jornadaId)) return falloFederada();
   let campoId = entrada.campoId.trim() || null;
   if (!campoId && entrada.campoNombre.trim()) {
     const campo = await asegurarCampo(entrada.campoNombre, entrada.campoPoblacion);
@@ -265,53 +288,20 @@ export async function guardarPartidoDeJornada(entrada: {
   return resultado.ok ? exito(null) : resultado;
 }
 
-/**
- * Guarda el marcador. Los dos goles o ninguno: el CHECK `partidos_marcador_completo_ck` no
- * admite medios marcadores. Poner marcador finaliza el partido; quitarlo lo devuelve a
- * programado, porque `partidos_finalizado_con_marcador_ck` no deja un finalizado sin goles.
- */
 export async function guardarMarcador(
   id: string,
   local: string,
   visitante: string,
 ): Promise<Resultado<PartidoDto>> {
-  const textoLocal = local.trim();
-  const textoVisitante = visitante.trim();
-  if (!textoLocal !== !textoVisitante) {
-    return fallo("El marcador debe tener los dos goles o ninguno.");
-  }
-
-  let golesLocal: number | null = null;
-  let golesVisitante: number | null = null;
-  if (textoLocal && textoVisitante) {
-    golesLocal = Number(textoLocal);
-    golesVisitante = Number(textoVisitante);
-    const valido = (n: number) => Number.isInteger(n) && n >= 0;
-    if (!valido(golesLocal) || !valido(golesVisitante)) {
-      return fallo("Los goles deben ser números enteros no negativos.");
-    }
-  }
-
-  const { db } = await obtenerDb();
-  return capturar("No se pudo guardar el marcador.", async () => {
-    const [fila] = await db
-      .update(schema.partidos)
-      .set({
-        golesLocal,
-        golesVisitante,
-        estado: golesLocal === null ? "programado" : "finalizado",
-      })
-      .where(eq(schema.partidos.id, id))
-      .returning(COLUMNAS_PARTIDO);
-    if (!fila) throw new Error("El partido no existe");
-    return aPartidoDto(fila);
-  });
+  if (await partidoFederado(id)) return falloFederada();
+  return escribirMarcador(id, local, visitante);
 }
 
 /** Cambia el estado. `finalizado` exige marcador, así que se comprueba antes de escribir. */
 export async function cambiarEstadoPartido(id: string, estado: string): Promise<Resultado<null>> {
   if (!esValorDe(ESTADOS_PARTIDO, estado)) return fallo("Estado de partido desconocido.");
 
+  if (await partidoFederado(id)) return falloFederada();
   const { db } = await obtenerDb();
   const [partido] = await db
     .select({ golesLocal: schema.partidos.golesLocal })
@@ -330,29 +320,17 @@ export async function cambiarEstadoPartido(id: string, estado: string): Promise<
 }
 
 export async function cambiarFechaPartido(id: string, fecha: string): Promise<Resultado<null>> {
-  const leida = leerFecha(fecha);
-  if (!leida.ok) return leida;
-  const { db } = await obtenerDb();
-  const resultado = await capturar("No se pudo cambiar la fecha del partido.", async () => {
-    await db.update(schema.partidos).set({ fecha: leida.datos }).where(eq(schema.partidos.id, id));
-    return null;
-  });
-  return resultado.ok ? exito(null) : resultado;
+  if (await partidoFederado(id)) return falloFederada();
+  return escribirFechaPartido(id, fecha);
 }
 
 export async function cambiarCampoPartido(id: string, campoId: string): Promise<Resultado<null>> {
-  const { db } = await obtenerDb();
-  const resultado = await capturar("No se pudo cambiar el campo del partido.", async () => {
-    await db
-      .update(schema.partidos)
-      .set({ campoId: campoId.trim() || null })
-      .where(eq(schema.partidos.id, id));
-    return null;
-  });
-  return resultado.ok ? exito(null) : resultado;
+  if (await partidoFederado(id)) return falloFederada();
+  return escribirCampoPartido(id, campoId);
 }
 
 export async function borrarPartido(id: string): Promise<Resultado<null>> {
+  if (await partidoFederado(id)) return falloFederada();
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudo borrar el partido.", async () => {
     await db.delete(schema.partidos).where(eq(schema.partidos.id, id));
@@ -368,6 +346,7 @@ export async function anadirDescanso(
 ): Promise<Resultado<null>> {
   if (!jornadaId || !equipoId) return fallo("Elige la jornada y el equipo.");
 
+  if (await jornadaFederada(jornadaId)) return falloFederada();
   const { db } = await obtenerDb();
   const [juega] = await db
     .select({ id: schema.partidos.id })
@@ -394,6 +373,7 @@ export async function quitarDescanso(
   jornadaId: string,
   equipoId: string,
 ): Promise<Resultado<null>> {
+  if (await jornadaFederada(jornadaId)) return falloFederada();
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudo quitar el descanso.", async () => {
     await db
