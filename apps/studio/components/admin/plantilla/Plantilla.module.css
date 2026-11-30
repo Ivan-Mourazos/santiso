@@ -270,6 +270,9 @@
     min-height: 56px;
     border-bottom: 1px solid var(--linea);
   }
+  .tabla tbody tr:last-child {
+    border-bottom: 0;
+  }
   .tabla td {
     padding: 0;
     border: 0;

@@ -214,50 +214,52 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
             }
           />
         ) : (
-          <table
-            className={`${styles.tabla} ${styles.staff}`}
-            aria-label={`${titulo} ${temporadaNombre}`}
-            data-tecnicos={tipo === "Tecnico" || undefined}
-          >
-            <thead>
-              <tr>
-                <th scope="col">Foto</th>
-                <th scope="col">Nombre</th>
-                <th scope="col">Cargo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.map((m) => (
-                <tr key={m.inscripcion_id}>
-                  <td className={styles.celdaFoto}>
-                    {m.foto_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
-                      <img className={styles.foto} src={m.foto_url} alt="" />
-                    ) : (
-                      <span className={styles.foto} aria-hidden="true">
-                        {iniciales(m.nombre)}
-                      </span>
-                    )}
-                  </td>
-                  <td className={`${styles.nombre} ${styles.celdaNombre}`}>
-                    {/* Toda la fila abre el editor; «Quitar» va dentro, no en cada fila. */}
-                    <button
-                      type="button"
-                      className={tipo === "Tecnico" ? styles.abrirFicha : `${styles.abrirFicha} ${styles.editarDirectiva} ${fila.edicion}`}
-                      aria-haspopup="dialog"
-                      aria-label={`Editar a ${m.nombre} (${m.cargo})`}
-                      onClick={() => abrirEditor(m)}
-                    >
-                      <strong className={tipo === "Tecnico" ? undefined : fila.nombre}>{m.nombre}</strong>
-                      {/* En móvil la columna de cargo se oculta: se ve aquí, bajo el nombre. */}
-                      <span className={styles.soloMovil}>{m.cargo}</span>
-                    </button>
-                  </td>
-                  <td className={styles.celdaPosicion}>{m.cargo}</td>
+          <div className={styles.tablaSuperficie}>
+            <table
+              className={`${styles.tabla} ${styles.staff}`}
+              aria-label={`${titulo} ${temporadaNombre}`}
+              data-tecnicos={tipo === "Tecnico" || undefined}
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Foto</th>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Cargo</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {visibles.map((m) => (
+                  <tr key={m.inscripcion_id}>
+                    <td className={styles.celdaFoto}>
+                      {m.foto_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
+                        <img className={styles.foto} src={m.foto_url} alt="" />
+                      ) : (
+                        <span className={styles.foto} aria-hidden="true">
+                          {iniciales(m.nombre)}
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${styles.nombre} ${styles.celdaNombre}`}>
+                      {/* Toda la fila abre el editor; «Quitar» va dentro, no en cada fila. */}
+                      <button
+                        type="button"
+                        className={tipo === "Tecnico" ? styles.abrirFicha : `${styles.abrirFicha} ${styles.editarDirectiva} ${fila.edicion}`}
+                        aria-haspopup="dialog"
+                        aria-label={`Editar a ${m.nombre} (${m.cargo})`}
+                        onClick={() => abrirEditor(m)}
+                      >
+                        <strong className={tipo === "Tecnico" ? undefined : fila.nombre}>{m.nombre}</strong>
+                        {/* En móvil la columna de cargo se oculta: se ve aquí, bajo el nombre. */}
+                        <span className={styles.soloMovil}>{m.cargo}</span>
+                      </button>
+                    </td>
+                    <td className={styles.celdaPosicion}>{m.cargo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </>
     );
