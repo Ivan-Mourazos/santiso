@@ -174,13 +174,6 @@ export function CartelesDelPaso({
                 </Button>
                 <Button
                   variant="secondary"
-                  onClick={() => descargar(g)}
-                  aria-label={`Descargar: ${NOMBRE_FORMATO[g.formato]}`}
-                >
-                  Descargar
-                </Button>
-                <Button
-                  variant="secondary"
                   onClick={() => setViendo(g)}
                   aria-label={`Ver en grande: ${NOMBRE_FORMATO[g.formato]}`}
                 >

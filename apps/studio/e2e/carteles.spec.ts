@@ -37,7 +37,7 @@ test("la pantalla monta el cartel y las acciones de cada plantilla", async ({ pa
     page
       .getByRole("region", { name: "Cartel de partido: carteles guardados" })
       .getByRole("button", { name: "Generar cartel" })
-      .or(page.getByRole("button", { name: "Descargar" })),
+      .or(page.getByRole("button", { name: "Compartir" })),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Limpiar datos" })).toBeVisible();
 
@@ -138,7 +138,7 @@ test("el cartel se previsualiza y se descarga en PNG a 2160×2700", async ({ pag
 
   const [descarga] = await Promise.all([
     page.waitForEvent("download", { timeout: 90000 }),
-    piloto.getByRole("button", { name: "Descargar", exact: true }).click(),
+    piloto.getByRole("button", { name: "Compartir", exact: true }).click(),
   ]);
   const fichero = await descarga.createReadStream();
   const trozos: Buffer[] = [];

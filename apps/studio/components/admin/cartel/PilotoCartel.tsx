@@ -343,28 +343,36 @@ export default function PilotoCartel({
     showToast("Cartel descargado");
   }
 
-  async function descargar() {
-    const archivo = pngActual ?? (await generar());
-    if (archivo) guardar(archivo);
-  }
-
-  async function compartir() {
-    if (!pngActual || compartiendoRef.current) return;
+  async function compartirArchivo(archivo: File) {
+    if (compartiendoRef.current) return;
     compartiendoRef.current = true;
     setCompartiendo(true);
     try {
-      if (!navigator.share || !navigator.canShare?.({ files: [pngActual] })) {
-        guardar(pngActual);
+      if (!navigator.share || !navigator.canShare?.({ files: [archivo] })) {
+        guardar(archivo);
         return;
       }
       // Sin espera de red antes de share: conserva la activación del toque.
-      await navigator.share({ files: [pngActual] });
+      await navigator.share({ files: [archivo] });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) guardar(pngActual);
+      if (!(error instanceof DOMException && error.name === "AbortError")) guardar(archivo);
     } finally {
       compartiendoRef.current = false;
       setCompartiendo(false);
     }
+  }
+
+  async function compartir() {
+    if (pngActual) {
+      await compartirArchivo(pngActual);
+      return;
+    }
+    if (esMovil) {
+      await generar();
+      return;
+    }
+    const archivo = await generar();
+    if (archivo) await compartirArchivo(archivo);
   }
 
   return (
@@ -436,33 +444,27 @@ export default function PilotoCartel({
             </Button>
           )}
           {!guardado && (
-            <>
-          <div className={styles.movil}>
-            {pngActual ? (
-              <Button size="sm" onClick={() => void compartir()} disabled={compartiendo}>
-                {compartiendo ? "Abriendo…" : "Compartir"}
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => void generar()}
-                disabled={exportando || previas.cargando || !!previas.error}
-              >
-                {exportando ? "Preparando…" : falloPng ? "Reintentar preparación" : "Preparar"}
-              </Button>
-            )}
-          </div>
-          <div className={styles.descarga} data-listo={!!pngActual}>
             <Button
               size="sm"
-              variant={esMovil ? "secondary" : "primary"}
-              onClick={() => void descargar()}
+              onClick={() => void compartir()}
               disabled={exportando || compartiendo || previas.cargando || !!previas.error}
             >
-              {exportando ? "Generando…" : falloPng ? "Reintentar descarga" : "Descargar"}
+              {compartiendo
+                ? "Abriendo…"
+                : pngActual
+                  ? "Compartir"
+                  : esMovil
+                    ? exportando
+                      ? "Preparando…"
+                      : falloPng
+                        ? "Reintentar preparación"
+                        : "Preparar"
+                    : exportando
+                      ? "Generando…"
+                      : falloPng
+                        ? "Reintentar"
+                        : "Compartir"}
             </Button>
-          </div>
-            </>
           )}
         </div>
       </div>

@@ -7,16 +7,21 @@
   background: var(--surface);
   box-shadow: var(--sombra-panel);
 }
+
 .panel[data-estado="desactualizado"] {
-  box-shadow: var(--sombra-panel), inset 0 0 0 1.5px var(--pendiente);
+  border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
+  background: color-mix(in srgb, var(--pendiente) 8%, var(--surface));
 }
+
 .estado {
   margin: 0;
   font-size: var(--ui-text-body);
 }
+
 .panel[data-estado="hecho"] .estado {
   color: var(--ok);
 }
+
 .formatos {
   display: grid;
   gap: 10px;
@@ -24,14 +29,17 @@
   padding: 0;
   list-style: none;
 }
+
 .formato {
   display: grid;
   gap: 6px;
 }
+
 .formato small {
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--texto-secundario);
 }
+
 .grande {
   display: block;
   width: 100%;
@@ -39,11 +47,13 @@
   object-fit: contain;
   border-radius: var(--ui-radius);
 }
+
 .acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .acciones button {
   /* Cada botón a su ancho, sin partir palabras: si no caben, bajan a otra línea. */
   flex: 1 0 auto;
@@ -51,11 +61,13 @@
   white-space: nowrap;
   hyphens: none;
 }
+
 .motivo {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--texto-secundario);
   font-size: var(--ui-text-sm);
 }
+
 .generar {
   min-height: 48px;
 }
@@ -66,12 +78,14 @@
   gap: var(--ui-space-3);
   min-width: 0;
 }
+
 .piezas {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
 .pieza {
   display: grid;
   align-content: start;
@@ -83,35 +97,43 @@
   border-radius: 0;
   background: none;
 }
+
 .pieza h3 {
   margin: 0;
   font-size: var(--ui-text-body);
   font-weight: 600;
 }
+
 .piezaEstado,
 .errorPieza {
   margin: 0;
   font-size: var(--ui-text-sm);
 }
+
 .piezaEstado {
-  color: var(--text-muted);
+  color: var(--texto-secundario);
   font-weight: 600;
 }
+
 .piezaEstado[data-estado="hecho"] {
   color: var(--ok);
 }
+
 .piezaEstado[data-estado="desactualizado"] {
   color: var(--pendiente);
 }
+
 .errorPieza {
   color: var(--problema);
   overflow-wrap: anywhere;
 }
+
 .accionesPieza {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-1);
 }
+
 .accionesPieza button {
   min-height: 44px;
 }

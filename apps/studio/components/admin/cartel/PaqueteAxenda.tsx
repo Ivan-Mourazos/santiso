@@ -12,7 +12,7 @@ import type { SelectorMatch } from "./Common";
 import type { CartelTeam } from "./useCartelForm";
 import type { FormState, AssetUrls } from "./types";
 import { colorDeEscudo, exportable } from "./PilotoCartel";
-import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
+import { compartirArchivos } from "./compartirArchivos";
 import s from "./PaqueteAxenda.module.css";
 
 export function PaqueteAxenda({
@@ -96,7 +96,7 @@ export function PaqueteAxenda({
       }
       if (turno === generacion.current) {
         setPaquete({ clave: claveNueva, archivos });
-        showToast("Carrusel listo para descargar o compartir.");
+        showToast("Carrusel listo para compartir.");
       }
     } catch (e) {
       if (turno === generacion.current)
@@ -106,7 +106,6 @@ export function PaqueteAxenda({
       if (turno === generacion.current) setOcupado(false);
     }
   }
-  const descargar = descargarArchivos;
   async function compartir() {
     if (!listo || bloqueo.current) return;
     bloqueo.current = true;
@@ -134,28 +133,12 @@ export function PaqueteAxenda({
           {ocupado ? "Preparando carrusel…" : "Preparar carrusel Axenda"}
         </Button>
         {listo && (
-          <>
-            <Button onClick={() => void compartir()} disabled={compartiendo}>
-              {compartiendo ? "Abriendo…" : "Compartir"}
-            </Button>
-            <Button variant="secondary" onClick={() => descargar(listo)} disabled={compartiendo}>
-              Descargar carrusel
-            </Button>
-          </>
+          <Button onClick={() => void compartir()} disabled={compartiendo}>
+            {compartiendo ? "Abriendo…" : "Compartir"}
+          </Button>
         )}
       </div>
-      {listo && (
-        <>
-          <p>{listo.length} imágenes listas. También puedes descargarlas por separado.</p>
-          <div className={s.archivos}>
-            {listo.map((f) => (
-              <Button key={f.name} variant="secondary" onClick={() => descargar([f])}>
-                {f.name}
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
+      {listo && <p>{listo.length} imágenes listas para compartir.</p>}
     </section>
   );
 }
