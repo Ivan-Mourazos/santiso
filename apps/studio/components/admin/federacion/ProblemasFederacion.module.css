@@ -4,7 +4,7 @@
   gap: var(--ui-space-2);
   padding: var(--ui-space-3) var(--ui-space-4);
   border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: color-mix(in srgb, var(--pendiente) 10%, transparent);
 }
 
@@ -28,7 +28,7 @@
 .rfgfAviso li em {
   display: block;
   margin-top: 0.15rem;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-style: normal;
   font-size: var(--ui-text-sm);
 }

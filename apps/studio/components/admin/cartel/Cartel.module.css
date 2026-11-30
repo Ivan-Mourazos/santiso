@@ -41,7 +41,7 @@
   padding: var(--ui-space-4);
   background: var(--relleno);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   --ui-field-face: var(--surface);
   --ui-field-shadow: var(--sombra-campo);
 }
@@ -61,12 +61,12 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .instagramCabecera p {
   margin: 0.25rem 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   line-height: 1.4;
 }
@@ -84,8 +84,8 @@
   background: var(--surface);
   box-shadow: var(--sombra-campo);
   border: 0;
-  border-radius: var(--ui-radius-md);
-  color: var(--texto);
+  border-radius: var(--ui-radius);
+  color: var(--text);
   font: inherit;
   font-size: var(--ui-text-body);
   line-height: 1.5;
@@ -99,7 +99,7 @@
 
 .instagramContador {
   margin: 0.35rem 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   text-align: right;
   font-family: var(--ui-font-mono);
@@ -141,13 +141,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .medidas {
   font-size: var(--ui-text-xs);
   font-weight: 700;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -303,7 +303,7 @@
 .seccionInterior {
   min-width: 0;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -333,7 +333,7 @@
 
 .seccion > summary small {
   margin-left: 0.35rem;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-weight: 500;
 }
 

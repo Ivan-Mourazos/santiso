@@ -17,7 +17,7 @@
 
 .cabecera p {
   margin: 0 0 var(--ui-space-5);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   line-height: 1.45;
 }
@@ -39,7 +39,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .pareja {
@@ -55,7 +55,7 @@
   gap: var(--ui-space-4);
   padding: var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -92,7 +92,7 @@
 
 .imagenTexto > p {
   margin: 0.2rem 0 var(--ui-space-3);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -147,20 +147,20 @@
 .interruptores button[aria-pressed="false"] {
   border-color: transparent;
   background: transparent;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   box-shadow: none;
 }
 
 .interruptores button[aria-pressed="true"] {
   background: var(--pildora);
-  color: var(--texto);
-  box-shadow: var(--sombra-pildora);
+  color: var(--text);
+  box-shadow: var(--sombra-campo);
 }
 
 /* ─── Barra de patrocinadores ─── */
 .nota {
   margin: 0 0 var(--ui-space-3);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -186,7 +186,7 @@
   gap: var(--ui-space-2);
   padding: 0.4rem 0.75rem 0.4rem 0.55rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   font-size: var(--ui-text-sm);
 }
@@ -210,7 +210,7 @@
 .aviso {
   margin: var(--ui-space-3) 0 0;
   padding: var(--ui-space-3) var(--ui-space-4);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
   background: color-mix(in srgb, var(--pendiente) 10%, transparent);
   color: var(--pendiente);

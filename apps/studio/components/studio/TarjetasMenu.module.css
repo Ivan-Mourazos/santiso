@@ -8,7 +8,7 @@
 .grupo {
   margin: 0 0 var(--ui-space-2);
   padding: 0 var(--ui-space-1);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font: 700 var(--ui-text-xs) var(--ui-font-body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -31,7 +31,7 @@
   border: 0;
   border-bottom: 1px solid var(--linea);
   background: transparent;
-  color: var(--texto);
+  color: var(--text);
   font-weight: 600;
   font-size: var(--ui-text-body);
   line-height: 1.25;
@@ -44,7 +44,7 @@
 }
 
 .tarjeta:hover {
-  background: var(--relleno-fuerte);
+  background: var(--relleno-encima);
 }
 
 .texto {
@@ -55,7 +55,7 @@
 }
 
 .tarjeta small {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   font-weight: 400;
 }
@@ -77,7 +77,7 @@
 }
 
 .tarjeta[aria-current="page"] small {
-  color: var(--texto);
+  color: var(--text);
 }
 
 .pastillas {
@@ -94,7 +94,7 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--relleno);
-  color: var(--texto);
+  color: var(--text);
   font-weight: 600;
   font-size: var(--ui-text-sm);
   text-decoration: none;
@@ -102,7 +102,7 @@
 }
 
 .pastilla:hover {
-  background: var(--relleno-fuerte);
+  background: var(--relleno-encima);
 }
 
 .pastilla[aria-current="page"] {

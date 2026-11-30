@@ -26,7 +26,7 @@
 
 .cabecera p {
   margin: 0.25rem 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -36,7 +36,7 @@
 
 .estadoPrevia p {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -104,7 +104,7 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--relleno);
-  color: var(--texto);
+  color: var(--text);
   font-weight: 600;
   font-size: var(--ui-text-sm);
   cursor: pointer;
@@ -112,7 +112,7 @@
 }
 
 .botonFoto:hover {
-  background: var(--relleno-fuerte);
+  background: var(--relleno-encima);
 }
 
 .botonFoto:focus-within {
@@ -156,7 +156,7 @@
   margin: 0.25rem 0;
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 

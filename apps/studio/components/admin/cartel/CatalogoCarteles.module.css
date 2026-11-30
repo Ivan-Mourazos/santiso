@@ -6,7 +6,7 @@
 
 .grupo {
   margin: 0 0 var(--ui-space-2);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font: 700 var(--ui-text-xs) / 1.2 var(--ui-font-body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -27,7 +27,7 @@
   min-height: var(--ui-row);
   padding: var(--ui-space-3) var(--ui-space-4);
   border-bottom: 1px solid var(--linea);
-  color: var(--texto);
+  color: var(--text);
   text-decoration: none;
   transition: background-color var(--ui-duration) var(--ui-ease);
 }
@@ -64,11 +64,11 @@
 }
 
 .texto span {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
 .flecha {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-lg);
 }

@@ -37,7 +37,7 @@
 
 .formato small {
   font-weight: 400;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .grande {
@@ -64,7 +64,7 @@
 
 .motivo {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -111,7 +111,7 @@
 }
 
 .piezaEstado {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-weight: 600;
 }
 

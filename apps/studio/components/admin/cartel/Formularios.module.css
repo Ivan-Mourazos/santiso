@@ -6,7 +6,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .campo {
@@ -18,7 +18,7 @@
   margin-bottom: 0.75rem;
   padding: 0.75rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--marca-suave);
 }
 
@@ -35,7 +35,7 @@
   min-width: 0;
   margin-bottom: 0.75rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -119,7 +119,7 @@ button.partidoElegido:focus-visible {
 }
 
 .partidoElegidoContexto {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
@@ -221,7 +221,7 @@ button.partidoElegido:focus-visible {
 
 .editarPartido > .manualContenido {
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -289,7 +289,7 @@ button.partidoElegido:focus-visible {
 
 .aviso {
   margin: var(--ui-space-2) 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   font-weight: 500;
 }
@@ -298,7 +298,7 @@ button.partidoElegido:focus-visible {
   margin-top: var(--ui-space-4);
   padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -331,7 +331,7 @@ button.partidoElegido:focus-visible {
 .tarjetaPartido {
   padding: var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   --ui-field-face: var(--surface);
   --ui-field-shadow: var(--sombra-campo);
@@ -366,7 +366,7 @@ button.partidoElegido:focus-visible {
 }
 
 .deslizadorFila span {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   white-space: nowrap;
 }
@@ -389,7 +389,7 @@ button.partidoElegido:focus-visible {
   margin-bottom: var(--ui-space-4);
   padding: var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -399,18 +399,18 @@ button.partidoElegido:focus-visible {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .ayudaImagenes {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
 .nota {
   margin: var(--ui-space-2) 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -431,7 +431,7 @@ button.partidoElegido:focus-visible {
   gap: var(--ui-space-2);
   background: var(--relleno);
   padding: var(--ui-space-2);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   --ui-field-face: var(--surface);
   --ui-field-shadow: var(--sombra-campo);
 }
@@ -507,7 +507,7 @@ button.partidoElegido:focus-visible {
   margin: 0;
   padding: var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   --ui-field-face: var(--surface);
   --ui-field-shadow: var(--sombra-campo);
@@ -552,7 +552,7 @@ button.partidoElegido:focus-visible {
 .estadoImagen {
   min-width: 0;
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
@@ -671,7 +671,7 @@ button.partidoElegido:focus-visible {
 
 .sugerencia {
   margin: var(--ui-space-1) 0 var(--ui-space-2);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -693,10 +693,10 @@ button.partidoElegido:focus-visible {
   min-height: var(--ui-control-h);
   padding: 0 2rem 0 var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--ui-field-face);
   box-shadow: var(--ui-field-shadow);
-  color: var(--texto);
+  color: var(--text);
   font: inherit;
   font-size: var(--ui-text-base);
 }
@@ -718,7 +718,7 @@ button.partidoElegido:focus-visible {
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font: inherit;
   font-size: var(--ui-text-sm);
   font-weight: 600;
@@ -728,8 +728,8 @@ button.partidoElegido:focus-visible {
 
 .categorias > button[aria-pressed="true"] {
   background: var(--pildora);
-  color: var(--texto);
-  box-shadow: var(--sombra-pildora);
+  color: var(--text);
+  box-shadow: var(--sombra-campo);
 }
 
 .categorias > button:focus-visible {

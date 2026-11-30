@@ -26,7 +26,7 @@
 
 .cabecera p {
   margin: 0.25rem 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -46,12 +46,12 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .nota {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -82,7 +82,7 @@
   gap: var(--ui-space-3);
   padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--marca-suave);
 }
 
@@ -112,14 +112,14 @@
   gap: var(--ui-space-2);
   padding: var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
 .vistaPrevia {
   max-height: 26rem;
   overflow: auto;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--visor-oscuro);
 }
 
@@ -139,7 +139,7 @@
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-4);
   list-style: none;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
   background: color-mix(in srgb, var(--pendiente) 10%, transparent);
   color: var(--pendiente);
@@ -156,7 +156,7 @@
   gap: var(--ui-space-3);
   padding: var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -189,7 +189,7 @@
 }
 
 .leido {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -238,7 +238,7 @@
 
 .descansa {
   font-weight: 700;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 /* ─── Plan del calendario ─── */
@@ -261,7 +261,7 @@
 }
 
 .dato[data-tono="neutro"] strong {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .dato[data-tono="mal"] strong {
@@ -269,7 +269,7 @@
 }
 
 .dato span {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
 }
 
@@ -291,7 +291,7 @@
 }
 
 .jornadas li[data-estado="existe"] {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .jornadas li[data-estado="sin-equipo"] {

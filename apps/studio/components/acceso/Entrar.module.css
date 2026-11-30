@@ -3,13 +3,13 @@
   display: grid;
   place-items: center;
   padding: calc(1.5rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
-  background: var(--fondo);
-  color: var(--texto);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--ui-font-body);
 }
 
 .tarjeta {
-  color: var(--texto);
+  color: var(--text);
   width: min(100%, 24rem);
   display: grid;
   gap: 1rem;
@@ -36,7 +36,7 @@
 .detalle {
   margin: 0 0 0.25rem;
   text-align: center;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .error {

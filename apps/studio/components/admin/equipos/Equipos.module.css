@@ -70,7 +70,7 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font: 600 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
@@ -78,8 +78,8 @@
 
 .vistas button[aria-pressed="true"] {
   background: var(--pildora);
-  color: var(--texto);
-  box-shadow: var(--sombra-pildora);
+  color: var(--text);
+  box-shadow: var(--sombra-campo);
 }
 
 .vistas button:disabled {
@@ -119,13 +119,13 @@
 .detalle {
   display: block;
   margin: 0.15rem 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
 
 .contador {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -137,7 +137,7 @@
 
 .tabla th {
   text-align: left;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   font-weight: 600;
   text-transform: uppercase;
@@ -227,7 +227,7 @@
 .error {
   color: var(--problema);
   border: 1px solid color-mix(in srgb, var(--problema) 45%, transparent);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: color-mix(in srgb, var(--problema) 10%, transparent);
   padding: 0.75rem;
   font-size: var(--ui-text-sm);
@@ -293,7 +293,7 @@
 .porEnlazar {
   margin-bottom: var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -305,7 +305,7 @@
   list-style: none;
   min-height: 44px;
   padding: 0 var(--ui-space-4);
-  color: var(--texto);
+  color: var(--text);
   font-weight: 600;
   font-size: var(--ui-text-sm);
   cursor: pointer;
@@ -320,7 +320,7 @@
   flex: none;
   width: 16px;
   height: 16px;
-  background: var(--texto-secundario);
+  background: var(--text-muted);
   mask: var(--icono-chevron) center / contain no-repeat;
   transition: transform var(--ui-duration) var(--ui-ease);
 }
@@ -364,10 +364,10 @@
   min-height: 44px;
   padding: 0 var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--surface);
   box-shadow: var(--sombra-campo);
-  color: var(--texto);
+  color: var(--text);
   font: inherit;
   font-size: 16px;
 }
@@ -450,7 +450,7 @@
   }
   .tabla td:nth-child(3) {
     width: auto;
-    color: var(--texto-secundario);
+    color: var(--text-muted);
     font-size: var(--ui-text-xs);
     font-family: var(--ui-font-mono);
     font-variant-numeric: tabular-nums;
@@ -511,7 +511,7 @@
     border-radius: var(--ui-radius-pill);
     background: var(--surface);
     box-shadow: var(--sombra-campo);
-    color: var(--texto);
+    color: var(--text);
     font: inherit;
     font-size: var(--ui-text-sm);
     font-weight: 600;
@@ -521,7 +521,7 @@
     content: "";
     width: 14px;
     height: 14px;
-    background: var(--texto-secundario);
+    background: var(--text-muted);
     mask: var(--icono-chevron) center / contain no-repeat;
     transition: transform var(--ui-duration) var(--ui-ease);
   }

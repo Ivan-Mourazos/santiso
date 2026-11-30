@@ -21,12 +21,12 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .nota {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -66,7 +66,7 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font: 600 var(--ui-text-sm) var(--ui-font-body);
   white-space: nowrap;
   cursor: pointer;
@@ -75,8 +75,8 @@
 
 .segmento button[aria-pressed="true"] {
   background: var(--pildora);
-  color: var(--texto);
-  box-shadow: var(--sombra-pildora);
+  color: var(--text);
+  box-shadow: var(--sombra-campo);
 }
 
 .acciones {
@@ -150,7 +150,7 @@
 
 .partidoCabecera {
   padding: 0 0.65rem;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   font-weight: 600;
   text-transform: uppercase;
@@ -160,7 +160,7 @@
 .partido {
   padding: 0.45rem 0.65rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   --ui-field-face: var(--surface);
   --ui-field-shadow: var(--sombra-campo);
@@ -326,7 +326,7 @@
     border-radius: 50%;
     background: var(--surface);
     box-shadow: var(--sombra-campo);
-    color: var(--texto);
+    color: var(--text);
     font-size: var(--ui-text-base);
     cursor: pointer;
   }
@@ -452,7 +452,7 @@
     border-radius: 50%;
     background: var(--relleno);
     box-shadow: none;
-    color: var(--texto-secundario);
+    color: var(--text-muted);
     cursor: pointer;
   }
   .partido[data-abierta="true"] .desplegar svg {
@@ -462,7 +462,7 @@
     display: block;
     grid-area: resumen;
     margin: 0;
-    color: var(--texto-secundario);
+    color: var(--text-muted);
     font-size: var(--ui-text-xs);
     overflow-wrap: anywhere;
   }
@@ -536,7 +536,7 @@
     border-radius: var(--ui-radius-lg);
     background: var(--surface);
     box-shadow: var(--sombra-panel);
-    color: var(--texto);
+    color: var(--text);
     text-align: left;
     cursor: pointer;
   }
@@ -561,7 +561,7 @@
   }
   .textoPropio > span {
     font-size: var(--ui-text-xs);
-    color: var(--texto-secundario);
+    color: var(--text-muted);
   }
   .marcadorPropio {
     flex-shrink: 0;
@@ -587,6 +587,6 @@
 
 .fase,
 .resumenFila strong {
-  color: var(--texto);
+  color: var(--text);
   font-weight: 600;
 }

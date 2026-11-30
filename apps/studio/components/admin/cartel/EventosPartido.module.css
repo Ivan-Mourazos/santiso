@@ -14,7 +14,7 @@
 
 .titulo {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -23,12 +23,12 @@
 
 .titulo > span {
   margin-left: 0.35rem;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .vacio {
   margin: 0.5rem 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   text-align: center;
 }
@@ -40,7 +40,7 @@
   overflow: hidden;
   list-style: none;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
 }
 
@@ -67,7 +67,7 @@
 }
 
 .fila:hover {
-  background: var(--relleno-fuerte);
+  background: var(--relleno-encima);
 }
 
 .fila:focus-visible {
@@ -78,7 +78,7 @@
 /* Los del rival, en otro tono: de un vistazo se ve qué es nuestro. */
 .fila[data-equipo="rival"] {
   background: color-mix(in srgb, var(--surface) 40%, transparent);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .minuto {
@@ -89,7 +89,7 @@
 }
 
 .fila[data-equipo="rival"] .minuto {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .icono {
@@ -106,7 +106,7 @@
 }
 
 .jugador[data-vacio="true"] {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-style: italic;
   font-weight: 400;
 }
@@ -116,7 +116,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .fila[data-equipo="local"] .equipo {
@@ -146,7 +146,7 @@
 }
 
 .campo > span {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   font-weight: 600;
 }
@@ -157,10 +157,10 @@
   min-height: 44px;
   padding: 0.5rem 0.7rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--ui-field-face);
   box-shadow: var(--ui-field-shadow);
-  color: var(--texto);
+  color: var(--text);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
@@ -185,9 +185,9 @@
   min-height: 48px;
   padding: 0.4rem 0.65rem;
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
-  color: var(--texto);
+  color: var(--text);
   font: inherit;
   font-size: var(--ui-text-sm);
   font-weight: 600;

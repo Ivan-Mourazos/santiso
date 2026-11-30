@@ -1,6 +1,6 @@
 .paquete {
   border: 0;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   padding: 1rem;
   margin-bottom: 1rem;
@@ -16,7 +16,7 @@
 .paquete p {
   margin: 0 0 0.75rem;
   font-size: var(--ui-text-sm);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   line-height: 1.4;
 }
 

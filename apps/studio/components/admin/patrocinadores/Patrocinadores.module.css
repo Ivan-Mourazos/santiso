@@ -26,7 +26,7 @@
 
 .cabecera p {
   margin: 0.25rem 0 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -40,7 +40,7 @@
 
 .contador {
   margin: 0 0 var(--ui-space-3);
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -56,7 +56,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--linea);
 }
@@ -82,7 +82,7 @@
 
 .nombre a {
   overflow-wrap: anywhere;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -103,7 +103,7 @@
 }
 
 .fuera {
-  color: var(--texto-secundario);
+  color: var(--text-muted);
 }
 
 .filaAcciones {
@@ -129,7 +129,7 @@
   margin: var(--ui-space-3) 0 0;
   padding: 0;
   display: grid;
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   background: var(--relleno);
   overflow: hidden;
 }
@@ -194,7 +194,7 @@
 
 .alcance {
   margin: 0;
-  color: var(--texto-secundario);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
@@ -219,7 +219,7 @@
 .aviso {
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-4);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
   background: color-mix(in srgb, var(--pendiente) 10%, transparent);
   color: var(--pendiente);
@@ -229,7 +229,7 @@
 .error {
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-4);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius);
   border: 1px solid color-mix(in srgb, var(--problema) 45%, transparent);
   background: color-mix(in srgb, var(--problema) 10%, transparent);
   color: var(--problema);
