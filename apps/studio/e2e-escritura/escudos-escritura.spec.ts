@@ -30,28 +30,28 @@ test("abre Escudos desde Federación y desde el menú y recorre las propuestas",
   await expect(escritorio).toBeVisible();
   await captura(page, "b-escudos.png");
   await escritorio.getByRole("img", { name: "Escudo original" }).click();
-  const dialogo = page.getByRole("dialog");
-  await expect(dialogo).toHaveAccessibleName("Escudo Escritorio Ficticio");
-  await expect(dialogo.getByText("Federación (original)", { exact: true })).toBeVisible();
-  await expect(dialogo.getByText("Propuesto", { exact: true })).toBeVisible();
+  const comparacion = lista.locator("[data-comparacion-escudo]");
+  await expect(comparacion).toHaveCount(1);
+  await expect(comparacion).toHaveAccessibleName("Escudo Escritorio Ficticio");
+  await expect(comparacion.getByText("Federación (original)", { exact: true })).toBeVisible();
+  await expect(comparacion.getByText("Propuesto", { exact: true })).toBeVisible();
   await captura(page, "c-comparacion.png");
-  for (const tecla of ["Shift+Tab", "Tab", "Tab", "Tab"]) {
-    await page.keyboard.press(tecla);
-    await expect(dialogo.locator(":focus")).toHaveCount(1);
-  }
-  await dialogo.getByRole("button", { name: "Siguiente" }).click();
-  await expect(dialogo).toHaveAccessibleName("Escudo Móvil Ficticio");
-  await dialogo.getByRole("button", { name: "Siguiente" }).click();
-  await expect(dialogo).toHaveAccessibleName("Veteranos Cruces Ficticio");
-  await expect(dialogo.getByText("Escudo de S.D. Cruces Ficticio")).toBeVisible();
-  await expect(dialogo.getByText("Para: Veteranos Cruces Ficticio")).toBeVisible();
+  await comparacion.getByRole("button", { name: "Siguiente" }).click();
+  await expect(comparacion).toHaveCount(1);
+  await expect(comparacion).toHaveAccessibleName("Escudo Móvil Ficticio");
+  await comparacion.getByRole("button", { name: "Siguiente" }).click();
+  await expect(comparacion).toHaveCount(1);
+  await expect(comparacion).toHaveAccessibleName("Veteranos Cruces Ficticio");
+  await expect(comparacion.getByText("Escudo de S.D. Cruces Ficticio")).toBeVisible();
+  await expect(comparacion.getByText("Para: Veteranos Cruces Ficticio")).toBeVisible();
   await captura(page, "d-hermano.png");
-  await dialogo.getByRole("button", { name: "Anterior" }).click();
-  await dialogo.getByRole("button", { name: "Siguiente" }).click();
-  await dialogo.getByRole("button", { name: "Rechazar" }).click();
-  await expect(dialogo).toHaveAccessibleName("Escudo Escritorio Ficticio");
+  await comparacion.getByRole("button", { name: "Anterior" }).click();
+  await comparacion.getByRole("button", { name: "Siguiente" }).click();
+  await comparacion.getByRole("button", { name: "Rechazar" }).click();
+  await expect(comparacion).toHaveAccessibleName("Escudo Escritorio Ficticio");
+  await comparacion.getByRole("button", { name: "Aceptar", exact: true }).focus();
   await page.keyboard.press("Escape");
-  await expect(dialogo).toHaveCount(0);
+  await expect(comparacion).toHaveCount(0);
   await expect(escritorio).toBeFocused();
 
   await page.goto("/admin/federacion");
@@ -92,12 +92,12 @@ for (const caso of [
     const esElUltimo =
       (await seccion.getByText(/^Por decidir/).textContent()) === "Por decidir (1)";
     await club.getByRole("button", { name: /^Comparar escudos/ }).click();
-    const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByRole("link", { name: /Subir imagen.*Senior/ })).toBeVisible();
-    await expect(dialogo.getByRole("link", { name: /Subir imagen.*Veteranos/ })).toBeVisible();
-    await dialogo.getByRole("button", { name: "Aceptar", exact: true }).click();
-    if (esElUltimo) await expect(dialogo).toHaveCount(0);
-    else await expect(dialogo).not.toHaveAccessibleName(caso.club);
+    const comparacion = seccion.locator("[data-comparacion-escudo]");
+    await expect(comparacion.getByRole("link", { name: /Subir imagen.*Senior/ })).toBeVisible();
+    await expect(comparacion.getByRole("link", { name: /Subir imagen.*Veteranos/ })).toBeVisible();
+    await comparacion.getByRole("button", { name: "Aceptar", exact: true }).click();
+    if (esElUltimo) await expect(comparacion).toHaveCount(0);
+    else await expect(comparacion).not.toHaveAccessibleName(caso.club);
 
     for (const categoria of ["Senior", "Veteranos"]) {
       await page.goto(`/admin/equipo?id=escudo-${caso.codigo}-${categoria}`);
