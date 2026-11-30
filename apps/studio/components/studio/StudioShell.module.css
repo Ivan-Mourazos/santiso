@@ -1,4 +1,5 @@
 .shell {
+  --ancho-contenido: 90rem;
   display: flex;
   min-height: 100dvh;
   background:
@@ -6,15 +7,15 @@
     var(--ui-bg);
   color: var(--ui-text);
 }
-/* El lateral mantiene todos los destinos accesibles con altura reducida. */
+.lateral {
+  flex: 0 0 216px;
+  background: var(--ui-surface);
+}
+/* El fondo recorre la página. El menú se mantiene accesible al bajar. */
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 216px;
-  flex-shrink: 0;
   padding: 1rem 0.75rem;
-
-  background: var(--ui-surface);
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -102,7 +103,7 @@
   align-items: center;
   gap: 1rem;
   min-height: 64px;
-  padding: 0.6rem 1.5rem;
+  padding: 0.6rem max(1.5rem, calc((100% - var(--ancho-contenido)) / 2 + 1.5rem));
   border-bottom: 0;
   background: var(--ui-paper);
   color: var(--ui-ink);
@@ -245,6 +246,8 @@
   width: min(100%, 22rem);
 }
 .content {
+  max-inline-size: var(--ancho-contenido);
+  margin-inline: auto;
   padding: 1.25rem 1.5rem;
   min-width: 0;
 }
@@ -345,7 +348,7 @@
   outline-offset: 2px;
 }
 @media (max-width: 900px) {
-  .sidebar {
+  .lateral {
     display: none;
   }
   /* Barra pegada abajo, de lado a lado y opaca: no deja ver nada del contenido, ni a los lados

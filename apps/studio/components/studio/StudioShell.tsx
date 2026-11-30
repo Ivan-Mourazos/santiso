@@ -315,30 +315,32 @@ export function StudioShell({
       <a className={styles.skip} href="#contenido">
         Saltar al contenido
       </a>
-      <aside className={styles.sidebar}>
-        <Link
-          className={styles.brand}
-          href="/admin/inicio"
-          onNavigate={(e) => {
-            e.preventDefault();
-            if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- icono estático de /public */}
-          <img className={styles.logo} src="/logos/app-192.png" alt="" width={40} height={40} />
-          <span>UD SANTISO</span>
-          <strong>Studio</strong>
-        </Link>
-        {navigation()}
-        {acceso && (
-          <div className={styles.cuenta}>
-            <span>{acceso.nombre}</span>
-            <button type="button" onClick={() => void cerrarSesionYSalir()}>
-              Salir
-            </button>
-          </div>
-        )}
-        <SelectorTema />
+      <aside className={styles.lateral}>
+        <div className={styles.sidebar}>
+          <Link
+            className={styles.brand}
+            href="/admin/inicio"
+            onNavigate={(e) => {
+              e.preventDefault();
+              if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- icono estático de /public */}
+            <img className={styles.logo} src="/logos/app-192.png" alt="" width={40} height={40} />
+            <span>UD SANTISO</span>
+            <strong>Studio</strong>
+          </Link>
+          {navigation()}
+          {acceso && (
+            <div className={styles.cuenta}>
+              <span>{acceso.nombre}</span>
+              <button type="button" onClick={() => void cerrarSesionYSalir()}>
+                Salir
+              </button>
+            </div>
+          )}
+          <SelectorTema />
+        </div>
       </aside>
       <div className={styles.main}>
         <header className={styles.header}>

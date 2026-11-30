@@ -1,4 +1,5 @@
 .panel {
+  container: federacion / inline-size;
   display: grid;
   gap: 16px;
   padding-bottom: 32px;
@@ -393,7 +394,7 @@
   min-width: 0;
 }
 
-@media (max-width: 599px) {
+@container federacion (width < 36rem) {
   .opcion > .controles {
     flex-basis: 100%;
     justify-content: stretch;
@@ -542,7 +543,7 @@
   min-height: 44px;
 }
 
-@media (max-width: 420px) {
+@container federacion (width <= 25rem) {
   .jornada summary {
     grid-template-columns: 3ch 6ch minmax(0, 1fr);
   }
