@@ -303,7 +303,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
                         disabled={bloqueada || ocupada}
                         onClick={() => setAlineacion((antes) => alternarSuplente(antes, j.id))}
                       >
-                        <b>{j.dorsal ?? ""}</b>
+                        <b>{j.dorsal ?? "—"}</b>
                         <span>{nombre}</span>
                       </button>
                     </li>

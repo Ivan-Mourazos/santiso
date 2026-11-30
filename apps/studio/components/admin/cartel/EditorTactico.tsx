@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState, ViewTransition } from "react";
 import type { Posicion } from "@santiso/domain";
 import { Camiseta } from "@/components/cartel2/Camiseta";
 import { Button } from "@/components/ui/foundation/Button";
@@ -33,7 +33,7 @@ function Opcion({ j, onElegir }: { j: JugadorTactico; onElegir: (id: string) => 
   return (
     <li>
       <button type="button" className={s.opcion} onClick={() => onElegir(j.id)}>
-        <span className={s.opcionDorsal}>{j.dorsal ?? ""}</span>
+        <span className={s.opcionDorsal}>{j.dorsal ?? "—"}</span>
         <span>{j.nombre}</span>
       </button>
     </li>
@@ -95,18 +95,32 @@ export function EditorTactico({
   return (
     <section className={s.editor} aria-label="Once en el campo">
       {modoOnce ? (
-        <div className={s.sistemas} role="group" aria-label="Sistema">
-          {SISTEMAS.map((x) => (
-            <button
-              key={x}
-              disabled={soloLectura}
-              aria-pressed={x === colocacion.sistema}
-              onClick={() => sistema(x)}
-            >
-              {x}
-            </button>
-          ))}
+        <div className={s.barraSistema}>
+          <div className={s.carrilSistemas} role="group" aria-label="Sistema">
+            {SISTEMAS.map((x) => (
+              <button
+                key={x}
+                type="button"
+                disabled={soloLectura}
+                aria-pressed={x === colocacion.sistema}
+                onClick={() => startTransition(() => sistema(x))}
+              >
+                {x === colocacion.sistema && (
+                  <ViewTransition
+                    name="indicador-sistema-once"
+                    share="indicador-subnav"
+                    default="none"
+                  >
+                    <span className={s.sistemaIndicador} aria-hidden="true" />
+                  </ViewTransition>
+                )}
+                <span>{x}</span>
+              </button>
+            ))}
+          </div>
           <Button
+            variant="secondary"
+            size="sm"
             disabled={soloLectura}
             onClick={() =>
               onCambio({
@@ -187,10 +201,12 @@ export function EditorTactico({
       </div>
 
       {modoOnce && ocupante && !cambiar && (
-        <div role="group" aria-label="Titular seleccionado" className={s.sistemas}>
+        <div role="group" aria-label="Titular seleccionado" className={s.accionesTitular}>
           <strong>{porId.get(ocupante)?.nombre}</strong>
           {onCapitan && (
             <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 onCapitan(ocupante);
                 setElegido(null);
@@ -199,9 +215,13 @@ export function EditorTactico({
               {ocupante === capitanId ? "Quitar capitanía" : "Hacer capitán"}
             </Button>
           )}
-          <Button onClick={quitar}>Al banco</Button>
+          <Button variant="secondary" size="sm" onClick={quitar}>
+            Al banco
+          </Button>
           {onQuitar && elegido !== null && (
             <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 onQuitar(ocupante, {
                   ...colocacion,
@@ -213,8 +233,12 @@ export function EditorTactico({
               Quitar
             </Button>
           )}
-          <Button onClick={() => setCambiar(true)}>Cambiar jugador</Button>
-          <Button onClick={() => setElegido(null)}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={() => setCambiar(true)}>
+            Cambiar jugador
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setElegido(null)}>
+            Cancelar
+          </Button>
         </div>
       )}
       <Dialog

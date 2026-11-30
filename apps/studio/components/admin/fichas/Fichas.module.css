@@ -316,6 +316,63 @@
   flex-wrap: wrap;
   gap: var(--ui-space-2);
 }
+.avisoDisciplina {
+  margin: 0;
+  color: var(--problema);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+.avisoDisciplina[data-situacion="apercibido"] {
+  color: var(--pendiente);
+}
+.resumenActual {
+  margin: 0;
+  padding: 0 var(--ui-space-1);
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.carrilVista {
+  display: flex;
+  gap: var(--ui-space-1);
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+}
+.carrilVista button {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  cursor: pointer;
+}
+.carrilVista button > span:last-child {
+  position: relative;
+  z-index: 1;
+}
+.carrilVista button[aria-pressed="true"] {
+  color: var(--text);
+}
+.carrilIndicador {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--pildora);
+}
+.carrilVista button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
 .forma {
   display: flex;
   gap: 4px;

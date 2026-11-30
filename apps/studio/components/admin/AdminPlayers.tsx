@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select } from "@/components/ui/foundation/Fields";
@@ -342,10 +342,20 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           {["Línea", "PJ", "Goles", "Tarjetas", "Dorsal"].map((o) => (
             <button
               key={o}
+              type="button"
               aria-pressed={orden === o}
-              onClick={() => setParams({ orden: o }, true)}
+              onClick={() => startTransition(() => void setParams({ orden: o }, true))}
             >
-              {o}
+              {orden === o && (
+                <ViewTransition
+                  name="indicador-orden-plantilla"
+                  share="indicador-subnav"
+                  default="none"
+                >
+                  <span className={styles.ordenIndicador} aria-hidden="true" />
+                </ViewTransition>
+              )}
+              <span>{o}</span>
             </button>
           ))}
         </div>
@@ -373,87 +383,95 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
             }
           />
         ) : (
-          <table
-            className={styles.fantasy}
-            aria-label={`Plantilla ${categoria} ${temporadaNombre}`}
-          >
-            <caption>Según actas</caption>
-            <thead>
-              <tr>
-                <th>Jugador</th>
-                <th>PJ</th>
-                <th>G</th>
-                <th>TA</th>
-                <th className={styles.amplia}>TR</th>
-                <th className={styles.amplia}>Conv.</th>
-                <th className={styles.amplia}>G. propia</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.map((j) => {
-                const f = porId.get(j.id);
-                const estado =
-                  f?.disciplina.find(
-                    (d) => d.situacion === "expulsado" || d.situacion === "sancionado",
-                  ) ?? f?.disciplina.find((d) => d.situacion);
-                return (
-                  <tr key={j.id}>
-                    <td>
-                      <Link
-                        className={styles.filaFantasy}
-                        href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
-                        onClick={(event) => {
-                          const url = new URL(location.href);
-                          url.searchParams.set("buscar", filtro.texto);
-                          url.searchParams.set("puesto", filtro.posicion);
-                          if (filtro.soloSinFoto) url.searchParams.set("sinfoto", "1");
-                          else url.searchParams.delete("sinfoto");
-                          history.replaceState(history.state, "", url);
-                          sessionStorage.setItem("plantilla-fila", j.id);
-                          sessionStorage.setItem("plantilla-altura",String(event.currentTarget.getBoundingClientRect().top));
-                        }}
-                        id={`fila-${j.id}`}
-                        aria-label={`Ver ficha de ${apodo(j)}`}
-                        transitionTypes={["nav-forward"]}
-                      >
-                        <span className={styles.escudete} data-linea={linea(j)}>
-                          {j.foto_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
-                            <img src={j.foto_url} alt="" />
-                          ) : (
-                            (j.dorsal ?? iniciales(apodo(j)))
-                          )}
-                        </span>
-                        <span>
-                          <strong>{apodo(j)}</strong>{" "}
-                          {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
-                          <small title={nombrePosicion(j.posicion)}>
-                            {j.posicion ? `${linea(j)} · ${j.posicion}` : "Sin puesto"}
-                          </small>
-                          {estado && (
-                            <small data-estado={estado.situacion} title={estado.motivo}>
-                              ⚑ {estado.situacion}
-                              {estado.situacion === "apercibido" &&
-                                ` ${estado.amarillas % estado.ciclo}/${estado.ciclo}`}
+          <div className={styles.tablaSuperficie}>
+            <table
+              className={styles.fantasy}
+              aria-label={`Plantilla ${categoria} ${temporadaNombre}`}
+            >
+              <caption>Según actas</caption>
+              <thead>
+                <tr>
+                  <th>Jugador</th>
+                  <th>PJ</th>
+                  <th>G</th>
+                  <th>TA</th>
+                  <th className={styles.amplia}>TR</th>
+                  <th className={styles.amplia}>Conv.</th>
+                  <th className={styles.amplia}>G. propia</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map((j) => {
+                  const f = porId.get(j.id);
+                  const estado =
+                    f?.disciplina.find(
+                      (d) => d.situacion === "expulsado" || d.situacion === "sancionado",
+                    ) ?? f?.disciplina.find((d) => d.situacion);
+                  return (
+                    <tr key={j.id}>
+                      <td>
+                        <Link
+                          className={styles.filaFantasy}
+                          href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
+                          onClick={(event) => {
+                            const url = new URL(location.href);
+                            url.searchParams.set("buscar", filtro.texto);
+                            url.searchParams.set("puesto", filtro.posicion);
+                            if (filtro.soloSinFoto) url.searchParams.set("sinfoto", "1");
+                            else url.searchParams.delete("sinfoto");
+                            history.replaceState(history.state, "", url);
+                            sessionStorage.setItem("plantilla-fila", j.id);
+                            sessionStorage.setItem(
+                              "plantilla-altura",
+                              String(event.currentTarget.getBoundingClientRect().top),
+                            );
+                          }}
+                          id={`fila-${j.id}`}
+                          aria-label={`Ver ficha de ${apodo(j)}`}
+                          transitionTypes={["nav-forward"]}
+                        >
+                          <span className={styles.escudete} data-linea={linea(j)}>
+                            {j.foto_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
+                              <img src={j.foto_url} alt="" />
+                            ) : (
+                              (j.dorsal ?? iniciales(apodo(j)))
+                            )}
+                          </span>
+                          <span>
+                            <strong>{apodo(j)}</strong>{" "}
+                            {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
+                            <small title={nombrePosicion(j.posicion)}>
+                              {j.posicion ? `${linea(j)} · ${j.posicion}` : "Sin puesto"}
                             </small>
+                            {estado && (
+                              <small data-estado={estado.situacion} title={estado.motivo}>
+                                ⚑ {estado.situacion}
+                                {estado.situacion === "apercibido" &&
+                                  ` ${estado.amarillas % estado.ciclo}/${estado.ciclo}`}
+                              </small>
+                            )}
+                          </span>
+                        </Link>
+                      </td>
+                      <td>
+                        {f?.cifras?.partidosJugados ?? "—"}
+                        {f?.cifras?.titularidades != null &&
+                          (f.cifras.partidosJugados ?? 0) > 0 && (
+                            <small>{f.cifras.titularidades} tit.</small>
                           )}
-                        </span>
-                      </Link>
-                    </td>
-                    <td>
-                      {f?.cifras?.partidosJugados ?? "—"}
-                      <small>{f?.cifras?.titularidades ?? "—"} tit.</small>
-                    </td>
-                    <td>{f?.cifras?.goles ?? "—"}</td>
-                    <td>{f?.cifras?.amarillas ?? "—"}</td>
-                    <td className={styles.amplia}>{f?.cifras?.rojas ?? "—"}</td>
-                    <td className={styles.amplia}>{f?.cifras?.convocados ?? "—"}</td>
-                    <td className={styles.amplia}>{f?.cifras?.golesPropia ?? "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </td>
+                      <td>{f?.cifras?.goles ?? "—"}</td>
+                      <td>{f?.cifras?.amarillas ?? "—"}</td>
+                      <td className={styles.amplia}>{f?.cifras?.rojas ?? "—"}</td>
+                      <td className={styles.amplia}>{f?.cifras?.convocados ?? "—"}</td>
+                      <td className={styles.amplia}>{f?.cifras?.golesPropia ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </>
     );
@@ -492,6 +510,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
 
       {editable && (
         <details
+          className={styles.temporadaAnterior}
           onToggle={(e) => {
             if (e.currentTarget.open)
               void consultarSeniorAnterior()

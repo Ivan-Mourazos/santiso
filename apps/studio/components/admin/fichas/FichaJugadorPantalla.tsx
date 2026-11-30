@@ -4,7 +4,7 @@ import { cargarPlantilla, quitarJugadorDeTemporada } from "@/lib/server/acciones
 import OtrosClubes from "./OtrosClubes";
 import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState, ViewTransition } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
@@ -153,12 +153,16 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
         {activa?.disciplina
           .filter((d) => d.situacion)
           .map((d) => (
-            <p key={d.competicionId}>
+            <p key={d.competicionId} className={styles.avisoDisciplina} data-situacion={d.situacion ?? undefined}>
               {d.situacion} · {d.motivo}
             </p>
           ))}
         {activa && params.get("origen") !== "veteranos" && (
-          <Button onClick={() => setEditor(true)}>Editar</Button>
+          <div className={styles.acciones}>
+            <Button variant="secondary" size="sm" onClick={() => setEditor(true)}>
+              Editar
+            </Button>
+          </div>
         )}
       </header>
       {editor && activa && plantilla?.temporada && (
@@ -192,21 +196,31 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           }}
         />
       )}
-      <div className={styles.acciones} role="group" aria-label="Vista de la ficha">
-        <Button
-          variant="secondary"
-          aria-pressed={pestana === "actual"}
-          onClick={() => setPestana("actual")}
-        >
-          Esta temporada
-        </Button>
-        <Button
-          variant="secondary"
-          aria-pressed={pestana === "carrera"}
-          onClick={() => setPestana("carrera")}
-        >
-          Carrera
-        </Button>
+      <div className={styles.carrilVista} role="group" aria-label="Vista de la ficha">
+        {(
+          [
+            ["actual", "Esta temporada"],
+            ["carrera", "Carrera"],
+          ] as const
+        ).map(([valor, etiqueta]) => (
+          <button
+            key={valor}
+            type="button"
+            aria-pressed={pestana === valor}
+            onClick={() => startTransition(() => void setPestana(valor))}
+          >
+            {pestana === valor && (
+              <ViewTransition
+                name="indicador-ficha-jugador"
+                share="indicador-subnav"
+                default="none"
+              >
+                <span className={styles.carrilIndicador} aria-hidden="true" />
+              </ViewTransition>
+            )}
+            <span>{etiqueta}</span>
+          </button>
+        ))}
       </div>
       {pestana === "carrera" && (
         <>
@@ -323,7 +337,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           >
             <h3>Esta temporada · {categoria}</h3>
             {ficha.partidos.length > 0 && (
-              <p>
+              <p className={styles.resumenActual}>
                 {ficha.partidos.filter((p) => p.jugo).length} PJ ·{" "}
                 {ficha.partidos.filter((p) => p.titular).length} titularidades ·{" "}
                 {ficha.partidos.reduce((n, p) => n + p.goles, 0)} goles
@@ -358,7 +372,9 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
                         </small>
                       </span>
                       <span className={styles.marcador}>
-                        {p.golesSantiso ?? "–"}–{p.golesRival ?? "–"}
+                        {p.golesSantiso !== null && p.golesRival !== null
+                          ? `${p.golesSantiso}–${p.golesRival}`
+                          : "—"}
                         <Resultado r={r} />
                       </span>
                     </li>

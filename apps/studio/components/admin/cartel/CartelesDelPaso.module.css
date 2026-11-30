@@ -1,19 +1,21 @@
 .panel {
   display: grid;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  padding: var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .panel[data-estado="desactualizado"] {
-  border-color: var(--ui-warning);
+  box-shadow: var(--sombra-panel), inset 0 0 0 1.5px var(--pendiente);
 }
 .estado {
   margin: 0;
   font-size: var(--ui-text-body);
 }
 .panel[data-estado="hecho"] .estado {
-  color: var(--ui-success, inherit);
+  color: var(--ok);
 }
 .formatos {
   display: grid;
@@ -28,14 +30,14 @@
 }
 .formato small {
   font-weight: 400;
-  color: var(--ui-muted);
+  color: var(--text-muted);
 }
 .grande {
   display: block;
   width: 100%;
   max-height: 75vh;
   object-fit: contain;
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-radius);
 }
 .acciones {
   display: flex;
@@ -51,7 +53,7 @@
 }
 .motivo {
   margin: 0;
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 .generar {
@@ -75,14 +77,16 @@
   align-content: start;
   gap: var(--ui-space-2);
   min-width: 0;
-  padding: var(--ui-space-2);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  padding: var(--ui-space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  border-radius: 0;
+  background: none;
 }
 .pieza h3 {
   margin: 0;
-  font-size: var(--ui-text-base);
+  font-size: var(--ui-text-body);
+  font-weight: 600;
 }
 .piezaEstado,
 .errorPieza {
@@ -90,17 +94,17 @@
   font-size: var(--ui-text-sm);
 }
 .piezaEstado {
-  color: var(--ui-muted);
-  font-weight: 800;
+  color: var(--text-muted);
+  font-weight: 600;
 }
 .piezaEstado[data-estado="hecho"] {
-  color: var(--ui-success);
+  color: var(--ok);
 }
 .piezaEstado[data-estado="desactualizado"] {
-  color: var(--ui-warning);
+  color: var(--pendiente);
 }
 .errorPieza {
-  color: var(--ui-danger);
+  color: var(--problema);
   overflow-wrap: anywhere;
 }
 .accionesPieza {
