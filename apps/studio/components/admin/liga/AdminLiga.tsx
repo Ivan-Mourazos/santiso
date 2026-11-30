@@ -72,10 +72,12 @@ function Tarjetas({ filas, propios }: { filas: Disciplina[]; propios: Set<string
             )}
           </span>
           <span className={styles.tarjetas}>
-            <span aria-label={`${NOMBRE_TIPO.tarjeta_amarilla}: ${d.amarillas}`}>
-              <span aria-hidden="true">{ICONO.tarjeta_amarilla}</span>
-              {d.amarillas}
-            </span>
+            {d.amarillas > 0 && (
+              <span aria-label={`${NOMBRE_TIPO.tarjeta_amarilla}: ${d.amarillas}`}>
+                <span aria-hidden="true">{ICONO.tarjeta_amarilla}</span>
+                {d.amarillas}
+              </span>
+            )}
             {d.expulsiones > 0 && (
               <span aria-label={`${d.expulsiones} expulsiones`}>
                 <span aria-hidden="true">{ICONO.tarjeta_roja}</span>

@@ -15,11 +15,20 @@
   height: 48px;
   border: 0;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
-  color: var(--ui-text);
+  background: var(--relleno);
+  color: var(--text);
   font-size: var(--ui-text-xl);
   line-height: 1;
   cursor: pointer;
+}
+@media (hover: hover) {
+  .jornada > button:not(:disabled):hover {
+    background: var(--relleno-encima);
+  }
+}
+.jornada > button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .jornada > div {
   display: grid;
@@ -27,21 +36,23 @@
   text-align: center;
 }
 .jornada strong {
-  font: 800 var(--ui-text-xl) / 1.1 var(--ui-font-title);
-  text-transform: uppercase;
+  font: 600 var(--ui-text-lg) / 1.15 var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
 }
 .jornada span {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 .volver {
+  position: relative;
   min-height: 0;
   padding: 0;
   border: 0;
+  border-radius: 6px;
   background: none;
   color: var(--marca-texto);
   font: inherit;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 .volver::after {
@@ -49,23 +60,23 @@
   position: absolute;
   inset: -12px -4px;
 }
-.volver {
-  position: relative;
+.volver:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .lista {
   display: grid;
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   overflow: hidden;
 }
 /* Día de un grupo de partidos, cuando la jornada se reparte en varios días. */
 .dia {
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-1);
-  color: var(--ui-muted);
-  font: 700 var(--ui-text-sm) / 1.2 var(--ui-font-body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--text-muted);
+  font: 600 var(--ui-text-xs) / 1.2 var(--ui-font-body);
 }
 /* Cada fila comparte el cruce y los datos de la hoja. */
 .fila {
@@ -73,11 +84,11 @@
   gap: var(--ui-space-1);
   width: 100%;
   min-height: var(--ui-row);
-  padding: var(--ui-space-2) var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
   border: 0;
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
   background: transparent;
-  color: var(--ui-text);
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -86,19 +97,22 @@
   border-bottom: 0;
 }
 .fila[data-propio] {
-  background: var(--ui-accent-soft);
+  background: var(--marca-suave);
 }
 .fila:active {
-  background: var(--ui-raised);
+  background: var(--relleno);
 }
 @media (hover: hover) {
   .fila:hover {
-    background: var(--ui-raised);
+    background: var(--relleno);
+  }
+  .fila[data-propio]:hover {
+    background: color-mix(in srgb, var(--marca) 20%, var(--surface));
   }
 }
 .fila:focus-visible {
   outline: 2px solid var(--marca);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .cruce {
   display: grid;
@@ -120,9 +134,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--ui-text-body);
+  font-weight: 500;
 }
 .equipo[data-propio] {
-  font-weight: 800;
+  font-weight: 600;
 }
 .escudo {
   flex: none;
@@ -132,24 +147,25 @@
 }
 .tantos,
 .hora {
-  font: 800 var(--ui-text-lg) / 1 var(--ui-font-title);
+  font: 600 var(--ui-text-base) / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .tantos {
   grid-column: 2;
-  text-align: end;
 }
 .hora {
   min-width: 3rem;
-  text-align: end;
   color: var(--marca-texto);
 }
 .hora[data-final] {
-  color: var(--ui-muted);
-  font: 700 var(--ui-text-sm) / 1 var(--ui-font-body);
+  color: var(--text-muted);
+  font: 600 var(--ui-text-xs) / 1 var(--ui-font-body);
 }
 .hora[data-provisional] {
-  color: var(--ui-warning);
+  color: var(--pendiente);
+  font-family: var(--ui-font-body);
+  font-size: var(--ui-text-xs);
 }
 
 /* ── Detalle en hoja ─────────────────────────────────────────────── */
@@ -160,22 +176,19 @@
 .cabeceraPartido {
   display: grid;
   gap: var(--ui-space-2);
-  padding: var(--ui-space-3);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
 }
 .equipo:is(a) {
   min-height: 44px;
   width: fit-content;
   max-width: 100%;
-  color: var(--ui-text);
+  color: var(--text);
   text-decoration: none;
 }
 .cabeceraPartido .escudo {
   width: 28px;
   height: 28px;
 }
-.cabeceraPartido :is(.tantos, .hora:not([data-final])) {
+.cabeceraPartido :is(.tantos, .hora:not([data-final]):not([data-provisional])) {
   font-size: var(--ui-text-xl);
 }
 .cuando {
@@ -183,18 +196,18 @@
   flex-wrap: wrap;
   gap: 0 var(--ui-space-2);
   min-width: 0;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
   overflow-wrap: anywhere;
 }
 .cuando > :first-child {
-  font-weight: 700;
+  font-weight: 600;
 }
 .cuando > :first-child::first-letter {
   text-transform: uppercase;
 }
 .arbitro {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 /* Acciones del partido. El aviso ocupa todo el ancho de la ficha. */
@@ -212,20 +225,24 @@
 .acciones > a,
 .acciones > button {
   flex: 1 1 auto;
-}
-.acciones > a,
-.acciones > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-control);
-  color: var(--ui-text);
-  font-weight: 800;
+  padding: 0 var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text);
+  font-weight: 600;
   font-size: var(--ui-text-sm);
   text-decoration: none;
+}
+@media (hover: hover) {
+  .acciones > a:hover,
+  .acciones > button:hover {
+    background: var(--relleno-encima);
+  }
 }
 .acciones > a:focus-visible {
   outline: 2px solid var(--marca);
@@ -236,7 +253,7 @@
   display: grid;
   gap: var(--ui-space-2);
   padding-top: var(--ui-space-3);
-  border-top: 1px solid var(--ui-line);
+  border-top: 1px solid var(--linea);
 }
 .eventos ol {
   display: grid;
@@ -251,17 +268,19 @@
   align-items: start;
   gap: var(--ui-space-2);
   min-height: 28px;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-body);
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
 }
 .eventos li[data-propio] {
-  color: var(--ui-text);
-  font-weight: 700;
+  color: var(--text);
+  font-weight: 600;
 }
 .minuto {
-  color: var(--ui-muted);
-  font-weight: 400;
+  color: var(--text-muted);
+  font-family: var(--ui-font-mono);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .lado,
 .suceso {
@@ -278,27 +297,33 @@
 }
 .nota {
   margin: 0;
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 .externo {
   justify-self: center;
-  padding: var(--ui-space-2);
-  color: var(--ui-muted);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--ui-space-3);
+  border-radius: var(--ui-radius-pill);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
+}
+.externo:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .carteles {
   display: grid;
   gap: var(--ui-space-2);
   padding-top: var(--ui-space-3);
-  border-top: 1px solid var(--ui-line);
+  border-top: 1px solid var(--linea);
 }
 .etiqueta {
   margin: 0;
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-xs) / 1.2 var(--ui-font-body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--text-muted);
+  font: 600 var(--ui-text-xs) / 1.2 var(--ui-font-body);
 }
 .carteles ul {
   display: grid;
@@ -315,23 +340,24 @@
 }
 .cartelEsqueleto {
   box-sizing: content-box;
-  border-top: 1px solid var(--ui-line);
+  border-top: 1px solid var(--linea);
 }
 .cartelEsqueleto::before {
   content: "";
   width: 40%;
   height: 0.75rem;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-control);
+  background: var(--relleno);
 }
-/* Una línea por cartel: nombre a la izquierda; descargar y rehacer, en pequeño, a la derecha. */
+/* Una línea por cartel: nombre a la izquierda; descargar y rehacer, en píldora, a la derecha. */
 .carteles li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--ui-space-2);
-  padding: var(--ui-space-1) 0;
-  border-bottom: 1px solid var(--ui-line);
+  padding: var(--ui-space-2) 0;
+  border-bottom: 1px solid var(--linea);
 }
 .carteles li:last-child {
   border-bottom: 0;
@@ -342,94 +368,11 @@
 }
 .carteles li strong {
   font-size: var(--ui-text-body);
+  font-weight: 600;
 }
 .carteles li span {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
-}
-.accionesCartel {
-  display: flex;
-  gap: var(--ui-space-1);
-}
-.accionesCartel a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--ui-space-2);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-control);
-  color: var(--ui-text);
-  font-weight: 800;
-  font-size: var(--ui-text-sm);
-  white-space: nowrap;
-  text-decoration: none;
-}
-.accionesCartel a[download] {
-  background: var(--ui-accent-soft);
-  color: var(--marca-texto);
-}
-.accionesCartel a[data-rehacer] {
-  font-size: var(--ui-text-base);
-}
-.accionesCartel a:focus-visible {
-  outline: 2px solid var(--marca);
-  outline-offset: 2px;
-}
-.nota {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
-}
-.externo {
-  justify-self: center;
-  padding: var(--ui-space-2);
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
-}
-.carteles {
-  display: grid;
-  gap: var(--ui-space-2);
-  padding-top: var(--ui-space-3);
-  border-top: 1px solid var(--ui-line);
-}
-.etiqueta {
-  margin: 0;
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-xs) / 1.2 var(--ui-font-body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.carteles ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.carteles li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-2) 0;
-  border-bottom: 1px solid var(--ui-line);
-}
-.carteles li:last-child {
-  border-bottom: 0;
-}
-.carteles li > div:first-child {
-  display: grid;
-  min-width: 0;
-}
-.carteles li strong {
-  font-size: var(--ui-text-base);
-}
-.carteles li span {
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
 }
 .carteles li[data-estado="hecho"] span {
   color: var(--marca-texto);
@@ -443,17 +386,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   min-width: 44px;
   min-height: 44px;
   padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-control);
-  color: var(--ui-text);
-  font-weight: 800;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text);
+  font-weight: 600;
   font-size: var(--ui-text-sm);
+  white-space: nowrap;
   text-decoration: none;
 }
 .accionesCartel a[download] {
-  background: var(--ui-accent);
-  color: #0b0b0c;
+  background: var(--marca);
+  color: var(--sobre-marca);
+  font-weight: 700;
+}
+.accionesCartel a[data-rehacer] {
+  font-size: var(--ui-text-base);
+}
+@media (hover: hover) {
+  .accionesCartel a:hover {
+    background: var(--relleno-encima);
+  }
+  .accionesCartel a[download]:hover {
+    background: var(--marca-hover);
+  }
+}
+.accionesCartel a:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }

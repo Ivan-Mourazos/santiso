@@ -44,6 +44,7 @@
     --ok: light-dark(#15803d, #4ade80);
     --pendiente: light-dark(#b45309, #fbbf24);
     --problema: light-dark(#b91c1c, #f87171);
+    --sobre-estado: light-dark(#ffffff, #18181b);
     --sombra-panel: 0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
       0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
       0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));

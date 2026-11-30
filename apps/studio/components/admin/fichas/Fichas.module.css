@@ -1,6 +1,6 @@
 /*
- * Fichas de equipo y jugador y archivo: cabecera de cristal con el escudo o la foto, cuadros con
- * las cifras en letra de marcador y listas de partidos o temporadas.
+ * Fichas de equipo, jugador y archivo: superficies limpias sin borde, cifras en Geist Mono
+ * alineadas a la derecha y listas sin cajas anidadas.
  */
 .ficha {
   display: grid;
@@ -13,22 +13,12 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--ui-space-4);
-  padding: var(--ui-space-4);
-  border: 1px solid var(--ui-line);
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 0;
   border-radius: var(--ui-radius-lg);
-  background: var(--ui-panel-face);
-  box-shadow: var(--ui-panel-shadow), var(--ui-shadow);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   overflow: hidden;
-}
-.cabecera::before {
-  content: "";
-  position: absolute;
-  top: -80px;
-  right: -60px;
-  width: 240px;
-  height: 240px;
-  background: radial-gradient(closest-side, rgb(245 197 24 / 16%), transparent);
-  pointer-events: none;
 }
 .imagen {
   width: 72px;
@@ -36,10 +26,13 @@
   object-fit: contain;
 }
 .cabeceraJugador {
-  padding: var(--ui-space-4);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  display: grid;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .sinImagen {
   display: grid;
@@ -47,9 +40,9 @@
   width: 72px;
   height: 72px;
   border-radius: 20px;
-  background: var(--ui-control);
-  color: var(--ui-muted);
-  font: 800 1.75rem / 1 var(--ui-font-title);
+  background: var(--relleno);
+  color: var(--text-muted);
+  font: 600 1.5rem / 1 var(--ui-font-body);
 }
 .nombre {
   position: relative;
@@ -59,14 +52,12 @@
 }
 .nombre h2 {
   margin: 0;
-  font: 900 var(--ui-text-2xl) / 1 var(--ui-font-title);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  font: 600 var(--ui-text-xl) / 1.15 var(--ui-font-body);
   overflow-wrap: anywhere;
 }
 .nombre p {
   margin: 0;
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
@@ -78,14 +69,15 @@
 .chip {
   padding: 2px var(--ui-space-2);
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
-  color: var(--ui-text);
+  background: var(--relleno);
+  color: var(--text);
   font-size: var(--ui-text-xs);
-  font-weight: 800;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .chipAcento {
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
+  background: var(--marca);
+  color: var(--sobre-marca);
 }
 .bloque {
   display: grid;
@@ -94,45 +86,45 @@
 .bloque h3 {
   margin: 0;
   padding: 0 var(--ui-space-1);
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: var(--text-muted);
+  font: 600 var(--ui-text-xs) var(--ui-font-body);
 }
 .enfrentamientos > h3 {
-  color: var(--ui-text);
-  font: 900 var(--ui-text-xl) / 1.2 var(--ui-font-title);
-  letter-spacing: 0.02em;
+  color: var(--text);
+  font: 600 var(--ui-text-lg) / 1.2 var(--ui-font-body);
 }
 .enfrentamientos .cuadros {
   grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
 }
 .enfrentamientos .cuadro {
-  padding: var(--ui-space-2);
+  padding: var(--ui-space-3);
 }
 .plantilla .lista li {
-  border-bottom-color: var(--ui-border);
+  border-bottom-color: var(--linea);
 }
 .temporadaEquipo {
-  padding: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  padding: var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .temporadaEquipo h3 {
   padding: 0;
 }
 .temporadaEquipo h4 {
   margin: 0;
-  font-size: var(--ui-text-base);
+  font-size: var(--ui-text-body);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .datos {
   display: grid;
   margin: 0;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   overflow: hidden;
 }
 .datos > div {
@@ -140,18 +132,19 @@
   grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
   gap: var(--ui-space-3);
   padding: var(--ui-space-3) var(--ui-space-4);
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
 }
 .datos > div:last-child {
   border-bottom: 0;
 }
 .datos dt {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 .datos dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
+  font-size: var(--ui-text-body);
   overflow-wrap: anywhere;
 }
 .colores {
@@ -161,10 +154,10 @@
   vertical-align: middle;
 }
 .colores span {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  border: 1px solid rgb(255 255 255 / 25%);
+  box-shadow: inset 0 0 0 1px var(--linea);
 }
 .cuadros {
   display: grid;
@@ -173,20 +166,23 @@
 }
 .cuadro {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   padding: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .cuadro strong {
-  font: 900 30px / 1 var(--ui-font-title);
+  font: 600 1.35rem / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .cuadro span {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
-  font-weight: 700;
+  font-weight: 500;
+  text-align: right;
 }
 .cuadroAcento strong {
   color: var(--marca-texto);
@@ -196,10 +192,20 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   overflow: hidden;
+}
+/* Dentro de un panel ya existente (Archivo o Temporada de equipo), sin caja anidada. */
+:is(.temporada, .temporadaEquipo) .lista {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:is(.temporada, .temporadaEquipo) .lista li {
+  padding-inline: 0;
 }
 .lista li {
   display: grid;
@@ -208,27 +214,31 @@
   gap: var(--ui-space-3);
   min-height: var(--ui-row);
   padding: var(--ui-space-2) var(--ui-space-4);
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
+  font-size: var(--ui-text-body);
 }
 .lista li:last-child {
   border-bottom: 0;
 }
 .lista small {
   display: block;
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 .lista a {
-  color: var(--ui-text);
-  font-weight: 800;
+  color: var(--text);
+  font-weight: 600;
   text-decoration: none;
 }
 .marcador {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--ui-space-2);
-  font: 900 var(--ui-text-lg) / 1 var(--ui-font-title);
+  font: 600 var(--ui-text-base) / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .resultado {
   display: inline-grid;
@@ -236,23 +246,29 @@
   width: 24px;
   height: 24px;
   border-radius: 8px;
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  color: var(--ui-on-accent);
+  font: 600 var(--ui-text-xs) var(--ui-font-mono);
+  color: var(--sobre-estado);
 }
 .resultado[data-r="G"] {
-  background: var(--ui-success);
+  background: var(--ok);
 }
 .resultado[data-r="E"] {
-  background: var(--ui-muted);
+  background: var(--text-muted);
 }
 .resultado[data-r="P"] {
-  background: var(--ui-danger);
+  background: var(--problema);
 }
 .tablaCaja {
   overflow-x: auto;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+}
+.temporada .tablaCaja {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .tabla {
   width: 100%;
@@ -263,32 +279,37 @@
 .tabla th,
 .tabla td {
   padding: var(--ui-space-2) var(--ui-space-3);
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
   text-align: right;
   white-space: nowrap;
 }
+.tabla td {
+  font-family: var(--ui-font-mono);
+}
 .tabla th:first-child,
 .tabla td:first-child {
+  font-family: var(--ui-font-body);
   text-align: left;
   white-space: normal;
   min-width: 10rem;
 }
 .tabla thead th {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
-  font-weight: 800;
+  font-weight: 600;
 }
 .tabla tbody tr:last-child td {
   border-bottom: 0;
 }
 .filaTemporada td {
-  background: var(--ui-raised);
-  font-weight: 800;
+  background: var(--relleno);
+  font-weight: 600;
 }
 .nota {
   margin: 0;
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
+  max-width: 65ch;
 }
 .acciones {
   display: flex;
@@ -300,9 +321,10 @@
   gap: 4px;
 }
 .temporada {
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .temporada > summary {
   display: flex;
@@ -311,21 +333,27 @@
   gap: var(--ui-space-2);
   min-height: var(--ui-row);
   padding: 0 var(--ui-space-4);
-  font: 900 var(--ui-text-xl) / 1 var(--ui-font-title);
+  font: 600 var(--ui-text-lg) / 1 var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   list-style: none;
+}
+.temporada > summary:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-lg);
 }
 .temporada > summary::-webkit-details-marker {
   display: none;
 }
 .temporada > summary small {
-  color: var(--ui-muted);
-  font: 700 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text-muted);
+  font: 500 var(--ui-text-xs) var(--ui-font-body);
 }
 .temporadaContenido {
   display: grid;
-  gap: var(--ui-space-3);
-  padding: 0 var(--ui-space-3) var(--ui-space-3);
+  gap: 0;
+  padding: 0 var(--ui-space-4) var(--ui-space-3);
 }
 .grupoArchivo {
   display: grid;
@@ -337,8 +365,8 @@
 }
 .grupoArchivo h4 small {
   display: block;
-  color: var(--ui-muted);
-  font-weight: 600;
+  color: var(--text-muted);
+  font-weight: 500;
   font-size: var(--ui-text-xs);
 }
 @media (max-width: 480px) {
@@ -347,10 +375,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .cuadro {
-    padding: var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-space-3);
   }
   .cuadro strong {
-    font-size: 26px;
+    font-size: 1.15rem;
   }
   .tabla th,
   .tabla td {
@@ -363,6 +391,10 @@
   }
   .cabecera {
     grid-template-columns: 64px minmax(0, 1fr);
+    padding: var(--ui-space-4);
+  }
+  .cabeceraJugador {
+    padding: var(--ui-space-4);
   }
   .imagen,
   .sinImagen {
@@ -379,9 +411,9 @@
   margin-block: -6px;
   padding: 0 12px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-control);
-  color: var(--ui-text);
-  font-weight: 700;
+  background: var(--relleno);
+  color: var(--text);
+  font-weight: 600;
   text-decoration: none;
   position: relative;
 }
@@ -389,6 +421,10 @@
   content: "";
   position: absolute;
   inset: -6px 0;
+}
+.chipActa:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 
 .lista li.otroClub {
@@ -415,40 +451,51 @@
 
 .tituloClasificacion {
   margin: 0;
-  font: 900 var(--ui-text-xl) var(--ui-font-title);
+  font: 600 var(--ui-text-lg) var(--ui-font-body);
 }
 .resumenClasificacion,
 .clasificacionHistorica {
   margin: 0;
   min-width: 0;
-  padding: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  padding: var(--ui-space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  border-radius: 0;
+  background: none;
   overflow-wrap: anywhere;
 }
 .clasificacionHistorica summary {
+  min-height: 44px;
+  display: grid;
+  align-content: center;
   cursor: pointer;
+}
+.clasificacionHistorica summary:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 .clasificacionHistorica summary span {
   display: block;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm);
-  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
 }
 .clasificacionHistorica .tablaCaja {
   max-width: 100%;
-  margin-top: var(--ui-space-3);
+  margin-top: var(--ui-space-2);
 }
 .tablaClasificacion caption {
   text-align: left;
-  padding: 8px;
-  color: var(--ui-muted);
+  padding: 6px 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
 }
 .tablaClasificacion tr[data-propio="true"] {
-  background: var(--ui-raised);
+  background: var(--marca-suave);
   color: var(--marca-texto);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* El archivo se encoge con su columna. */
@@ -463,7 +510,7 @@
 .detalleArchivo {
   display: grid;
   gap: var(--ui-space-3);
-  margin-top: var(--ui-space-3);
+  margin-top: var(--ui-space-2);
 }
 .temporada > summary::after {
   content: "+";
@@ -477,17 +524,30 @@
 }
 .tablaClasificacion th:first-child,
 .tablaClasificacion td:first-child {
+  font-family: var(--ui-font-mono);
   min-width: 0;
-  width: 3rem;
+  width: 2.5rem;
   text-align: right;
   white-space: nowrap;
 }
 .tablaClasificacion th:nth-child(2),
 .tablaClasificacion td:nth-child(2) {
+  font-family: var(--ui-font-body);
   width: 100%;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.tablaClasificacion tbody th {
+  font-weight: 500;
+  border-bottom: 1px solid var(--linea);
+  padding: var(--ui-space-2) var(--ui-space-3);
+}
+.tablaClasificacion tr[data-propio="true"] th {
+  font-weight: 600;
+}
+.tablaClasificacion tbody tr:last-child th {
+  border-bottom: 0;
 }
 @media (max-width: 599px) {
   .tablaClasificacion .columnaAmpliada {
@@ -498,7 +558,8 @@
     font-size: var(--ui-text-xs);
   }
   .tablaClasificacion th,
-  .tablaClasificacion td {
+  .tablaClasificacion td,
+  .tablaClasificacion tbody th {
     padding: var(--ui-space-2) 4px;
   }
   .tablaClasificacion th:first-child,
@@ -519,11 +580,23 @@
 .verTodos {
   min-height: 44px;
   margin-top: var(--ui-space-2);
-  padding: 0;
+  padding: 0 var(--ui-space-4);
   border: 0;
-  background: none;
-  color: var(--marca-texto);
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text);
   font: inherit;
-  font-weight: 700;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
   cursor: pointer;
+  justify-self: start;
+}
+@media (hover: hover) {
+  .verTodos:hover {
+    background: var(--relleno-encima);
+  }
+}
+.verTodos:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }

@@ -124,7 +124,9 @@ export default function Archivo({ categoria }: { categoria: string }) {
                               </small>
                             </span>
                             <span className={styles.marcador}>
-                              {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
+                              {p.golesLocal !== null && p.golesVisitante !== null
+                                ? `${p.golesLocal}–${p.golesVisitante}`
+                                : "—"}
                               <Resultado r={p.resultado} />
                             </span>
                           </li>
