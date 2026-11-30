@@ -19,6 +19,8 @@ const columnas = {
   foto: schema.jugadoresTemporada.foto,
   categoria: schema.jugadoresTemporada.categoria,
   fechaNacimiento: schema.jugadores.fechaNacimiento,
+  capitania: schema.jugadoresTemporada.capitania,
+  posicionesConocidas: schema.jugadores.posicionesConocidas,
   historial: schema.jugadores.historial,
 };
 
@@ -33,6 +35,8 @@ type Fila = {
   foto: string | null;
   categoria: string;
   fechaNacimiento: string | null;
+  capitania: number | null;
+  posicionesConocidas: string[];
   historial: string[];
 };
 
@@ -47,6 +51,8 @@ export const aJugadorDto = (f: Fila): JugadorDto => ({
   foto_url: f.foto ? urlMedia(f.foto) : null,
   categoria: f.categoria,
   fecha_nacimiento: f.fechaNacimiento,
+  capitania: f.capitania,
+  posicionesConocidas: f.posicionesConocidas,
   historial_deportivo: f.historial,
 });
 

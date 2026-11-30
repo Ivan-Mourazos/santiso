@@ -34,6 +34,7 @@ export interface JugadorAlineacion {
   posicion: Posicion | null;
   /** Primer capitán de la plantilla: el que se propone al elegirlo de titular. */
   capitan: boolean;
+  posicionesConocidas?: string[];
 }
 
 /** Lo elegido, en el orden en que sale en el cartel. */
@@ -136,6 +137,7 @@ export function colocacionDeAlineacion(
   const titulares = ordenarPorDorsal(alineacion.titulares, jugadores).map((id) => ({
     id,
     posicion: porId.get(id)?.posicion ?? null,
+    posicionesConocidas: porId.get(id)?.posicionesConocidas,
   }));
   const sistema = guardada?.sistema ?? SISTEMA_POR_DEFECTO;
   return { sistema, huecos: completar(sistema, guardada?.huecos ?? [], titulares) };

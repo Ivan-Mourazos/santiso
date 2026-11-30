@@ -54,6 +54,17 @@ it("coloca por línea y rellena el resto", () => {
   expect(h.filter(Boolean)).toHaveLength(3);
 });
 
+it("reserva ambas bandas aunque los centrales lleguen primero", () => {
+  const once = colocarAutomatico("4-4-2", [
+    { id: "central", posicion: "DFC" },
+    { id: "derecha", posicion: "LD" },
+    { id: "izquierda", posicion: null, posicionesConocidas: ["LI"] },
+  ]);
+  expect(once[1]).toBe("izquierda");
+  expect(once[4]).toBe("derecha");
+  expect(once.slice(2, 4)).toContain("central");
+});
+
 it("con 13 jugadores coloca 11 sin duplicar", () => {
   const js = Array.from({ length: 13 }, (_, i) => ({ id: `j${i}`, posicion: null }));
   const h = colocarAutomatico("4-3-3", js);

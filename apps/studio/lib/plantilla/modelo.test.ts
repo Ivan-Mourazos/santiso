@@ -25,6 +25,8 @@ const jugador = (parcial: Partial<JugadorDto>): JugadorDto => ({
   foto_url: "/media/jugadores/brais.webp",
   categoria: "Senior",
   fecha_nacimiento: null,
+  capitania: null,
+  posicionesConocidas: [],
   historial_deportivo: [],
   ...parcial,
 });

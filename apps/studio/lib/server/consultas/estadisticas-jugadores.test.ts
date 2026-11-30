@@ -105,6 +105,19 @@ afterEach(() => {
 });
 
 describe("estadísticas por ámbito", () => {
+  it("la plantilla agrega solo los inscritos activos y distingue la falta de cobertura", async () => {
+    globalThis.santisoConexionDb = Promise.resolve(conexion);
+    const { pantallaPlantilla } = await import("./pantalla-plantilla");
+    const pantalla = await pantallaPlantilla("Senior", "actual-Senior-liga");
+    expect(pantalla.temporada?.id).toBe("actual");
+    expect(pantalla.filas.find((f) => f.jugador.id === "autor")?.cifras).toMatchObject({
+      partidosJugados: 1, goles: 2,
+    });
+    expect(pantalla.filas.some((f) => f.jugador.id === "inactivo")).toBe(false);
+    await conexion.db.delete(s.partidoParticipaciones);
+    expect((await pantallaPlantilla()).filas.every((f) => f.cifras === null)).toBe(true);
+  });
+
   it("delimita año y categoría, sin multiplicar participaciones ni filtrar estados", async () => {
     const resultado = await leerEstadisticasJugadores(conexion.db, ambito);
     expect(resultado.ambito).toEqual(ambito);

@@ -118,6 +118,7 @@ export async function plantilla(
       dorsal: schema.jugadoresTemporada.dorsal,
       foto: schema.jugadoresTemporada.foto,
       posicion: schema.jugadoresTemporada.posicion,
+      posicionesConocidas: schema.jugadores.posicionesConocidas,
       capitania: schema.jugadoresTemporada.capitania,
     })
     .from(schema.jugadoresTemporada)
@@ -140,6 +141,7 @@ export async function plantilla(
     dorsal: f.dorsal,
     fotoUrl: f.foto ? urlMedia(f.foto) : null,
     posicion: f.posicion,
+    posicionesConocidas: f.posicionesConocidas,
     capitan: f.capitania === 1,
   }));
 }
