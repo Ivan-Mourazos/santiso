@@ -86,7 +86,11 @@ for (const ancho of [360, 390]) {
 }
 
 for (const ancho of [360, 390]) {
-  test(`marco táctil y barra inferior a ${ancho}px`, async ({ page }) => {
+  test(`marco táctil y barra inferior a ${ancho}px`, async ({ page, browserName }) => {
+    // Las capturas consecutivas pueden cerrar WebKit en Windows. Aquí se mide el marco táctil.
+    if (browserName === "webkit" && process.platform === "win32") {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page, "equipos");
     const menuButton = page
@@ -126,24 +130,42 @@ for (const ancho of [360, 390]) {
       .getByRole("navigation", { name: "Accesos rápidos" })
       .getByRole("button", { name: "Equipo", exact: true });
     await expect(equipo).not.toHaveAttribute("aria-haspopup");
-    await equipo.click();
+    await equipo.tap();
     await expect(page).toHaveURL(/\/admin\/jugadores$/);
     const subnavEquipo = page.getByRole("navigation", { name: "Equipo", exact: true });
-    await subnavEquipo.getByRole("link", { name: "Convocatoria", exact: true }).click();
+    await subnavEquipo.getByRole("link", { name: "Convocatoria", exact: true }).tap();
     await expect(page).toHaveURL(/\/admin\/convocatoria$/);
-    await menuButton.click();
+    await menuButton.tap();
     await expect(page).toHaveURL(/\/admin\/inicio$/);
   });
 }
 
 for (const ancho of [360, 390]) {
-  test(`clasificación: cinco columnas, detalle y borrador de zonas a ${ancho}px`, async ({
+  test(`clasificación: columnas, detalle y borrador de zonas a ${ancho}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page, "clasificacion");
     const tabla = page.getByRole("table", { name: /^Clasificación de / });
     await expect(tabla).toBeVisible();
+    // La competición predeterminada puede ser una copa que todavía no ha empezado.
+    const conResultados = tabla.locator("tbody tr").filter({
+      has: page.locator("td:nth-child(5)").filter({ hasText: /^[1-9]\d*$/ }),
+    });
+    const competicion = page.getByRole("combobox", { name: "Competición", exact: true });
+    if (!(await conResultados.count()) && (await competicion.count())) {
+      const { actual, opciones } = await competicion.evaluate((el: HTMLSelectElement) => ({
+        actual: el.value,
+        opciones: [...el.options].map((opcion) => ({ id: opcion.value, nombre: opcion.text })),
+      }));
+      for (const { id, nombre } of opciones) {
+        if (id === actual) continue;
+        await competicion.selectOption(id);
+        await expect(page.getByRole("table", { name: `Clasificación de ${nombre}` })).toBeVisible();
+        await expect(tabla).not.toHaveAttribute("aria-busy", "true");
+        if (await conResultados.count()) break;
+      }
+    }
     await expect(tabla.getByRole("columnheader")).toHaveText([
       "#",
       "Escudo",
@@ -152,7 +174,7 @@ for (const ancho of [360, 390]) {
       "PJ",
       "DG",
     ]);
-    const detalle = tabla.getByRole("button", { name: /^Ver estadísticas de / }).first();
+    const detalle = conResultados.first().getByRole("button", { name: /^Ver estadísticas de / });
     // Tocar un equipo abre su ficha en una hoja: números, forma, lo que le queda y goleadores.
     await detalle.click();
     const ficha = page.getByRole("dialog");
@@ -214,18 +236,23 @@ test("categoría conserva contexto y diálogo de edición cabe en móvil", async
 });
 
 for (const ancho of [360, 390]) {
-  test(`estadísticas: métricas, detalle y ordenación a ${ancho}px`, async ({ page }) => {
+  test(`Plantilla conserva orden y métricas al volver de la ficha a ${ancho}px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
-    await abrir(page, "estadisticas");
+    await abrir(page, "jugadores");
     const tabla = page.getByRole("table",{name:/Plantilla Senior/});
     await expect(tabla).toBeVisible();
-    await page.getByRole("button",{name:"Goles",exact:true}).click();
+    const orden = page.getByRole("button", { name: "Goles", exact: true });
+    await orden.click();
+    await expect(orden).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/orden=Goles/);
     const fila = tabla.locator("tbody tr").first();
     expect((await fila.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await fila.getByRole("link").click();
     await expect(page.getByRole("article")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/jugador\?/);
     await page.goBack();
-    await expect(page.getByRole("button",{name:"Goles",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(page).toHaveURL(/\/admin\/jugadores\?.*orden=Goles/);
+    await expect(orden).toHaveAttribute("aria-pressed", "true");
     await comprobarAncho(page);
   });
 }

@@ -9,7 +9,7 @@ for (const pantalla of ["convocatoria", "alineacion"] as const) {
       name: `${pantalla === "convocatoria" ? "Convocatoria" : "Once inicial"}: carteles guardados`,
     });
     const boton = panel.getByRole("button", {
-      name: /^(Generar cartel|Actualizar cartel|Volver a generar)$/,
+      name: /^(Generar cartel|Guardar y generar historia 9:16|Actualizar cartel|Volver a generar)$/,
     });
     await expect(boton).toBeVisible({ timeout: 30000 });
     // Corre contra los datos reales: si ahora mismo no hay nada que pintar (alineación vacía,

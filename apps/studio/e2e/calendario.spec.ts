@@ -6,13 +6,13 @@ test("el calendario carga jornadas y partidos desde la base de datos local", asy
   const externas = vigilarSalidasAInternet(page);
   page.on("pageerror", (error) => errores.push(error.message));
 
-  await page.goto("/admin");
-  await page.getByText("Amistosos y torneos", { exact: true }).first().click();
-  await page.waitForTimeout(2500);
+  await page.goto("/admin/calendario");
 
   const federacion = page.getByRole("link", { name: "Abrir Federación" });
   const guardar = page.getByRole("button", { name: "Guardar", exact: true }).first();
-  await expect(federacion.or(guardar)).toBeVisible();
+  const crearJornadas = page.getByRole("button", { name: "Crear jornadas", exact: true });
+  await expect(federacion.or(guardar).or(crearJornadas)).toBeVisible();
+  await page.waitForLoadState("networkidle");
   if (await federacion.isVisible()) {
     await expect(federacion).toHaveAttribute("href", /\/admin\/federacion\?competicion=/);
     await expect(guardar).toHaveCount(0);

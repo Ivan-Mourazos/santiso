@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * La portada: solo el partido de cada equipo, que se abre al tocarlo, sin repetir el menú; cada pestaña de abajo
- * abre su hoja y desde ella se llega a la pantalla. Solo lee.
+ * La portada destaca el partido de cada equipo y conserva los accesos del menú inferior. Solo lee.
  */
 const sinDeslizar = async (page: import("@playwright/test").Page) => {
   const ancho = await page.evaluate(() => document.documentElement.scrollWidth);

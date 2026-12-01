@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { vigilarSalidasAInternet } from "./red";
 
-const SECCIONES_CON_IMAGEN = ["Equipos", "Jugadores", "Patrocinadores y logos"];
+const SECCIONES_CON_IMAGEN = [
+  ["Equipos", "/admin/equipos"],
+  ["Plantilla", "/admin/jugadores"],
+  ["Patrocinadores y logos", "/admin/patrocinadores"],
+] as const;
 
-for (const seccion of SECCIONES_CON_IMAGEN) {
+for (const [seccion, ruta] of SECCIONES_CON_IMAGEN) {
   test(`${seccion} carga sin errores y sirve sus imágenes desde /media`, async ({ page }) => {
     const errores: string[] = [];
     const rotas: string[] = [];
@@ -13,9 +17,9 @@ for (const seccion of SECCIONES_CON_IMAGEN) {
       if (url.includes("/media/") && !respuesta.ok()) rotas.push(`${respuesta.status()} ${url}`);
     });
 
-    await page.goto("/admin");
-    await page.getByText(seccion, { exact: true }).first().click();
-    await page.waitForTimeout(1500);
+    await page.goto(ruta);
+    await expect(page.getByRole("table").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
     expect(errores).toEqual([]);
     expect(rotas).toEqual([]);
@@ -25,10 +29,10 @@ for (const seccion of SECCIONES_CON_IMAGEN) {
 test("las secciones migradas no salen a internet", async ({ page }) => {
   const externas = vigilarSalidasAInternet(page);
 
-  await page.goto("/admin");
-  for (const seccion of SECCIONES_CON_IMAGEN) {
-    await page.getByText(seccion, { exact: true }).first().click();
-    await page.waitForTimeout(1200);
+  for (const [, ruta] of SECCIONES_CON_IMAGEN) {
+    await page.goto(ruta);
+    await expect(page.getByRole("table").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
   }
   expect(externas).toEqual([]);
 });
