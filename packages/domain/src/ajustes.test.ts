@@ -9,6 +9,14 @@ describe("ajustes", () => {
     expect(() => validarAjuste("club.escudo", "")).toThrow();
   });
 
+  it("valida vínculos por ID, incluidos huecos pendientes de vincular", () => {
+    const clave = "vestuario.conceptos_asistencia";
+    expect(validarAjuste(clave, { tardeId: "t", faltaId: null })).toEqual({
+      tardeId: "t",
+      faltaId: null,
+    });
+    expect(() => validarAjuste(clave, { tardeId: 1 })).toThrow();
+  });
   it("reconoce solo claves conocidas", () => {
     expect(esClaveAjuste("club.escudo")).toBe(true);
     expect(esClaveAjuste("club.color")).toBe(false);
