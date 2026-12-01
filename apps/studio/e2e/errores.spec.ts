@@ -30,8 +30,7 @@ test("cuando la lectura falla, la pantalla lo dice en vez de inventarse datos", 
     return ruta.fallback();
   });
 
-  await page.goto("/admin");
-  await page.getByText("Equipos", { exact: true }).first().click();
+  await page.goto("/admin/equipos");
 
   await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("alert").first()).toContainText("No se pudieron cargar");

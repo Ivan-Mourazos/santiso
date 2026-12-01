@@ -18,8 +18,7 @@ interface Presupuesto {
 
 const PRESUPUESTOS: Presupuesto[] = [
   { seccion: "clasificacion", fila: "main tbody tr", altoFila: 72 },
-  { seccion: "estadisticas", fila: "main tbody tr", altoFila: 56 },
-  { seccion: "jugadores", fila: "main tbody tr", altoFila: 64 },
+  { seccion: "jugadores", fila: 'table[aria-label^="Plantilla Senior"] tbody tr', altoFila: 64 },
   { seccion: "tecnicos", fila: "main tbody tr", altoFila: 64 },
   { seccion: "directiva", fila: "main tbody tr", altoFila: 64 },
   { seccion: "equipos", fila: "main tbody tr", altoFila: 64 },
@@ -243,12 +242,16 @@ test("multas: el bote no parte palabras ni importes y las casillas de normas se 
     expect(Math.round(caja.x + caja.width)).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
   await page.getByRole("tab", { name: "Normas" }).tap();
-  const casillas = page.locator("label:has(input[type=checkbox])");
+  await page.getByRole("button", { name: /^Añadir norma de / }).first().tap();
+  const editor = page.getByRole("dialog", { name: "Añadir norma" });
+  const casillas = editor.locator("label:has(input[type=checkbox])");
   await expect(casillas.first()).toBeVisible();
   const cajas = await casillas.evaluateAll((etiquetas) =>
     etiquetas.map((etiqueta) => Math.round(etiqueta.getBoundingClientRect().height)),
   );
   expect(Math.min(...cajas)).toBeGreaterThanOrEqual(44);
+  await editor.getByRole("checkbox", { name: "Por unidad" }).check();
+  await expect(editor.getByLabel("Opciones")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width,
   );

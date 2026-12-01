@@ -284,6 +284,8 @@ export function StudioProvider({
         typeof ViewTransition === "undefined" ||
         !("types" in ViewTransition.prototype) ||
         event.hasUAVisualTransition ||
+        // WebKit puede cerrar la página al capturar un recorrido iniciado por popstate.
+        navigator.vendor === "Apple Computer, Inc." ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       )
         return;

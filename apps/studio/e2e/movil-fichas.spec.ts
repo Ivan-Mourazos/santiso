@@ -15,11 +15,15 @@ test("fichas: de la clasificación a la ficha de un equipo", async ({ page }) =>
   await fila.waitFor({ timeout: 20000 }).catch(() => {});
   test.skip((await fila.count()) === 0, "Sin clasificación en los datos reales");
   await fila.tap();
-  await page.getByRole("link", { name: "Ver la ficha completa" }).tap();
-  await expect(page).toHaveURL(/\/admin\/equipo\?id=/);
-  await expect(page.getByRole("heading", { level: 1, name: "Ficha de equipo" })).toBeVisible();
+  // Espera el cambio de URL por evento: sondear la página mientras WebKit captura la hoja puede
+  // cerrar el proceso del navegador en Windows.
+  await Promise.all([
+    page.waitForURL(/\/admin\/equipo\?id=/),
+    page.getByRole("link", { name: "Ver la ficha completa" }).tap(),
+  ]);
+  await page.getByRole("heading", { level: 1, name: "Ficha de equipo" }).waitFor();
   const ficha = page.getByRole("article", { name: /^Ficha de / });
-  await expect(ficha.getByRole("region", { name: "Club" })).toBeVisible();
+  await ficha.getByRole("region", { name: "Club" }).waitFor();
   await sinDeslizar(page);
 });
 

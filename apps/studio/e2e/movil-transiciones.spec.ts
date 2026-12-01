@@ -1,45 +1,26 @@
 import { expect, test } from "@playwright/test";
 
-test("el marcador comparte la transición entre la fila y la hoja", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "Chromium expone las animaciones de las capturas");
-  await page.addInitScript(() => {
-    const original = document.startViewTransition.bind(document);
-    const capturas: string[][] = [];
-    Object.assign(window, { capturas });
-    document.startViewTransition = ((argumento: Parameters<Document["startViewTransition"]>[0]) => {
-      const transicion = original(argumento);
-      if (argumento && typeof argumento === "object" && argumento.types?.includes("partido")) {
-        void transicion.ready.then(() => {
-          capturas.push(
-            document.getAnimations().flatMap(({ effect }) =>
-              effect instanceof KeyframeEffect && effect.pseudoElement ? [effect.pseudoElement] : [],
-            ),
-          );
-        }).catch(() => capturas.push([]));
-      }
-      return transicion;
-    }) as Document["startViewTransition"];
-  });
+test("los partidos se despliegan en su fila y el foco vuelve al cerrar", async ({ page }) => {
   await page.goto("/admin/partidos");
-  const fila = page.locator("button[data-id-partido]").first();
-  await fila.tap();
-  const dialogo = page.getByRole("dialog");
-  await expect(dialogo).toBeVisible();
-  const capturas = () =>
-    page.evaluate(() => (window as Window & { capturas?: string[][] }).capturas ?? []);
-  await expect.poll(capturas).toHaveLength(1);
-  expect((await capturas())[0]).toEqual(expect.arrayContaining([
-    "::view-transition-old(marcador-partido)",
-    "::view-transition-new(marcador-partido)",
-  ]));
-  await page.waitForFunction(() => !(document as Document & { activeViewTransition?: unknown }).activeViewTransition);
-  await dialogo.getByRole("button", { name: "Cerrar partido" }).tap();
-  await expect(dialogo).toBeHidden();
-  await expect.poll(capturas).toHaveLength(2);
-  expect((await capturas())[1]).toEqual(expect.arrayContaining([
-    "::view-transition-old(marcador-partido)",
-    "::view-transition-new(marcador-partido)",
-  ]));
+  const filas = page.locator("button[data-id-partido]");
+  const primera = filas.nth(0);
+  const segunda = filas.nth(1);
+  const detalle = page.locator("[data-detalle-partido]");
+  await primera.tap();
+  await expect(primera).toHaveAttribute("aria-expanded", "true");
+  await expect(detalle).toHaveAttribute("id", (await primera.getAttribute("aria-controls"))!);
+  await expect(primera.locator("[data-marcador-partido]")).toBeVisible();
+  await segunda.tap();
+  await expect(primera).toHaveAttribute("aria-expanded", "false");
+  await expect(segunda).toHaveAttribute("aria-expanded", "true");
+  await expect(detalle).toHaveCount(1);
+  await expect(detalle).toHaveAttribute("id", (await segunda.getAttribute("aria-controls"))!);
+  const enlace = detalle.getByRole("link", { name: /^Ficha de / }).first();
+  await enlace.focus();
+  await enlace.press("Escape");
+  await expect(detalle).toHaveCount(0);
+  await expect(segunda).toHaveAttribute("aria-expanded", "false");
+  await expect(segunda).toBeFocused();
 });
 
 test("la hoja, la pulsación y el plegable quedan instantáneos con movimiento reducido", async ({ page }) => {
@@ -49,17 +30,26 @@ test("la hoja, la pulsación y el plegable quedan instantáneos con movimiento r
   await expect(tarjeta).toBeVisible();
   await expect(tarjeta).toHaveCSS("transition-duration", "0s");
   await tarjeta.locator("[data-abrir-partido]").tap();
+  const detalle = page.locator("[data-detalle-partido]");
+  await expect(detalle).toBeVisible();
+  const fila = page.locator('button[data-id-partido][aria-expanded="true"]');
+  expect(await fila.evaluate((el) => getComputedStyle(el, "::after").transitionDuration)).toBe("0s");
+  await fila.tap();
+  await expect(detalle).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => Boolean((document as Document & { activeViewTransition?: unknown }).activeViewTransition),
+    ),
+  ).toBe(false);
+
+  await page.goto("/admin/clasificacion");
+  await page.getByRole("button", { name: /^Ver estadísticas de / }).first().tap();
   const dialogo = page.getByRole("dialog");
   await expect(dialogo).toBeVisible();
   await expect(dialogo).toHaveCSS("transition-duration", "0s");
   await expect(dialogo).toHaveCSS("animation-name", "none");
-  await dialogo.getByRole("button", { name: "Cerrar partido" }).tap();
+  await dialogo.getByRole("button", { name: "Cerrar ficha" }).tap();
   await expect(dialogo).toBeHidden();
-  await page.locator("button[data-id-partido]").first().tap();
-  await expect(dialogo).toBeVisible();
-  expect(await page.evaluate(
-    () => Boolean((document as Document & { activeViewTransition?: unknown }).activeViewTransition),
-  )).toBe(false);
   await page.goto("/admin/carteles?plantilla=despues");
   const resumen = page.locator("main details > summary").filter({ hasText: "Otro partido" }).first();
   const flecha = resumen.locator("svg");
@@ -68,8 +58,9 @@ test("la hoja, la pulsación y el plegable quedan instantáneos con movimiento r
   await expect(resumen.locator("..")).toHaveAttribute("open", "");
 });
 
-test("entrar desliza hacia delante y volver, hacia atrás, también con el atrás del navegador", async ({
+test("Carteles conserva la navegación de ida, vuelta y el historial", async ({
   page,
+  browserName,
 }) => {
   // Se apuntan los tipos de cada transición de vista que se pide.
   await page.addInitScript(() => {
@@ -93,6 +84,14 @@ test("entrar desliza hacia delante y volver, hacia atrás, también con el atrá
     page.evaluate(
       () => (window as Window & { tiposTransicion?: string[][] }).tiposTransicion?.length ?? 0,
     );
+  const comprobarRecorrido = async (tipo: string, antes: number) => {
+    if (browserName === "webkit") {
+      expect(await ultimo()).not.toContain(tipo);
+    } else {
+      await expect.poll(cuantos).toBeGreaterThan(antes);
+      expect(await ultimo()).toContain(tipo);
+    }
+  };
   // Antes de cada paso del historial, que acabe la transición anterior: si no, la nueva no anima.
   const sinTransicion = () =>
     page.waitForFunction(
@@ -108,22 +107,19 @@ test("entrar desliza hacia delante y volver, hacia atrás, también con el atrá
   await sinTransicion();
   await page.getByRole("button", { name: "Atrás", exact: true }).tap();
   await expect(page.getByRole("heading", { level: 1, name: "Carteles" })).toBeVisible();
-  await expect.poll(cuantos).toBeGreaterThan(antes);
-  expect(await ultimo()).toContain("recorrido-atras");
+  await comprobarRecorrido("recorrido-atras", antes);
   antes = await cuantos();
   await sinTransicion();
   await page.goForward();
   await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible({
     timeout: 10_000,
   });
-  await expect.poll(cuantos).toBeGreaterThan(antes);
-  expect(await ultimo()).toContain("recorrido-adelante");
+  await comprobarRecorrido("recorrido-adelante", antes);
   antes = await cuantos();
   await sinTransicion();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Carteles" })).toBeVisible();
-  await expect.poll(cuantos).toBeGreaterThan(antes);
-  expect(await ultimo()).toContain("recorrido-atras");
+  await comprobarRecorrido("recorrido-atras", antes);
   // Tras animar, la pantalla sigue respondiendo: se vuelve a entrar en un cartel.
   await page.getByRole("main").getByRole("link", { name: /Resultado/ }).tap();
   await expect(

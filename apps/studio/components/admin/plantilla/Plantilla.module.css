@@ -1015,6 +1015,9 @@ span.foto {
   .fantasy .amplia {
     display: none;
   }
+  .filaFantasy {
+    line-height: 1.25;
+  }
   .fantasy th,
   .fantasy td {
     padding: 0.45rem 0.25rem;

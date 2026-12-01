@@ -9,7 +9,7 @@ test("Directo conserva el marcador justo bajo la cabecera al desplazar", async (
   const nuestro = page.locator("main button[data-propio]").first();
   await expect(nuestro).toBeVisible();
   await nuestro.click();
-  await page.getByRole("dialog").getByRole("link", { name: "Directo", exact: true }).click();
+  await page.locator("[data-detalle-partido]").getByRole("link", { name: "Directo", exact: true }).click();
   const marcador = page.getByLabel("Marcador", { exact: true });
   await expect(marcador).toBeVisible();
   // Simula una cronología larga sin apuntar sucesos en el partido real.
@@ -30,7 +30,7 @@ test("Directo descarta el borrador con Escape pero conserva la edición al pulsa
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/admin/partidos");
   await page.locator("main button[data-propio]").first().click();
-  await page.getByRole("dialog").getByRole("link", { name: "Directo", exact: true }).click();
+  await page.locator("[data-detalle-partido]").getByRole("link", { name: "Directo", exact: true }).click();
   const gol = page.getByRole("button", { name: /Gol$/ });
   await gol.click();
   const editor = page.getByRole("dialog", { name: "Gol", exact: true });

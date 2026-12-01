@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * La portada: solo el partido de cada equipo, que se abre al tocarlo, sin repetir el menú; cada pestaña de abajo
- * abre su hoja y desde ella se llega a la pantalla. Solo lee.
+ * La portada destaca el partido de cada equipo y conserva los accesos del menú inferior. Solo lee.
  */
 const sinDeslizar = async (page: import("@playwright/test").Page) => {
   const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -13,7 +12,7 @@ for (const [ancho, alto] of [
   [360, 640],
   [390, 844],
 ] as const) {
-  test(`inicio: solo los partidos, se abren al tocarlos, y cada pestaña abre su hoja a ${ancho}px`, async ({ page }) => {
+  test(`Inicio abre el partido y da acceso a Carteles, Liga y Más a ${ancho}px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/inicio/);
@@ -33,11 +32,16 @@ for (const [ancho, alto] of [
     await sinDeslizar(page);
 
     // Tocar la tarjeta abre ese partido en Liga → Partidos, con su detalle.
-    await partido.tap();
+    const enlace = partido.locator("[data-abrir-partido]");
+    const destino = await enlace.getAttribute("href");
+    const id = new URL(destino!, page.url()).searchParams.get("partido");
+    expect(id).toBeTruthy();
+    await enlace.tap();
     await expect(page).toHaveURL(/\/admin\/partidos/);
-    const detalle = page.locator("[data-detalle-partido]");
+    const detalle = page.locator(`[data-detalle-partido="${id}"]`);
     await expect(detalle).toBeVisible();
-    await page.locator('button[aria-expanded="true"]').tap();
+    await page.locator(`button[data-id-partido="${id}"]`).tap();
+    await expect(detalle).toBeHidden();
     await page.goto("/admin/inicio");
     await expect(abrir.first()).toBeVisible();
 
