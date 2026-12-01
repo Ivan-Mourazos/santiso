@@ -285,7 +285,7 @@ export function StudioProvider({
         !("types" in ViewTransition.prototype) ||
         event.hasUAVisualTransition ||
         // WebKit puede cerrar la página al capturar un recorrido iniciado por popstate.
-        CSS.supports("-webkit-touch-callout", "none") ||
+        navigator.vendor === "Apple Computer, Inc." ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       )
         return;
