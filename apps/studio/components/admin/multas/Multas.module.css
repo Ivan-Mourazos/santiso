@@ -327,6 +327,11 @@
   font-weight: 600;
 }
 
+.normaOpciones {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+}
+
 .normaChips {
   display: flex;
   flex-wrap: wrap;

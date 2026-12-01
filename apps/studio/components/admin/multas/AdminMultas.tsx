@@ -93,6 +93,10 @@ export default function AdminMultas({ showToast, showConfirm }: FeedbackMultas) 
             content: (
               <NormasMultas
                 conceptos={pantalla.conceptos}
+                vinculos={pantalla.vinculos}
+                onVinculos={(vinculos) =>
+                  setPantalla((anterior) => anterior && { ...anterior, vinculos })
+                }
                 recargar={cargar}
                 showToast={showToast}
               />

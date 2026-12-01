@@ -449,6 +449,7 @@ test("Normas permite editar opciones, desactivar y añadir una norma a 360 px", 
   const material = grupo.getByRole("button", { name: /^Non traer material/ });
   await expect(material).toContainText("1,00 €");
   await expect(material).toContainText("por unidad");
+  await expect(material).toContainText("Medias 1ª");
   await material.click();
 
   const editor = page.getByRole("dialog", { name: "Editar norma" });
@@ -460,6 +461,7 @@ test("Normas permite editar opciones, desactivar y añadir una norma a 360 px", 
   await editor.getByRole("button", { name: "Guardar norma" }).click();
   await expect(editor).toBeHidden();
   await expect(material).toContainText("inactiva");
+  await expect(material).toContainText("Peto · Medias 1ª");
   await expect(material).toContainText("1,75 €");
   await material.click();
   await expect(editor.getByLabel("Opciones")).toHaveValue("Peto, Medias 1ª");
@@ -473,6 +475,53 @@ test("Normas permite editar opciones, desactivar y añadir una norma a 360 px", 
   await alta.getByRole("button", { name: "Añadir norma" }).click();
   await expect(alta).toBeHidden();
   await expect(grupo.getByRole("button", { name: /^Ruído no banco/ })).toContainText("2,25 €");
+
+  await grupo.getByRole("button", { name: "Añadir norma de Partidos" }).click();
+  await alta.getByLabel("Nombre").fill("Aviso no banco");
+  await alta.getByLabel("Importe (€)").fill("1");
+  await alta.getByRole("button", { name: "Añadir norma" }).click();
+  await expect(alta).toBeHidden();
+  await expect(grupo.getByRole("listitem").last()).toContainText("Aviso no banco");
+});
+
+test("Normas identifica los vínculos automáticos y avisa al desactivar o desvincular", async ({
+  page,
+}) => {
+  await page.goto("/admin/multas");
+  await page.getByRole("tab", { name: "Normas" }).click();
+  const entrenos = page.getByRole("region", { name: "Adestramentos", exact: true });
+  const tarde = entrenos.getByRole("button", { name: /auto: tarde/ });
+  await expect(tarde).toBeVisible();
+  await expect(entrenos.getByText("auto: falta", { exact: true })).toBeVisible();
+
+  await tarde.click();
+  const editor = page.getByRole("dialog", { name: "Editar norma" });
+  await editor.getByLabel("En uso").uncheck();
+  await expect(editor.getByRole("status")).toContainText("multas automáticas por tarde");
+  await editor.getByRole("button", { name: "Guardar norma" }).click();
+  await expect(editor).toBeHidden();
+  await expect(tarde).toContainText("inactiva");
+  await expect(entrenos.getByRole("button", { name: "Vincular norma", exact: true })).toBeVisible();
+  await tarde.click();
+  await editor.getByLabel("En uso").check();
+  await editor.getByRole("button", { name: "Guardar norma" }).click();
+
+  await entrenos.getByRole("button", { name: "Gestionar vínculos" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Vincular norma de asistencia" });
+  const grupo = dialogo.getByRole("group", { name: "Llegada tarde sin justificar" });
+  const elegida = grupo.getByRole("radio", { checked: true });
+  const id = await elegida.inputValue();
+  await grupo.getByRole("radio", { name: "Sin vínculo" }).check();
+  await expect(grupo.getByRole("status")).toContainText("dejarán de generarse");
+  await dialogo.getByRole("button", { name: "Guardar vínculo" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(tarde).toHaveCount(0);
+  await expect(entrenos.getByText("auto: falta", { exact: true })).toBeVisible();
+
+  await entrenos.getByRole("button", { name: "Vincular norma", exact: true }).click();
+  await grupo.locator(`input[value="${id}"]`).check();
+  await dialogo.getByRole("button", { name: "Guardar vínculo" }).click();
+  await expect(tarde).toBeVisible();
 });
 
 test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page }) => {
