@@ -1,6 +1,6 @@
 .panel {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   max-width: 40rem;
   margin: 0 auto;
@@ -11,21 +11,34 @@
   display: grid;
   gap: 6px;
   min-width: 0;
+  padding: var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .partido h3 {
-  margin: 0;
-  font-size: var(--ui-text-base);
+  margin: 0.2rem 0 0;
+  font: 600 var(--ui-text-lg) / 1.2 var(--ui-font-body);
   overflow-wrap: anywhere;
 }
 .partido p,
 .contador {
   margin: 0;
   font-size: var(--ui-text-sm);
-  color: var(--ui-muted, #aaa);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 .contador {
-  font-weight: 800;
-  color: var(--ui-accent, #f5c518);
+  font-family: var(--ui-font-mono);
+  font-weight: 600;
+  color: var(--marca-texto);
+}
+.panel h4 {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
 }
 .jugadores {
   display: grid;
@@ -41,23 +54,32 @@
 }
 .jugadores button {
   display: grid;
-  grid-template-columns: 1.4rem minmax(0, 1fr) 1rem;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 1rem;
   align-items: center;
-  gap: var(--ui-space-1);
+  gap: var(--ui-space-2);
   width: 100%;
   min-height: 52px;
-  padding: 6px 8px;
-  border: 1px solid var(--ui-border, #444);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-control-face, #242424);
-  color: var(--ui-text, #fff);
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: var(--relleno);
+  color: var(--text-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+@media (hover: hover) {
+  .jugadores button:not(:disabled):hover {
+    background: var(--relleno-encima);
+  }
+}
 .jugadores b {
-  color: var(--ui-muted);
+  color: var(--marca-texto);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .identidad {
   min-width: 0;
@@ -67,48 +89,51 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font-weight: 700;
-  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  font-size: var(--ui-text-body);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.jugadores button[aria-pressed="false"] {
-  color: var(--ui-muted);
-}
 .jugadores button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--ui-muted) 75%, var(--ui-surface));
-  background: color-mix(in srgb, var(--ui-accent) 7%, var(--ui-control));
+  background: var(--marca-suave);
+  color: var(--text);
 }
 .marcaSeleccion {
-  color: var(--ui-text);
-  font-weight: 800;
+  color: var(--marca-texto);
+  font-weight: 700;
+  text-align: right;
 }
 .jugadores button:focus-visible,
 .detalles summary:focus-visible {
-  outline: 3px solid var(--ui-accent, #f5c518);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .detalles {
-  border: 1px solid var(--ui-border, #444);
-  border-radius: var(--ui-radius-sm);
-  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  padding: 0 var(--ui-space-4);
   min-width: 0;
 }
 .detalles summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  font-weight: 700;
+  min-height: 48px;
+  font-weight: 600;
   cursor: pointer;
+  list-style: none;
 }
-/* La misma flecha amarilla que el resto de plegables; gira al abrir. */
+.detalles summary::-webkit-details-marker {
+  display: none;
+}
 .detalles summary::before {
   content: "";
   display: inline-block;
   flex: none;
   width: 16px;
   height: 16px;
-  background: var(--ui-accent);
+  background: var(--marca-texto);
   mask: var(--icono-chevron) center / contain no-repeat;
   transition: transform var(--ui-duration) var(--ui-ease);
   margin-right: 8px;
@@ -118,7 +143,7 @@
 }
 .campos {
   border: 0;
-  padding: 0 0 10px;
+  padding: 0 0 var(--ui-space-4);
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -127,6 +152,9 @@
 }
 .campos > :last-child {
   grid-column: 1 / -1;
+}
+.detalles > :not(summary) {
+  padding-bottom: var(--ui-space-4);
 }
 .panel input,
 .panel select,
@@ -152,7 +180,7 @@
 .png img {
   width: min(100%, 26rem);
   height: auto;
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-radius);
 }
 @media (max-width: 900px) {
   .panel {

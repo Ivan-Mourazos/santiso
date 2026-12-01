@@ -14,13 +14,19 @@ async function comprobarAncho(page: Page) {
 test("Liga permite traer el partido propio o ajeno desde su ficha", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/partidos?partido=vestiario-sin-nada");
-  const ficha = page.getByRole("dialog", { name: "Jornada 1" });
-  await expect(ficha.getByRole("button", { name: BOTON })).toBeVisible();
-  await ficha.getByRole("button", { name: "Cerrar partido" }).click();
+  const fichaPropia = page.locator('[data-detalle-partido="vestiario-sin-nada"]');
+  await expect(fichaPropia.getByRole("button", { name: BOTON })).toBeVisible();
+  const filaPropia = page.locator('button[data-id-partido="vestiario-sin-nada"]');
+  await expect(filaPropia).toHaveAttribute("aria-expanded", "true");
+  await filaPropia.click();
+  await expect(fichaPropia).toHaveCount(0);
 
-  await page
-    .getByRole("button", { name: /Escudo Escritorio Ficticio contra Escudo Móvil Ficticio/i })
-    .click();
+  const filaAjena = page.getByRole("button", {
+    name: /Escudo Escritorio Ficticio contra Escudo Móvil Ficticio/i,
+  });
+  await filaAjena.click();
+  await expect(filaAjena).toHaveAttribute("aria-expanded", "true");
+  const ficha = page.locator("[data-detalle-partido]");
   const traer = ficha.getByRole("button", { name: BOTON });
   await expect(traer).toBeVisible();
   await expect(ficha.getByRole("link", { name: "Directo" })).toHaveCount(0);
@@ -39,20 +45,17 @@ test("Liga permite traer el partido propio o ajeno desde su ficha", async ({ pag
   await expect(traer).toBeEnabled();
 });
 
-test("Calendario muestra el botón al abrir la fila de un partido ajeno enlazado", async ({
-  page,
-}) => {
+test("Amistosos remite una competición federada a Federación", async ({ page }) => {
   await page.goto("/admin/calendario");
   await page.getByRole("button", { name: /^Filtros/ }).click();
   await page.getByLabel("Competición", { exact: true }).selectOption("vestiario-copa");
-  const jornada = page.getByLabel("Jornada", { exact: true });
-  await expect(jornada).toHaveValue("vestiario-j1");
-  const partido = page.getByRole("region", {
-    name: "Escudo Escritorio Ficticio - Escudo Móvil Ficticio",
-  });
-  await partido.getByRole("button", { name: /Ver campo, fecha y estado/ }).click();
-  await expect(partido.getByRole("button", { name: BOTON })).toBeVisible();
+  const enlace = page.getByRole("link", { name: "Abrir Federación" });
+  await expect(enlace).toBeVisible();
+  await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Añadir partido" })).toHaveCount(0);
   await comprobarAncho(page);
+  await enlace.click();
+  await expect(page).toHaveURL(/\/admin\/federacion\?competicion=vestiario-copa/);
 });
 
 test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazado", async ({

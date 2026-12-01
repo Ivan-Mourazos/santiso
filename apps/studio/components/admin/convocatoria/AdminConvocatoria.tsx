@@ -153,10 +153,17 @@ export default function AdminConvocatoria({
       <EmptyState
         title={`${categoria} no tiene partidos por jugar.`}
         detail="Necesitas un partido pendiente para escoger quién va. Consulta en Liga la jornada de esta categoría."
-        action={<StateLink href={`/admin/partidos?categoria=${encodeURIComponent(categoria)}`}>Ver jornadas</StateLink>}
+        action={
+          <StateLink href={`/admin/partidos?categoria=${encodeURIComponent(categoria)}`}>
+            Ver jornadas
+          </StateLink>
+        }
       />
     );
   const texto = textoWhatsApp(partido, pantalla.jugadores, c);
+  const bajas = new Set(
+    pantalla.avisos.filter((a) => a.situacion !== "apercibido").map((a) => a.jugadorId),
+  );
   const noGuardar = ocupada || bloqueada || pantalla.migracionPendiente || Boolean(invalid);
 
   return (
@@ -200,42 +207,57 @@ export default function AdminConvocatoria({
             : "Partido ya jugado: no se guardó convocatoria."}
         </p>
       )}
-      <AvisosPartido avisos={pantalla.avisos} />
+      <AvisosPartido avisos={pantalla.avisos.filter((a) => a.jugadorId === null)} />
+      <strong>
+        {persistida && !sucio ? "Guardada" : sucio ? "Cambios sin guardar" : "Propuesta"}
+      </strong>
       <p className={s.contador} role="status">
         {c.jugadores.length} convocados / {pantalla.jugadores.length}
       </p>
-      <ul className={s.jugadores} aria-label={`Plantilla ${categoria}`}>
-        {pantalla.jugadores.map((j) => {
-          const aviso = avisoDe(pantalla.avisos, j.id);
-          const seleccionado = c.jugadores.includes(j.id);
-          return (
-            <li key={j.id}>
-              <button
-                type="button"
-                aria-pressed={seleccionado}
-                aria-label={`Convocar: ${nombreDeCartel(j)}${aviso ? `, ${aviso.situacion}` : ""}`}
-                disabled={ocupada || bloqueada}
-                onClick={() =>
-                  cambiar({
-                    jugadores: seleccionado
-                      ? c.jugadores.filter((id) => id !== j.id)
-                      : [...c.jugadores, j.id],
-                  })
-                }
-              >
-                <b>{j.dorsal ?? "—"}</b>
-                <span className={s.identidad}>
-                  <span className={s.nombre}>{nombreDeCartel(j)}</span>
-                  <MarcaAviso aviso={aviso} />
-                </span>
-                <span className={s.marcaSeleccion} aria-hidden="true">
-                  {seleccionado ? "✓" : ""}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {[false, true].map((baja) => {
+        const grupo = pantalla.jugadores.filter((j) => bajas.has(j.id) === baja);
+        if (!grupo.length) return null;
+        return (
+          <section key={String(baja)}>
+            {baja && <h4>No disponibles</h4>}
+            <ul
+              className={s.jugadores}
+              aria-label={baja ? "No disponibles" : `Plantilla ${categoria}`}
+            >
+              {grupo.map((j) => {
+                const aviso = avisoDe(pantalla.avisos, j.id);
+                const seleccionado = c.jugadores.includes(j.id);
+                return (
+                  <li key={j.id}>
+                    <button
+                      type="button"
+                      aria-pressed={seleccionado}
+                      aria-label={`Convocar: ${nombreDeCartel(j)}${aviso ? `, ${aviso.situacion}` : ""}`}
+                      disabled={ocupada || bloqueada}
+                      onClick={() =>
+                        cambiar({
+                          jugadores: seleccionado
+                            ? c.jugadores.filter((id) => id !== j.id)
+                            : [...c.jugadores, j.id],
+                        })
+                      }
+                    >
+                      <b>{j.dorsal ?? "—"}</b>
+                      <span className={s.identidad}>
+                        <span className={s.nombre}>{nombreDeCartel(j)}</span>
+                        <MarcaAviso aviso={aviso} />
+                      </span>
+                      <span className={s.marcaSeleccion} aria-hidden="true">
+                        {seleccionado ? "✓" : ""}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
       {invalid && <p role="status">{invalid}</p>}
       <details className={s.detalles} open>
         <summary>Datos de la quedada</summary>
@@ -309,9 +331,7 @@ export default function AdminConvocatoria({
           generarSecundario={!persistida || sucio}
           guardados={carteles}
           preparar={prepararCartel}
-          motivo={
-            invalid ?? (pantalla.migracionPendiente ? "Falta aplicar la migración." : null)
-          }
+          motivo={invalid ?? (pantalla.migracionPendiente ? "Falta aplicar la migración." : null)}
           showToast={showToast}
         />
       )}

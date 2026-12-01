@@ -1,4 +1,5 @@
 .shell {
+  --ancho-contenido: 90rem;
   display: flex;
   min-height: 100dvh;
   background:
@@ -6,17 +7,19 @@
     var(--ui-bg);
   color: var(--ui-text);
 }
-/* En escritorio (≥ 1280 × 720) el menú entero cabe sin desplazarse. */
+.lateral {
+  flex: 0 0 216px;
+  background: var(--ui-surface);
+}
+/* El fondo recorre la página. El menú se mantiene accesible al bajar. */
 .sidebar {
-  width: 216px;
-  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
   padding: 1rem 0.75rem;
-  border-right: 1px solid var(--ui-line);
-  background: rgb(24 24 27 / 70%);
   position: sticky;
   top: 0;
   height: 100dvh;
-  overflow-y: auto;
+  overflow: hidden;
 }
 /* Logo a la izquierda; a su derecha, «UD SANTISO» sobre «Studio». */
 .brand {
@@ -24,53 +27,84 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0 0.6rem;
-  padding: 0 0.75rem 0.9rem;
+  padding: 0 0.75rem 0.75rem;
 }
 .logo {
   grid-row: span 2;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--ui-radius-sm);
   box-shadow: var(--ui-control-shadow, none);
 }
 .brand span {
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  letter-spacing: 0.12em;
-  color: var(--ui-accent);
+  font: 700 var(--ui-text-xs) var(--ui-font-body);
+  letter-spacing: 0.1em;
+  color: var(--marca-texto);
 }
 .brand strong {
-  font: 800 var(--ui-text-xl) var(--ui-font-title);
+  font: 700 var(--ui-text-lg) var(--ui-font-title);
+  letter-spacing: -0.02em;
 }
 .nav {
   display: grid;
-  gap: 0.6rem;
+  align-content: start;
+  gap: 0.35rem;
+}
+.sidebar > .nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 4px;
+}
+.mas {
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mas:hover {
+  background: var(--ui-raised);
+}
+.nav :is(.link, .mas):focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
 }
 .group {
   color: var(--ui-muted);
-  font: 800 var(--ui-text-xs) var(--ui-font-body);
-  margin: 0 0 0.15rem;
+  font: 600 var(--ui-text-xs) var(--ui-font-body);
+  margin: 0 0 0.1rem;
   padding: 0 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
 }
 .link {
   display: flex;
   align-items: center;
-  min-height: 30px;
-  padding: 0.3rem 0.75rem;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
   border-radius: var(--ui-radius-sm);
   color: var(--ui-text);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--ui-text-body);
-  border-left: 3px solid transparent;
+
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
 }
 .link:hover {
   background: var(--ui-raised);
 }
+.link:active {
+  transform: scale(0.98);
+  background: var(--ui-raised);
+}
 .link[aria-current="page"] {
   background: var(--ui-accent-soft);
-  border-left-color: var(--ui-accent);
-  color: var(--ui-accent);
+  border-left-color: var(--marca-texto);
+  color: var(--marca-texto);
 }
 .main {
   flex: 1;
@@ -85,9 +119,10 @@
   align-items: center;
   gap: 1rem;
   min-height: 64px;
-  padding: 0.6rem 1.5rem;
-  border-bottom: 1px solid var(--ui-line);
-  background: rgb(16 16 18 / 96%);
+  padding: 0.6rem max(1.5rem, calc((100% - var(--ancho-contenido)) / 2 + 1.5rem));
+  border-bottom: 0;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
 }
 .heading {
   display: flex;
@@ -101,9 +136,8 @@
 }
 .heading h1 {
   margin: 0;
-  font: 900 var(--ui-text-2xl)/1.05 var(--ui-font-title);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font: 700 var(--ui-text-xl)/1.15 var(--ui-font-title);
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .eyebrow {
@@ -111,76 +145,115 @@
   font-size: var(--ui-text-xs);
   margin: 0;
 }
-/* Senior / Veteranos: selector de píldora pequeño. */
+/* Senior / Veteranos: selector de píldora en la subbarra o filtro local. */
 .categories {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  position: relative;
+  isolation: isolate;
+  border: 0;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
+  background: var(--relleno);
 }
 .categories button {
-  min-height: 36px;
+  min-height: 44px;
   border: 0;
   border-radius: var(--ui-radius-pill);
   color: var(--ui-muted);
+  font-weight: 600;
 }
 .categories button[aria-pressed="true"],
 .categories button[aria-pressed="true"]:not(:disabled) {
   border-color: transparent;
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
+  background: transparent;
+  color: var(--text);
 }
-/* Pestañas de la competición, bajo la cabecera. */
+.barraSeccion {
+  margin-bottom: var(--ui-space-3);
+}
+@media (min-width: 901px) {
+  .barraSeccion[data-solo-movil] {
+    display: none;
+  }
+}
+.barraSeccion[data-con-categoria] {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  border-bottom: 0;
+}
+.barraSeccion[data-con-categoria] .filtrosCategoria {
+  flex: none;
+  margin-bottom: 0;
+}
+.barraSeccion[data-con-categoria] .subnavMarco {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+/* Pestañas de Liga o Equipo, bajo la cabecera. */
 .subnavMarco {
   position: relative;
-  margin-bottom: var(--ui-space-3);
-  padding-bottom: 3px;
-  border-bottom: 1px solid var(--ui-line);
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  border-bottom: 0;
 }
-/* Las señales quedan debajo de los enlaces, fuera del texto y del foco. */
-.subnavMarco[data-hay-inicio]::before,
-.subnavMarco[data-hay-final]::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 2rem;
-  height: 3px;
-  pointer-events: none;
+.subnavMarco[data-hay-final]:not([data-hay-inicio]) .subnav {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
-.subnavMarco[data-hay-inicio]::before {
-  left: 0;
-  background: linear-gradient(to right, var(--ui-muted), transparent);
+.subnavMarco[data-hay-inicio]:not([data-hay-final]) .subnav {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
 }
-.subnavMarco[data-hay-final]::after {
-  right: 0;
-  background: linear-gradient(to left, var(--ui-muted), transparent);
+.subnavMarco[data-hay-inicio][data-hay-final] .subnav {
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 .subnav {
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--ui-radius-pill);
   display: flex;
   gap: var(--ui-space-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
 .subnav a {
+  isolation: isolate;
+  border-radius: var(--ui-radius-pill);
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--ui-space-3);
-  border-bottom: 2px solid transparent;
   color: var(--ui-muted);
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--ui-text-body);
-  transition: color var(--ui-duration) var(--ui-ease);
+  transition:
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.subnav a:active {
+  color: var(--ui-text);
+  transform: scale(0.97);
 }
 .subnav a[aria-current="page"] {
-  border-bottom-color: var(--ui-accent);
   color: var(--ui-text);
 }
+.subnavIndicador {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pildora);
+}
 .subnav a:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: -2px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .cuentaHoja {
   margin-top: var(--ui-space-4);
@@ -189,6 +262,8 @@
   width: min(100%, 22rem);
 }
 .content {
+  max-inline-size: var(--ancho-contenido);
+  margin-inline: auto;
   padding: 1.25rem 1.5rem;
   min-width: 0;
 }
@@ -244,9 +319,9 @@
 }
 .aviso {
   margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: var(--ui-radius-lg);
   background: var(--ui-panel-face);
   box-shadow: var(--ui-panel-shadow);
 }
@@ -258,7 +333,7 @@
   gap: 0.5rem;
   margin-top: 1rem;
   padding: 0.75rem 0.75rem 0;
-  border-top: 1px solid var(--ui-border);
+  border-top: 1px solid var(--ui-line);
   color: var(--ui-muted);
   font-size: var(--ui-text-body);
 }
@@ -269,20 +344,27 @@
   white-space: nowrap;
 }
 .cuenta button {
+  min-width: 44px;
+  min-height: 44px;
   flex-shrink: 0;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: none;
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
   color: var(--ui-text);
   font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
 .cuenta button:hover {
-  border-color: var(--ui-accent);
+  background: var(--relleno-encima);
+}
+.cuenta button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 @media (max-width: 900px) {
-  .sidebar {
+  .lateral {
     display: none;
   }
   /* Barra pegada abajo, de lado a lado y opaca: no deja ver nada del contenido, ni a los lados
@@ -299,7 +381,7 @@
     padding: 6px max(0.5rem, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
       max(0.5rem, env(safe-area-inset-left));
     border-top: 1px solid var(--ui-line);
-    background: #161618;
+    background: var(--ui-bg);
   }
   /* Safari pinta la página también detrás de su barra de direcciones: el fondo de la barra sigue
      hacia abajo para que ahí tampoco asome nada. */
@@ -310,7 +392,7 @@
     left: 0;
     right: 0;
     height: 200px;
-    background: #161618;
+    background: var(--ui-bg);
   }
   .tab {
     display: grid;
@@ -328,15 +410,20 @@
     cursor: pointer;
     transition:
       color var(--ui-duration) var(--ui-ease),
-      background-color var(--ui-duration-md) var(--ui-ease);
+      background-color var(--ui-duration-md) var(--ui-ease),
+      transform var(--ui-duration) var(--ui-ease);
+  }
+  .tab:active {
+    transform: scale(0.96);
+    background: color-mix(in oklch, var(--ui-control) 75%, transparent);
   }
   .tab[data-activa="true"] {
     background: var(--ui-accent-soft);
-    color: var(--ui-accent);
+    color: var(--marca-texto);
   }
   .tab:focus-visible {
-    outline: 2px solid var(--ui-accent);
-    outline-offset: -2px;
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
   }
   .tabIcono {
     position: relative;
@@ -389,19 +476,15 @@
     border: 0;
     border-radius: var(--ui-radius);
     background: transparent;
-    color: var(--ui-text);
+    color: var(--ui-ink);
     cursor: pointer;
   }
   .atras:focus-visible {
-    outline: 2px solid var(--ui-accent);
-    outline-offset: -2px;
-  }
-  /* Con Senior | Veteranos al lado, el título baja un punto para no cortarse. */
-  .header:has(.categories) .heading h1 {
-    font-size: var(--ui-text-lg);
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
   }
   .heading h1 {
-    font-size: var(--ui-text-xl);
+    font-size: var(--ui-text-lg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -416,6 +499,17 @@
     padding: 0.75rem max(0.75rem, env(safe-area-inset-right))
       calc(6.5rem + env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   }
+  .barraSeccion[data-con-categoria] {
+    display: grid;
+    gap: var(--ui-space-2);
+    border-bottom: 0;
+  }
+  .barraSeccion[data-con-categoria] .filtrosCategoria {
+    padding-bottom: 0;
+  }
+  .barraSeccion[data-con-categoria] .subnavMarco {
+    border-bottom: 0;
+  }
   .categories {
     flex-shrink: 0;
   }
@@ -424,15 +518,6 @@
     min-width: 0;
     padding-inline: var(--ui-space-3);
     font-size: var(--ui-text-sm);
-  }
-  .header[data-titulo-largo] h1 {
-    white-space: normal;
-    overflow: visible;
-    overflow-wrap: normal;
-    text-overflow: clip;
-  }
-  .header[data-titulo-largo] .categories button {
-    padding-inline: var(--ui-space-2);
   }
   .template {
     flex: 0 1 13rem;
@@ -473,5 +558,170 @@
     scroll-behavior: auto;
     animation-duration: 0ms !important;
     transition-duration: 0ms !important;
+  }
+}
+
+.filtrosCategoria {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-bottom: var(--ui-space-3);
+}
+.atajoCarteles {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--marca-texto);
+  font-size: var(--ui-text-sm);
+  font-weight: 800;
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.atajoCarteles:hover {
+  background: var(--relleno-encima);
+}
+.atajoCarteles:active {
+  transform: scale(0.97);
+}
+.atajoCarteles:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+.nav section > section {
+  margin-top: var(--ui-space-2);
+}
+
+/* Segmentos de igual ancho. El indicador sigue la selección también sin View Transitions. */
+.categories::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--segmentos, 2));
+  border-radius: inherit;
+  background: var(--pildora);
+  transition: transform var(--ui-duration-md) var(--ui-ease);
+}
+.categories:has(> :nth-child(2)[aria-pressed="true"])::before,
+.categories:has(> :nth-child(2) :checked)::before {
+  transform: translateX(100%);
+}
+.categories:has(> :nth-child(3) :checked)::before {
+  transform: translateX(200%);
+}
+.tema {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+.tema legend {
+  margin-bottom: 0.4rem;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+}
+.tema .categories {
+  --segmentos: 3;
+}
+.tema label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding-inline: 0.85rem;
+  border-radius: inherit;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--ui-duration) var(--ui-ease);
+}
+.tema label:has(:checked) {
+  color: var(--text);
+}
+.tema input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.tema label:has(:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+.sidebar > .tema {
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ui-line);
+  min-width: 0;
+}
+.cuenta + .tema {
+  margin-top: 0.6rem;
+  padding-top: 0;
+  border-top: 0;
+}
+.sidebar .tema .categories {
+  width: 100%;
+}
+.sidebar .tema label {
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: var(--ui-text-xs);
+}
+
+@media (pointer: fine) {
+  .lateral {
+    flex-basis: 256px;
+  }
+  .sidebar {
+    padding-block: 0.5rem;
+  }
+  .brand {
+    padding-bottom: 0.375rem;
+  }
+  .nav {
+    gap: 0.2rem;
+  }
+  .ligas,
+  .enlacesEnColumnas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.125rem;
+  }
+  .nav .ligas > section {
+    margin-top: 0;
+  }
+  .nav :is(.link, .mas) {
+    min-height: 32px;
+    padding-inline: 0.4rem;
+  }
+  .group {
+    padding-inline: 0.4rem;
+  }
+  .ligas .link,
+  .enlacesEnColumnas .link {
+    line-height: 1.15;
+    font-size: var(--ui-text-sm);
+    overflow-wrap: anywhere;
+  }
+  .cuenta,
+  .sidebar > .tema {
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+  }
+  .cuenta button,
+  .sidebar .tema label {
+    min-height: 32px;
   }
 }

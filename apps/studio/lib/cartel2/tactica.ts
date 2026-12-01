@@ -16,7 +16,7 @@ export interface Hueco {
 /** Once huecos con el id del jugador que ocupa cada uno, o null. El 0 es el portero. */
 export type Huecos = (string | null)[];
 
-type Jugador = { id: string; posicion: Posicion | null };
+type Jugador = { id: string; posicion: Posicion | null; posicionesConocidas?: readonly string[] };
 
 const por = (): Hueco => ({ x: 50, y: 92, linea: "POR" });
 const fila = (linea: Linea, puntos: [number, number][]): Hueco[] =>
@@ -141,12 +141,30 @@ export function lineaDe(posicion: Posicion | null): Linea | null {
   return posicion ? LINEA_DE[posicion] : null;
 }
 
+const CENTRO: Record<Posicion, readonly [number, number]> = {
+  POR: [50, 92], LI: [10, 70], DFC: [50, 75], LD: [90, 70],
+  MI: [10, 42], MCD: [50, 54], MC: [50, 45], MCO: [50, 30], MD: [90, 42],
+  EI: [10, 18], DC: [50, 12], ED: [90, 18],
+};
+
+/** Menor distancia indica mejor encaje. Prima la línea y, a igualdad, el puesto habitual. */
+export function afinidad(hueco: Hueco, jugador: Jugador): number {
+  const puestos = [jugador.posicion, ...(jugador.posicionesConocidas ?? [])];
+  let distancia = 300;
+  for (const [indice, puesto] of puestos.entries()) {
+    if (!puesto || !Object.hasOwn(CENTRO, puesto)) continue;
+    const posicion = puesto as Posicion;
+    const [x, y] = CENTRO[posicion];
+    const otraLinea = lineaDe(posicion) === hueco.linea ? 0 : 200;
+    distancia = Math.min(distancia, otraLinea + Math.hypot(hueco.x - x, hueco.y - y) + (indice ? 6 : 0));
+  }
+  return distancia;
+}
+
 const VACIOS = (): Huecos => Array<string | null>(11).fill(null);
 
 /**
- * Cada jugador va primero a un hueco libre de su línea (en el orden de la lista);
- * los que no caben o no tienen posición rellenan los libres de izquierda a derecha y
- * de atrás adelante. Como mucho once.
+ * Coloca hasta once jugadores según su afinidad con los huecos del sistema.
  */
 export function colocarAutomatico(sistema: Sistema, jugadores: Jugador[]): Huecos {
   return completar(sistema, VACIOS(), jugadores);
@@ -162,18 +180,15 @@ export function completar(sistema: Sistema, huecos: Huecos, jugadores: Jugador[]
     puntos.map((_, i) => huecos[i] ?? null),
     jugadores.map((j) => j.id),
   );
-  const sobran: Jugador[] = [];
-  for (const j of jugadores) {
-    if (res.includes(j.id)) continue;
-    const linea = lineaDe(j.posicion);
-    const i = linea ? puntos.findIndex((h, k) => h.linea === linea && res[k] === null) : -1;
-    if (i >= 0) res[i] = j.id;
-    else sobran.push(j);
-  }
-  for (const j of sobran) {
-    const i = res.indexOf(null);
-    if (i < 0) break;
-    res[i] = j.id;
+  const opciones = jugadores.flatMap((jugador) =>
+    puntos.map((hueco, indice) => ({ id: jugador.id, indice, distancia: afinidad(hueco, jugador) })),
+  );
+  opciones.sort((a, b) => a.distancia - b.distancia);
+  const colocados = new Set(res);
+  for (const { id, indice } of opciones) {
+    if (res[indice] !== null || colocados.has(id)) continue;
+    res[indice] = id;
+    colocados.add(id);
   }
   return res;
 }

@@ -86,39 +86,6 @@ export function resumenPartidosHistoricos(grupo: Grupo, partidos: Partido[]) {
   };
 }
 
-/** Archivo local ordenado por jornada. Un grupo desconocido es un error de contrato. */
-export async function partidosHistoricos(codGrupo: string) {
-  const { db } = await obtenerDb();
-  const [grupo] = await db.select().from(grupos).where(eq(grupos.codGrupo, codGrupo));
-  if (!grupo) throw new Error("Ese grupo histórico no está guardado.");
-  const partidos = await db
-    .select()
-    .from(tabla)
-    .where(eq(tabla.codGrupo, codGrupo))
-    .orderBy(asc(tabla.jornada), asc(tabla.fechaNominal), asc(tabla.id));
-  const eventos = partidos.length
-    ? await db
-        .select()
-        .from(schema.rfgfHistoricoEventos)
-        .where(
-          inArray(
-            schema.rfgfHistoricoEventos.partidoId,
-            partidos.map((p) => p.id),
-          ),
-        )
-        .orderBy(sql`rowid`)
-    : [];
-  return {
-    codGrupo,
-    resumen: resumenPartidosHistoricos(grupo, partidos),
-    partidos: partidos.map((p) => ({
-      ...p,
-      enlaceActa: p.codActa ? urlActaPdf(enlaceGrupo(grupo), p.codActa) : null,
-      eventos: eventos.filter((e) => e.partidoId === p.id),
-    })),
-  };
-}
-
 async function descubrirPartidos(grupo: Grupo, descargador: DescargadorRfgf, ahora: string) {
   const { db } = await obtenerDb();
   // PDF si es una liga limpia y, si no, la web. Un fallo de red se sale de aquí y se reintenta;

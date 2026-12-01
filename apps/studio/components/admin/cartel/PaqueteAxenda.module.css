@@ -1,37 +1,49 @@
 .paquete {
-  border: 1px solid rgb(245 197 24 / 45%);
+  border: 0;
   border-radius: var(--ui-radius);
+  background: var(--relleno);
   padding: 1rem;
   margin-bottom: 1rem;
   min-width: 0;
 }
+
 .paquete h4 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.4rem;
+  font-size: var(--ui-text-base);
+  font-weight: 600;
 }
+
 .paquete p {
-  font-size: var(--ui-text-body);
-  color: var(--ui-muted);
+  margin: 0 0 0.75rem;
+  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
   line-height: 1.4;
 }
-.acciones,
-.archivos {
+
+.paquete p:last-child {
+  margin: 0.6rem 0 0;
+}
+
+.acciones {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
   min-width: 0;
 }
+
 .paquete button {
   min-height: 44px;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.archivos button {
-  flex: 1 1 8rem;
-}
+
 @media (max-width: 900px) {
   .paquete {
-    padding: 0.4rem;
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    border-radius: var(--ui-radius-lg);
+    padding: 0.75rem;
     margin-bottom: 0.5rem;
   }
   .paquete h4,

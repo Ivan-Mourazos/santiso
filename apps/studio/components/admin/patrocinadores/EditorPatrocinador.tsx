@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckboxField } from "@/components/ui/foundation/CheckboxField";
 import { useRef, useState } from "react";
 import { useStudio, useUnsavedChanges } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -225,17 +226,14 @@ export default function EditorPatrocinador({
 
         <fieldset className={styles.grupo} disabled={pendiente}>
           <legend>Carteles</legend>
-          <label className={styles.casilla}>
-            <input
-              type="checkbox"
-              className={styles.check}
+          <CheckboxField
               checked={borrador.enCarteles}
               onChange={(e) =>
                 setBorrador((b) => ({ ...b, enCarteles: e.target.checked }))
               }
-            />
+          >
             Mostrar en carteles
-          </label>
+          </CheckboxField>
           <p className={styles.alcance}>
             Al activarlo entra el último de la barra. Desactivarlo no borra la ficha ni su logo.
           </p>

@@ -56,12 +56,7 @@ test("federación: partidos de temporadas pasadas, archivados y a pedir", async 
   await expect(pasadas).toBeVisible({ timeout: 30000 });
   // Plegado por defecto: se abre para ver las temporadas.
   await pasadas.locator("summary").first().click();
-  // La de 2023-24 ya está traída: se despliega sin salir a la red.
   await expect(pasadas.getByText("Partidos del Santiso: Todos traídos")).toBeVisible();
-  await pasadas.locator("summary").filter({ hasText: "Ver partidos" }).click();
-  await expect(pasadas.getByText("U.D. Santiso 2–1 Antigo Rival Ficticio")).toBeVisible();
-  await expect(pasadas.getByText(/⚽ VELLO GOLEADOR, XAN 23'/)).toBeVisible();
-  await expect(pasadas.getByText(/🟨 RIVAL AMONESTADO, PEPE 40'/)).toBeVisible();
   // La de 2022-23 está sin pedir: pedirla solo la pone en cola, no descarga nada.
   const pedir = pasadas.getByRole("button", {
     name: "Traer partidos: 2022-2023 · TERCEIRA FICTICIA",
@@ -71,5 +66,15 @@ test("federación: partidos de temporadas pasadas, archivados y a pedir", async 
   await expect(
     pasadas.getByText("Partidos del Santiso: Pedidos, llegarán poco a poco"),
   ).toBeVisible();
+  await pasadas.getByRole("link", { name: /Ver en Archivo: 2023-2024/ }).click();
+  await expect(page).toHaveURL(/\/admin\/archivo\?categoria=Senior/);
+  const temporada = page.locator("details").filter({
+    has: page.locator(":scope > summary", { hasText: "2023-2024" }),
+  });
+  await temporada.locator("details > summary").filter({ hasText: /grupo ficticio 1/i }).click();
+  const partido = temporada.getByRole("listitem").filter({ hasText: "Antigo Rival Ficticio" });
+  await expect(partido.getByText(/2–1/)).toBeVisible();
+  await expect(partido.getByText(/\u26bd VELLO GOLEADOR, XAN 23'/)).toBeVisible();
+  await expect(partido.getByText(/\u{1f7e8} RIVAL AMONESTADO, PEPE 40'/u)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

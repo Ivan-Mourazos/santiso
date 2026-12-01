@@ -116,9 +116,7 @@ export default function IncorporarDeTemporada({
       }
     >
       {otrasCategorias && (
-        <label
-          style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.75rem" }}
-        >
+        <label className={styles.casillaIncorporar}>
           <input
             type="checkbox"
             className={styles.check}
@@ -135,9 +133,7 @@ export default function IncorporarDeTemporada({
         <p>No queda nadie de {origen} por añadir.</p>
       ) : (
         <>
-          <label
-            style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}
-          >
+          <label className={styles.casillaIncorporar}>
             <input
               type="checkbox"
               className={styles.check}
@@ -148,28 +144,11 @@ export default function IncorporarDeTemporada({
             />
             Marcar todos
           </label>
-          <ul
-            style={{
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              maxHeight: "50vh",
-              overflowY: "auto",
-            }}
-          >
+          <ul className={styles.listaIncorporar}>
             {candidatos.map((c) => {
               const idCasilla = `incorporar-${c.clave}`;
               return (
-                <li
-                  key={c.clave}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                    padding: "0.4rem 0",
-                    borderBottom: "1px solid rgba(255,255,255,0.06)",
-                  }}
-                >
+                <li key={c.clave} className={styles.filaIncorporar}>
                   <input
                     id={idCasilla}
                     type="checkbox"
@@ -184,21 +163,14 @@ export default function IncorporarDeTemporada({
                       alt=""
                       width={36}
                       height={36}
-                      style={{ borderRadius: "6px", objectFit: "cover" }}
+                      className={styles.fotoIncorporar}
                     />
                   ) : (
-                    <span
-                      aria-hidden
-                      style={{ width: 36, height: 36, borderRadius: 6, background: "#1a1a1a" }}
-                    />
+                    <span aria-hidden className={styles.sinFotoIncorporar} />
                   )}
-                  <label htmlFor={idCasilla} style={{ flex: 1, cursor: "pointer" }}>
+                  <label htmlFor={idCasilla} className={styles.etiquetaIncorporar}>
                     <strong>{c.nombre}</strong>
-                    {c.detalle && (
-                      <span style={{ display: "block", color: "#aaa", fontSize: "0.8rem" }}>
-                        {c.detalle}
-                      </span>
-                    )}
+                    {c.detalle && <span className={styles.detalleIncorporar}>{c.detalle}</span>}
                   </label>
                   {conDorsal && (
                     <input
@@ -207,7 +179,7 @@ export default function IncorporarDeTemporada({
                       value={dorsales[c.clave] ?? ""}
                       onChange={(e) => setDorsales((d) => ({ ...d, [c.clave]: e.target.value }))}
                       disabled={!marcados[c.clave]}
-                      style={{ width: "4rem", textAlign: "center" }}
+                      className={styles.dorsalIncorporar}
                     />
                   )}
                 </li>
@@ -215,7 +187,7 @@ export default function IncorporarDeTemporada({
             })}
           </ul>
           {dorsalNoValido && (
-            <p role="alert" style={{ color: "#f87171", fontSize: "0.85rem" }}>
+            <p role="alert" className={styles.errorDorsal}>
               Algún dorsal no es un número.
             </p>
           )}

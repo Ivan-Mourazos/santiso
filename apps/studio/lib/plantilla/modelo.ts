@@ -49,6 +49,13 @@ export function filtrarJugadores(lista: JugadorDto[], filtro: FiltroJugadores): 
   });
 }
 
+export function compararPorDorsal(a: JugadorDto, b: JugadorDto): number {
+  if (a.dorsal === b.dorsal) return a.nombre.localeCompare(b.nombre, "es");
+  if (a.dorsal === null) return 1;
+  if (b.dorsal === null) return -1;
+  return a.dorsal - b.dorsal;
+}
+
 /** Busca por nombre o cargo, sin tildes ni mayúsculas. */
 export function filtrarStaff(lista: StaffDto[], texto: string): StaffDto[] {
   const buscado = claveNombre(texto);
@@ -78,6 +85,8 @@ export function dorsalesRepetidos(lista: JugadorDto[]): Set<number> {
  */
 export interface BorradorJugador {
   jugadorId: string;
+  capitania: string;
+  posicionesConocidas: string;
   nombre: string;
   apodo: string;
   fechaNacimiento: string;
@@ -89,6 +98,8 @@ export interface BorradorJugador {
 export function borradorDeJugador(jugador: JugadorDto | null): BorradorJugador {
   return {
     jugadorId: jugador?.id ?? "",
+    capitania: jugador?.capitania?.toString() ?? "",
+    posicionesConocidas: jugador?.posicionesConocidas.join(", ") ?? "",
     nombre: jugador?.nombre ?? "",
     apodo: jugador?.apodo ?? "",
     fechaNacimiento: jugador?.fecha_nacimiento ?? "",
@@ -110,6 +121,8 @@ export function formularioDeJugador(
 ): FormData {
   const f = new FormData();
   f.set("id", borrador.jugadorId);
+  f.set("capitania", borrador.capitania);
+  f.set("posicionesConocidas", borrador.posicionesConocidas);
   f.set("temporadaId", destino.temporadaId);
   f.set("categoria", destino.categoria);
   f.set("nombre", borrador.nombre);

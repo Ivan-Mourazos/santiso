@@ -124,7 +124,7 @@ test("patrocinador móvil conserva URL larga, logo y orden tras recargar", async
 });
 
 async function abrirPasada(page: Page, seccion: string) {
-  await page.goto(`/admin/${seccion}?categoria=Veteranos`);
+  await page.goto(`/admin/${seccion}`);
   const temporada = page.getByLabel("Temporada", { exact: true });
   await expect(temporada).toBeVisible();
   await temporada.selectOption({ label: "2025/26" });
@@ -132,6 +132,10 @@ async function abrirPasada(page: Page, seccion: string) {
 }
 
 async function comprobarFormulario(page: Page, dialogo: Locator) {
+  // El diálogo entra con una transición: se mide cuando ha terminado, no a mitad de camino.
+  await dialogo.evaluate((el) =>
+    Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
   const rect = (await dialogo.boundingBox())!;
   expect(rect.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 24);
   expect(rect.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 24);
@@ -143,8 +147,10 @@ async function comprobarFormulario(page: Page, dialogo: Locator) {
     )
     .all()) {
     const box = (await control.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    const cual = await control.evaluate((el) => el.outerHTML.slice(0, 160));
+    // Una centésima de margen: el redondeo de subpíxeles da a veces 43,99999.
+    expect(box.width, cual).toBeGreaterThanOrEqual(43.99);
+    expect(box.height, cual).toBeGreaterThanOrEqual(43.99);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
     if (await control.evaluate((el) => el.matches("input, select, textarea"))) {
@@ -158,10 +164,17 @@ async function comprobarFormulario(page: Page, dialogo: Locator) {
 test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva selección", async ({
   page,
 }) => {
-  const nombre = "Xoán Xogador de Proba Móbil con Nome Moi Longo";
-  await abrirPasada(page, "jugadores");
+  // Nombre sin parecido con los sembrados: si se parece, el alta pregunta antes de crear.
+  const nombre = "Amadeo Outeral Quintanilha";
+  await page.goto("/admin/jugadores");
+  await page.getByRole("button", { name: "Añadir jugador", exact: true }).click();
+  const alta = page.getByRole("dialog");
+  await alta.getByLabel("Nombre completo").fill(nombre);
+  await alta.getByRole("button", { name: "Añadir jugador", exact: true }).click();
+  await expect(alta).toBeHidden();
   const fila = page.getByRole("row").filter({ has: page.getByText(nombre, { exact: true }) });
-  await fila.getByRole("button", { name: /^Editar a / }).click();
+  await fila.getByRole("link").click();
+  await page.getByRole("button",{name:"Editar",exact:true}).click();
   const editor = page.getByRole("dialog");
   const archivo = editor.locator('input[type="file"]');
   await expect(archivo).toHaveAttribute("accept", "image/*");
@@ -173,27 +186,28 @@ test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva s
   await comprobarFormulario(page, editor);
   await page.setViewportSize({ width: 360, height: 500 });
   await comprobarFormulario(page, editor);
-  await page.route("**/admin/jugadores**", (route) =>
+  await page.route("**/admin/jugador?**", (route) =>
     route.request().method() === "POST" ? route.abort() : route.continue(),
   );
   await editor.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await expect(editor.getByRole("alert")).toBeVisible();
   await expect(editor.getByLabel("Nombre completo")).toHaveValue(nombre);
   await expect(editor.locator("img")).toHaveAttribute("src", /^blob:/);
-  await page.unroute("**/admin/jugadores**");
+  await page.unroute("**/admin/jugador?**");
   await editor.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await expect(editor).toBeHidden();
-  await page.reload();
+  await page.goto("/admin/jugadores");
   const src = await fila.locator("img").getAttribute("src");
   expect(src).toMatch(/^\/media\//);
-  await fila.getByRole("button", { name: /^Editar a / }).click();
+  await fila.getByRole("link").click();
+  await page.getByRole("button",{name:"Editar",exact:true}).click();
   await archivo.setInputFiles({ name: "descartar.png", mimeType: "image/png", buffer: PNG });
   await editor.getByRole("button", { name: "Cancelar", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Confirmar acción" })
     .getByRole("button", { name: "Confirmar" })
     .click();
-  await page.reload();
+  await page.goto("/admin/jugadores");
   await expect(fila.locator("img")).toHaveAttribute("src", src!);
 });
 

@@ -19,9 +19,11 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    "test/ui/fixture/.next/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "test/ui/fixture/next-env.d.ts",
   ]),
 ]);
 

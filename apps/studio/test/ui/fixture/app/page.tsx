@@ -7,6 +7,7 @@ import { EmptyState, LoadingState, ErrorState } from "../../../../components/ui/
 export default function Page() {
   return (
     <main>
+      <h1>Componentes de Santiso Studio</h1>
       <PageHeader
         eyebrow="UD Santiso · Studio"
         title="Una base para cada jornada"

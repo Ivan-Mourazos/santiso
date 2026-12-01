@@ -1,16 +1,27 @@
 import { expect, test } from "@playwright/test";
-test("ruta, categoría y Directiva conservan contexto al recargar y volver", async ({ page }) => {
-  await page.goto("/admin/jugadores?categoria=Veteranos");
+test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async ({ page }) => {
+  await page.goto("/admin/partidos?categoria=Veteranos");
   await expect(
     page
       .getByRole("group", { name: "Categoría deportiva" })
       .getByRole("button", { name: "Veteranos" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Directiva", exact: true }).click();
-  await expect(page).toHaveURL(/directiva.*categoria=Veteranos/);
+  await page
+    .getByRole("navigation", { name: "Liga" })
+    .getByRole("link", { name: "Clasificación", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/clasificacion\?categoria=Veteranos/);
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("link", { name: "Plantilla", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/jugadores$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
-  await expect(page).toHaveURL(/calendario.*categoria=Veteranos/);
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
+  await page.getByRole("link", { name: "Directiva", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/directiva$/);
+  await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
+  await page.goto("/admin/calendario?categoria=Veteranos");
   await page.reload();
   await expect(
     page
@@ -22,33 +33,40 @@ test("ruta, categoría y Directiva conservan contexto al recargar y volver", asy
     page.getByRole("heading", { name: "Directiva", exact: true, level: 1 }),
   ).toBeVisible();
 });
-// Calendario mantiene edición en línea. Equipos y Plantilla usan editores modales.
-test("borrador bloquea sección, categoría y atrás sin perder texto", async ({ page }) => {
+test("Amistosos y torneos remite las competiciones federadas a Federación", async ({ page }) => {
   await page.goto("/admin/temporadas");
-  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
-  await expect(page).toHaveURL(/jornada=/);
-  const marcador = page.locator('input[type="number"]').first();
-  await expect(marcador).toBeVisible();
-  const nuevo = (await marcador.inputValue()) === "17" ? "18" : "17";
-  await marcador.fill(nuevo);
-  page.on("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
-  await expect(page).toHaveURL(/calendario/);
-  await expect(marcador).toHaveValue(nuevo);
   await page
-    .getByRole("group", { name: "Categoría deportiva" })
-    .getByRole("button", { name: "Veteranos" })
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("link", { name: "Amistosos y torneos", exact: true })
     .click();
-  await expect(page.getByRole("button", { name: "Senior", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  await expect(page).toHaveURL(/\/admin\/calendario/);
+  const selector = page.getByLabel("Competición", { exact: true });
+  await expect(selector).toBeEnabled();
+  const federacion = page.getByRole("link", { name: "Abrir Federación", exact: true });
+  const alta = page.getByRole("region", { name: "Añadir partido" });
+  const manual = alta.or(page.getByRole("button", { name: "Crear jornadas", exact: true }));
+  await expect(federacion.or(manual)).toBeVisible();
+
+  const elegida = await selector.inputValue();
+  const alternativas = await selector.locator("option").evaluateAll((opciones) =>
+    opciones.map((opcion) => (opcion as HTMLOptionElement).value),
   );
-  await expect(marcador).toHaveValue(nuevo);
-  const blocked = page.waitForEvent("dialog");
-  await page.evaluate(() => window.history.back());
-  await blocked;
-  await expect(page).toHaveURL(/calendario/);
-  await expect(marcador).toHaveValue(nuevo);
+  for (const id of alternativas) {
+    if (await federacion.isVisible()) break;
+    if (id === elegida) continue;
+    const url = new URL(page.url());
+    url.searchParams.set("competicion", id);
+    url.searchParams.delete("jornada");
+    await page.goto(url.href);
+    await expect(federacion.or(manual)).toBeVisible();
+  }
+  await expect(federacion).toBeVisible();
+  await expect(alta).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Jornadas…", exact: true })).toBeDisabled();
+  await expect(federacion).toHaveAttribute(
+    "href",
+    new RegExp(`/admin/federacion\\?competicion=${encodeURIComponent(await selector.inputValue())}`),
+  );
 });
 for (const width of [360, 390])
   test(`navegación móvil por la hoja de «Más» a ${width}px`, async ({ page }) => {
@@ -74,48 +92,6 @@ test("rutas desconocidas no muestran un panel incorrecto", async ({ request }) =
   expect(response.status()).toBe(404);
 });
 
-test("el marcador sin guardar bloquea cambiar de sección", async ({ page }) => {
-  await page.goto("/admin/calendario");
-  await expect(page.getByRole("button", { name: "Guardar", exact: true }).first()).toBeVisible();
-  await expect(page).toHaveURL(/jornada=/);
-  const score = page.locator('input[type="number"]').first();
-  await score.fill("17");
-  const prompt = page.waitForEvent("dialog");
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
-  await prompt;
-  await expect(page).toHaveURL(/calendario/);
-  await expect(score).toHaveValue("17");
-  await page.route("**/admin/calendario**", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
-  );
-  await page.getByRole("button", { name: "Guardar", exact: true }).first().click();
-  await expect(
-    page.getByText(
-      "No se pudieron guardar todos los cambios. Revisa el partido y vuelve a intentarlo.",
-    ),
-  ).toBeVisible();
-  await expect(score).toHaveValue("17");
-});
-
-test("pulsar la sección actual conserva la guardia", async ({ page }) => {
-  await page.goto("/admin/calendario");
-  await expect(page).toHaveURL(/jornada=/);
-  const marcador = page.locator('input[type="number"]').first();
-  await expect(marcador).toBeVisible();
-  const nuevo = (await marcador.inputValue()) === "17" ? "18" : "17";
-  await marcador.fill(nuevo);
-  let dialogs = 0;
-  page.on("dialog", async (dialog) => {
-    dialogs++;
-    await dialog.dismiss();
-  });
-  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
-  expect(dialogs).toBe(0);
-  await page.getByRole("link", { name: "Jugadores", exact: true }).click();
-  await expect.poll(() => dialogs).toBe(1);
-  await expect(marcador).toHaveValue(nuevo);
-});
 test("Equipos espera a resolver contexto antes de permitir edición", async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {

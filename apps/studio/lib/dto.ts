@@ -76,6 +76,8 @@ export interface JugadorDto {
   foto_url: string | null;
   categoria: string;
   fecha_nacimiento: string | null;
+  capitania: number | null;
+  posicionesConocidas: string[];
   historial_deportivo: string[];
 }
 

@@ -216,3 +216,66 @@ test.describe("con la hora de Madrid", () => {
     );
   });
 });
+
+test("el marcador sin guardar bloquea sección, categoría y atrás", async ({ page }) => {
+  await abrir(page);
+  // Deja una entrada de historial del propio Studio antes de ensayar Atrás.
+  await page.getByRole("button", { name: "Partidos del Santiso", exact: true }).click();
+  await expect(page).toHaveURL(/vista=santiso/);
+  await page.getByRole("button", { name: "Por jornada", exact: true }).click();
+  await expect(page).not.toHaveURL(/vista=santiso/);
+  await expect(page.getByRole("button", { name: "Guardar", exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/jornada=/);
+  const destino = page.url();
+  const score = page.locator('input[type="number"]').first();
+  await score.fill("17");
+  page.on("dialog", (dialog) => dialog.dismiss());
+  for (const navegar of [
+    () =>
+      page
+        .getByRole("navigation", { name: "Navegación principal" })
+        .getByRole("link", { name: "Plantilla", exact: true })
+        .click(),
+    () =>
+      page
+        .getByRole("group", { name: "Categoría deportiva" })
+        .getByRole("button", { name: "Senior", exact: true })
+        .click(),
+    () => page.evaluate(() => window.history.back()),
+  ]) {
+    const aviso = page.waitForEvent("dialog");
+    await navegar();
+    await aviso;
+    await expect(page).toHaveURL(destino);
+    await expect(score).toHaveValue("17");
+  }
+  await page.route("**/admin/calendario**", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "Guardar", exact: true }).first().click();
+  await expect(
+    page.getByText(
+      "No se pudieron guardar todos los cambios. Revisa el partido y vuelve a intentarlo.",
+    ),
+  ).toBeVisible();
+  await expect(score).toHaveValue("17");
+});
+
+test("pulsar la sección actual conserva la guardia", async ({ page }) => {
+  await abrir(page);
+  await expect(page).toHaveURL(/jornada=/);
+  const marcador = page.locator('input[type="number"]').first();
+  await expect(marcador).toBeVisible();
+  const nuevo = (await marcador.inputValue()) === "17" ? "18" : "17";
+  await marcador.fill(nuevo);
+  let dialogs = 0;
+  page.on("dialog", async (dialog) => {
+    dialogs++;
+    await dialog.dismiss();
+  });
+  await page.getByRole("link", { name: "Amistosos y torneos", exact: true }).click();
+  expect(dialogs).toBe(0);
+  await page.getByRole("link", { name: "Plantilla", exact: true }).click();
+  await expect.poll(() => dialogs).toBe(1);
+  await expect(marcador).toHaveValue(nuevo);
+});

@@ -8,7 +8,7 @@ import { Field, Textarea } from "@/components/ui/foundation/Fields";
 import { CategorySelector } from "./Common";
 import { ImagenFormularioCartel } from "./ImagenFormularioCartel";
 import styles from "./Formularios.module.css";
-import { PlegableMovil } from "./PlegableMovil";
+import { Collapsible } from "@/components/ui/foundation/Collapsible";
 import type { FormState, MultiusosTema } from "./types";
 
 interface Props {
@@ -44,7 +44,7 @@ export const FormMultiusos: React.FC<Props> = ({ form, set, handleMultiusosFile 
         onChange={(e) => set("multiusosTexto", e.target.value)}
       />
 
-      <PlegableMovil titulo="Imágenes">
+      <Collapsible titulo="Imágenes">
         <div className={styles.formularioEditorial}>
           <p className={styles.ayudaImagenes}>
             Puedes añadir fotos o capturas de la clasificación y las eliminatorias.
@@ -66,7 +66,7 @@ export const FormMultiusos: React.FC<Props> = ({ form, set, handleMultiusosFile 
             onQuitar={() => handleMultiusosFile(2, null)}
           />
         </div>
-      </PlegableMovil>
+      </Collapsible>
     </div>
   );
 };

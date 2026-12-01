@@ -17,6 +17,7 @@ import { fichaDeJugador } from "@/lib/server/consultas/ficha-jugador";
 import { fichaEquipo, type FichaEquipo } from "@/lib/server/consultas/partidos-liga";
 import { motivoProvisional } from "./resultado-provisional";
 import { competicionFederada } from "./competicion-federada";
+import { avisosDisciplinaJugador } from "./pantalla-plantilla";
 import { rotuloInterrupcion, type RotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { obtenerDb } from "@/lib/server/db";
 import { resumenPartidosHistoricos } from "@/lib/server/rfgf/historico-partidos";
@@ -562,6 +563,7 @@ export interface FichaCompletaDeJugador {
   };
   /** La temporada activa partido a partido, una por categoría en la que está inscrito. */
   actual: { temporadaId: string; categoria: Categoria; ficha: FichaJugador }[];
+  avisosDisciplina: Awaited<ReturnType<typeof avisosDisciplinaJugador>>;
   /** Todas las temporadas según la federación, de la más reciente a la más antigua. */
   temporadas: {
     temporada: string;
@@ -719,6 +721,12 @@ export async function fichaCompletaDeJugador(
   const clubesVistos = claves.length ? await clubesVistosDe(claves) : [];
   const conFoto = inscripciones.find((i) => i.foto);
 
+  const senior = actual.find((i) => i.categoria === "Senior");
+  const [avisosDisciplina, otrosClubes] = await Promise.all([
+    senior ? avisosDisciplinaJugador(senior.temporadaId, jugadorId) : [],
+    otrosClubesDeJugador(jugadorId),
+  ]);
+
   return {
     jugador: {
       id: persona.id,
@@ -737,11 +745,12 @@ export async function fichaCompletaDeJugador(
       codigosRfgf: [...new Set(oficiales.map((o) => o.codigo))],
     },
     actual,
+    avisosDisciplina,
     temporadas,
     total: sumarCifras(grupos.flatMap((g) => (g.cifras ? [g.cifras] : []))),
     porLeer: grupos.filter((g) => !g.leidoEn).length,
     clubesVistos,
-    otrosClubes: await otrosClubesDeJugador(jugadorId),
+    otrosClubes,
   };
 }
 
@@ -869,6 +878,7 @@ export interface PartidoDeArchivo {
   resultado: ResultadoSantiso | null;
   estado: (typeof schema.ESTADOS_PARTIDO_HISTORICO)[number];
   aviso: string;
+  eventos: Pick<typeof schema.rfgfHistoricoEventos.$inferSelect, "tipo" | "persona" | "minuto">[];
   /** El PDF del acta en la federación, si se conoce su código. */
   enlaceActa: string | null;
 }
@@ -929,7 +939,27 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
       asc(schema.rfgfHistoricoPartidos.fechaNominal),
     );
 
-  const clasificaciones = await db.select().from(schema.rfgfHistoricoClasificaciones);
+  const tablaEventos = schema.rfgfHistoricoEventos;
+  const [clasificaciones, eventos] = await Promise.all([
+    db.select().from(schema.rfgfHistoricoClasificaciones),
+    (await soloAdmin())
+      ? []
+      : db
+          .select({
+            partidoId: tablaEventos.partidoId,
+            tipo: tablaEventos.tipo,
+            persona: tablaEventos.persona,
+            minuto: tablaEventos.minuto,
+          })
+          .from(tablaEventos)
+          .orderBy(sql`rowid`),
+  ]);
+  const eventosPorPartido = new Map<string, PartidoDeArchivo["eventos"]>();
+  for (const { partidoId, ...evento } of eventos) {
+    const lista = eventosPorPartido.get(partidoId);
+    if (lista) lista.push(evento);
+    else eventosPorPartido.set(partidoId, [evento]);
+  }
   const porTemporada = new Map<string, GrupoDeArchivo[]>();
   for (const grupo of grupos) {
     const suyos = partidos.filter((p) => p.codGrupo === grupo.codGrupo);
@@ -971,6 +1001,7 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
         estado: p.estado,
         aviso: p.aviso,
         enlaceActa: enlace(p.codActa),
+        eventos: eventosPorPartido.get(p.id) ?? [],
       })),
     };
     porTemporada.set(grupo.temporada, [...(porTemporada.get(grupo.temporada) ?? []), fila]);

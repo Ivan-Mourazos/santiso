@@ -11,7 +11,6 @@ import { useOptionalStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { TraerPartidoRfgf } from "./federacion/TraerPartidoRfgf";
 import { ErrorState, LoadingState } from "@/components/ui/foundation/States";
-import AvisoError from "./AvisoError";
 import styles from "./cartel/Cartel.module.css";
 import { useCartelAssets } from "./cartel/useCartelAssets";
 import { FormPartido } from "./cartel/FormPartido";
@@ -28,7 +27,7 @@ import { PaqueteAxenda } from "./cartel/PaqueteAxenda";
 import { PaqueteDespues } from "./cartel/PaqueteDespues";
 import { EditorTactico } from "./cartel/EditorTactico";
 import { useDespues } from "./cartel/useDespues";
-import { Flecha, PlegableMovil } from "./cartel/PlegableMovil";
+import { Flecha, Collapsible } from "@/components/ui/foundation/Collapsible";
 import { EventosPartido } from "./cartel/EventosPartido";
 import { Select } from "@/components/ui/foundation/Fields";
 import type { FormatoCartel } from "@/lib/cartel2/modelo";
@@ -348,7 +347,7 @@ export default function GeneradorCartel({
 
   return (
     <div className={styles.pantalla}>
-      {tipo === "partido" ? errorPartidos : <AvisoError mensaje={errorDatos} />}
+      {tipo === "partido" ? errorPartidos : errorDatos && <ErrorState title={errorDatos} />}
       <div className={styles.columnas}>
         <section className={styles.formulario} aria-label="Datos del cartel">
           {/* Template-specific fields */}
@@ -406,7 +405,7 @@ export default function GeneradorCartel({
             <FormLoteria form={form} set={set} handleLoteriaFile={handleLoteriaFile} />
           )}
 
-          <PlegableMovil titulo="Más opciones">
+          <Collapsible titulo="Más opciones">
             {/* Casi todo se publica en 4:5: la historia queda aquí, para la rara vez que haga falta. */}
             {(tipo === "partido" || tipo === "proximos") && (
               <Select
@@ -446,10 +445,10 @@ export default function GeneradorCartel({
                 Limpiar datos
               </Button>
             </div>
-          </PlegableMovil>
+          </Collapsible>
 
           {textoGenerado && (
-            <PlegableMovil titulo="Texto para Instagram">{instagram}</PlegableMovil>
+            <Collapsible titulo="Texto para Instagram">{instagram}</Collapsible>
           )}
         </section>
 

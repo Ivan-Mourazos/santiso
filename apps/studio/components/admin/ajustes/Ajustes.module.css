@@ -1,51 +1,60 @@
-/* Ajustes gráficos (6F). Tokens de la Fase 3A. */
+/* Ajustes gráficos: superficies limpias y tokens del tema. */
 
 .panel {
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border: 0;
   border-radius: var(--ui-radius-lg);
   padding: 1.25rem 1.5rem;
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
+
 .cabecera h3 {
   margin: 0;
-  font: 800 var(--ui-text-xl) var(--ui-font-title, sans-serif);
+  font: 700 var(--ui-text-xl) var(--ui-font-title);
 }
+
 .cabecera p {
-  margin: 0 0 var(--ui-space-5, 1.5rem);
-  color: var(--ui-muted, #aaa);
+  margin: 0 0 var(--ui-space-5);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   line-height: 1.45;
 }
-.bloque + .bloque {
-  margin-top: var(--ui-space-6, 2rem);
-  padding-top: var(--ui-space-5, 1.5rem);
-  border-top: 1px solid rgb(255 255 255 / 8%);
+
+.cabecera a {
+  color: var(--marca-texto);
+  font-weight: 600;
 }
+
+.bloque + .bloque {
+  margin-top: var(--ui-space-6);
+  padding-top: var(--ui-space-5);
+  border-top: 1px solid var(--linea);
+}
+
 .titulo {
-  margin: 0 0 var(--ui-space-3, 0.75rem);
+  margin: 0 0 var(--ui-space-3);
   font-size: var(--ui-text-xs);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--ui-muted);
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
 }
+
 .pareja {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--ui-space-3, 0.75rem);
+  gap: var(--ui-space-3);
 }
 
 /* ─── Una imagen ─── */
 .imagen {
   display: flex;
   align-items: center;
-  gap: var(--ui-space-4, 1rem);
-  padding: var(--ui-space-4, 1rem);
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised, #242424);
+  gap: var(--ui-space-4);
 }
+
 .miniatura {
   width: 5rem;
   height: 5rem;
@@ -53,147 +62,166 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 0.35rem;
   border-radius: var(--ui-radius);
-  background: rgb(0 0 0 / 35%);
-  color: var(--ui-muted, #aaa);
+  background: var(--visor-oscuro);
+  color: var(--visor-texto);
   font-size: var(--ui-text-xs);
   text-align: center;
 }
+
 .miniatura img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 0.35rem;
 }
+
 .imagenTexto {
   min-width: 0;
   flex: 1;
 }
+
 .imagenTexto h4 {
   margin: 0;
-  font-weight: 800;
+  font-weight: 600;
 }
+
 .imagenTexto > p {
-  margin: 0.2rem 0 var(--ui-space-3, 0.75rem);
-  color: var(--ui-muted, #aaa);
+  margin: 0.2rem 0 var(--ui-space-3);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
+
 .acciones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2);
 }
+
 .previa {
   flex-basis: 100%;
   margin: 0;
-  color: var(--ui-warning, #f59e0b);
+  color: var(--pendiente);
   font-size: var(--ui-text-sm);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ─── Orden de la cabecera ─── */
 .orden {
-  margin-top: var(--ui-space-4, 1rem);
+  margin-top: var(--ui-space-4);
 }
+
 .etiqueta {
   display: block;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.4rem;
   font-size: var(--ui-text-sm);
-  font-weight: 700;
+  font-weight: 600;
 }
-/* La marca de selección acompaña al texto del logo elegido. */
+
 .interruptores {
-  display: flex;
-  gap: 4px;
+  composes: categories from "../../studio/StudioShell.module.css";
   width: fit-content;
   max-width: 100%;
-  padding: 4px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-control);
 }
+
 .interruptores button {
-  flex: 1 1 0;
-  min-width: 6.5rem;
-  min-height: 44px;
-  white-space: nowrap;
-  border-radius: var(--ui-radius-pill);
-}
-.interruptores button[aria-pressed="false"] {
-  border-color: transparent;
+  padding-inline: var(--ui-space-5);
+  border-radius: inherit;
   background: transparent;
-  box-shadow: none;
+  cursor: pointer;
+}
+
+.interruptores button:disabled {
+  cursor: wait;
+}
+
+.interruptores button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interruptores::before {
+    transition: none;
+  }
 }
 
 /* ─── Barra de patrocinadores ─── */
 .nota {
-  margin: 0 0 var(--ui-space-3, 0.75rem);
-  color: var(--ui-muted, #aaa);
+  margin: 0 0 var(--ui-space-3);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
+
 .nota a {
-  color: var(--ui-accent);
-  font-weight: 700;
+  color: var(--marca-texto);
+  font-weight: 600;
 }
+
 .barra {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
   counter-reset: puesto;
 }
+
 .barra li {
   counter-increment: puesto;
   display: flex;
   align-items: center;
-  gap: var(--ui-space-2, 0.5rem);
-  padding: 0.4rem 0.75rem 0.4rem 0.5rem;
-  border: 1px solid rgb(255 255 255 / 8%);
+  gap: var(--ui-space-2);
+  padding: 0.4rem 0.75rem 0.4rem 0.55rem;
+  border: 0;
   border-radius: var(--ui-radius);
-  background: var(--ui-raised, #242424);
+  background: var(--relleno);
   font-size: var(--ui-text-sm);
 }
+
 .barra li::before {
   content: counter(puesto);
-  font-weight: 900;
-  color: var(--ui-accent);
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--marca-texto);
 }
+
 .barra img {
+  background: var(--visor-oscuro);
+  border-radius: var(--ui-radius-sm);
   width: 3rem;
   height: 2rem;
   object-fit: contain;
 }
+
 .aviso {
-  margin: var(--ui-space-3, 0.75rem) 0 0;
-  padding: var(--ui-space-3, 0.75rem) var(--ui-space-4, 1rem);
+  margin: var(--ui-space-3) 0 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
   border-radius: var(--ui-radius);
-  border: 1px solid rgb(245 158 11 / 35%);
-  background: rgb(245 158 11 / 8%);
-  color: var(--ui-warning, #f59e0b);
+  border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
+  background: color-mix(in srgb, var(--pendiente) 10%, transparent);
+  color: var(--pendiente);
   font-size: var(--ui-text-sm);
 }
 
-@media (max-width: 640px) {
-  .panel {
-    padding: var(--ui-space-4, 1rem);
-  }
-  .miniatura {
-    width: 4rem;
-    height: 4rem;
-  }
-}
-
-/* `globals.css` estira la etiqueta de subida a todo el ancho; aquí basta con su texto. */
-.imagenTexto :global(.file-input-label) {
+/* En ajustes basta con el ancho del texto. */
+.imagenTexto [data-file-trigger] {
   width: auto;
   display: inline-flex;
   padding: 0 1rem;
 }
 
 @media (max-width: 640px) {
+  .panel {
+    padding: var(--ui-space-4);
+  }
+  .miniatura {
+    width: 4rem;
+    height: 4rem;
+  }
   .pareja {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -201,7 +229,7 @@
     width: 100%;
     overflow-wrap: anywhere;
   }
-  .imagenTexto :global(.file-input-label) {
+  .imagenTexto [data-file-trigger] {
     max-width: 100%;
     min-height: 44px;
     white-space: normal;
@@ -226,26 +254,4 @@
   .barra li::before {
     flex: none;
   }
-}
-
-.interruptores button[aria-pressed="true"] {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
-  color: var(--ui-text);
-  box-shadow: none;
-}
-
-.interruptores button::before {
-  content: "";
-  width: 0.75rem;
-  height: 0.75rem;
-  flex: none;
-  border: 1px solid var(--ui-muted);
-  border-radius: 50%;
-}
-
-.interruptores button[aria-pressed="true"]::before {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-  box-shadow: inset 0 0 0 2px var(--ui-control);
 }

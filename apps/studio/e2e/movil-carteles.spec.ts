@@ -217,7 +217,7 @@ test("carteles: PNG móvil real conserva medidas de exportación", async ({ page
     timeout: 90000,
   });
   const descarga = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Descargar", exact: true }).tap();
+  await page.getByRole("button", { name: "Compartir", exact: true }).tap();
   const flujo = await (await descarga).createReadStream();
   const trozos: Buffer[] = [];
   for await (const trozo of flujo) trozos.push(trozo as Buffer);

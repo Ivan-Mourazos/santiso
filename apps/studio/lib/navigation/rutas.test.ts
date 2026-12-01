@@ -5,9 +5,18 @@ describe("contexto de navegación", () => {
     expect(categoriaDe(new URLSearchParams("categoria=Directiva"))).toBe("Senior");
     expect(categoriaDe(new URLSearchParams("categoria=Veteranos"))).toBe("Veteranos");
   });
-  it("cambiar sección conserva contexto", () => {
+  it("cambiar sección conserva temporada en plantilla y limpia categoría fuera de Liga", () => {
     expect(rutaSeccion("directiva", new URLSearchParams("categoria=Veteranos&temporada=t1"))).toBe(
-      "/admin/directiva?categoria=Veteranos&temporada=t1",
+      "/admin/directiva?temporada=t1",
+    );
+    expect(rutaSeccion("jugadores", new URLSearchParams("categoria=Veteranos&temporada=t1"))).toBe(
+      "/admin/jugadores?temporada=t1",
+    );
+    expect(
+      rutaSeccion("convocatoria", new URLSearchParams("categoria=Veteranos&temporada=t1")),
+    ).toBe("/admin/convocatoria");
+    expect(rutaSeccion("partidos", new URLSearchParams("categoria=Veteranos"))).toBe(
+      "/admin/partidos?categoria=Veteranos",
     );
   });
   it("cambiar categoría limpia destinos incompatibles", () => {

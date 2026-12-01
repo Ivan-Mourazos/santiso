@@ -50,11 +50,11 @@ test("alta, aviso de duplicado, edición y baja de un jugador", async ({ page })
   // Alta de alguien nuevo.
   await page.getByRole("button", { name: "Añadir jugador" }).click();
   let editor = page.getByRole("dialog", { name: /Nuevo jugador/ });
-  await editor.getByLabel("Nombre completo").fill("Xan Novo Ficticio");
+  await editor.getByLabel("Nombre completo").fill("Basilio Outomuro Lamas");
   await editor.getByLabel("Dorsal").fill("7");
   await editor.getByRole("button", { name: "Añadir jugador" }).click();
   await expect(editor).toBeHidden();
-  await expect(fila(page, "Xan Novo Ficticio")).toContainText("7");
+  await expect(fila(page, "Basilio Outomuro Lamas")).toContainText("7");
 
   // Alguien que ya existe: avisa antes de duplicarlo, y cancelar no crea nada.
   await page.getByRole("button", { name: "Añadir jugador" }).click();
@@ -71,24 +71,27 @@ test("alta, aviso de duplicado, edición y baja de un jugador", async ({ page })
   await expect(fila(page, "Iago Porteiro Ficticio")).toHaveCount(0);
 
   // Edición: el dorsal cambia solo en esta temporada.
-  await page.getByRole("button", { name: "Editar a Xan Novo Ficticio" }).click();
-  editor = page.getByRole("dialog", { name: "Editar a Xan Novo Ficticio" });
+  await page.getByRole("link", { name: "Ver ficha de Basilio Outomuro Lamas" }).click();
+  await page.getByRole("button",{name:"Editar",exact:true}).click();
+  editor = page.getByRole("dialog", { name: "Editar a Basilio Outomuro Lamas" });
   await editor.getByLabel("Dorsal").fill("8");
   await editor.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(editor).toBeHidden();
-  await expect(fila(page, "Xan Novo Ficticio")).toContainText("8");
+  await page.goBack();
+  await expect(fila(page, "Basilio Outomuro Lamas")).toContainText("8");
 
   // Baja de la temporada: desde el editor, no desde la fila.
-  await page.getByRole("button", { name: "Editar a Xan Novo Ficticio" }).click();
+  await page.getByRole("link", { name: "Ver ficha de Basilio Outomuro Lamas" }).click();
+  await page.getByRole("button",{name:"Editar",exact:true}).click();
   await page
-    .getByRole("dialog", { name: "Editar a Xan Novo Ficticio" })
-    .getByRole("button", { name: "Quitar a Xan Novo Ficticio de 2026/27" })
+    .getByRole("dialog", { name: "Editar a Basilio Outomuro Lamas" })
+    .getByRole("button", { name: "Quitar a Basilio Outomuro Lamas de 2026/27" })
     .click();
   await page
     .getByRole("dialog", { name: "Confirmar acción" })
     .getByRole("button", { name: "Confirmar" })
     .click();
-  await expect(fila(page, "Xan Novo Ficticio")).toHaveCount(0);
+  await expect(fila(page, "Basilio Outomuro Lamas")).toHaveCount(0);
 });
 
 test("el cuerpo técnico nuevo se da de alta y se corrige el cargo", async ({ page }) => {

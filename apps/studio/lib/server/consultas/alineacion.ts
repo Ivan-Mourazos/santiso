@@ -1,9 +1,9 @@
 import "server-only";
-import { schema } from "@santiso/db";
+import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { normalizarCategoria } from "@santiso/domain";
 import { aliasedTable, and, asc, eq, or, sql } from "drizzle-orm";
 import {
-  ALINEACION_VACIA,
+  ALINEACION_VACIA, versionOnce,
   type Alineacion,
   type JugadorAlineacion,
   type PantallaAlineacion,
@@ -118,6 +118,7 @@ export async function plantilla(
       dorsal: schema.jugadoresTemporada.dorsal,
       foto: schema.jugadoresTemporada.foto,
       posicion: schema.jugadoresTemporada.posicion,
+      posicionesConocidas: schema.jugadores.posicionesConocidas,
       capitania: schema.jugadoresTemporada.capitania,
     })
     .from(schema.jugadoresTemporada)
@@ -140,12 +141,13 @@ export async function plantilla(
     dorsal: f.dorsal,
     fotoUrl: f.foto ? urlMedia(f.foto) : null,
     posicion: f.posicion,
+    posicionesConocidas: f.posicionesConocidas,
     capitan: f.capitania === 1,
   }));
 }
 
-export async function alineacionDePartido(partidoId: string): Promise<Alineacion> {
-  const { db } = await obtenerDb();
+export async function alineacionDePartido(partidoId: string, lectura?: Db | TransaccionDb): Promise<Alineacion> {
+  const db = lectura ?? (await obtenerDb()).db;
   const filas = await db
     .select({
       jugadorId: schema.partidoAlineaciones.jugadorId,
@@ -167,8 +169,9 @@ export async function alineacionDePartido(partidoId: string): Promise<Alineacion
 export async function colocacionDePartido(
   partidoId: string,
   momento: MomentoColocacion,
+  lectura?: Db | TransaccionDb,
 ): Promise<Colocacion | null> {
-  const { db } = await obtenerDb();
+  const db = lectura ?? (await obtenerDb()).db;
   const fila = await db
     .select({
       sistema: schema.partidoColocaciones.sistema,
@@ -212,18 +215,19 @@ export async function pantallaAlineacion(
   const elegido =
     partidos.find((p) => p.id === partidoPedido) ?? partidos.find((p) => !p.finalizado) ?? null;
   const alineacion = elegido ? await alineacionDePartido(elegido.id) : ALINEACION_VACIA;
-  let disponibles = jugadores;
-  if (elegido && !alineacion.titulares.length && !alineacion.suplentes.length) {
-    const { convocatoriaDePartido } = await import("./convocatoria");
-    const convocatoria = await convocatoriaDePartido(elegido.id);
-    if (convocatoria) disponibles = jugadores.filter((j) => convocatoria.jugadores.includes(j.id));
-  }
+  const { convocatoriaDePartido } = await import("./convocatoria");
+  const convocatoria = elegido ? await convocatoriaDePartido(elegido.id) : null;
+  const convocados = convocatoria?.jugadores ?? null;
+  const disponibles = convocados ? jugadores.filter(j => convocados.includes(j.id)) : jugadores;
+  const ids = disponibles.map(j=>j.id);
+  const titulares = alineacion.titulares.filter(id=>ids.includes(id));
+  const colocacion = elegido ? await colocacionDePartido(elegido.id,"previa") : null;
+  const hayOnce = colocacion || alineacion.titulares.length || alineacion.suplentes.length;
+  const suplentes = convocados && !hayOnce ? ids.filter(id=>!titulares.includes(id)) : alineacion.suplentes.filter(id=>ids.includes(id));
   return {
-    partidos,
-    partidoId: elegido?.id ?? null,
-    jugadores: disponibles,
-    alineacion,
-    avisos: elegido ? await avisosDelPartido(elegido.id, jugadores) : [],
-    colocacion: elegido ? await colocacionDePartido(elegido.id, "previa") : null,
+    partidos, partidoId:elegido?.id ?? null, jugadores:disponibles, convocados, colocacion,
+    alineacion: {titulares,suplentes,capitanId:titulares.includes(alineacion.capitanId ?? "") ? alineacion.capitanId : null},
+    version:versionOnce(alineacion,colocacion,convocados),
+    avisos:elegido ? await avisosDelPartido(elegido.id,jugadores) : [],
   };
 }

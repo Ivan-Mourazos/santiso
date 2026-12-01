@@ -1,7 +1,7 @@
 import "server-only";
 
-import { schema } from "@santiso/db";
-import { asc, eq } from "drizzle-orm";
+import { schema, type Db } from "@santiso/db";
+import { asc, eq, type SQL } from "drizzle-orm";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import {
   estaInterrumpido,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/rfgf/plan";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
 import { obtenerDb } from "@/lib/server/db";
+import { jugadoresApuntados } from "./jugadores";
 import { horaLocal, partidosDeCompeticion } from "./sincronizar";
 
 export interface PartidoFederacion {
@@ -62,13 +63,8 @@ export interface EstadoFederacion {
   };
 }
 
-/** Solo consulta datos locales. `null` si la competición no existe; no necesita estar enlazada. */
-export async function estadoFederacion(
-  competicionId: string,
-  ahora = new Date(),
-): Promise<EstadoFederacion | null> {
-  const { db } = await obtenerDb();
-  const [fila] = await db
+export function competicionesFederacion(db: Db, filtro: SQL) {
+  return db
     .select({
       id: schema.competiciones.id,
       nombre: schema.competiciones.nombre,
@@ -81,23 +77,51 @@ export async function estadoFederacion(
       clasificacion: schema.rfgfCompeticiones.clasificacion,
     })
     .from(schema.competiciones)
+    .innerJoin(schema.temporadas, eq(schema.temporadas.id, schema.competiciones.temporadaId))
     .leftJoin(
       schema.rfgfCompeticiones,
       eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id),
     )
-    .where(eq(schema.competiciones.id, competicionId));
+    .where(filtro)
+    .orderBy(asc(schema.competiciones.categoria), asc(schema.competiciones.orden));
+}
+
+type FilaCompeticion = Awaited<ReturnType<typeof competicionesFederacion>>[number];
+type Acta = Pick<typeof schema.rfgfActas.$inferSelect, "partidoId" | "codActa" | "estado" | "detalle" | "aviso">;
+
+/** Solo consulta datos locales. `null` si la competición no existe; no necesita estar enlazada. */
+export async function estadoFederacion(
+  competicionId: string,
+  ahora = new Date(),
+): Promise<EstadoFederacion | null> {
+  const { db } = await obtenerDb();
+  const [fila] = await competicionesFederacion(db, eq(schema.competiciones.id, competicionId));
   if (!fila) return null;
-  const partidos = await partidosDeCompeticion(competicionId);
-  const jornadas = await db
-    .select({ numero: schema.jornadas.numero })
-    .from(schema.jornadas)
-    .where(eq(schema.jornadas.competicionId, competicionId))
-    .orderBy(asc(schema.jornadas.numero));
   const actas = await db
     .select()
     .from(schema.rfgfActas)
     .where(eq(schema.rfgfActas.competicionId, competicionId))
     .orderBy(asc(schema.rfgfActas.actualizadoEn), asc(schema.rfgfActas.codActa));
+  return (await detalleFederacion(db, fila, actas, ahora)).estado;
+}
+
+export async function detalleFederacion(
+  db: Db,
+  fila: FilaCompeticion,
+  actas: Acta[],
+  ahora = new Date(),
+) {
+  const competicionId = fila.id;
+  const [partidos, jornadas, plantilla, jugadores] = await Promise.all([
+    partidosDeCompeticion(competicionId),
+    db
+      .select({ numero: schema.jornadas.numero })
+      .from(schema.jornadas)
+      .where(eq(schema.jornadas.competicionId, competicionId))
+      .orderBy(asc(schema.jornadas.numero)),
+    listarJugadores(fila.categoria, fila.temporadaId),
+    jugadoresApuntados(db, competicionId),
+  ]);
   const porPartido = new Map(actas.filter((a) => a.partidoId).map((a) => [a.partidoId!, a]));
   // Los errores antiguos guardaban el cruce en el detalle, sin partidoId. Solo se asignan
   // cuando el emparejado existente encuentra un único partido claro en esta competición.
@@ -108,17 +132,11 @@ export async function estadoFederacion(
     const partido = partidoDeActa(local, visitante, partidos);
     if (partido && !porPartido.has(partido.id)) porPartido.set(partido.id, acta);
   }
-  const plantilla = await listarJugadores(fila.categoria, fila.temporadaId);
   const ids = new Set(plantilla.map((j) => j.id));
-  const cifras = (
-    await db
-      .select()
-      .from(schema.rfgfJugadores)
-      .where(eq(schema.rfgfJugadores.competicionId, competicionId))
-  ).filter((j) => j.jugadorId && ids.has(j.jugadorId) && j.cifras !== null);
+  const cifras = jugadores.filter((j) => j.jugadorId && ids.has(j.jugadorId) && j.tieneCifras);
   const lecturas = cifras.flatMap((j) => (j.leidoEn ? [j.leidoEn] : [])).sort();
   const hoy = horaLocal(ahora);
-  return {
+  const estado: EstadoFederacion = {
     competicion: {
       id: fila.id,
       nombre: fila.nombre,
@@ -190,5 +208,9 @@ export async function estadoFederacion(
       lecturaMasAntigua: lecturas[0] ?? null,
       lecturaMasReciente: lecturas.at(-1) ?? null,
     },
+  };
+  return {
+    estado,
+    jugadores: jugadores.map(({ codigo, nombre, leidoEn }) => ({ codigo, nombre, leidoEn })),
   };
 }

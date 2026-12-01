@@ -256,7 +256,9 @@ test("descarga el informe con 30 personas a 360 y 1280 px", async ({
       await page.setViewportSize({ width: ancho, height: ancho === 360 ? 800 : 720 });
       await page.goto("/admin/multas");
       if (ancho === 1280) await page.getByRole("tab", { name: "Bote" }).click();
-      await page.getByRole("button", { name: "PDF", exact: true }).click();
+      // Cada pestaña tiene su botón PDF: se pulsa el del panel que está a la vista.
+      const panel = page.getByRole("tabpanel", { name: ancho === 1280 ? "Bote" : "Multas" });
+      await panel.getByRole("button", { name: "PDF", exact: true }).click();
       const dialogo = page.getByRole("dialog", { name: "Informe de multas" });
       const incluirBote = dialogo.getByRole("checkbox", { name: "Incluir bote" });
       const generar = dialogo.getByRole("button", { name: "Generar PDF" });

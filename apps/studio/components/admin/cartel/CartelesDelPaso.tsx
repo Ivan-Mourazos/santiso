@@ -174,13 +174,6 @@ export function CartelesDelPaso({
                 </Button>
                 <Button
                   variant="secondary"
-                  onClick={() => descargar(g)}
-                  aria-label={`Descargar: ${NOMBRE_FORMATO[g.formato]}`}
-                >
-                  Descargar
-                </Button>
-                <Button
-                  variant="secondary"
                   onClick={() => setViendo(g)}
                   aria-label={`Ver en grande: ${NOMBRE_FORMATO[g.formato]}`}
                 >
@@ -220,7 +213,7 @@ export function CartelesDelPaso({
         onClick={() => void generar()}
       >
         {fallo ? "Reintentar generación" : estado === "pendiente"
-          ? "Generar cartel"
+          ? (paso === "once" ? "Guardar y generar historia 9:16" : "Generar cartel")
           : estado === "desactualizado"
             ? "Actualizar cartel"
             : "Volver a generar"}

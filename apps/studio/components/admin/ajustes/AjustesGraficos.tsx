@@ -146,16 +146,16 @@ export default function AjustesGraficos({ showToast }: Props) {
                   ? ajustes.ordenLogos === "rfgf_izquierda"
                   : ajustes.ordenLogos !== "rfgf_izquierda";
               return (
-                <Button
+                <button
                   key={o.valor}
-                  variant="secondary"
+                  type="button"
                   aria-pressed={activo}
                   aria-label={o.nombre}
                   disabled={cambiandoOrden}
                   onClick={() => void cambiarOrden(o.valor)}
                 >
                   {o.etiqueta}
-                </Button>
+                </button>
               );
             })}
           </div>

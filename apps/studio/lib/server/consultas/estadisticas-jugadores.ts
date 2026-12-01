@@ -156,6 +156,10 @@ export async function leerEstadisticasJugadores(
 export async function listarEstadisticasJugadores(
   ambito: AmbitoEstadisticas,
 ): Promise<EstadisticasTemporada> {
+  return conLecturaEstadisticas((tx) => leerEstadisticasJugadores(tx, ambito));
+}
+
+export async function conLecturaEstadisticas<T>(leer: (tx: TransaccionDb) => Promise<T>): Promise<T> {
   const { cliente } = await obtenerDb();
   let tx: Awaited<ReturnType<typeof cliente.transaction>> | undefined;
   // Drizzle elige el modo por cliente.transaction(), no por su configuración.
@@ -172,9 +176,7 @@ export async function listarEstadisticasJugadores(
     },
   });
   try {
-    return await drizzle(clienteLectura, { schema }).transaction((lectura) =>
-      leerEstadisticasJugadores(lectura, ambito),
-    );
+    return await drizzle(clienteLectura, { schema }).transaction(leer);
   } finally {
     tx?.close();
   }

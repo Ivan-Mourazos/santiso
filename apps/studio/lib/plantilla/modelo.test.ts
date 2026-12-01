@@ -3,6 +3,7 @@ import type { JugadorDto, StaffDto } from "@/lib/dto";
 import {
   borradorDeJugador,
   borradorDeStaff,
+  compararPorDorsal,
   dorsalesRepetidos,
   erroresJugador,
   erroresStaff,
@@ -25,6 +26,8 @@ const jugador = (parcial: Partial<JugadorDto>): JugadorDto => ({
   foto_url: "/media/jugadores/brais.webp",
   categoria: "Senior",
   fecha_nacimiento: null,
+  capitania: null,
+  posicionesConocidas: [],
   historial_deportivo: [],
   ...parcial,
 });
@@ -86,6 +89,19 @@ describe("filtrarJugadores", () => {
     filtrarJugadores(LISTA, { ...FILTRO_VACIO, texto: "xan" });
     expect(LISTA).toEqual(copia);
   });
+});
+
+it("ordena el dorsal numéricamente, con los que no tienen al final", () => {
+  const mezclados = [
+    jugador({ id: "sin", dorsal: null }),
+    jugador({ id: "diez", dorsal: 10 }),
+    jugador({ id: "dos-b", dorsal: 2, nombre: "Brais" }),
+    jugador({ id: "cero", dorsal: 0 }),
+    jugador({ id: "dos-a", dorsal: 2, nombre: "Antón" }),
+  ];
+  expect(mezclados.toSorted(compararPorDorsal).map((j) => j.id)).toEqual([
+    "cero", "dos-a", "dos-b", "diez", "sin",
+  ]);
 });
 
 describe("filtrarStaff", () => {
@@ -155,6 +171,8 @@ describe("borradores de jugador", () => {
     const f = formularioDeJugador(b, { temporadaId: "t26", categoria: "Senior" }, null);
     expect(Object.fromEntries(f.entries())).toEqual({
       id: "p1",
+      capitania: "",
+      posicionesConocidas: "",
       temporadaId: "t26",
       categoria: "Senior",
       nombre: "Brais Rei",

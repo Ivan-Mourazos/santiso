@@ -209,7 +209,9 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
                       <EstadoInterrupcion rotulo={p.rotulo} fecha={p.fecha} />
                     ) : (
                       <span className={styles.marcador}>
-                        {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
+                        {p.golesLocal !== null && p.golesVisitante !== null
+                          ? `${p.golesLocal}–${p.golesVisitante}`
+                          : "—"}
                         {p.motivoProvisional && <MarcaResultadoProvisional />}
                         <Resultado r={p.resultado} />
                       </span>

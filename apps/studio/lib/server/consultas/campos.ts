@@ -1,5 +1,5 @@
 import "server-only";
-import { schema } from "@santiso/db";
+import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
 import { asc, eq } from "drizzle-orm";
 import type { CampoDto } from "@/lib/dto";
@@ -18,9 +18,12 @@ export async function listarCampos(): Promise<CampoDto[]> {
 }
 
 /** Busca por `clave`, de modo que «A Carballeira» y «a carballeira» son el mismo campo. */
-export async function buscarCampoPorNombre(nombre: string): Promise<CampoDto | null> {
-  const { db } = await obtenerDb();
-  const [fila] = await db
+export async function buscarCampoPorNombre(
+  nombre: string,
+  db?: Db | TransaccionDb,
+): Promise<CampoDto | null> {
+  const lectura = db ?? (await obtenerDb()).db;
+  const [fila] = await lectura
     .select({
       id: schema.campos.id,
       nombre: schema.campos.nombre,

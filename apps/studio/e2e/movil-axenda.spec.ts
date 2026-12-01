@@ -98,9 +98,15 @@ for (const ancho of [360, 390]) {
       nombres: ["axenda-1.png", "axenda-2.png", "axenda-3.png"],
       texto: "Axenda editada 💛🖤",
     });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true });
+    });
     const descarga = page.waitForEvent("download");
-    await page.getByRole("button", { name: "axenda-2.png", exact: true }).tap();
-    expect((await descarga).suggestedFilename()).toBe("axenda-2.png");
+    await page
+      .getByRole("region", { name: "Carrusel Axenda" })
+      .getByRole("button", { name: "Compartir", exact: true })
+      .tap();
+    expect((await descarga).suggestedFilename()).toBe("axenda-1.png");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       ancho,
     );

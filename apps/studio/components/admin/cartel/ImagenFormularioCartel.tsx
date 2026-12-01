@@ -1,3 +1,4 @@
+import { FileTrigger } from "@/components/ui/foundation/FileTrigger";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import styles from "./Formularios.module.css";
@@ -48,10 +49,7 @@ export function ImagenFormularioCartel({
           // eslint-disable-next-line @next/next/no-img-element -- vista previa local
           <img className={styles.miniaturaImagen} src={url} alt="" onError={() => setErrorUrl(url)} />
         )}
-        <label className="file-input-label">
-          {url ? cambiar : subir}
-          <input
-            type="file"
+        <FileTrigger
             accept="image/*"
             aria-describedby={id}
             disabled={preparando}
@@ -59,9 +57,9 @@ export function ImagenFormularioCartel({
               const archivo = e.currentTarget.files?.[0];
               e.currentTarget.value = "";
               if (archivo) void elegir(archivo);
-            }}
-          />
-        </label>
+            }}>
+          {url ? cambiar : subir}
+            </FileTrigger>
         {url && onQuitar && (
           <Button size="sm" variant="danger" onClick={() => {
               setArchivoElegido("");

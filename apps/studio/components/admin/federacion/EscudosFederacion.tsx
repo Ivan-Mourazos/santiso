@@ -2,9 +2,8 @@
 /* eslint-disable @next/next/no-img-element -- las imágenes de media local requieren sesión */
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/foundation/Button";
-import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Field } from "@/components/ui/foundation/Fields";
 import { cargarEscudosRfgf, revisarEscudoRfgf } from "@/lib/server/acciones/escudos-rfgf";
 import type { DecisionEscudo, EscudoParaRevisar } from "@/lib/server/rfgf/escudos";
@@ -186,8 +185,32 @@ function AccionesEscudo({
   );
 }
 
-function FichaEscudo({ ficha, abrir }: { ficha: EscudoParaRevisar; abrir: () => void }) {
+function FichaEscudo({
+  ficha,
+  abierta,
+  onAlternar,
+  botonRef,
+  errorRevision,
+  pendiente,
+  revisar,
+  navegacion,
+}: {
+  ficha: EscudoParaRevisar;
+  abierta: boolean;
+  onAlternar: () => void;
+  botonRef: (nodo: HTMLButtonElement | null) => void;
+  errorRevision: string | null;
+  pendiente: DecisionEscudo | null;
+  revisar: (decision: DecisionEscudo, nota?: string | null) => Promise<void>;
+  navegacion: {
+    indice: number;
+    total: number;
+    onAnterior: () => void;
+    onSiguiente: () => void;
+  } | null;
+}) {
   const id = useId();
+  const panelId = useId();
   const nota = ficha.sustituyeGenerico
     ? ficha.original
       ? "Original disponible"
@@ -203,16 +226,28 @@ function FichaEscudo({ ficha, abrir }: { ficha: EscudoParaRevisar; abrir: () => 
           : GRUPOS.find(({ estado }) => estado === estadoFicha(ficha))?.titulo;
 
   return (
-    <article className={s.fichaEscudo} aria-labelledby={id}>
+    <article
+      className={s.fichaEscudo}
+      aria-labelledby={id}
+      data-abierta={abierta || undefined}
+      onKeyDown={(evento) => {
+        if (evento.key === "Escape" && abierta && pendiente === null) {
+          evento.stopPropagation();
+          onAlternar();
+        }
+      }}
+    >
       <button
+        ref={botonRef}
         type="button"
         className={s.resumenEscudo}
         aria-label={`Comparar escudos de ${ficha.club}`}
-        aria-haspopup="dialog"
+        aria-expanded={abierta}
+        aria-controls={panelId}
         onClick={(evento) => {
           // WebKit no enfoca el botón al pulsarlo con el puntero.
           evento.currentTarget.focus({ preventScroll: true });
-          abrir();
+          onAlternar();
         }}
       >
         <span>
@@ -222,10 +257,54 @@ function FichaEscudo({ ficha, abrir }: { ficha: EscudoParaRevisar; abrir: () => 
         <span className={s.comparacionEscudos}>
           {ficha.original && <Miniatura clave={ficha.original} version="original" />}
           {ficha.propuesto && <Miniatura clave={ficha.propuesto} version="propuesto" />}
-          <span aria-hidden="true">›</span>
+          <span className={s.chevronEscudo} aria-hidden="true" />
         </span>
       </button>
       {ficha.error && !ficha.sinOriginal && <p className={s.nota}>{ficha.error}</p>}
+      {abierta && (
+        <section
+          id={panelId}
+          className={s.contenidoEscudo}
+          data-comparacion-escudo={ficha.clubCodigo}
+          aria-label={ficha.club}
+        >
+          <ImagenesEscudo ficha={ficha} />
+          {errorRevision && (
+            <p className={s.aviso} role="alert">
+              {errorRevision}
+            </p>
+          )}
+          <AccionesEscudo
+            key={ficha.clubCodigo}
+            ficha={ficha}
+            pendiente={pendiente}
+            revisar={revisar}
+          />
+          {navegacion && (
+            <nav className={s.navegacionEscudos} aria-label="Propuestas pendientes">
+              <Button
+                variant="secondary"
+                disabled={pendiente !== null}
+                aria-disabled={navegacion.indice === 0}
+                onClick={navegacion.onAnterior}
+              >
+                Anterior
+              </Button>
+              <span aria-live="polite" className={s.nota}>
+                {navegacion.indice + 1} de {navegacion.total}
+              </span>
+              <Button
+                variant="secondary"
+                disabled={pendiente !== null}
+                aria-disabled={navegacion.indice === navegacion.total - 1}
+                onClick={navegacion.onSiguiente}
+              >
+                Siguiente
+              </Button>
+            </nav>
+          )}
+        </section>
+      )}
     </article>
   );
 }
@@ -240,6 +319,7 @@ export default function EscudosFederacion({
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState<DecisionEscudo | null>(null);
   const [errorRevision, setErrorRevision] = useState<string | null>(null);
+  const botonesRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const ficha = lista?.find(({ clubCodigo }) => clubCodigo === seleccion);
   const propuestas = lista?.filter(({ estado }) => estado === "propuesto") ?? [];
   const indice = propuestas.findIndex(({ clubCodigo }) => clubCodigo === seleccion);
@@ -254,9 +334,12 @@ export default function EscudosFederacion({
     return () => window.clearTimeout(id);
   }, [refrescar]);
 
-  function seleccionar(codigo: string | null) {
+  function seleccionar(codigo: string | null, devolverFocoA?: string) {
     setErrorRevision(null);
     setSeleccion(codigo);
+    if (codigo === null && devolverFocoA) {
+      window.requestAnimationFrame(() => botonesRef.current[devolverFocoA]?.focus());
+    }
   }
 
   async function revisar(decision: DecisionEscudo, nota: string | null = null) {
@@ -323,77 +406,52 @@ export default function EscudosFederacion({
       {lista?.length === 0 && <p className={s.nota}>No hay escudos en la cola.</p>}
       {lista &&
         GRUPOS.map(({ estado, titulo, abierto }) => {
-          const fichas = lista.filter((ficha) => estadoFicha(ficha) === estado);
+          const fichas = lista.filter((item) => estadoFicha(item) === estado);
           if (!fichas.length) return null;
           return (
             <details key={estado} className={s.bloque} open={abierto}>
               <summary>
                 {titulo} ({fichas.length})
               </summary>
-              {fichas.map((ficha) => (
-                <FichaEscudo
-                  key={ficha.clubCodigo}
-                  ficha={ficha}
-                  abrir={() => seleccionar(ficha.clubCodigo)}
-                />
-              ))}
+              {fichas.map((item) => {
+                const abierta = seleccion === item.clubCodigo;
+                return (
+                  <FichaEscudo
+                    key={item.clubCodigo}
+                    ficha={item}
+                    abierta={abierta}
+                    botonRef={(nodo) => {
+                      botonesRef.current[item.clubCodigo] = nodo;
+                    }}
+                    onAlternar={() =>
+                      abierta
+                        ? seleccionar(null, item.clubCodigo)
+                        : seleccionar(item.clubCodigo)
+                    }
+                    errorRevision={abierta ? errorRevision : null}
+                    pendiente={abierta ? pendiente : null}
+                    revisar={revisar}
+                    navegacion={
+                      abierta && indice >= 0
+                        ? {
+                            indice,
+                            total: propuestas.length,
+                            onAnterior: () => {
+                              if (indice > 0) seleccionar(propuestas[indice - 1]!.clubCodigo);
+                            },
+                            onSiguiente: () => {
+                              if (indice + 1 < propuestas.length)
+                                seleccionar(propuestas[indice + 1]!.clubCodigo);
+                            },
+                          }
+                        : null
+                    }
+                  />
+                );
+              })}
             </details>
           );
         })}
-      <Dialog
-        open={!!ficha}
-        title={ficha?.club ?? ""}
-        closeLabel="Cerrar comparación"
-        onClose={() => seleccionar(null)}
-        pending={pendiente !== null}
-        footer={
-          indice >= 0 && (
-            <nav className={s.navegacionEscudos} aria-label="Propuestas pendientes">
-              <Button
-                variant="secondary"
-                disabled={pendiente !== null}
-                aria-disabled={indice === 0}
-                onClick={() => {
-                  if (indice > 0) seleccionar(propuestas[indice - 1]!.clubCodigo);
-                }}
-              >
-                Anterior
-              </Button>
-              <span aria-live="polite" className={s.nota}>
-                {indice + 1} de {propuestas.length}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={pendiente !== null}
-                aria-disabled={indice === propuestas.length - 1}
-                onClick={() => {
-                  if (indice + 1 < propuestas.length)
-                    seleccionar(propuestas[indice + 1]!.clubCodigo);
-                }}
-              >
-                Siguiente
-              </Button>
-            </nav>
-          )
-        }
-      >
-        {ficha && (
-          <div className={s.contenidoEscudo}>
-            <ImagenesEscudo ficha={ficha} />
-            {errorRevision && (
-              <p className={s.aviso} role="alert">
-                {errorRevision}
-              </p>
-            )}
-            <AccionesEscudo
-              key={ficha.clubCodigo}
-              ficha={ficha}
-              pendiente={pendiente}
-              revisar={revisar}
-            />
-          </div>
-        )}
-      </Dialog>
     </section>
   );
 }

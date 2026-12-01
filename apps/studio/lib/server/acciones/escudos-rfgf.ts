@@ -4,7 +4,7 @@ import { z } from "zod";
 import { capturar, validar } from "@/lib/resultado";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { obtenerDb } from "@/lib/server/db";
-import { escudosParaRevisar, revisarEscudo } from "@/lib/server/rfgf/escudos";
+import { contarEscudosPropuestos, escudosParaRevisar, revisarEscudo } from "@/lib/server/rfgf/escudos";
 
 const revision = z.object({
   clubCodigo: z.string().min(1).max(100),
@@ -23,12 +23,12 @@ export async function cargarEscudosRfgf() {
 }
 
 export async function contarEscudosRfgf() {
-  const lista = await cargarEscudosRfgf();
-  if (!lista.ok) return lista;
-  return {
-    ok: true as const,
-    datos: lista.datos.filter(({ estado }) => estado === "propuesto").length,
-  };
+  const permiso = await soloAdmin();
+  if (permiso) return permiso;
+  return capturar("No se pudieron contar los escudos pendientes.", async () => {
+    const { db } = await obtenerDb();
+    return contarEscudosPropuestos(db);
+  });
 }
 
 export async function revisarEscudoRfgf(entrada: z.input<typeof revision>) {

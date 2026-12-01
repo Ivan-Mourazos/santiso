@@ -13,7 +13,7 @@ test("guardar convocatoria, generar y guardar su cartel, y pasar convocados al o
   // «Uno» viene de una expulsión: la propuesta lo deja fuera, pero se le puede convocar a mano.
   await expect(page.getByText("2 convocados / 3")).toBeVisible({ timeout: 30000 });
   const plantilla = page.getByRole("list", { name: "Plantilla Senior" });
-  await plantilla.getByRole("button", { name: "Convocar: Uno Aliñación Ficticio" }).click();
+  await page.getByRole("list",{name:"No disponibles"}).getByRole("button", { name: "Convocar: Uno Aliñación Ficticio" }).click();
   await plantilla.getByRole("button", { name: "Convocar: Tres Aliñación Ficticio" }).click();
   await page.getByLabel("Hora de quedada", { exact: true }).fill("16:00");
   await page.getByLabel("Lugar de quedada", { exact: true }).fill("Campo Calendario");
@@ -112,12 +112,10 @@ test("avisa de expulsados y apercibidos al convocar", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/admin/convocatoria?partido=convocatoria-e2e");
   const avisos = page.getByRole("region", { name: "Sanciones y apercibidos" });
-  await expect(avisos).toBeVisible({ timeout: 30000 });
-  await expect(avisos.getByText("ALIÑACIÓN FICTICIO, UNO")).toBeVisible();
-  await expect(avisos.getByText("ALIÑACIÓN FICTICIO, TRES")).toBeVisible();
+  await expect(avisos).toHaveCount(0);
   // Los nombres de la federación se reconocen en la plantilla: la marca sale junto al jugador.
   const plantilla = page.getByRole("list", { name: "Plantilla Senior" });
-  const uno = plantilla.getByRole("button", { name: "Convocar: Uno Aliñación Ficticio, expulsado" });
+  const uno = page.getByRole("list",{name:"No disponibles"}).getByRole("button", { name: "Convocar: Uno Aliñación Ficticio, expulsado" });
   await expect(uno).toContainText("Expulsado");
   await expect(
     plantilla.getByRole("button", { name: "Convocar: Tres Aliñación Ficticio, apercibido" }),

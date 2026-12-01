@@ -40,7 +40,12 @@ async function preparar() {
     .insert(s.equipos)
     .values([
       { nombre: "C.D. Berres", clave: "c d berres", categoria: "Senior" },
-      { nombre: "U.D. Santiso F.C.", clave: "u d santiso f c", categoria: "Senior", esPropio: true },
+      {
+        nombre: "U.D. Santiso F.C.",
+        clave: "u d santiso f c",
+        categoria: "Senior",
+        esPropio: true,
+      },
     ])
     .returning();
   const [jornada] = await db
@@ -70,7 +75,10 @@ it("enlaza, valida y desenlaza una competición; solo lista la temporada activa"
   expect(await acciones.guardarEnlaceRfgf(ligaId, "https://ejemplo.com/calendario")).toMatchObject({
     ok: false,
   });
-  expect(await acciones.guardarEnlaceRfgf(ligaId, `  ${ENLACE}  `)).toEqual({ ok: true, datos: null });
+  expect(await acciones.guardarEnlaceRfgf(ligaId, `  ${ENLACE}  `)).toEqual({
+    ok: true,
+    datos: null,
+  });
   expect(await acciones.cargarEstadoRfgf()).toMatchObject({
     ok: true,
     datos: [{ competicionId: ligaId, enlace: ENLACE }],
@@ -96,6 +104,27 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     { codActa: "2", competicionId: ligaId, partidoId: null, estado: "resultado", detalle: "1–0" },
   ]);
 
+  // Un acta de otro partido no debe ocultar la incidencia de este.
+  const [cruce] = await db.select().from(s.partidos);
+  const [otraJornada] = await db
+    .insert(s.jornadas)
+    .values({ competicionId: ligaId, numero: 3 })
+    .returning();
+  const [otroPartido] = await db
+    .insert(s.partidos)
+    .values({
+      jornadaId: otraJornada!.id,
+      equipoLocalId: cruce!.equipoLocalId,
+      equipoVisitanteId: cruce!.equipoVisitanteId,
+    })
+    .returning();
+  await db.insert(s.partidoParticipaciones).values({
+    partidoId: otroPartido!.id,
+    jugadorId,
+    titular: true,
+    jugo: true,
+  });
+
   expect(await acciones.cargarEstadoRfgf()).toMatchObject({
     ok: true,
     datos: [
@@ -111,18 +140,17 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     ],
   });
 
-  // Reintentar borra la anotación para que la siguiente pasada la vuelva a traer.
-  expect(await acciones.reintentarActaRfgf("1")).toEqual({ ok: true, datos: null });
-  expect((await db.select().from(s.rfgfActas)).map((a) => a.codActa)).toEqual(["2"]);
   // No toca lo que no está por revisar.
-  await acciones.reintentarActaRfgf("2");
-  expect(await db.select().from(s.rfgfActas)).toHaveLength(1);
+  expect(await acciones.reintentarActaRfgf("2")).toMatchObject({ ok: false });
+  expect(await db.select().from(s.rfgfActas)).toHaveLength(2);
 
   // Con el acta ya guardada a mano, deja de pedirse revisión.
   await db
     .insert(s.rfgfActas)
     .values({ codActa: "3", competicionId: ligaId, partidoId, estado: "revisar", detalle: "x" });
-  await db.insert(s.partidoParticipaciones).values({ partidoId, jugadorId, titular: true, jugo: true });
+  await db
+    .insert(s.partidoParticipaciones)
+    .values({ partidoId, jugadorId, titular: true, jugo: true });
   const final = await acciones.cargarEstadoRfgf();
   expect(final.ok && final.datos[0]?.revisar).toEqual([]);
 });
@@ -168,7 +196,51 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
   ]);
   expect(revisar[0]?.enlace).toContain("CodActa=10");
 
-  // Reintentar las quita para volver a pedirlas; la que está bien se queda.
-  for (const codActa of ["10", "11", "12"]) await acciones.reintentarActaRfgf(codActa);
-  expect((await db.select().from(s.rfgfActas)).map((a) => a.codActa)).toEqual(["12"]);
+  const apuntes = await db.select().from(s.rfgfActas);
+  // El candado ocupado no cambia la incidencia, incluso sin partido identificado.
+  globalThis.santisoRedRfgfEnMarcha = true;
+  try {
+    expect(await acciones.reintentarActaRfgf("10")).toMatchObject({
+      ok: true,
+      datos: { avisos: [expect.stringContaining("operación con la federación en marcha")] },
+    });
+  } finally {
+    globalThis.santisoRedRfgfEnMarcha = false;
+  }
+  expect(await db.select().from(s.rfgfActas)).toEqual(apuntes);
+});
+
+it("carga en bloque la competición elegida, las incidencias, el selector y los escudos sin red", async () => {
+  const { s, acciones, leer, ligaId, partidoId, jugadorId } = await preparar();
+  const db = await leer();
+  await db.insert(s.rfgfCompeticiones).values({ competicionId: ligaId, enlace: ENLACE });
+  await db.insert(s.rfgfActas).values({
+    codActa: "123",
+    competicionId: ligaId,
+    partidoId,
+    estado: "error",
+  });
+  await db.insert(s.rfgfJugadores).values({
+    codigo: "10",
+    competicionId: ligaId,
+    jugadorId,
+    codActa: "123",
+    nombre: "NOMBRE OFICIAL",
+  });
+  const peticiones = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Red desactivada"));
+  try {
+    expect(await acciones.cargarPantallaFederacion("Senior", "ausente")).toMatchObject({
+      ok: true,
+      datos: {
+        actualId: ligaId,
+        competiciones: [{ revisar: [{ codActa: "123", partidoId, competicionId: ligaId }] }],
+        estado: { jornadas: [{ encuentros: [{ id: partidoId, acta: { codActa: "123" } }] }] },
+        jugadores: [{ codigo: "10", nombre: "Iago" }],
+        porDecidir: 0,
+      },
+    });
+    expect(peticiones).toHaveBeenCalledTimes(0);
+  } finally {
+    peticiones.mockRestore();
+  }
 });

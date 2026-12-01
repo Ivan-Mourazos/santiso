@@ -48,7 +48,7 @@ import {
   cambiarCampoPartido,
   cambiarFechaPartido,
   guardarMarcador,
-} from "@/lib/server/acciones/calendario";
+} from "@/lib/server/partidos";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
@@ -441,6 +441,7 @@ export async function tratarActa(
   /** Corrección explícita: sustituye también lo ya guardado. */
   forzar = false,
   ahora = new Date(),
+  leida?: { pdf: Uint8Array; ficha: Ficha },
 ) {
   const cruce = `${enLaWeb.local} – ${enLaWeb.visitante}`;
   const partido = partidoDeActa(enLaWeb.local, enLaWeb.visitante, candidatos);
@@ -462,13 +463,13 @@ export async function tratarActa(
 
   // Un fallo de red sale de aquí como excepción y se reintenta en la siguiente pasada. Lo que
   // venga después (no saber leer el PDF) no mejora reintentando: queda para revisar.
-  const pdf = await descargador.pdf(urlActaPdf(grupo, codActa));
+  const pdf = leida?.pdf ?? (await descargador.pdf(urlActaPdf(grupo, codActa)));
   // Primero la lectura completa, que es la exacta. Si tropieza con algo (un evento escrito de
   // forma rara), queda la tolerante, que solo busca el marcador.
   let ficha: Ficha | null = null;
   let tropiezo = "formato desconocido";
   try {
-    ficha = await parsearFichaPdf(pdf);
+    ficha = leida?.ficha ?? (await parsearFichaPdf(pdf));
   } catch (error) {
     if (error instanceof Error) tropiezo = error.message;
   }
@@ -568,13 +569,20 @@ export async function compararConOficial(
   ahora: Date,
   /** Bajo demanda se puede contrastar incluso si faltan todos los resultados locales. */
   jornadaPedida?: number,
+  leidas?: Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>,
 ) {
-  const partidos = await partidosDeCompeticion(competicionId);
-  const jugadas = partidos.filter((p) => p.conMarcador).map((p) => p.jornada);
-  if (jugadas.length === 0 && jornadaPedida === undefined) return null;
-  const oficial = await parsearClasificacionPdf(
-    await descargador.pdf(urlClasificacionPdf(grupo, jornadaPedida ?? Math.max(...jugadas))),
-  );
+  if (jornadaPedida === undefined) {
+    const partidos = await partidosDeCompeticion(competicionId);
+    const jugadas = partidos.filter((p) => p.conMarcador).map((p) => p.jornada);
+    if (!jugadas.length) return null;
+    jornadaPedida = Math.max(...jugadas);
+  }
+  const url = urlClasificacionPdf(grupo, jornadaPedida);
+  let oficial = leidas?.get(url);
+  if (!oficial) {
+    oficial = await parsearClasificacionPdf(await descargador.pdf(url));
+    leidas?.set(url, oficial);
+  }
   if (oficial.filas.length === 0) return null;
   const propia = await clasificacionDeCompeticion(competicionId);
   return {

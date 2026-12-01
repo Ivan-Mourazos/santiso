@@ -8,7 +8,6 @@ import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
 import { useStudio } from "./StudioContext";
 import styles from "./StudioShell.module.css";
 const loading = () => <LoadingState title="Cargando sección…" />;
-const loadingTable = () => <LoadingState title="Cargando estadísticas…" shape="table" />;
 const loadingScoreboard = () => <LoadingState title="Abriendo el directo…" shape="scoreboard" />;
 const Home = dynamic(() => import("@/components/admin/inicio/AdminInicio"), { loading });
 const Matches = dynamic(() => import("@/components/admin/liga/AdminPartidos"), { loading });
@@ -47,9 +46,6 @@ const PosterCatalog = dynamic(() => import("@/components/admin/cartel/CatalogoCa
   loading,
 });
 const Graphics = dynamic(() => import("@/components/admin/ajustes/AjustesGraficos"), { loading });
-const Stats = dynamic(() => import("@/components/admin/estadisticas/AdminEstadisticas"), {
-  loading: loadingTable,
-});
 const LeagueTables = dynamic(() => import("@/components/admin/liga/AdminLiga"), { loading });
 const TeamCard = dynamic(() => import("@/components/admin/fichas/FichaEquipoPantalla"), {
   loading,
@@ -67,16 +63,17 @@ const serverReady = () => false;
 export function StudioSection({ section }: { section: Seccion }) {
   const { params, setParams, showToast, showConfirm, acceso } = useStudio();
   const hydrated = useSyncExternalStore(subscribeHydration, clientReady, serverReady);
-  const category = categoriaDe(params);
+  const equipoSenior = ["convocatoria", "alineacion", "adestramentos", "multas", "jugadores", "tecnicos"].includes(section);
+  const category = equipoSenior ? "Senior" : categoriaDe(params);
   const adestramentos = section === "adestramentos";
   useEffect(() => {
     if (
-      adestramentos &&
+      equipoSenior &&
       (params.has("categoria") || params.has("competicion") || params.has("jornada"))
     ) {
       setParams({ categoria: null, competicion: null, jornada: null }, true);
     }
-  }, [adestramentos, params, setParams]);
+  }, [equipoSenior, params, setParams]);
   const feedback = { showToast, showConfirm };
   // Partidos tampoco: sigue la competición elegida por su cuenta, y remontarla al fijarse la
   // competición en la URL la cargaba dos veces al entrar.
@@ -97,7 +94,6 @@ export function StudioSection({ section }: { section: Seccion }) {
   const template = plantillaDeDireccion(params.get("plantilla"))?.id ?? null;
   if (!hydrated) {
     if (section === "directo") return loadingScoreboard();
-    if (section === "estadisticas") return loadingTable();
     return <LoadingState title="Preparando sección…" />;
   }
   return (
@@ -111,7 +107,7 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "calendario" && <Calendar {...feedback} categoria={category} />}
       {section === "clasificacion" && <League categoria={category} />}
       {section === "liga" && <LeagueTables showToast={showToast} categoria={category} />}
-      {section === "estadisticas" && <Stats showToast={showToast} categoria={category} />}
+      {section === "veteranos" && <Players {...feedback} categoria="Veteranos" />}
       {section === "jugadores" && <Players {...feedback} categoria={category} />}
       {section === "tecnicos" && <Staff {...feedback} tipo="Tecnico" categoria={category} />}
       {section === "directiva" && <Staff {...feedback} tipo="Directiva" />}
@@ -135,20 +131,19 @@ export function StudioSection({ section }: { section: Seccion }) {
       {section === "archivo" && <Archive categoria={category} />}
       {section === "federacion" && <Federation showToast={showToast} categoria={category} />}
       {section === "escudos" && <Shields showToast={showToast} />}
-      {section === "carteles" && !template && (
-        <PantallaDentro>
-          <PosterCatalog />
-        </PantallaDentro>
-      )}
-      {section === "carteles" && template && (
-        <PantallaDentro>
-          <Posters
-            templateId={template}
-            temaInicial={params.get("tema")}
-            partidoInicial={params.get("partido")}
-            rellenarProximos={params.get("rellenar") === "1"}
-            showToast={showToast}
-          />
+      {section === "carteles" && (
+        <PantallaDentro clave={template ?? "catalogo"}>
+          {template ? (
+            <Posters
+              templateId={template}
+              temaInicial={params.get("tema")}
+              partidoInicial={params.get("partido")}
+              rellenarProximos={params.get("rellenar") === "1"}
+              showToast={showToast}
+            />
+          ) : (
+            <PosterCatalog />
+          )}
         </PantallaDentro>
       )}
       {section === "ajustes-graficos" && <Graphics showToast={showToast} />}
@@ -178,9 +173,16 @@ const TIPOS_PANTALLA = {
  * Pantalla que cambia sin cambiar de ruta (del catálogo de carteles a un cartel): se desliza
  * como las demás al entrar y al volver.
  */
-function PantallaDentro({ children }: { children: ReactNode }) {
+function PantallaDentro({ clave, children }: { clave: string; children: ReactNode }) {
   return (
-    <ViewTransition enter={TIPOS_PANTALLA} exit={TIPOS_PANTALLA} default="none">
+    <ViewTransition
+      key={clave}
+      name="carteles-interior"
+      enter={TIPOS_PANTALLA}
+      exit={TIPOS_PANTALLA}
+      share={TIPOS_PANTALLA}
+      default="none"
+    >
       {children}
     </ViewTransition>
   );

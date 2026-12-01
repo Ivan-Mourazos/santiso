@@ -3,6 +3,7 @@
  * Form panel for the "Próximos Encontros" template.
  */
 
+import { FileTrigger } from "@/components/ui/foundation/FileTrigger";
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select } from "@/components/ui/foundation/Fields";
@@ -11,7 +12,7 @@ import { huecoProximo } from "@/lib/jornada/proximos";
 import { elegirAxenda } from "@/lib/cartel2/seleccion-axenda";
 import { Toggle, type SelectorMatch } from "./Common";
 import styles from "./Formularios.module.css";
-import { PlegableMovil } from "./PlegableMovil";
+import { Collapsible } from "@/components/ui/foundation/Collapsible";
 import type { FormState } from "./types";
 
 function normalizeText(value: string) {
@@ -85,7 +86,7 @@ export const FormProximos: React.FC<Props> = ({
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {form.matches.map((m, i) => (
-          <PlegableMovil
+          <Collapsible
             key={i}
             grupo="axenda-partidos"
             partido
@@ -121,9 +122,15 @@ export const FormProximos: React.FC<Props> = ({
                         <option key={e.id} value={e.nombre} />
                       ))}
                   </datalist>
-                  <PlegableMovil titulo={`Escudo del partido ${i + 1}`}>
+                  <Collapsible titulo={`Escudo del partido ${i + 1}`}>
                     <div className={styles.escudo}>
-                      <label className="file-input-label">
+                      <FileTrigger
+                          accept="image/*"
+                          onChange={(e) => {
+                            if (e.target.files?.[0] && handleMatchRivalFile) {
+                              handleMatchRivalFile(i, e.target.files[0]);
+                            }
+                          }}>
                         <svg
                           width="12"
                           height="12"
@@ -135,17 +142,7 @@ export const FormProximos: React.FC<Props> = ({
                           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
                         </svg>
                         Subir escudo
-                        <input
-                          type="file"
-                          className="hidden-input"
-                          accept="image/*"
-                          onChange={(e) => {
-                            if (e.target.files?.[0] && handleMatchRivalFile) {
-                              handleMatchRivalFile(i, e.target.files[0]);
-                            }
-                          }}
-                        />
-                      </label>
+            </FileTrigger>
                       {m.rivalEscudoUrl && (
                         // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
                         <img
@@ -155,7 +152,7 @@ export const FormProximos: React.FC<Props> = ({
                         />
                       )}
                     </div>
-                  </PlegableMovil>
+                  </Collapsible>
                 </div>
                 <Select
                   label="Categoría"
@@ -244,7 +241,7 @@ export const FormProximos: React.FC<Props> = ({
                 </div>
               </div>
             </div>
-          </PlegableMovil>
+          </Collapsible>
         ))}
       </div>
       {form.matches.length < 4 && (

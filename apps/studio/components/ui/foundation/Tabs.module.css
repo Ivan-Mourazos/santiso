@@ -9,54 +9,52 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--ui-line);
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
 }
 .tab {
-  flex: 0 1 auto;
+  position: relative;
+  flex: none;
   min-height: 44px;
   max-width: 100%;
   overflow-wrap: anywhere;
-  padding: var(--ui-space-3) var(--ui-space-4);
+  padding: 0 var(--ui-space-4);
+  border-radius: var(--ui-radius-pill);
   border: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ui-muted);
   font: inherit;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.etiqueta {
+  position: relative;
+  z-index: 1;
+}
+.indicador {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pildora);
 }
 .tab[aria-selected="true"] {
-  /* Como las pestañas de Liga: raya amarilla debajo, sin caja. */
-  border-bottom-color: var(--ui-accent);
   color: var(--ui-text);
 }
-/* Segundo nivel: píldora neutra, la elegida en relieve; la raya amarilla queda para el primero. */
-.segmentado {
-  gap: 2px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 2px;
-  border-bottom: 0;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
-}
-.segmentado .tab {
-  padding: 0 var(--ui-space-4);
-  border-bottom: 0;
-  border-radius: var(--ui-radius-pill);
-  font-size: var(--ui-text-sm);
-}
-.segmentado .tab[aria-selected="true"] {
-  background: var(--ui-control);
-}
+.segmentado .tab { font-size: var(--ui-text-sm); }
 .tab:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .tab:focus-visible,
 .panel:focus-visible {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 .panel {

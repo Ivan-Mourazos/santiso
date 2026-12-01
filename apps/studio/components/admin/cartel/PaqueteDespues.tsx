@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { archivosActuales, estadoCarrusel } from "@/lib/cartel2/despues";
 import type { PeticionCartel } from "@/lib/cartel2/modelo";
 import { estadoPaso, PASOS, PASOS_DESPUES, type CartelGuardado } from "@/lib/cartel2/pasos";
-import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
+import { compartirArchivos } from "./compartirArchivos";
 import s from "./CartelesDelPaso.module.css";
 
 type PasoDespues = (typeof PASOS_DESPUES)[number];
@@ -179,15 +179,6 @@ export function PaqueteDespues({
                   >
                     Ver
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => ficheros?.[i] && descargarArchivos([ficheros[i]])}
-                    disabled={!ficheros || generando}
-                    aria-label={`Descargar: ${nombre}`}
-                  >
-                    Descargar
-                  </Button>
                 </div>
               )}
             </li>
@@ -210,22 +201,13 @@ export function PaqueteDespues({
               : "Actualizar carrusel"}
         </Button>
         {estado !== "pendiente" && (
-          <>
-            <Button
-              variant={estado === "desactualizado" ? "secondary" : "primary"}
-              onClick={() => void compartir()}
-              disabled={!ficheros || compartiendo || generando}
-            >
-              {compartiendo ? "Abriendo…" : "Compartir"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => ficheros && descargarArchivos(ficheros)}
-              disabled={!ficheros || generando}
-            >
-              Descargar los 2
-            </Button>
-          </>
+          <Button
+            variant={estado === "desactualizado" ? "secondary" : "primary"}
+            onClick={() => void compartir()}
+            disabled={!ficheros || compartiendo || generando}
+          >
+            {compartiendo ? "Abriendo…" : "Compartir"}
+          </Button>
         )}
       </div>
       <Dialog

@@ -1,87 +1,78 @@
-/* Inventario de marca existente. Solo se aplica al contenedor explícito. */
-.theme {
-  /* Grafito con brillo de estadio: fondo casi negro, tres capas más claras y un solo amarillo. */
-  --ui-bg: #101012;
-  --ui-surface: #18181b;
-  --ui-raised: #1f1f23;
-  --ui-control: #2a2a30;
-  --ui-text: #ecebe6;
-  --ui-muted: #a3a29b;
-  --ui-border: #5c5c63;
-  --ui-field-border: #77777e;
-  --ui-line: rgb(255 255 255 / 9%);
-  --ui-accent: #f5c518;
-  --ui-accent-soft: rgb(245 197 24 / 14%);
-  --ui-on-accent: #101012;
-  --ui-danger: #f87171;
-  --ui-success: #4ade80;
-  --ui-warning: #f59e0b;
-  /* Esquinas: 12 en campos y chips, 18 en tarjetas, 24 en hojas; botones y selectores, píldora. */
-  --ui-radius-sm: 12px;
-  --ui-radius: 18px;
-  --ui-radius-lg: 24px;
-  --ui-radius-pill: 999px;
-  /* Espaciado de 4 en 4. */
-  --ui-space-1: 4px;
-  --ui-space-2: 8px;
-  --ui-space-3: 12px;
-  --ui-space-4: 16px;
-  --ui-space-5: 24px;
-  --ui-space-6: 32px;
-  /* Alturas: fila de lista, fila de tabla, control y control pequeño. */
-  --ui-row: 56px;
-  --ui-row-table: 44px;
-  --ui-control-h: 48px;
-  /* Iconos de acción y de plegable, como máscaras: toman el color del texto. */
-  --icono-editar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016v4ZM13.5%206.5l4%204%22/%3E%3C/svg%3E");
-  --icono-quitar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M10%2011v6M14%2011v6M6%207l1%2013h10l1-13M9%207V4h6v3%22/%3E%3C/svg%3E");
-  --icono-retirar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22/%3E%3C/svg%3E");
-  --icono-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22/%3E%3C/svg%3E");
-  /* Lo que ocupa abajo la barra del móvil (65 px y la zona segura): lo fijo va justo encima. */
-  --studio-barra-abajo: calc(4.5rem + env(safe-area-inset-bottom, 0px));
-  /* Letra: Big Shoulders (marcador de estadio) para títulos y números; Manrope para leer. */
-  --ui-font-body: var(--font-manrope), system-ui, sans-serif;
-  --ui-font-title: var(--font-marcador), "Arial Narrow", sans-serif;
-  /* Siete tamaños y ninguno más. */
-  --ui-text-xs: 12px;
-  --ui-text-sm: 13px;
-  --ui-text-body: 15px;
-  --ui-text-base: 17px;
-  --ui-text-lg: 20px;
-  --ui-text-xl: 24px;
-  --ui-text-2xl: 32px;
-  --ui-text-title: var(--ui-text-2xl);
-  --ui-shadow: 0 16px 40px rgb(0 0 0 / 55%);
-  /* Brillo amarillo de lo principal (botón, marcador) y halo de la cabecera. */
-  --ui-glow: 0 12px 32px rgb(245 197 24 / 32%);
-  --ui-halo: radial-gradient(120% 420px at 50% -120px, rgb(245 197 24 / 16%), transparent 70%);
-  /* Movimiento: pulsar 120 ms, desplegar 200 ms, pantalla u hoja nueva 300 ms. */
-  --ui-duration: 120ms;
-  --ui-duration-md: 200ms;
-  --ui-duration-lg: 300ms;
-  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
-  --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
-  /* Superficies. Como degradado, para que valgan también en `background-image`. */
-  --ui-control-face: linear-gradient(var(--ui-control), var(--ui-control));
-  --ui-control-shadow: none;
-  --ui-control-pressed: none;
-  --ui-primary-face: linear-gradient(var(--ui-accent), var(--ui-accent));
-  --ui-primary-shadow: var(--ui-glow);
-  --ui-field-face: linear-gradient(var(--ui-raised), var(--ui-raised));
-  --ui-field-shadow: none;
-  /* Tarjetas de cristal: un velo claro arriba que se apaga hacia abajo. */
-  --ui-panel-face:
-    linear-gradient(180deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 2%)),
-    linear-gradient(var(--ui-surface), var(--ui-surface));
-  --ui-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
-  color-scheme: dark;
-  color: var(--ui-text);
-  background:
-    var(--ui-halo) no-repeat,
-    var(--ui-bg);
-  font-family: var(--ui-font-body);
-  font-size: var(--ui-text-body);
-  line-height: 1.45;
+@layer tokens {
+  .theme {
+    --ui-paper: var(--surface);
+    --ui-ink: var(--text);
+    --ui-bg: var(--bg);
+    --ui-control: var(--relleno);
+    --ui-raised: var(--relleno);
+    --ui-muted: var(--text-muted);
+    --ui-accent: var(--marca);
+    --ui-surface: var(--surface);
+    --ui-text: var(--text);
+    --ui-border: var(--linea);
+    --ui-field-border: var(--campo-borde);
+    --ui-line: var(--linea);
+    --ui-on-accent: var(--sobre-marca);
+    --ui-danger: var(--problema);
+    --ui-success: var(--ok);
+    --ui-warning: var(--pendiente);
+    --ui-control-face: var(--relleno);
+    --ui-primary-face: var(--marca);
+    --ui-field-face: var(--surface);
+    --ui-panel-face: var(--surface);
+    --ui-panel-shadow: var(--sombra-panel);
+    --ui-shadow: var(--sombra-panel);
+    --ui-accent-soft: var(--marca-suave);
+    --ui-radius-sm: 14px;
+    --ui-radius: 14px;
+    --ui-radius-lg: 24px;
+    --ui-radius-pill: 999px;
+    /* Espaciado de 4 en 4. */
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+    --ui-space-6: 32px;
+    /* Alturas: fila de lista, fila de tabla, control y control pequeño. */
+    --ui-row: 56px;
+    --ui-row-table: 44px;
+    --ui-control-h: 48px;
+    /* Iconos de acción y de plegable, como máscaras: toman el color del texto. */
+    --icono-editar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016v4ZM13.5%206.5l4%204%22/%3E%3C/svg%3E");
+    --icono-quitar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M10%2011v6M14%2011v6M6%207l1%2013h10l1-13M9%207V4h6v3%22/%3E%3C/svg%3E");
+    --icono-retirar: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22/%3E%3C/svg%3E");
+    --icono-chevron: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22/%3E%3C/svg%3E");
+    /* Lo que ocupa abajo la barra del móvil (65 px y la zona segura): lo fijo va justo encima. */
+    --studio-barra-abajo: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    --ui-font-body: var(--font-geist, system-ui), system-ui, sans-serif;
+    --ui-font-title: var(--ui-font-body);
+    --ui-font-mono: var(--font-geist-mono, monospace), monospace;
+    --ui-text-xs: 12px;
+    --ui-text-sm: 13px;
+    --ui-text-body: 14px;
+    --ui-text-base: 16px;
+    --ui-text-lg: 20px;
+    --ui-text-xl: 24px;
+    --ui-text-2xl: 32px;
+    --ui-text-title: var(--ui-text-2xl);
+    --ui-glow: none;
+    --ui-halo: none;
+    --ui-duration: 180ms;
+    --ui-duration-md: 180ms;
+    --ui-duration-lg: 240ms;
+    --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+    --ui-ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --ui-control-shadow: none;
+    --ui-control-pressed: none;
+    --ui-primary-shadow: none;
+    --ui-field-shadow: var(--sombra-campo);
+    color: var(--ui-text);
+    background: var(--bg);
+    font-family: var(--ui-font-body);
+    font-size: var(--ui-text-body);
+    line-height: 1.45;
+  }
 }
 .theme *,
 .theme *::before,
@@ -89,50 +80,59 @@
   box-sizing: border-box;
 }
 .theme :focus-visible {
-  outline: 3px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
 }
-/* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
-:where(.theme)
-  :where(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
-        [type="hidden"]
-      ),
-    select,
-    textarea
-  ) {
-  background: var(--ui-field-face);
-  box-shadow: var(--ui-field-shadow);
-  transition:
-    border-color var(--ui-duration) var(--ui-ease),
-    box-shadow var(--ui-duration) var(--ui-ease);
+@layer components {
+  /* Controles propios de pantallas: misma superficie, sin cambiar sus medidas. */
+  :where(.theme)
+    :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(
+          [type="hidden"],
+          [type="file"]
+        ),
+      select,
+      textarea
+    ) {
+    border: 0;
+    background: var(--ui-field-face);
+    border-radius: var(--ui-radius);
+    box-shadow: var(--ui-field-shadow);
+    transition:
+      background-color var(--ui-duration) var(--ui-ease),
+      box-shadow var(--ui-duration) var(--ui-ease);
+  }
+  :where(.theme) :where(select:not([multiple])) {
+    appearance: auto;
+    background: var(--ui-field-face);
+    padding-inline-end: 0.75rem;
+  }
+  .theme select option {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .theme select option:checked {
+    background: var(--marca);
+    color: var(--sobre-marca);
+  }
+  .theme :where(code, kbd, samp, input[type="number"]) {
+    font-family: var(--ui-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  :where(.theme) :where(input, select, textarea):disabled {
+    opacity: 0.45;
+  }
 }
-:where(.theme) :where(select:not([multiple])) {
-  appearance: none;
-  padding-right: 2rem;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
-    var(--ui-field-face);
-  background-repeat: no-repeat;
-  background-position:
-    right 0.7rem center,
-    center;
-  background-size:
-    12px 8px,
-    100% 100%;
-}
-:where(.theme) :where(input, select, textarea):disabled {
-  opacity: 0.45;
-}
+
 /* Botones planos: al pulsar se encogen un 3 %. Sin relieve ni bordes discontinuos. */
-:where(.theme) :where(button, .file-input-label) {
+:where(.theme) :where(button, [data-file-trigger]) {
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--ui-duration) var(--ui-ease),
     background-color var(--ui-duration) var(--ui-ease),
     opacity var(--ui-duration) var(--ui-ease);
 }
-:where(.theme) :where(button, .file-input-label):not(:disabled):active {
+:where(.theme) :where(button, [data-file-trigger]):not(:disabled):active {
   transform: scale(0.97);
 }
 :where(.theme) :where(button):disabled {
@@ -196,6 +196,13 @@
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
+  .theme *,
+  .theme *::before,
+  .theme *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
   .theme {
     --ui-duration: 0ms;
     --ui-duration-md: 0ms;

@@ -8,6 +8,7 @@ import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import {
   candidatosDeTemporadaAnterior,
   jugadoresParecidos,
+  seniorAnterior,
   listarJugadores,
   type CandidatosJugador,
   type ParecidoJugador,
@@ -15,6 +16,12 @@ import {
 import { obtenerDb } from "@/lib/server/db";
 import { guardarImagenOpcional } from "@/lib/server/imagen";
 import { resolverTemporada } from "@/lib/server/temporada";
+
+import { pantallaPlantilla } from "../consultas/pantalla-plantilla";
+
+export async function cargarPlantilla(categoria: string, temporadaId: string, competicion?: string) {
+  return pantallaPlantilla(normalizarCategoria(categoria), competicion, temporadaId);
+}
 
 /** Plantilla de una temporada; sin `temporadaId`, la activa. */
 export async function cargarJugadores(
@@ -66,6 +73,8 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     return fallo("Categoría desconocida.", { categoria: "No válida" });
   }
 
+  if (categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
+
   const dorsal = leerDorsal(texto(formulario, "dorsal"));
   if (!dorsal.ok) return fallo("El dorsal debe ser un número entero.", { dorsal: "No válido" });
 
@@ -74,6 +83,14 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     return fallo("Posición desconocida.", { posicion: "No válida" });
   }
   const posicion = posicionTexto;
+  const orden = texto(formulario, "capitania");
+  const capitania = orden ? Number(orden) : null;
+  if (capitania !== null && (!Number.isSafeInteger(capitania) || capitania < 1))
+    return fallo("La capitanía debe ser un número positivo.");
+  const posicionesConocidas = [...new Set((texto(formulario,"posicionesConocidas") ?? "")
+    .toUpperCase().split(/[\s,]+/).filter(Boolean))];
+  if (posicionesConocidas.some(p => !esValorDe(POSICIONES,p))) return fallo("Puesto alternativo desconocido.");
+
 
   const temporada = await resolverTemporada(texto(formulario, "temporadaId"));
   if (!temporada) return fallo("No hay temporada a la que inscribir al jugador. Crea una antes.");
@@ -83,10 +100,16 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
     .map((linea) => linea.trim())
     .filter(Boolean);
 
+  const { db } = await obtenerDb();
+  if (id) {
+    const inscrito = await db.select({ id: schema.jugadoresTemporada.id }).from(schema.jugadoresTemporada)
+      .where(and(eq(schema.jugadoresTemporada.jugadorId, id), eq(schema.jugadoresTemporada.categoria, "Senior"))).get();
+    if (!inscrito) return fallo("Solo se editan jugadores de la plantilla Senior.");
+  }
+
   const imagen = await guardarImagenOpcional(formulario, "foto", "jugadores");
   if (!imagen.ok) return imagen;
 
-  const { db } = await obtenerDb();
   const guardado = await capturar("No se pudo guardar el jugador.", async () =>
     db.transaction(async (tx) => {
       const persona = {
@@ -94,6 +117,7 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
         apodo: texto(formulario, "apodo"),
         fechaNacimiento: texto(formulario, "fechaNacimiento"),
         historial,
+        ...(formulario.has("posicionesConocidas") ? { posicionesConocidas } : {}),
       };
       let jugadorId = id;
       if (jugadorId) {
@@ -114,6 +138,7 @@ export async function guardarJugador(formulario: FormData): Promise<Resultado<Ju
 
       const inscripcion = {
         dorsal: dorsal.dorsal,
+        ...(formulario.has("capitania") ? { capitania } : {}),
         posicion,
         ...(imagen.datos ? { foto: imagen.datos } : {}),
       };
@@ -155,6 +180,7 @@ export async function incorporarJugadores(entrada: {
   } catch {
     return fallo("Categoría desconocida.");
   }
+  if (categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
   const temporada = await resolverTemporada(entrada.temporadaId);
   if (!temporada) return fallo("No hay temporada de destino.");
   if (entrada.jugadores.length === 0) return exito(0);
@@ -205,9 +231,9 @@ export async function quitarJugadorDeTemporada(inscripcionId: string): Promise<R
     db.transaction(async (tx) => {
       const [inscripcion] = await tx
         .delete(schema.jugadoresTemporada)
-        .where(eq(schema.jugadoresTemporada.id, inscripcionId))
+        .where(and(eq(schema.jugadoresTemporada.id, inscripcionId), eq(schema.jugadoresTemporada.categoria, "Senior")))
         .returning({ jugadorId: schema.jugadoresTemporada.jugadorId });
-      if (!inscripcion) return null;
+      if (!inscripcion) throw new Error("La inscripción no pertenece al Senior");
 
       const [otraInscripcion] = await tx
         .select({ id: schema.jugadoresTemporada.id })
@@ -229,11 +255,27 @@ export async function quitarJugadorDeTemporada(inscripcionId: string): Promise<R
         .from(schema.partidoEventos)
         .where(eq(schema.partidoEventos.jugadorSaleId, inscripcion.jugadorId))
         .limit(1);
-      if (!otraInscripcion && !convocatoria && !evento && !cambio) {
+      const archivo = await tx.select({ id: schema.rfgfHistorico.jugadorId }).from(schema.rfgfHistorico)
+        .where(eq(schema.rfgfHistorico.jugadorId,inscripcion.jugadorId)).limit(1).get();
+      if (!archivo && !otraInscripcion && !convocatoria && !evento && !cambio) {
         await tx.delete(schema.jugadores).where(eq(schema.jugadores.id, inscripcion.jugadorId));
       }
       return null;
     }),
   );
   return resultado.ok ? exito(null) : resultado;
+}
+
+export async function consultarSeniorAnterior() {
+  return seniorAnterior();
+}
+
+export async function incorporarAlSeniorActual(jugadorId:string) {
+  const anterior = await seniorAnterior();
+  if (!anterior?.personas.some(j=>j.id===jugadorId && !j.inscrito)) return fallo("Ya inscrito o sin convocatoria en la temporada anterior.");
+  const {db} = await obtenerDb();
+  return capturar("No se pudo incorporar al jugador.", async ()=>{
+    await db.insert(schema.jugadoresTemporada).values({temporadaId:anterior.temporadaId,categoria:"Senior",jugadorId}).onConflictDoNothing();
+    return null;
+  });
 }

@@ -34,6 +34,7 @@ export interface JugadorAlineacion {
   posicion: Posicion | null;
   /** Primer capitán de la plantilla: el que se propone al elegirlo de titular. */
   capitan: boolean;
+  posicionesConocidas?: string[];
 }
 
 /** Lo elegido, en el orden en que sale en el cartel. */
@@ -43,7 +44,13 @@ export interface Alineacion {
   capitanId: string | null;
 }
 
+export function versionOnce(a: Alineacion, c: Colocacion | null, convocados: string[] | null) {
+  return JSON.stringify([a.titulares,a.suplentes,a.capitanId,c?.sistema ?? null,c?.huecos ?? null,convocados && [...convocados].sort()]);
+}
+
 export interface PantallaAlineacion {
+  version?: string;
+  convocados?: string[] | null;
   partidos: PartidoAlineacion[];
   partidoId: string | null;
   jugadores: JugadorAlineacion[];
@@ -136,6 +143,7 @@ export function colocacionDeAlineacion(
   const titulares = ordenarPorDorsal(alineacion.titulares, jugadores).map((id) => ({
     id,
     posicion: porId.get(id)?.posicion ?? null,
+    posicionesConocidas: porId.get(id)?.posicionesConocidas,
   }));
   const sistema = guardada?.sistema ?? SISTEMA_POR_DEFECTO;
   return { sistema, huecos: completar(sistema, guardada?.huecos ?? [], titulares) };
@@ -229,13 +237,13 @@ export function peticionDeAlineacion(
  * orden de los huecos); quien sale pasa el primero al banco y deja de ser capitán; quien entra
  * desde el banco (o desde fuera) deja de ser suplente.
  */
-export function aplicarColocacion(alineacion: Alineacion, huecos: Huecos): Alineacion {
+export function aplicarColocacion(alineacion: Alineacion, huecos: Huecos, limiteBanco = MAX_SUPLENTES): Alineacion {
   const enCampo = [...new Set(huecos.filter((id): id is string => id !== null))];
   const salen = alineacion.titulares.filter((id) => !enCampo.includes(id));
   const suplentes = [...salen, ...alineacion.suplentes.filter((id) => !enCampo.includes(id))];
   return {
     titulares: enCampo,
-    suplentes: suplentes.slice(0, MAX_SUPLENTES),
+    suplentes: suplentes.slice(0, limiteBanco),
     capitanId:
       alineacion.capitanId && enCampo.includes(alineacion.capitanId) ? alineacion.capitanId : null,
   };

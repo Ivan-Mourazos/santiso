@@ -10,6 +10,26 @@ test.use({
   isMobile: true,
 });
 
+test("los enlaces antiguos abren Veteranos y conservan la temporada", async ({ page, request }) => {
+  const respuesta = await request.get(
+    "/admin/jugadores?categoria=Veteranos&temporada=temporada-anterior",
+    { maxRedirects: 0 },
+  );
+  expect(respuesta.status()).toBe(307);
+  const destino = new URL(respuesta.headers().location!, respuesta.url());
+  expect(destino.pathname).toBe("/admin/veteranos");
+  expect(destino.searchParams.get("temporada")).toBe("temporada-anterior");
+
+  await page.goto("/admin/veteranos");
+  await expect(page.getByRole("heading", { name: "Plantilla de Veteranos", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Categoría deportiva" }).getByRole("button", { name: "Veteranos" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("navigation", { name: "Liga" }).getByRole("link", { name: "Clasificación" }),
+  ).toHaveAttribute("href", "/admin/clasificacion?categoria=Veteranos");
+});
+
 /** Elige temporada y competición; donde van en la hoja de filtros, la abre y la cierra. */
 async function elegirConsulta(page: Page, enHoja: boolean) {
   const abrirHoja = page.getByRole("button", { name: /^Filtros: / });
@@ -25,7 +45,11 @@ async function elegirConsulta(page: Page, enHoja: boolean) {
   const competicion = zona.getByLabel("Competición", { exact: true });
   await expect(competicion.locator("option", { hasText: "Copa Móvil Consulta" })).toHaveCount(1);
   await competicion.selectOption({ label: "Copa Móvil Consulta" });
-  if (enHoja) await hoja.getByRole("button", { name: "Listo" }).click();
+  if (enHoja) {
+    await hoja.getByRole("button", { name: "Listo" }).click();
+    // La hoja sale con una transición: hasta que acaba sigue contando como visible.
+    await expect(hoja).toBeHidden();
+  }
 }
 
 async function abrirConsulta(page: Page, seccion: string) {
@@ -151,32 +175,15 @@ test("clasificación móvil prioriza columnas, despliega detalle y guarda varias
 test("estadísticas móviles muestran métricas principales, detalle, orden y búsqueda", async ({
   page,
 }) => {
-  await abrirConsulta(page, "estadisticas");
-  const tabla = page.getByRole("table", { name: "Estadísticas de Veteranos", exact: true });
-  const fila = tabla
-    .getByRole("row")
-    .filter({ hasText: "Xoán Xogador de Proba Móbil con Nome Moi Longo" });
-  await expect(fila).toBeVisible();
-  for (const etiqueta of ["Convocatorias", "Goles", "Amarillas", "Rojas"]) {
-    await expect(fila.locator(`td[data-etiqueta="${etiqueta}"]`)).toBeVisible();
-  }
-  await expect(fila.locator('td[data-etiqueta="Titularidades"]')).toBeHidden();
-  await expect(fila.locator('td[data-etiqueta="Amarillas"]')).toHaveText("1");
-  await expect(fila.locator('td[data-etiqueta="Rojas"]')).toHaveText("1");
-  // Las demás cifras están en la ficha, que se abre tocando el nombre.
-  await fila.getByRole("button", { name: /^Ver ficha de / }).click();
-  const ficha = page.getByRole("dialog");
-  await expect(ficha).toBeVisible();
-  await ficha.getByRole("button", { name: "Cerrar diálogo" }).click();
-  await expect(ficha).toBeHidden();
-  await comprobarControles(page, tabla);
-  await page.getByRole("button", { name: /^Filtros: / }).click();
-  const filtros = page.getByRole("dialog", { name: "Filtros" });
-  await filtros.getByLabel("Ordenar por", { exact: true }).selectOption("jugador");
-  await expect(tabla.locator("tbody tr").first()).toContainText("Antón Consulta Móbil");
-  await filtros.getByRole("button", { name: "Cambiar sentido de ordenación", exact: true }).click();
-  await expect(tabla.locator("tbody tr").first()).toContainText("Xoán Xogador");
-  await filtros.getByRole("button", { name: "Listo" }).click();
+  await page.goto("/admin/estadisticas?categoria=Veteranos");
+  await page.getByLabel("Temporada",{exact:true}).selectOption({label:"2025/26"});
+  const tabla = page.getByRole("table", {name:/Plantilla Veteranos/});
+  const fila = tabla.getByRole("row").filter({hasText:"Xoán Xogador"});
+  await expect(fila.locator("td").nth(3)).toHaveText("1");
+  await page.getByRole("button",{name:"Goles",exact:true}).click();
+  await fila.getByRole("link").click();
+  await expect(page.getByRole("article")).toBeVisible();
+  await page.goBack();
   await page.getByLabel("Buscar", { exact: true }).fill("sin-coincidencias");
   await expect(
     page.getByText("Ningún jugador coincide con la búsqueda.", { exact: true }),

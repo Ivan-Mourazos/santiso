@@ -125,6 +125,49 @@ describe("alineación anunciada", () => {
     expect(pantalla.ok && pantalla.datos.colocacion).toEqual(previa);
   });
 
+  it("revierte los titulares si falla la escritura de la colocación", async () => {
+    const { acciones, proximoId, ids } = await entorno();
+    const lectura = await acciones.cargarPantallaAlineacion("Senior", proximoId);
+    if (!lectura.ok || !lectura.datos.version) throw new Error("Sin lectura previa");
+    const { cliente } = await (await import("@/lib/server/db")).obtenerDb();
+    await cliente.execute(
+      "CREATE TRIGGER fallo_dibujo BEFORE INSERT ON partido_colocaciones BEGIN SELECT RAISE(ABORT, 'fallo simulado'); END",
+    );
+    const titulares = ids.slice(0, 11);
+    const r = await acciones.guardarAlineacion(
+      proximoId,
+      { titulares, suplentes: [], capitanId: null },
+      { version: lectura.datos.version, colocacion: { sistema: "4-4-2", huecos: titulares } },
+    );
+    expect(r.ok).toBe(false);
+    expect(await acciones.cargarPantallaAlineacion("Senior", proximoId)).toMatchObject({
+      datos: { alineacion: { titulares: [] }, colocacion: null },
+    });
+  });
+
+  it("un segundo móvil con la versión anterior conserva titulares y colocación del primero", async () => {
+    const { acciones, proximoId, ids } = await entorno();
+    const leer = async () => {
+      const r = await acciones.cargarPantallaAlineacion("Senior", proximoId);
+      if (!r.ok || !r.datos.version) throw new Error("Sin versión del once");
+      return r.datos;
+    };
+    const version = (await leer()).version!;
+    const a = { titulares: ids.slice(0, 11), suplentes: [], capitanId: null };
+    const colocacion = { sistema: "4-3-3" as const, huecos: a.titulares };
+    expect(await acciones.guardarAlineacion(proximoId, a, { colocacion, version })).toMatchObject({
+      ok: true,
+    });
+    const segundo = { ...a, titulares: ids.slice(1, 12) };
+    expect(
+      await acciones.guardarAlineacion(proximoId, segundo, {
+        colocacion: { ...colocacion, huecos: segundo.titulares },
+        version,
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/Recarga/) });
+    expect(await leer()).toMatchObject({ alineacion: a, colocacion });
+  });
+
   it("guarda y recupera la alineación en su orden, sin crear convocatoria de acta", async () => {
     const { acciones, proximoId, ids } = await entorno();
     const alineacion = {
@@ -161,8 +204,67 @@ describe("alineación anunciada", () => {
     ).toMatchObject({ ok: false });
     expect(
       await acciones.guardarAlineacion(proximoId, { ...once, titulares: ["no-existe"] }),
-    ).toMatchObject({ ok: false, error: "Algún jugador ya no existe." });
+    ).toMatchObject({ ok: false, error: "Algún jugador no pertenece a la plantilla del Senior." });
     expect(await acciones.guardarAlineacion("nada", once)).toMatchObject({ ok: false });
+  });
+
+  it("rechaza guardar alineación, colocación previa o convocatoria en partidos de Veteranos", async () => {
+    const { acciones, ids } = await entorno();
+    const colocacion = await import("./colocacion");
+    const convocatoria = await import("./convocatoria");
+    const bd = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    const [temporada] = await db.select().from(bd.schema.temporadas);
+    const [compVet] = await db
+      .insert(bd.schema.competiciones)
+      .values({ temporadaId: temporada!.id, categoria: "Veteranos", nombre: "Liga Veteranos" })
+      .returning({ id: bd.schema.competiciones.id });
+    const [clubVet, rivalVet] = await db
+      .insert(bd.schema.equipos)
+      .values([
+        { nombre: "Santiso Vet", clave: "santiso-vet", categoria: "Veteranos", esPropio: true },
+        { nombre: "Rival Vet", clave: "rival-vet", categoria: "Veteranos" },
+      ])
+      .returning({ id: bd.schema.equipos.id });
+    const [jornadaVet] = await db
+      .insert(bd.schema.jornadas)
+      .values({ competicionId: compVet!.id, numero: 1 })
+      .returning({ id: bd.schema.jornadas.id });
+    const [partidoVet] = await db
+      .insert(bd.schema.partidos)
+      .values({
+        jornadaId: jornadaVet!.id,
+        equipoLocalId: clubVet!.id,
+        equipoVisitanteId: rivalVet!.id,
+      })
+      .returning({ id: bd.schema.partidos.id });
+
+    const once = { titulares: ids.slice(0, 11), suplentes: [], capitanId: null };
+    expect(await acciones.guardarAlineacion(partidoVet!.id, once)).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
+    expect(
+      await colocacion.guardarColocacion(partidoVet!.id, "previa", {
+        sistema: "4-3-3",
+        huecos: ids.slice(0, 11),
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
+    expect(
+      await convocatoria.guardarConvocatoria(partidoVet!.id, {
+        jugadores: ids.slice(0, 11),
+        horaQuedada: "16:00",
+        lugarQuedada: "",
+        equipacion: "",
+        nota: "",
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Veteranos es solo de consulta.",
+    });
   });
 
   it("un partido jugado pedido a propósito se enseña, marcado como finalizado", async () => {

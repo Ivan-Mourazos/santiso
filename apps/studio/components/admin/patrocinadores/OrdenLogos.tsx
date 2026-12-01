@@ -85,7 +85,7 @@ export default function OrdenLogos({ catalogo, onCambiado, onError }: Props) {
               ) : (
                 <span className={styles.logo} aria-hidden="true" />
               )}
-              <span>
+              <span className={styles.nombreEnBarra}>
                 {logo.nombre}
                 {sobra && " · no cabe en el cartel"}
               </span>

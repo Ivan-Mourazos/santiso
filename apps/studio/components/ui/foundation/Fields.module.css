@@ -13,23 +13,23 @@
   min-width: 0;
   min-height: 40px;
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--ui-field-border);
-  border-radius: var(--ui-radius-sm);
+  border: 0;
+  border-radius: var(--ui-radius);
   background: var(--ui-field-face);
   box-shadow: var(--ui-field-shadow);
   transition:
-    border-color var(--ui-duration) var(--ui-ease),
+    background-color var(--ui-duration) var(--ui-ease),
     box-shadow var(--ui-duration) var(--ui-ease);
   color: var(--ui-text);
   font: inherit;
   font-size: var(--ui-text-body);
 }
 .control:focus-visible {
-  outline: 3px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .control[aria-invalid="true"] {
-  border-color: var(--ui-danger);
+  box-shadow: 0 0 0 1.5px var(--ui-danger);
 }
 .control:disabled {
   opacity: 0.45;
@@ -52,19 +52,29 @@ input.control::-webkit-date-and-time-value {
   margin: 0;
 }
 
-select.control:not([multiple]) {
+.selectMarco {
+  position: relative;
+  min-width: 0;
+}
+.selectMarco[data-flecha] select {
   appearance: none;
-  padding-right: 2rem;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
-    var(--ui-field-face);
-  background-repeat: no-repeat;
-  background-position:
-    right 0.7rem center,
-    center;
-  background-size:
-    12px 8px,
-    100% 100%;
+  padding-inline-end: 2.25rem;
+}
+.selectMarco[data-flecha]::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  background: currentColor;
+  mask: var(--icono-chevron) center / contain no-repeat;
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .selectMarco[data-flecha] select { appearance: auto; }
+  .selectMarco[data-flecha]::after { display: none; }
 }
 .control::placeholder {
   color: var(--ui-muted);
@@ -98,5 +108,40 @@ select.control:not([multiple]) {
   color: var(--ui-danger);
 }
 .textarea {
+  padding-block: 0.65rem;
+  min-height: 5rem;
+  max-height: min(40dvh, 20rem);
+  field-sizing: content;
   resize: vertical;
+}
+
+.checkboxField, .fileTrigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--ui-space-2);
+  cursor: pointer;
+}
+.fileTrigger {
+  position: relative;
+  justify-content: center;
+  padding-inline: 1rem;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-control);
+  color: var(--ui-text);
+  font-weight: 700;
+}
+/* El campo invisible cubre la caja entera, borde incluido: así toda el área de 44 px es pulsable. */
+.fileTrigger input[type="file"] {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  opacity: 0;
+  cursor: pointer;
+}
+.fileTrigger:has(:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }

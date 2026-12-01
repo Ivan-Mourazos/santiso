@@ -1,10 +1,18 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  ViewTransition,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   SECCIONES,
-  cambiarParametros,
   categoriaDe,
   reservada,
   rutaSeccion,
@@ -21,14 +29,13 @@ import {
   type IdPestana,
   type PestanaMenu,
 } from "@/lib/navigation/menu";
-import { preparaConvocatoria } from "@/lib/jornada/vestiario";
 import { cerrarSesionYSalir } from "@/components/acceso/salir";
 import { plantillaDeDireccion } from "@/components/admin/cartel/types";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { useStudio } from "./StudioContext";
+import { SelectorTema } from "./SelectorTema";
 import { TarjetasMenu } from "./TarjetasMenu";
-import { useAvisos } from "./useAvisos";
 import styles from "./StudioShell.module.css";
 const TITULO_TEMA: Record<string, string> = {
   fichaje: "Fichaje",
@@ -42,7 +49,6 @@ const SUBNAV_LIGA = [
   { id: "partidos", label: "Partidos" },
   { id: "clasificacion", label: "Clasificación" },
   { id: "liga", label: "Goleadores" },
-  { id: "estadisticas", label: "Estadísticas" },
   { id: "archivo", label: "Archivo" },
 ] as const;
 /** Lo que la barra de Liga lleva de una pantalla a otra: el contexto, no lo propio de cada una. */
@@ -78,21 +84,47 @@ export function StudioShell({
   const pathname = usePathname();
   const { params, navigate, setParams } = useStudio();
   const section = SECCIONES.find((item) => pathname === `/admin/${item.id}`);
+  const category = section?.id === "veteranos" ? "Veteranos" : categoriaDe(params);
   const visibles = new Set<Seccion>(seccionesDelMenu(acceso).map((item) => item.id));
   const tecnico = acceso?.rol === "tecnico";
   const pestanas = pestanasVisibles(visibles, tecnico);
   const sinPermiso = !!section && reservada(section.id, acceso);
   // La hoja abierta: la de la pestaña tocada, o ninguna.
   const [hoja, setHoja] = useState<IdPestana | null>(null);
-  const pestanaActiva = pestanaDe(section?.id);
-  const { porConvocar } = useAvisos(section?.id);
+  const fichaEquipo = section?.id === "jugador" && params.get("origen") === "equipo";
+  const pestanaActiva = fichaEquipo ? "equipo" : pestanaDe(section?.id);
   // Solo en sus propias pantallas: en una ficha no quedaría ninguna marcada.
-  const subnavLiga = SUBNAV_LIGA.some((item) => item.id === section?.id);
+  const liga =
+    category === "Veteranos"
+      ? [...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const]
+      : SUBNAV_LIGA;
+  const subnavLiga = liga.some((item) => item.id === section?.id);
+  const enlacesEquipo = gruposVisibles(
+    MENU.find((p) => p.id === "equipo")!,
+    visibles,
+    tecnico,
+  ).flatMap((g) => g.entradas.map((e) => ({ id: e.seccion, label: e.label })));
+  const subnavEquipo = enlacesEquipo.some((item) => item.id === section?.id);
+  const enlaces = subnavEquipo ? enlacesEquipo : liga;
   const contextoLiga = new URLSearchParams(
     [...params].filter(([clave]) => CONTEXTO_LIGA.includes(clave)),
   );
+  if (section?.id === "veteranos") contextoLiga.set("categoria", category);
   // A 360 px la pestaña marcada puede quedar fuera: se desplaza hasta verla.
   const subnavRef = useRef<HTMLElement>(null);
+  const navLateralRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navLateralRef.current;
+    if (!nav) return;
+    const mas = nav.querySelector("details");
+    if (mas) mas.open = pestanaActiva === "mas";
+    if (nav.scrollHeight > nav.clientHeight) {
+      nav.querySelector('[aria-current="page"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [section?.id, category, pestanaActiva]);
   const [hayPestanasAlInicio, setHayPestanasAlInicio] = useState(false);
   const [hayPestanasAlFinal, setHayPestanasAlFinal] = useState(false);
   useEffect(() => {
@@ -113,7 +145,7 @@ export function StudioShell({
     bordes.observe(primera);
     bordes.observe(ultima);
     return () => bordes.disconnect();
-  }, [subnavLiga, sinPermiso]);
+  }, [subnavLiga, subnavEquipo, sinPermiso]);
   useEffect(() => {
     subnavRef.current
       ?.querySelector('[aria-current="page"]')
@@ -126,102 +158,187 @@ export function StudioShell({
     plantilla?.id === "multiusos"
       ? (TITULO_TEMA[params.get("tema") ?? ""] ?? plantilla.label)
       : plantilla?.label;
-  const category = categoriaDe(params);
-  const categories = ["Senior", "Veteranos"];
-  const showCategory = [
-    "partidos",
-    "calendario",
-    "clasificacion",
-    "liga",
-    "estadisticas",
-    "jugadores",
-    "tecnicos",
-    "equipos",
-    "federacion",
-    "archivo",
-  ].some((id) => id === section?.id);
-  /** Dirección de una entrada: conserva la categoría y cambia solo lo suyo (la plantilla). */
-  function rutaEntrada(entrada: EntradaMenu) {
-    return rutaSeccion(
-      entrada.seccion,
-      cambiarParametros(params, {
-        plantilla: entrada.extra?.plantilla ?? null,
-        tema: entrada.extra?.tema ?? null,
-        partido: null,
-      }),
-    );
+  const [, iniciarTransicion] = useTransition();
+  const [destinoOptimista, marcarDestino] = useOptimistic({
+    seccion: section?.id,
+    categoria: category,
+  });
+  const seccionVisual = destinoOptimista.seccion;
+  const categoriaVisual = destinoOptimista.categoria;
+  const pestanaVisual = seccionVisual === "jugador" && fichaEquipo ? "equipo" : pestanaDe(seccionVisual);
+  const categories = ["Senior", "Veteranos"] as const;
+  const filtroLocal = ["equipos", "federacion", "calendario"].some((id) => id === section?.id);
+  const selector = (
+    <div role="group" aria-label="Categoría deportiva" className={styles.categories}>
+      {categories.map((value) => (
+        <Button
+          key={value}
+          size="sm"
+          variant="ghost"
+          aria-pressed={categoriaVisual === value}
+          onClick={() => {
+            if (section?.id === "veteranos" && value === "Senior") { saltar("/admin/jugadores","jugadores"); return; }
+            if (setParams({ categoria: value, partido: null, id: null })) {
+              iniciarTransicion(() =>
+                marcarDestino({ seccion: section?.id, categoria: value }),
+              );
+            }
+          }}
+        >
+          {value}
+        </Button>
+      ))}
+    </div>
+  );
+  function saltar(
+    href: string,
+    seccionDestino: Seccion,
+    categoriaDestino: "Senior" | "Veteranos" = "Senior",
+  ) {
+    if (navigate(href, "nav-tab")) {
+      iniciarTransicion(() =>
+        marcarDestino({ seccion: seccionDestino, categoria: categoriaDestino }),
+      );
+    }
   }
-  function esActual(entrada: EntradaMenu) {
-    if (entrada.seccion !== section?.id) return false;
+  function rutaEntrada(entrada: EntradaMenu) {
+    return rutaSeccion(entrada.seccion, new URLSearchParams(entrada.extra));
+  }
+  function esActual(entrada: EntradaMenu, seccionId = section?.id) {
+    if (entrada.seccion !== seccionId) return false;
     return !entrada.extra?.plantilla || entrada.extra.plantilla === params.get("plantilla");
   }
   function ir(entrada: EntradaMenu, alElegir?: () => void) {
     alElegir?.();
-    if (!esActual(entrada)) navigate(rutaEntrada(entrada), "nav-tab");
-  }
-  /**
-   * Primer toque desde otra pestaña: su pantalla principal. Ya dentro: la hoja con el resto.
-   * «Equipo» lleva a la convocatoria solo mientras está por hacer; hecha, abre la hoja.
-   * Veteranos no convoca, así que le lleva a los jugadores.
-   */
-  function entradaDirecta(pestana: PestanaMenu) {
-    const destino =
-      pestana.directa !== "convocatoria"
-        ? pestana.directa
-        : !preparaConvocatoria(category)
-          ? "jugadores"
-          : porConvocar.has(category)
-            ? "convocatoria"
-            : undefined;
-    return destino && pestana.id !== pestanaActiva
-      ? gruposVisibles(pestana, visibles, tecnico)
-          .flatMap((g) => g.entradas)
-          .find((e) => e.seccion === destino)
-      : undefined;
+    if (!esActual(entrada) || (subnavLiga && category !== "Senior")) {
+      saltar(rutaEntrada(entrada), entrada.seccion, "Senior");
+    }
   }
   function tocarPestana(pestana: PestanaMenu) {
-    const entrada = entradaDirecta(pestana);
-    if (entrada) ir(entrada);
-    else setHoja(pestana.id);
+    if (pestana.id === "mas") setHoja("mas");
+    else if (pestana.id === "carteles") saltar("/admin/carteles", "carteles");
+    else if (pestana.directa) {
+      const mantenerLiga = pestana.id === "liga" && pestanaActiva === "liga";
+      const contexto = mantenerLiga ? contextoLiga : new URLSearchParams();
+      saltar(
+        rutaSeccion(pestana.directa, contexto),
+        pestana.directa,
+        mantenerLiga ? category : "Senior",
+      );
+    }
   }
   /** Lateral de escritorio: las mismas pestañas y entradas que la barra del móvil. */
   function navigation() {
     return (
-      <nav aria-label="Navegación principal" className={styles.nav}>
+      <nav aria-label="Navegación principal" className={styles.nav} ref={navLateralRef}>
         <Link
-          href={rutaSeccion("inicio", params)}
-          aria-current={section?.id === "inicio" ? "page" : undefined}
+          href="/admin/inicio"
+          aria-current={seccionVisual === "inicio" ? "page" : undefined}
           className={styles.link}
           onNavigate={(event) => {
             event.preventDefault();
-            if (section?.id !== "inicio") navigate(rutaSeccion("inicio", params));
+            if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
           }}
         >
           Inicio
         </Link>
         {pestanas
           .filter((p) => p.grupos)
-          .map((pestana) => (
-            <section key={pestana.id}>
-              <h2 className={styles.group}>{pestana.label}</h2>
-              {gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
-                g.entradas.map((entrada) => (
-                  <Link
-                    key={`${entrada.seccion}-${entrada.label}`}
-                    href={rutaEntrada(entrada)}
-                    aria-current={esActual(entrada) ? "page" : undefined}
-                    className={styles.link}
-                    onNavigate={(event) => {
-                      event.preventDefault();
-                      ir(entrada);
-                    }}
-                  >
-                    {entrada.label}
-                  </Link>
-                )),
-              )}
-            </section>
-          ))}
+          .map((pestana) => {
+            if (pestana.id === "carteles")
+              return (
+                <Link
+                  key="carteles"
+                  href="/admin/carteles"
+                  className={styles.link}
+                  aria-current={pestanaVisual === "carteles" ? "page" : undefined}
+                  onNavigate={(e) => {
+                    e.preventDefault();
+                    saltar("/admin/carteles", "carteles");
+                  }}
+                >
+                  Carteles
+                </Link>
+              );
+            const entradas = gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
+              g.entradas.map((entrada) => (
+                <Link
+                  key={`${entrada.seccion}-${entrada.label}`}
+                  href={rutaEntrada(entrada)}
+                  aria-current={
+                    esActual(entrada, seccionVisual) &&
+                    !(
+                      SUBNAV_LIGA.some((item) => item.id === seccionVisual) &&
+                      categoriaVisual === "Veteranos"
+                    )
+                      ? "page"
+                      : undefined
+                  }
+                  className={styles.link}
+                  onNavigate={(event) => {
+                    event.preventDefault();
+                    ir(entrada);
+                  }}
+                >
+                  {entrada.label}
+                </Link>
+              )),
+            );
+            if (pestana.id === "mas")
+              return (
+                <details key={pestana.id} open={pestanaActiva === "mas"}>
+                  <summary className={styles.mas}>{pestana.label}</summary>
+                  <div className={styles.enlacesEnColumnas}>{entradas}</div>
+                </details>
+              );
+            return (
+              <section
+                key={pestana.id}
+                className={pestana.id === "liga" ? styles.ligas : undefined}
+              >
+                <div>
+                  <h2 className={styles.group}>{pestana.label}</h2>
+                  <div className={pestana.id === "equipo" ? styles.enlacesEnColumnas : undefined}>
+                    {entradas}
+                  </div>
+                </div>
+                {pestana.id === "liga" && (
+                  <section aria-label="Consulta de Veteranos">
+                    <h2 className={styles.group}>Veteranos</h2>
+                    {[...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const]
+                      .filter((item) =>
+                        ["partidos", "clasificacion", "veteranos"].includes(item.id),
+                      )
+                      .map((item) => {
+                        const href = rutaSeccion(
+                          item.id,
+                          new URLSearchParams({ categoria: "Veteranos" }),
+                        );
+                        return (
+                          <Link
+                            key={item.id}
+                            href={href}
+                            className={styles.link}
+                            aria-label={item.label + " de Veteranos"}
+                            aria-current={
+                              seccionVisual === item.id && categoriaVisual === "Veteranos"
+                                ? "page"
+                                : undefined
+                            }
+                            onNavigate={(e) => {
+                              e.preventDefault();
+                              saltar(href, item.id, "Veteranos");
+                            }}
+                          >
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                  </section>
+                )}
+              </section>
+            );
+          })}
       </nav>
     );
   }
@@ -231,37 +348,35 @@ export function StudioShell({
       <a className={styles.skip} href="#contenido">
         Saltar al contenido
       </a>
-      <aside className={styles.sidebar}>
-        <Link
-          className={styles.brand}
-          href={rutaSeccion("inicio", params)}
-          onNavigate={(e) => {
-            e.preventDefault();
-            if (section?.id !== "inicio") navigate(rutaSeccion("inicio", params));
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- icono estático de /public */}
-          <img className={styles.logo} src="/logos/app-192.png" alt="" width={40} height={40} />
-          <span>UD SANTISO</span>
-          <strong>Studio</strong>
-        </Link>
-        {navigation()}
-        {acceso && (
-          <div className={styles.cuenta}>
-            <span>{acceso.nombre}</span>
-            <button type="button" onClick={() => void cerrarSesionYSalir()}>
-              Salir
-            </button>
-          </div>
-        )}
+      <aside className={styles.lateral}>
+        <div className={styles.sidebar}>
+          <Link
+            className={styles.brand}
+            href="/admin/inicio"
+            onNavigate={(e) => {
+              e.preventDefault();
+              if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- icono estático de /public */}
+            <img className={styles.logo} src="/logos/app-192.png" alt="" width={40} height={40} />
+            <span>UD SANTISO</span>
+            <strong>Studio</strong>
+          </Link>
+          {navigation()}
+          {acceso && (
+            <div className={styles.cuenta}>
+              <span>{acceso.nombre}</span>
+              <button type="button" onClick={() => void cerrarSesionYSalir()}>
+                Salir
+              </button>
+            </div>
+          )}
+          <SelectorTema lateral />
+        </div>
       </aside>
       <div className={styles.main}>
-        <header
-          className={styles.header}
-          data-titulo-largo={
-            section?.id === "tecnicos" || section?.id === "adestramentos" || undefined
-          }
-        >
+        <header className={styles.header}>
           <div className={styles.heading}>
             {section?.id !== "inicio" && (
               <button
@@ -289,21 +404,7 @@ export function StudioShell({
               <h1>{tituloCartel ?? section?.label ?? "Panel"}</h1>
             </div>
           </div>
-          {showCategory && (
-            <div role="group" aria-label="Categoría deportiva" className={styles.categories}>
-              {categories.map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={category === value}
-                  onClick={() => setParams({ categoria: value })}
-                >
-                  {value}
-                </Button>
-              ))}
-            </div>
-          )}
+
         </header>
         <main id="contenido" tabIndex={-1} className={styles.content}>
           {sinPermiso ? (
@@ -312,28 +413,73 @@ export function StudioShell({
             </p>
           ) : (
             <>
-              {subnavLiga && (
+              {filtroLocal && <div className={styles.filtrosCategoria}>{selector}</div>}
+              {(subnavLiga || subnavEquipo) && (
                 <div
-                  className={styles.subnavMarco}
-                  data-hay-inicio={hayPestanasAlInicio || undefined}
-                  data-hay-final={hayPestanasAlFinal || undefined}
+                  className={styles.barraSeccion}
+                  data-con-categoria={subnavLiga || undefined}
+                  data-solo-movil={(subnavEquipo && !subnavLiga) || undefined}
                 >
-                  <nav aria-label="Liga" className={styles.subnav} ref={subnavRef}>
-                    {SUBNAV_LIGA.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={rutaSeccion(item.id, contextoLiga)}
-                        aria-current={item.id === section?.id ? "page" : undefined}
-                        onNavigate={(event) => {
-                          event.preventDefault();
-                          if (item.id !== section?.id)
-                            navigate(rutaSeccion(item.id, contextoLiga), "nav-tab");
-                        }}
-                      >
-                        {item.label}
-                      </Link>
-                    ))}
-                  </nav>
+                  {subnavLiga && (
+                    <div className={styles.filtrosCategoria}>
+                      {selector}
+                      {category === "Veteranos" && !tecnico && (
+                        <Link
+                          href="/admin/carteles?categoria=Veteranos"
+                          className={styles.atajoCarteles}
+                          transitionTypes={["nav-forward"]}
+                        >
+                          Carteles
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  <div
+                    className={styles.subnavMarco}
+                    data-hay-inicio={hayPestanasAlInicio || undefined}
+                    data-hay-final={hayPestanasAlFinal || undefined}
+                  >
+                    <nav
+                      aria-label={subnavEquipo ? "Equipo" : "Liga"}
+                      className={styles.subnav}
+                      ref={subnavRef}
+                    >
+                      {enlaces.map((item) => {
+                        const destino = rutaSeccion(item.id, contextoLiga);
+                        return (
+                          <Link
+                            key={item.id}
+                            href={destino}
+                            aria-current={item.id === seccionVisual ? "page" : undefined}
+                            onNavigate={(event) => {
+                              event.preventDefault();
+                              if (item.id !== section?.id)
+                                saltar(
+                                  destino,
+                                  item.id,
+                                  subnavEquipo ? "Senior" : category,
+                                );
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            {item.id === section?.id && (
+                              <ViewTransition
+                                name={
+                                  subnavEquipo
+                                    ? "indicador-subnav-equipo"
+                                    : "indicador-subnav-liga"
+                                }
+                                share="indicador-subnav"
+                                default="none"
+                              >
+                                <span className={styles.subnavIndicador} aria-hidden="true" />
+                              </ViewTransition>
+                            )}
+                          </Link>
+                        );
+                      })}
+                    </nav>
+                  </div>
                 </div>
               )}
               {children}
@@ -351,8 +497,9 @@ export function StudioShell({
                 key={pestana.id}
                 type="button"
                 className={styles.tab}
-                data-activa={pestana.id === pestanaActiva}
-                aria-haspopup={pestana.grupos && !entradaDirecta(pestana) ? "dialog" : undefined}
+                data-activa={pestana.id === pestanaVisual}
+                aria-current={pestana.id === pestanaVisual ? "page" : undefined}
+                aria-haspopup={pestana.id === "mas" ? "dialog" : undefined}
                 onClick={() => tocarPestana(pestana)}
               >
                 <span className={styles.tabIcono}>
@@ -363,13 +510,13 @@ export function StudioShell({
             ) : (
               <Link
                 key={pestana.id}
-                href={rutaSeccion("inicio", params)}
-                aria-current={section?.id === "inicio" ? "page" : undefined}
-                data-activa={pestana.id === pestanaActiva}
+                href="/admin/inicio"
+                aria-current={seccionVisual === "inicio" ? "page" : undefined}
+                data-activa={pestana.id === pestanaVisual}
                 className={styles.tab}
                 onNavigate={(event) => {
                   event.preventDefault();
-                  if (section?.id !== "inicio") navigate(rutaSeccion("inicio", params), "nav-tab");
+                  if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
                 }}
               >
                 <Icono trazo={pestana.icono} />
@@ -389,6 +536,7 @@ export function StudioShell({
           {/* Solo montada mientras está abierta: si no, las entradas salen dos veces. */}
           {abierta && (
             <>
+              {abierta.id === "mas" && <SelectorTema />}
               <TarjetasMenu
                 grupos={gruposVisibles(abierta, visibles, tecnico)}
                 alElegir={() => setHoja(null)}

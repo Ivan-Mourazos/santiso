@@ -1,5 +1,5 @@
 import "server-only";
-import { schema } from "@santiso/db";
+import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { aliasedTable, and, eq, isNotNull } from "drizzle-orm";
 import type { JugadorPlantilla } from "@/lib/actas/enlazar";
 import { nombreDelClub } from "@/lib/liga/apodos";
@@ -37,8 +37,9 @@ export interface PantallaLiga {
 export async function pantallaLiga(
   competicionId: string,
   { apodos = true }: { apodos?: boolean } = {},
+  lectura?: Db | TransaccionDb,
 ): Promise<PantallaLiga> {
-  const { db } = await obtenerDb();
+  const db = lectura ?? (await obtenerDb()).db;
   const [competicion] = await db
     .select({ ciclo: schema.competiciones.amarillasCiclo })
     .from(schema.competiciones)

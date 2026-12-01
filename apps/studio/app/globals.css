@@ -1,1875 +1,387 @@
-/* Fuentes locales (ver app/fonts/README.md): la herramienta funciona sin conexión a internet. */
-@font-face {
-  font-family: "Outfit";
-  src: url("./fonts/Outfit-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Nunito";
-  src: url("./fonts/Nunito-latin.woff2") format("woff2");
-  font-weight: 200 1000;
-  font-style: normal;
-  font-display: swap;
-}
+@layer reset, tokens, legacy, components, utilities;
 
-:root {
-  --background: #0b0b0c;
-  --foreground: #f2f2f0;
-  --primary: #f5c518;
-  --primary-foreground: #0b0b0c;
-  --secondary: rgba(23, 23, 23, 0.7);
-  --accent: #f5c518;
-  --muted: #171717;
-  --border: rgba(255, 255, 255, 0.1);
-  --glass: rgba(255, 255, 255, 0.03);
-  --glass-border: rgba(255, 255, 255, 0.08);
+@layer tokens {
+  :root {
+    --verde-50: #f0fdf4;
+    --verde-100: #dcfce7;
+    --verde-200: #bbf7d0;
+    --verde-300: #6ee79a;
+    --verde-400: #189947;
+    --verde-500: #158a40;
+    --verde-600: #157438;
+    --verde-700: #155e30;
+    --verde-800: #14532d;
+    --verde-900: #0f3f22;
+    --verde-950: #052e16;
+    --amarillo-50: #fefce8;
+    --amarillo-100: #fef9c3;
+    --amarillo-200: #fef08a;
+    --amarillo-300: #fde047;
+    --amarillo-400: #f5c518;
+    --amarillo-500: #eab308;
+    --amarillo-600: #ca8a04;
+    --amarillo-700: #a16207;
+    --amarillo-800: #854d0e;
+    --amarillo-900: #713f12;
+    --amarillo-950: #422006;
 
-  /* ── Design system (Apple / redondeado / glass) ───────────────── */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 12px;
-  --radius-xl: 12px;
-  --radius-pill: 999px;
+    /* light-dark resuelve ambos modos con el color-scheme elegido en la raíz. */
+    color-scheme: light;
+    --bg: light-dark(#f4f4f5, #000000);
+    --surface: light-dark(#ffffff, #18181b);
+    --relleno: light-dark(#e9e9ec, #2a2a2e);
+    --relleno-encima: light-dark(#dedee3, #34343a);
+    --text: light-dark(#18181b, #fafafa);
+    --text-muted: light-dark(#52525b, #a1a1aa);
+    --marca: light-dark(var(--verde-400), var(--amarillo-400));
+    --marca-texto: light-dark(var(--verde-800), var(--amarillo-300));
+    --marca-hover: light-dark(var(--verde-300), var(--amarillo-300));
+    --sobre-marca: #18181b;
+    --marca-suave: color-mix(in srgb, var(--marca) 15%, var(--surface));
+    --pildora: light-dark(#fff, #45454c);
+    --linea: light-dark(#d7d7dc, #39393f);
+    --campo-borde: light-dark(#82828a, #71717a);
+    --ok: light-dark(#15803d, #4ade80);
+    --pendiente: light-dark(#b45309, #fbbf24);
+    --problema: light-dark(#b91c1c, #f87171);
+    --sobre-estado: light-dark(#ffffff, #18181b);
+    --linea-por: light-dark(#ca8a04, #f5c518);
+    --linea-def: light-dark(#0284c7, #38bdf8);
+    --linea-med: light-dark(#15803d, #4ade80);
+    --linea-del: light-dark(#c2410c, #fb923c);
+    --sombra-panel: 0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
+      0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
+      0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));
+    --sombra-campo: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
+    --velo: rgb(0 0 0 / 60%);
+    --visor-oscuro: #242427;
+    --visor-texto: #fafafa;
+    --halo-neutro: light-dark(rgb(0 0 0 / 35%), rgb(255 255 255 / 45%));
 
-  --space-1: 0.5rem;
-  --space-2: 0.85rem;
-  --space-3: 1.25rem;
-  --space-4: 2rem;
+    /* Alias para los controles heredados. */
+    --background: var(--bg);
+    --foreground: var(--text);
+    --primary: var(--marca);
+    --primary-foreground: var(--sobre-marca);
+    --secondary: var(--relleno);
+    --accent: var(--marca);
+    --muted: var(--text-muted);
+    --border: var(--linea);
+    --glass: var(--surface);
+    --glass-border: var(--linea);
+    --surface-1: var(--surface);
+    --surface-2: var(--relleno);
+    --hairline: var(--campo-borde);
+    --hairline-strong: var(--campo-borde);
+    --text-1: var(--text);
+    --text-2: var(--text-muted);
+    --text-3: var(--text-muted);
+    --shadow-sm: var(--sombra-campo);
+    --shadow-md: var(--sombra-panel);
+    --shadow-lg: var(--sombra-panel);
+    --ring: 0 0 0 2px var(--marca);
+    --blur: 0px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 12px;
+    --radius-xl: 12px;
+    --radius-pill: 999px;
 
-  /* Superficies glass */
-  --surface-1: rgba(255, 255, 255, 0.04);
-  --surface-2: rgba(255, 255, 255, 0.065);
-  --hairline: rgba(255, 255, 255, 0.10);
-  --hairline-strong: rgba(255, 255, 255, 0.16);
-  --blur: 20px;
+    --space-1: 0.5rem;
+    --space-2: 0.85rem;
+    --space-3: 1.25rem;
+    --space-4: 2rem;
 
-  --text-1: #f5f6f7;
-  --text-2: #9aa0a6;
-  --text-3: #6b7077;
-
-  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 30px 70px rgba(0, 0, 0, 0.55);
-  --ring: 0 0 0 4px rgba(245, 197, 24, 0.16);
-
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-  -webkit-tap-highlight-color: transparent;
-}
-
-a {
-  text-decoration: none !important;
-  color: inherit;
-}
-
-/* Botones y campos no heredan la letra por su cuenta: cada navegador ponía la suya (Arial en
-   Chrome, otra en Safari) y la misma fila se veía distinta en Android y en iPhone.
-   `:where` no suma especificidad: cualquier regla propia sigue mandando. */
-:where(button, input, select, textarea) {
-  font-family: inherit;
-}
-
-html,
-body {
-  min-height: 100%;
-  width: 100%;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: "Nunito", "Outfit", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  /* `clip` y no `hidden`: `hidden` convierte la página en su propia caja de scroll y deja
-     sin efecto todo lo que deba quedarse pegado arriba (la cabecera en móvil). */
-  overflow-x: clip;
-}
-
-.glass {
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
-}
-
-/* ── Capa glass del sistema de diseño (Apple) ──────────────────────
-   Usar con moderación (≤3 capas por pantalla). GPU-friendly. */
-.glass-panel,
-.glass-card {
-  background: var(--surface-1);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  contain: layout paint;
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-panel,
-  .glass-card {
-    background: var(--surface-1);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
-    backdrop-filter: blur(var(--blur)) saturate(180%);
+    --ease: cubic-bezier(0.2, 0, 0, 1);
   }
-}
-.glass-card {
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-}
-/* Brillo superior sutil tipo material */
-.glass-panel {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 38%);
-}
-
-/* Accesibilidad: si el usuario reduce transparencia, glass → sólido */
-@media (prefers-reduced-transparency: reduce) {
-  .glass,
-  .glass-panel,
-  .glass-card {
-    background: #14151a;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  :root[data-tema="oscuro"] { color-scheme: dark; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) { color-scheme: dark; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root {
+      interpolate-size: allow-keywords;
+    }
   }
 }
 
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-}
+@layer reset {
+  * {
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-@media (max-width: 768px) {
-  .container {
-    padding: 0 1rem;
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  /* Botones y campos no heredan la letra por su cuenta: cada navegador ponía la suya (Arial en
+     Chrome, otra en Safari) y la misma fila se veía distinta en Android y en iPhone.
+     `:where` no suma especificidad: cualquier regla propia sigue mandando. */
+  :where(button, input, select, textarea) {
+    font-family: inherit;
+  }
+
+  html,
+  body {
+    min-height: 100%;
+    width: 100%;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* `clip` y no `hidden`: `hidden` convierte la página en su propia caja de scroll y deja
+       sin efecto todo lo que deba quedarse pegado arriba (la cabecera en móvil). */
+    overflow-x: clip;
   }
 }
 
-/* Utils */
-.text-primary {
-  color: var(--primary);
-}
-.bg-primary {
-  background: var(--primary);
-}
-.bg-secondary {
-  background: var(--secondary);
-}
-.text-red {
-  color: #ef4444;
-}
-
-/* Shared polished layout primitives */
-.page-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.page-shell__header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 1.25rem;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-}
-
-.page-shell__eyebrow {
-  color: var(--primary);
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-bottom: 0.45rem;
-}
-
-.page-shell__title {
-  font-size: clamp(1.6rem, 4vw, 2.7rem);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  margin: 0;
-}
-
-.page-shell__description {
-  color: #9ca3af;
-  font-size: 0.95rem;
-  margin-top: 0.75rem;
-  max-width: 760px;
-}
-
-.page-shell__actions,
-.action-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.panel-card {
-  border-radius: 1.25rem;
-  padding: 1.5rem;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.state-card {
-  min-height: 220px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  padding: 2rem;
-  text-align: center;
-  color: #9ca3af;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1.5rem;
-  background:
-    radial-gradient(circle at top, rgba(245, 197, 24, 0.08), transparent 38%),
-    rgba(255, 255, 255, 0.015);
-}
-
-.state-card strong {
-  color: #f5f5f5;
-  font-size: 1rem;
-}
-
-.state-card small {
-  max-width: 420px;
-  line-height: 1.5;
-}
-
-.state-card__spinner {
-  width: 34px;
-  height: 34px;
-  border: 3px solid rgba(245, 197, 24, 0.18);
-  border-top-color: var(--primary);
-  border-radius: 999px;
-  animation: spin 0.75s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+@layer legacy {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 0;
+    background: var(--ui-field-face, var(--surface));
+    box-shadow: var(--ui-field-shadow, var(--sombra-campo));
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: max(16px, 1rem);
+    transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease);
   }
-}
 
-/* ── Skeleton cards ────────────────────────────────────── */
-@keyframes skeleton-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])::placeholder,
+  textarea::placeholder { color: var(--text-3); }
 
-.squad-skeleton-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 2rem;
-  width: 100%;
-  padding: 0.5rem 0;
-  justify-items: center;
-}
 
-.card-skeleton {
-  width: 230px;
-  height: 330px;
-  clip-path: polygon(0 10%, 10% 0, 90% 0, 100% 10%, 100% 91%, 88% 100%, 12% 100%, 0 91%);
-  background: linear-gradient(90deg,
-    rgba(255,255,255,0.03) 0%,
-    rgba(255,255,255,0.06) 50%,
-    rgba(255,255,255,0.03) 100%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
-}
-
-/* ── Modal stats loading overlay ────────────────────────── */
-.modal-stats-loader {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  border-radius: 0.75rem;
-}
-
-.modal-stats-spinner {
-  width: 28px;
-  height: 28px;
-  border: 2.5px solid rgba(245, 197, 24, 0.2);
-  border-top-color: var(--primary);
-  border-radius: 999px;
-  animation: spin 0.7s linear infinite;
-}
-
-@media (max-width: 768px) {
-  .page-shell__header {
-    align-items: stretch;
-    flex-direction: column;
+  select {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    background-color: var(--ui-field-face, var(--surface));
+    border: 0;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--ui-field-shadow, var(--sombra-campo));
+    color: var(--text-1);
+    font-family: inherit;
+    font-size: max(16px, 1rem);
+    cursor: pointer;
+    appearance: auto;
+    transition: box-shadow 0.2s var(--ease), background 0.2s var(--ease);
   }
-}
 
-/* Admin Dashboard Shared Styles */
-.admin-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 4rem;
-  margin-top: 3rem;
-  padding-bottom: 5rem;
-  width: 100%;
-}
-.card {
-  background: var(--surface-1);
-  padding: 3rem;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--hairline);
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-}
-.admin-form {
-  display: block;
-  width: 100%;
-  margin-top: 1.5rem;
-}
 
-.form-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
-  width: 100%;
-  margin-bottom: 1.5rem;
-}
-
-.form-grid-4 {
-  display: grid;
-  grid-template-columns: 1.5fr 0.5fr 1fr 1fr;
-  gap: 1.5rem;
-  width: 100%;
-  margin-bottom: 1.5rem;
-}
-
-.input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: 100%;
-}
-
-.input-group label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--primary);
-  letter-spacing: 1px;
-  margin: 0;
-}
-
-input,
-textarea {
-  display: block;
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: 0.9rem;
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
-}
-
-input::placeholder,
-textarea::placeholder { color: var(--text-3); }
-
-input:focus,
-textarea:focus {
-  outline: none;
-  border-color: rgba(245, 197, 24, 0.55);
-  background: rgba(0, 0, 0, 0.4);
-  box-shadow: var(--ring);
-}
-
-select {
-  width: 100%;
-  padding: 0.85rem 1rem;
-  background-color: rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: 0.95rem;
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23f5c518' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 1rem center;
-  background-size: 1.2rem;
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
-}
-
-select:focus {
-  outline: none;
-  border-color: rgba(245, 197, 24, 0.55);
-  background-color: rgba(0, 0, 0, 0.4);
-  box-shadow: var(--ring);
-}
-
-/* Fix para el menú desplegable en todos los navegadores */
-select option {
-  background-color: #111;
-  color: white;
-  padding: 1rem;
-}
-
-select option:checked {
-  background-color: var(--primary);
-  color: black;
-}
-
-/* Quitar flechas de los inputs numéricos */
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"] {
-  -moz-appearance: textfield;
-}
-
-.btn-primary {
-  background: var(--primary);
-  color: black;
-  border: none;
-  font-weight: 800;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  padding: 0.85rem 1.5rem;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), filter 0.2s var(--ease);
-  height: 100%;
-  box-shadow: 0 6px 18px rgba(245, 197, 24, 0.22);
-}
-.btn-primary:hover {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-  box-shadow: 0 10px 26px rgba(245, 197, 24, 0.3);
-}
-.btn-primary:active {
-  transform: translateY(0);
-}
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  background: var(--surface-2);
-  color: var(--text-1);
-  border: 1px solid var(--hairline);
-  font-weight: 800;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  padding: 0.85rem 1.5rem;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
-}
-
-.btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.24);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 15px rgba(255, 255, 255, 0.08);
-}
-
-.btn-secondary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.table-responsive {
-  overflow-x: auto;
-  width: 100%;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-}
-.admin-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 0;
-}
-.admin-table th {
-  text-align: left;
-  padding: 1.2rem 1rem;
-  border-bottom: 2px solid var(--border);
-  color: #666;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.admin-table td {
-  padding: 1.2rem 1rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-.btn-delete {
-  background: rgba(239, 68, 68, 0.05);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  padding: 0.7rem 1.2rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.btn-delete:hover {
-  background: #ef4444;
-  color: white;
-  border-color: #ef4444;
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(239, 68, 68, 0.3);
-}
-
-.btn-action {
-  min-height: 40px;
-  white-space: nowrap;
-}
-
-.btn-edit {
-  background: rgba(245, 197, 24, 0.06);
-  color: var(--primary);
-  border: 1px solid rgba(245, 197, 24, 0.24);
-  padding: 0.7rem 1.2rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.75rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.btn-edit:hover {
-  background: var(--primary);
-  color: #050505;
-  border-color: var(--primary);
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(245, 197, 24, 0.28);
-}
-
-.btn-edit:disabled,
-.btn-delete:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
-
-.btn-delete-icon-only {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: var(--radius-sm);
-  color: #555;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.btn-delete-icon-only:hover {
-  background: #ef4444;
-  color: white;
-  border-color: #ef4444;
-  transform: scale(1.05);
-}
-
-.btn-edit-icon-only {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: var(--radius-sm);
-  color: #555;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.btn-edit-icon-only:hover {
-  background: var(--primary);
-  color: black;
-  border-color: var(--primary);
-  transform: scale(1.05);
-}
-
-/* Subir un fichero: botón secundario en píldora, con texto normal (sin mayúsculas). */
-.file-input-label {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 10px !important;
-  background: var(--ui-control, #26262b) !important;
-  border: 1px solid var(--ui-line, rgb(255 255 255 / 10%)) !important;
-  border-radius: var(--ui-radius-pill, 999px) !important;
-  cursor: pointer !important;
-  color: var(--ui-text, #f4f4f5) !important;
-  font: 700 var(--ui-text-body, 0.95rem) var(--ui-font-body, sans-serif) !important;
-  text-transform: none !important;
-  letter-spacing: normal !important;
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease !important;
-  min-height: 48px !important;
-  height: auto !important;
-  width: 100% !important;
-  padding: 0 1.25rem !important;
-  user-select: none !important;
-}
-.file-input-label:hover {
-  border-color: var(--ui-accent, #f5c518) !important;
-}
-.file-input-label:focus-within {
-  outline: 2px solid var(--ui-accent, #f5c518);
-  outline-offset: 2px;
-}
-.file-input-label svg {
-  flex-shrink: 0;
-  color: var(--ui-accent, #f5c518);
-}
-.hidden-input {
-  display: none;
-}
-
-.form-grid-3,
-.form-grid-4 {
-  display: grid;
-  gap: 1.5rem;
-  width: 100%;
-  margin-bottom: 1.5rem;
-  align-items: flex-end; /* ALINEACIÓN BASE PERFECTA */
-}
-
-.form-grid-3 {
-  grid-template-columns: repeat(3, 1fr);
-}
-.form-grid-4 {
-  grid-template-columns: 1.5fr 1fr 1fr 0.8fr;
-}
-
-/* UD Accordion System */
-.ud-accordion-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-  margin-top: 1rem;
-  width: 100%;
-}
-.ud-accordion-item {
-  background: var(--surface-1) !important;
-  border: 1px solid var(--hairline) !important;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  transition: border-color 0.3s var(--ease), background 0.3s var(--ease), box-shadow 0.3s var(--ease);
-  width: 100%;
-}
-.ud-accordion-item.active {
-  border-color: var(--primary) !important;
-  background: rgba(245, 197, 24, 0.05) !important;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-}
-
-.ud-accordion-header {
-  width: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 1.5rem 2rem !important;
-  background: transparent !important;
-  border: none !important;
-  cursor: pointer !important;
-  color: white !important;
-  text-align: left !important;
-  outline: none !important;
-  font-family: inherit;
-}
-.ud-accordion-header:hover {
-  background: rgba(255, 255, 255, 0.05) !important;
-}
-
-.ud-accordion-title-wrap {
-  display: flex !important;
-  align-items: center !important;
-  gap: 1.5rem !important;
-  pointer-events: none;
-}
-
-.ud-accordion-title {
-  font-size: 1.3rem !important;
-  font-weight: 850 !important;
-  letter-spacing: -0.5px !important;
-  color: white !important;
-  margin: 0 !important;
-}
-
-.ud-accordion-icon {
-  width: 50px !important;
-  height: 50px !important;
-  min-width: 50px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  background: #000 !important;
-  border-radius: 12px !important;
-  color: var(--primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  transition: all 0.3s;
-}
-.ud-accordion-item.active .ud-accordion-icon {
-  background: var(--primary) !important;
-  color: black !important;
-  border-color: var(--primary) !important;
-}
-
-.ud-chevron {
-  transition: transform 0.5s cubic-bezier(0.68, -0.6, 0.32, 1.6) !important;
-  color: #666 !important;
-  min-width: 24px !important;
-}
-.ud-accordion-item.active .ud-chevron {
-  transform: rotate(180deg) !important;
-  color: var(--primary) !important;
-}
-
-.ud-accordion-content {
-  padding: 0.5rem 2rem 2.5rem 2rem !important;
-  animation: udAccordionFadeIn 0.5s ease-out;
-  width: 100%;
-}
-
-@keyframes udAccordionFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-15px);
+  /* Fix para el menú desplegable en todos los navegadores */
+  select option {
+    background-color: var(--surface);
+    color: var(--text);
+    padding: 1rem;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  select option:checked {
+    background-color: var(--primary);
+    color: var(--sobre-marca);
   }
-}
-/* --- SISTEMA DE DISEÑO PREMIUM --- */
 
-/* Botones */
-.btn-premium {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem 2rem;
-  border-radius: 0.8rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: none;
-  font-size: 0.85rem;
-  letter-spacing: 1px;
-}
-.btn-primary {
-  background: var(--primary);
-  color: black;
-}
-.btn-outline {
-  background: transparent;
-  color: var(--primary);
-  border: 2px solid var(--primary);
-}
-.btn-premium:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 25px rgba(245, 197, 24, 0.25);
-}
-
-/* --- SISTEMA FIFA ULTIMATE TEAM STYLE --- */
-
-.grid-pro {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 3rem;
-  width: 100%;
-  padding: 0.5rem 0 0.5rem;
-  justify-items: center;
-}
-
-.fifa-card-container {
-  display: flex;
-  justify-content: center;
-  perspective: 1200px;
-}
-
-.fifa-card {
-  width: 260px;
-  height: 370px;
-  position: relative;
-  clip-path: polygon(0 10%, 10% 0, 90% 0, 100% 10%, 100% 91%, 88% 100%, 12% 100%, 0 91%);
-  border: 1px solid rgba(245, 197, 24, 0.7);
-  transition:
-    transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275),
-    filter 0.3s,
-    box-shadow 0.3s;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  isolation: isolate;
-  background:
-    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.22), transparent 34%),
-    linear-gradient(145deg, rgba(60, 45, 10, 0.98), rgba(8, 8, 8, 0.98) 46%, rgba(55, 42, 14, 0.98));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 40px rgba(245, 197, 24, 0.08),
-    0 18px 45px rgba(0, 0, 0, 0.45);
-}
-
-.fifa-card::before {
-  content: "";
-  position: absolute;
-  inset: 10px;
-  clip-path: inherit;
-  border: 1px solid rgba(245, 197, 24, 0.28);
-  z-index: 4;
-  pointer-events: none;
-  border-radius: 4px;
-}
-
-.fifa-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.16) 28%, transparent 45%),
-    repeating-linear-gradient(135deg, rgba(245, 197, 24, 0.06) 0 1px, transparent 1px 9px);
-  mix-blend-mode: screen;
-  opacity: 0.55;
-  z-index: 2;
-  pointer-events: none;
-}
-
-.fifa-card.senior {
-  border-color: rgba(245, 197, 24, 0.9);
-}
-.fifa-card.femenino {
-  background:
-    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.22), transparent 34%),
-    linear-gradient(145deg, rgba(72, 26, 58, 0.98), rgba(10, 8, 12, 0.98) 46%, rgba(68, 44, 12, 0.98));
-  border-color: rgba(244, 114, 182, 0.8);
-}
-.fifa-card.veteranos {
-  background:
-    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.2), transparent 34%),
-    linear-gradient(145deg, rgba(25, 48, 40, 0.98), rgba(8, 10, 9, 0.98) 46%, rgba(54, 43, 16, 0.98));
-  border-color: rgba(52, 211, 153, 0.62);
-}
-
-.fifa-card:hover {
-  transform: translateY(-18px) rotateY(11deg) rotateX(2deg);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 30px 80px rgba(245, 197, 24, 0.22),
-    0 16px 40px rgba(0, 0, 0, 0.7);
-  filter: brightness(1.12) saturate(1.08);
-}
-
-.fifa-shine {
-  position: absolute;
-  inset: -40%;
-  background: conic-gradient(from 180deg, transparent, rgba(245, 197, 24, 0.22), transparent 38%);
-  opacity: 0.55;
-  animation: foilSweep 7s linear infinite;
-  z-index: 1;
-}
-
-@keyframes foilSweep {
-  to {
-    transform: rotate(360deg);
+  /* Quitar flechas de los inputs numéricos */
+  input::-webkit-outer-spin-button,
+  input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
-}
 
-/* Detalles de la Carta */
-.fifa-meta {
-  position: absolute;
-  top: 12%;
-  left: 9%;
-  min-width: 58px;
-  padding: 0.45rem 0.4rem;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.46), rgba(0, 0, 0, 0.2));
-  border: 1px solid rgba(245, 197, 24, 0.18);
-  backdrop-filter: blur(8px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  z-index: 6;
-  font-family: var(--ui-font-title, "Outfit"), sans-serif;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
-}
-
-.fifa-dorsal {
-  font-size: 2.15rem;
-  font-weight: 900;
-  color: var(--primary);
-  line-height: 1;
-}
-
-.fifa-pos {
-  font-size: 0.9rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: white;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  margin-top: 5px;
-  padding-top: 5px;
-}
-
-.fifa-shirt-badge {
-  position: absolute;
-  right: 9%;
-  top: 13%;
-  z-index: 6;
-  min-width: 42px;
-  padding: 0.32rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.72rem;
-  font-weight: 900;
-  text-align: center;
-  letter-spacing: 0.04em;
-  backdrop-filter: blur(8px);
-}
-
-.fifa-img-box {
-  width: 100%;
-  height: 62%;
-  position: relative;
-  margin-top: 1%;
-  z-index: 3;
-}
-
-.fifa-player-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.6));
-  mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
-  position: relative;
-  z-index: 1;
-}
-
-.fifa-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.1);
-}
-
-.fifa-info {
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.78)),
-    rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(8px);
-  width: 100%;
-  min-height: 38%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem 0.9rem;
-  gap: 0.25rem;
-  text-align: center;
-  border-top: 1px solid rgba(245, 197, 24, 0.38);
-  z-index: 5;
-}
-
-.fifa-name {
-  font-size: 1.2rem;
-  font-weight: 900;
-  color: white;
-  text-transform: uppercase;
-  letter-spacing: -0.5px;
-  margin-bottom: 2px;
-}
-
-.fifa-nickname {
-  font-size: 0.8rem;
-  color: var(--primary);
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.fifa-stats-strip {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.3rem;
-  margin-top: 0.38rem;
-  padding: 0.42rem 0.15rem 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.fifa-stats-strip span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.08rem;
-  color: rgba(255, 255, 255, 0.58);
-  font-size: 0.55rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
-
-.fifa-stats-strip strong {
-  color: #fff;
-  font-size: 0.85rem;
-  line-height: 1;
-}
-
-/* Dorsal badge top-right */
-.fifa-dorsal-badge {
-  position: absolute;
-  top: 9%;
-  right: 9%;
-  font-size: 1.5rem;
-  font-weight: 900;
-  color: #fff;
-  line-height: 1;
-  font-family: var(--ui-font-title, "Outfit"), sans-serif;
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  padding: 0.25rem 0.5rem;
-  z-index: 10;
-  backdrop-filter: blur(4px);
-  letter-spacing: -0.02em;
-}
-
-/* Position + PJ row below name */
-.fifa-pos-pj-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 0.4rem;
-  margin-top: 0.3rem;
-}
-
-.fifa-pos-pill {
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: var(--primary);
-  text-transform: uppercase;
-  background: rgba(245, 197, 24, 0.1);
-  border: 1px solid rgba(245, 197, 24, 0.35);
-  border-radius: 4px;
-  padding: 0.2rem 0.5rem;
-  line-height: 1.4;
-}
-
-.fifa-pj-count {
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: #fff;
-  line-height: 1;
-}
-
-.fifa-pj-count small {
-  font-size: 0.58rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.5);
-  letter-spacing: 0.1em;
-  margin-left: 0.2rem;
-  text-transform: uppercase;
-}
-
-.fifa-capitan-indicator {
-  position: absolute;
-  top: 10%;
-  left: 9%;
-  font-size: 0.58rem;
-  font-weight: 900;
-  color: var(--primary);
-  letter-spacing: 0.12em;
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid rgba(245, 197, 24, 0.35);
-  border-radius: 3px;
-  padding: 2px 5px;
-  z-index: 10;
-  line-height: 1.4;
-}
-
-.fifa-ovr-label {
-  font-size: 0.46rem;
-  font-weight: 900;
-  color: rgba(245, 197, 24, 0.6);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-bottom: -1px;
-}
-
-.fifa-initials-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 40%, rgba(245, 197, 24, 0.12), rgba(0, 0, 0, 0.3));
-}
-
-.fifa-initials-placeholder span {
-  font-size: 3.8rem;
-  font-weight: 900;
-  color: rgba(245, 197, 24, 0.25);
-  letter-spacing: -0.04em;
-  font-family: var(--ui-font-title, "Outfit"), sans-serif;
-  text-shadow: 0 6px 24px rgba(245, 197, 24, 0.15);
-  user-select: none;
-}
-
-.fifa-info-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.1rem;
-}
-
-.fifa-discipline-strip {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  margin-bottom: 0.2rem;
-}
-
-.disc-amarilla,
-.disc-roja {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.58rem;
-  font-weight: 900;
-  padding: 0.14rem 0.42rem;
-  border-radius: 999px;
-}
-
-.disc-amarilla {
-  background: rgba(234, 179, 8, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(234, 179, 8, 0.28);
-}
-
-.disc-roja {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.28);
-}
-
-.disc-card {
-  display: inline-block;
-  width: 7px;
-  height: 10px;
-  border-radius: 1.5px;
-  flex-shrink: 0;
-}
-
-.disc-amarilla .disc-card {
-  background: #fbbf24;
-}
-
-.disc-roja .disc-card {
-  background: #f87171;
-}
-
-/* Staff Cards */
-.no-scale .fifa-card:hover {
-  transform: none;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 40px rgba(245, 197, 24, 0.08),
-    0 18px 45px rgba(0, 0, 0, 0.45);
-  filter: none;
-}
-
-.detail-left .fifa-card {
-  width: 260px;
-  height: 385px;
-}
-
-/* Staff Cards (Más simples pero elegantes) */
-.staff-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1.5rem;
-  margin-top: 2rem;
-}
-
-.staff-card-pro {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 2rem;
-  border-radius: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  transition: all 0.3s;
-}
-
-.staff-card-pro:hover {
-  border-color: var(--primary);
-  background: rgba(245, 197, 24, 0.05);
-}
-
-.staff-role-label {
-  color: var(--primary);
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  margin-bottom: 0.5rem;
-}
-
-.staff-name-label {
-  font-size: 1.3rem;
-  font-weight: 900;
-  color: white;
-}
-
-.pos-title {
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  color: var(--primary);
-  letter-spacing: 4px;
-  margin: 1.5rem 0 1.8rem;
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-.pos-title::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(245, 197, 24, 0.2), transparent);
-}
-
-@media (max-width: 768px) {
-  .fifa-card {
-    width: 190px;
-    height: 270px;
+  input[type="number"] {
+    -moz-appearance: textfield;
   }
-  .fifa-dorsal {
-    font-size: 1.5rem;
+
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea):focus-visible {
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
   }
-  .fifa-pos {
-    font-size: 0.7rem;
+
+
+}
+
+@layer utilities {
+  /* ── Transición entre pantallas ───────────────────────────────────────
+     Entrar: la pantalla nueva llega desde la derecha y la vieja se aparta un poco a la izquierda
+     (hasta 240 ms). Volver: al revés. Cambiar de pestaña e indicador de posición: 180 ms. */
+  ::view-transition-group(studio-seccion),
+  ::view-transition-group(carteles-interior) {
+    animation: none;
   }
-  .fifa-name {
-    font-size: 0.8rem;
+  ::view-transition-image-pair(studio-seccion),
+  ::view-transition-image-pair(carteles-interior) {
+    isolation: isolate;
   }
-  .grid-pro {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 1rem;
+  ::view-transition-old(studio-seccion),
+  ::view-transition-new(studio-seccion),
+  ::view-transition-old(carteles-interior),
+  ::view-transition-new(carteles-interior) {
+    width: 100%;
+    height: auto;
+    object-fit: none;
+    object-position: left top;
   }
-}
-/* --- VISTA DETALLADA JUGADOR (FIFA STYLE) --- */
-
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(15px);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  animation: fadeIn 0.3s ease;
-}
-
-.player-detail-card {
-  width: 100%;
-  max-width: 1180px;
-  max-height: min(88vh, 920px);
-  background: #111;
-  border: 1px solid rgba(245, 197, 24, 0.2);
-  border-radius: 2rem;
-  display: flex;
-  overflow: auto;
-  position: relative;
-  box-shadow: 0 50px 100px rgba(0, 0, 0, 0.8);
-}
-
-.detail-left {
-  flex: 0.9;
-  background: linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 100%);
-  padding: 3rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  min-height: 0;
-}
-
-.detail-right {
-  flex: 1.1;
-  padding: 3rem;
-  padding-top: 4.5rem;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.rating-legend {
-  display: grid;
-  grid-template-columns: 0.85fr 2fr;
-  gap: 1.5rem;
-  align-items: center;
-  margin: 0 auto 3rem;
-  padding: 1.4rem;
-  border-radius: 1.25rem;
-  background:
-    radial-gradient(circle at 10% 0%, rgba(245, 197, 24, 0.08), transparent 34%),
-    rgba(255, 255, 255, 0.025);
-}
-
-.rating-legend__tag {
-  color: var(--primary);
-  font-size: 0.68rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-bottom: 0.35rem;
-}
-
-.rating-legend h2 {
-  margin: 0;
-  font-size: clamp(1.2rem, 2.2vw, 1.8rem);
-  line-height: 1;
-}
-
-.rating-legend__grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.8rem;
-}
-
-.rating-legend__grid div {
-  min-height: 108px;
-  padding: 0.9rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(0, 0, 0, 0.26);
-}
-
-.rating-legend__grid strong {
-  display: block;
-  color: #fff;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: 0.5rem;
-}
-
-.rating-legend__grid span {
-  display: block;
-  color: #9ca3af;
-  font-size: 0.78rem;
-  line-height: 1.45;
-}
-
-.player-back-card {
-  width: 100%;
-  margin-top: 1.5rem;
-  padding: 1.2rem;
-  border-radius: 1.25rem;
-  border: 1px solid rgba(245, 197, 24, 0.18);
-  background:
-    linear-gradient(135deg, rgba(245, 197, 24, 0.08), transparent 36%),
-    rgba(0, 0, 0, 0.32);
-  box-shadow: inset 0 0 30px rgba(245, 197, 24, 0.04);
-}
-
-.back-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.9rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 0.9rem;
-}
-
-.back-card-header span,
-.back-card-section small,
-.back-card-grid small {
-  color: var(--primary);
-  font-size: 0.62rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.back-card-header strong {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #000;
-  font-size: 1.15rem;
-  font-weight: 950;
-}
-
-.back-card-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.65rem;
-}
-
-.back-card-grid--metrics {
-  margin-top: 0.8rem;
-}
-
-.back-card-grid div {
-  padding: 0.72rem;
-  border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.back-card-grid b {
-  display: block;
-  margin-top: 0.2rem;
-  color: #fff;
-  font-size: 0.86rem;
-}
-
-.back-card-section {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.back-legend {
-  color: #b7b7b7;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  margin-bottom: 0.9rem;
-}
-
-.player-back-card--detail {
-  margin-top: 1.4rem;
-}
-
-.detail-micro-subtitle {
-  color: #9ca3af;
-  font-size: 0.82rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.back-card-section p,
-.back-card-section li {
-  color: #b5b5b5;
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.back-card-section ul {
-  margin: 0.55rem 0 0;
-  padding-left: 1rem;
-}
-
-/* Stats Grid */
-.stats-container {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  margin-top: 2rem;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.stat-label-group {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.stat-value {
-  color: var(--primary);
-}
-
-.stat-bar-bg {
-  width: 100%;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.stat-bar-fill {
-  height: 100%;
-  background: var(--primary);
-  box-shadow: 0 0 10px rgba(245, 197, 24, 0.5);
-  border-radius: 3px;
-  transition: width 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-/* Real Stats Badge */
-.real-stats-row {
-  display: flex;
-  gap: 1.5rem;
-  margin-bottom: 2.5rem;
-}
-
-.real-stat-box {
-  background: rgba(255, 255, 255, 0.03);
-  padding: 1rem 1.5rem;
-  border-radius: 1rem;
-  text-align: center;
-  min-width: 100px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.rs-value {
-  display: block;
-  font-size: 1.8rem;
-  font-weight: 900;
-  color: white;
-  line-height: 1;
-}
-
-.rs-label {
-  font-size: 0.6rem;
-  text-transform: uppercase;
-  color: #666;
-  font-weight: 800;
-  letter-spacing: 1px;
-}
-
-.close-detail {
-  position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: none;
-  color: white;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.close-detail:hover {
-  background: var(--primary);
-  color: black;
-  transform: rotate(90deg);
-}
-
-@media (max-width: 900px) {
-  .rating-legend,
-  .rating-legend__grid {
-    grid-template-columns: 1fr;
+  html:active-view-transition-type(nav-forward)::view-transition-old(root),
+  html:active-view-transition-type(nav-back)::view-transition-old(root),
+  html:active-view-transition-type(nav-tab)::view-transition-old(root) {
+    display: none;
   }
-  .player-detail-card {
-    flex-direction: column;
-    max-height: 90vh;
-    overflow-y: auto;
+  html:active-view-transition-type(nav-forward)::view-transition-new(root),
+  html:active-view-transition-type(nav-back)::view-transition-new(root),
+  html:active-view-transition-type(nav-tab)::view-transition-new(root) {
+    animation: none;
   }
-  .detail-left {
-    padding: 2rem;
-    border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  ::view-transition-old(.nav-forward) {
+    animation:
+      120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir,
+      240ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
   }
-  .detail-right {
-    padding: 2rem;
+  ::view-transition-new(.nav-forward) {
+    animation: 240ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
   }
-  .stats-container {
-    grid-template-columns: 1fr;
+  ::view-transition-old(.nav-back) {
+    animation:
+      120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir,
+      240ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
   }
-}
+  ::view-transition-new(.nav-back) {
+    animation: 240ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
+  }
+  /* Atrás y adelante del historial (botón, gesto o tecla del sistema): React no los anima, así que
+     se desliza la página entera; cabecera y pestañas, con nombre propio, se quedan quietas. */
+  html:active-view-transition-type(recorrido-atras)::view-transition-old(root) {
+    animation:
+      120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir,
+      240ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
+  }
+  html:active-view-transition-type(recorrido-atras)::view-transition-new(root) {
+    animation: 240ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
+  }
+  html:active-view-transition-type(recorrido-adelante)::view-transition-old(root) {
+    animation:
+      120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir,
+      240ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
+  }
+  html:active-view-transition-type(recorrido-adelante)::view-transition-new(root) {
+    animation: 240ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
+  }
+  ::view-transition-old(.nav-tab) {
+    animation: 80ms cubic-bezier(0.2, 0, 0, 1) both vt-salir;
+  }
+  ::view-transition-new(.nav-tab) {
+    animation: 140ms cubic-bezier(0.2, 0, 0, 1) 40ms both vt-entrar;
+  }
+  ::view-transition-group(.indicador-subnav) {
+    animation-duration: 180ms;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    z-index: 5;
+  }
+  ::view-transition-old(.indicador-subnav),
+  ::view-transition-new(.indicador-subnav) {
+    animation: none;
+    height: 100%;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(cabecera),
+  ::view-transition-group(pestanas) {
+    animation: none;
+    z-index: 10;
+  }
+  ::view-transition-old(cabecera),
+  ::view-transition-old(pestanas) {
+    display: none;
+  }
+  ::view-transition-new(cabecera),
+  ::view-transition-new(pestanas) {
+    animation: none;
+  }
+  html:active-view-transition-type(partido)::view-transition-group(root),
+  ::view-transition-group(marcador-partido),
+  ::view-transition-group(hoja-partido) {
+    animation-duration: 220ms;
+  }
+  ::view-transition-group(hoja-partido) {
+    z-index: 1;
+  }
+  ::view-transition-new(hoja-partido) {
+    animation: 200ms cubic-bezier(0.2, 0, 0, 1) both vt-hoja;
+  }
+  ::view-transition-old(hoja-partido) {
+    animation: 150ms ease-in both vt-hoja reverse, 120ms ease-in both vt-salir;
+  }
+  ::view-transition-group(marcador-partido) {
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    z-index: 2;
+  }
+  @keyframes vt-hoja {
+    from {
+      translate: 0 12px;
+    }
+  }
+  @keyframes vt-salir {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-entrar {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes vt-izquierda {
+    to {
+      transform: translateX(-24%);
+    }
+  }
+  @keyframes vt-derecha {
+    to {
+      transform: translateX(24%);
+    }
+  }
+  @keyframes vt-desde-derecha {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes vt-desde-izquierda {
+    from {
+      transform: translateX(-30%);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(*),
+    ::view-transition-new(*),
+    ::view-transition-group(*) {
+      animation: none !important;
+    }
+  }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
+  /*
+   * En el iPhone, pulsar una foto o un dibujo dentro de un botón hace que Safari lo «levante» para
+   * arrastrarlo y el toque no llega al botón (pasaba al elegir el once). Lo de dentro de un botón
+   * no se arrastra ni recibe el toque: lo recibe el botón, sin esperar al doble toque.
+   */
+  a,
+  button,
+  summary,
+  label {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
   }
-  to {
-    opacity: 1;
+  button img,
+  button svg {
+    -webkit-user-drag: none;
+    user-select: none;
+    pointer-events: none;
   }
-}
-
-/* --- EDIT PANEL JUGADOR --- */
-.edit-toggle-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #a1a1aa;
-  padding: 0.35rem 0.8rem;
-  border-radius: 20px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-.edit-toggle-btn:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.edit-panel {
-  background: rgba(245, 197, 24, 0.04);
-  border: 1px solid rgba(245, 197, 24, 0.18);
-  border-radius: var(--radius-sm);
-  padding: 1.25rem;
-  margin-bottom: 1.5rem;
-  animation: fadeIn 0.2s ease;
-}
-
-.edit-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.edit-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #a1a1aa;
-}
-
-.edit-input,
-.edit-textarea {
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  color: #fff;
-  padding: 0.5rem 0.6rem;
-  font-size: 0.82rem;
-  font-family: inherit;
-  outline: none;
-  transition: border-color 0.2s;
-  width: 100%;
-}
-.edit-input:focus,
-.edit-textarea:focus {
-  border-color: rgba(245, 197, 24, 0.5);
-}
-.edit-textarea {
-  resize: vertical;
-  margin-bottom: 0.75rem;
-}
-
-.edit-save-btn {
-  background: var(--primary);
-  color: #000;
-  border: none;
-  border-radius: 8px;
-  padding: 0.55rem 1.2rem;
-  font-size: 0.8rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.edit-save-btn:hover:not(:disabled) {
-  filter: brightness(1.1);
-  transform: translateY(-1px);
-}
-.edit-save-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-
-/* ── Transición entre pantallas ───────────────────────────────────────
-   Entrar: la pantalla nueva llega desde la derecha y la vieja se aparta un poco a la izquierda.
-   Volver: al revés. Cambiar de pestaña: fundido corto. */
-::view-transition-old(.nav-forward) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
-}
-::view-transition-new(.nav-forward) {
-  animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
-}
-::view-transition-old(.nav-back) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
-}
-::view-transition-new(.nav-back) {
-  animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
-}
-/* Atrás y adelante del historial (botón, gesto o tecla del sistema): React no los anima, así que
-   se desliza la página entera; cabecera y pestañas, con nombre propio, se quedan quietas. */
-html:active-view-transition-type(recorrido-atras)::view-transition-old(root) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 250ms cubic-bezier(0.2, 0, 0, 1) both vt-derecha;
-}
-html:active-view-transition-type(recorrido-atras)::view-transition-new(root) {
-  animation: 250ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-izquierda;
-}
-html:active-view-transition-type(recorrido-adelante)::view-transition-old(root) {
-  animation: 120ms cubic-bezier(0.2, 0, 0, 1) both vt-salir, 220ms cubic-bezier(0.2, 0, 0, 1) both vt-izquierda;
-}
-html:active-view-transition-type(recorrido-adelante)::view-transition-new(root) {
-  animation: 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both vt-desde-derecha;
-}
-::view-transition-old(.nav-tab) {
-  animation: 90ms cubic-bezier(0.2, 0, 0, 1) both vt-salir;
-}
-::view-transition-new(.nav-tab) {
-  animation: 160ms cubic-bezier(0.2, 0, 0, 1) 60ms both vt-entrar;
-}
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-group(cabecera),
-::view-transition-group(pestanas) {
-  animation: none;
-  z-index: 1;
-}
-::view-transition-old(cabecera),
-::view-transition-old(pestanas) {
-  display: none;
-}
-::view-transition-new(cabecera),
-::view-transition-new(pestanas) {
-  animation: none;
-}
-html:active-view-transition-type(partido)::view-transition-group(root),
-::view-transition-group(marcador-partido),
-::view-transition-group(hoja-partido) {
-  animation-duration: 220ms;
-}
-::view-transition-group(hoja-partido) {
-  z-index: 1;
-}
-::view-transition-new(hoja-partido) {
-  animation: 200ms cubic-bezier(0.2, 0, 0, 1) both vt-hoja;
-}
-::view-transition-old(hoja-partido) {
-  animation: 150ms ease-in both vt-hoja reverse, 120ms ease-in both vt-salir;
-}
-::view-transition-group(marcador-partido) {
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  z-index: 2;
-}
-@keyframes vt-hoja {
-  from {
-    translate: 0 12px;
-  }
-}
-@keyframes vt-salir {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes vt-entrar {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes vt-izquierda {
-  to {
-    transform: translateX(-24%);
-  }
-}
-@keyframes vt-derecha {
-  to {
-    transform: translateX(24%);
-  }
-}
-@keyframes vt-desde-derecha {
-  from {
-    transform: translateX(100%);
-  }
-}
-@keyframes vt-desde-izquierda {
-  from {
-    transform: translateX(-30%);
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-group(*) {
-    animation: none !important;
-  }
-}
-
-/*
- * En el iPhone, pulsar una foto o un dibujo dentro de un botón hace que Safari lo «levante» para
- * arrastrarlo y el toque no llega al botón (pasaba al elegir el once). Lo de dentro de un botón
- * no se arrastra ni recibe el toque: lo recibe el botón, sin esperar al doble toque.
- */
-button {
-  touch-action: manipulation;
-  -webkit-touch-callout: none;
-}
-button img,
-button svg {
-  -webkit-user-drag: none;
-  user-select: none;
-  pointer-events: none;
 }

@@ -10,6 +10,7 @@ import {
   clubesSinOriginal,
   codigoTemporadaEscudos,
   descargarEscudos,
+  contarEscudosPropuestos,
   escudosParaRevisar,
   generarSiguienteEscudo,
   recuperarEscudosHuerfanos,
@@ -463,6 +464,7 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
   espera.resolve(salida);
   await generacion;
 
+  expect(await contarEscudosPropuestos(db)).toBe(1);
   const ficha = (await escudosParaRevisar(db)).find((r) => r.clubCodigo === "11")!;
   expect(ficha).toMatchObject({
     estado: "propuesto",
@@ -480,6 +482,7 @@ it("genera con candado, guarda WebP y acepta para todos los rivales sin pisar ot
   });
   await equipo("Lo tenía", { clubCodigo: "11", escudo: "escudos/viejo.webp", escudo3d: true });
   expect(await revisarEscudo(db, ficha, "aceptar", null, raiz)).toMatchObject({ ok: true });
+  expect(await contarEscudosPropuestos(db)).toBe(0);
   expect(await revisarEscudo(db, ficha, "aceptar", null, raiz)).toMatchObject({ ok: false });
   const filas = Object.fromEntries((await db.select().from(equipos)).map((e) => [e.nombre, e]));
   expect(filas["Rival 11"]).toMatchObject({ escudo: ficha.propuesto, escudo3d: false });

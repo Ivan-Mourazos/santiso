@@ -2,7 +2,7 @@
 
 import { schema } from "@santiso/db";
 import { type Categoria, normalizarCategoria } from "@santiso/domain";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, isNull, max, or } from "drizzle-orm";
 import type { StaffDto } from "@/lib/dto";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import {
@@ -61,15 +61,25 @@ export async function guardarMiembroStaff(formulario: FormData): Promise<Resulta
     }
   }
 
+  if (categoria && categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
+
   const temporada = await resolverTemporada(
     String(formulario.get("temporadaId") ?? "").trim() || null,
   );
   if (!temporada) return fallo("No hay temporada en la que dar de alta. Crea una antes.");
 
+  const { db } = await obtenerDb();
+  if (id || inscripcionId) {
+    const papel = await db.select({ id: schema.staffTemporada.id }).from(schema.staffTemporada)
+      .where(and(eq(schema.staffTemporada.staffId, id), eq(schema.staffTemporada.tipo, tipo),
+        categoria ? eq(schema.staffTemporada.categoria, "Senior") : isNull(schema.staffTemporada.categoria),
+        inscripcionId ? eq(schema.staffTemporada.id, inscripcionId) : undefined,
+        inscripcionId ? eq(schema.staffTemporada.temporadaId, temporada.id) : undefined)).get();
+    if (!papel) return fallo("El papel no pertenece a este equipo.");
+  }
   const imagen = await guardarImagenOpcional(formulario, "foto", "staff");
   if (!imagen.ok) return imagen;
 
-  const { db } = await obtenerDb();
   const guardado = await capturar("No se pudo guardar el miembro del staff.", async () =>
     db.transaction(async (tx) => {
       let staffId = id;
@@ -154,6 +164,7 @@ export async function incorporarStaff(entrada: {
           .from(schema.staffTemporada)
           .where(eq(schema.staffTemporada.id, inscripcionId));
         if (!origen) throw new Error("El papel de origen no existe");
+        if (origen.categoria && origen.categoria !== "Senior") throw new Error("Veteranos es solo de consulta.");
         if (origen.temporadaId === temporada.id) continue;
         await tx.insert(schema.staffTemporada).values({
           temporadaId: temporada.id,
@@ -183,9 +194,9 @@ export async function quitarMiembroStaffDeTemporada(
     db.transaction(async (tx) => {
       const [papel] = await tx
         .delete(schema.staffTemporada)
-        .where(eq(schema.staffTemporada.id, inscripcionId))
+        .where(and(eq(schema.staffTemporada.id, inscripcionId), or(isNull(schema.staffTemporada.categoria), eq(schema.staffTemporada.categoria, "Senior"))))
         .returning({ staffId: schema.staffTemporada.staffId });
-      if (!papel) return null;
+      if (!papel) throw new Error("Papel de staff no editable");
       const [otro] = await tx
         .select({ id: schema.staffTemporada.id })
         .from(schema.staffTemporada)

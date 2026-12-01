@@ -80,6 +80,7 @@ test("el administrador crea al míster", async ({ browser }) => {
   // Con sesión, la pantalla de entrada manda al panel.
   await page.goto("/entrar");
   await expect(page).toHaveURL(/\/admin\/inicio/);
+  await page.getByText("Más", { exact: true }).filter({ visible: true }).click();
   await page.getByRole("link", { name: "Usuarios" }).click();
   await expect(page.getByRole("heading", { name: "Quién puede entrar" })).toBeVisible();
   await page.getByRole("button", { name: "Añadir usuario", exact: true }).click();
@@ -105,6 +106,7 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
 
   const menu = page.getByRole("navigation", { name: "Navegación principal" });
   await expect(menu.getByRole("link", { name: "Multas" })).toBeVisible();
+  await menu.getByText("Más", { exact: true }).click();
   await expect(menu.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
   for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios"]) {
     await expect(menu.getByRole("link", { name: reservada })).toHaveCount(0);
@@ -206,6 +208,7 @@ test("el cartel se exporta a PNG con la sesión de quien lo pide", async ({ brow
 
 test("cada uno se cambia su contraseña y sale", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, MISTER);
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
   await page.getByRole("link", { name: "Mi cuenta" }).click();
   await page.getByLabel("Contraseña actual").fill(MISTER.clave);
   await page.getByLabel("Contraseña nueva", { exact: true }).fill("mister-nueva-2026");
@@ -225,6 +228,7 @@ test("cada uno se cambia su contraseña y sale", async ({ browser }) => {
 test("quitar el acceso echa al momento a quien estaba dentro", async ({ browser }) => {
   const mister = await sesionDe(browser, MISTER);
   const admin = await sesionDe(browser, ADMIN);
+  await admin.page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
   await admin.page.getByRole("link", { name: "Usuarios" }).click();
   await admin.page.getByRole("button", { name: `Quitar el acceso a ${MISTER.nombre}` }).click();
   const confirmacion = admin.page.getByRole("dialog");

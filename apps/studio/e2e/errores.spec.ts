@@ -47,13 +47,13 @@ test("si Inicio no puede leer la semana, lo dice y deja reintentar", async ({ pa
     return ruta.fallback();
   });
   await page.goto("/admin/inicio");
-  const aviso = page.getByRole("alert").filter({ hasText: "partidos de la semana" });
+  const aviso = page.getByRole("alert").filter({ hasText: "No se pudieron cargar los partidos" });
   await expect(aviso).toBeVisible({ timeout: 15000 });
   cortar = false;
   await aviso.getByRole("button", { name: "Reintentar" }).click();
   await expect(aviso).toBeHidden();
   await expect(
-    page.locator("[data-partido-inicio]").or(page.getByText("Sin partidos esta semana")).first(),
+    page.locator("[data-partido-inicio]").or(page.getByText("Sin partidos del Santiso")).first(),
   ).toBeVisible({ timeout: 15000 });
 });
 
@@ -78,7 +78,9 @@ test("si no se pueden buscar los carteles de un partido, lo dice y deja reintent
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
   cortar = true;
   await nuestro.click();
-  const carteles = page.getByRole("dialog").getByRole("region", { name: "Carteles del partido" });
+  const carteles = page
+    .locator("[data-detalle-partido]")
+    .getByRole("region", { name: "Carteles del partido" });
   await expect(carteles.getByRole("alert")).toContainText("No se pudo conectar", {
     timeout: 15000,
   });

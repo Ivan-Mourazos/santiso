@@ -106,6 +106,55 @@ async function preparar() {
 
 const pagina = (codActa: string | null = "900") =>
   `<a href="NFG_VisEquipos?Codigo_Equipo=1">EQUIPO LOCAL</a>${codActa ? `<a href="NFG_CmpPartido?CodActa=${codActa}"></a>` : ""}<a href="NFG_VisEquipos?Codigo_Equipo=2">EQUIPO VISITANTE</a>`;
+
+it("mantiene la incidencia sin cruce tras un fallo y la resuelve cuando identifica el partido", async () => {
+  const { db, s, competicionId, partidos, jornadas } = await preparar();
+  const { traerActaPorCodigo } = await import("./demanda");
+  const { parsearFichaPdf } = await import("@santiso/actas");
+  const ficha = await parsearFichaPdf(FICHA);
+  const jornada = jornadas.find((j) => j.numero === ficha.jornada) ?? jornadas[0]!;
+  const partido = partidos.find((p) => p.jornadaId === jornada.id)!;
+  await db.update(s.jornadas).set({ numero: ficha.jornada + 100 }).where(eq(s.jornadas.id, jornada.id));
+  const codActa = "900";
+  await db.insert(s.rfgfActas).values({
+    competicionId,
+    codActa,
+    estado: "revisar",
+    detalle: "No se encontró el partido.",
+  });
+  const [incidencia] = await db.select().from(s.rfgfActas);
+  const descargador: DescargadorRfgf = {
+    html: vi.fn(),
+    pdf: vi.fn()
+      .mockRejectedValueOnce(new Error("No llegó el acta"))
+      .mockResolvedValue(FICHA),
+  };
+  expect(await traerActaPorCodigo(competicionId, codActa, descargador, AHORA)).toMatchObject({
+    errores: ["No llegó el acta"],
+  });
+  expect(await traerActaPorCodigo(competicionId, codActa, descargador, AHORA)).toMatchObject({
+    revisar: ["Sigue sin encontrarse el partido de esta acta en la jornada."],
+    avisos: [],
+    errores: [],
+  });
+  expect(await db.select().from(s.rfgfActas)).toEqual([incidencia]);
+
+  await db.update(s.jornadas).set({ numero: ficha.jornada }).where(eq(s.jornadas.id, jornada.id));
+  await db.update(s.partidos).set({ fecha: "2026-10-10T12:00" }).where(eq(s.partidos.id, partido.id));
+  await db.update(s.equipos).set({ nombre: ficha.local.nombre }).where(eq(s.equipos.id, partido.equipoLocalId));
+  await db.update(s.equipos).set({ nombre: ficha.visitante.nombre }).where(eq(s.equipos.id, partido.equipoVisitanteId));
+  expect(await traerActaPorCodigo(competicionId, codActa, descargador, AHORA)).toMatchObject({
+    resultados: 1,
+    errores: [],
+    revisar: [],
+  });
+  expect(await db.select().from(s.rfgfActas)).toMatchObject([
+    { codActa, partidoId: partido.id, estado: "resultado", aviso: "" },
+  ]);
+  expect(descargador.pdf).toHaveBeenCalledTimes(3);
+  expect(descargador.html).not.toHaveBeenCalled();
+});
+
 function descargadorDe(codActa: string | null = "900") {
   const urls: string[] = [];
   const descargador: DescargadorRfgf = {
@@ -358,8 +407,14 @@ it("clasificación cuadrada solo compara: no pide jornadas ni actas", async () =
   expect(urls[0]).toContain("NFG_VisClasificacion");
 });
 
-it("clasificación sin resultados locales trae jornada pendiente y vuelve a comparar", async () => {
-  const { competicionId } = await preparar();
+it.each([true, false])("clasificación repara el resultado y reutiliza el PDF solo si coincide la URL (%s)", async (mismaJornada) => {
+  const { db, s, competicionId, partidos } = await preparar();
+  if (mismaJornada) {
+    await db
+      .update(s.partidos)
+      .set({ fecha: "2026-11-10T12:00" })
+      .where(eq(s.partidos.id, partidos[1]!.id));
+  }
   simulacion.oficial = [oficial("EQUIPO LOCAL", 3, 8, 2), oficial("EQUIPO VISITANTE", 0, 2, 8)];
   const { actualizarClasificacion } = await import("./demanda");
   const { descargador, urls } = descargadorDe();
@@ -367,7 +422,10 @@ it("clasificación sin resultados locales trae jornada pendiente y vuelve a comp
     cuadra: true,
     diferencias: [],
   });
-  expect(urls.filter((u) => u.includes("NFG_VisClasificacion"))).toHaveLength(2);
+  const peticionesClasificacion = urls.filter((u) => u.includes("NFG_VisClasificacion"));
+  expect(peticionesClasificacion.map((u) => new URL(u).searchParams.get("CodJornada"))).toEqual(
+    mismaJornada ? ["1"] : ["2", "1"],
+  );
   expect(urls.filter((u) => u.includes("NFG_CmpJornada"))).toHaveLength(1);
 });
 

@@ -3,7 +3,8 @@ export const SECCIONES = [
   { id: "partidos", label: "Partidos" },
   { id: "calendario", label: "Amistosos y torneos" },
   { id: "clasificacion", label: "Clasificación" },
-  { id: "estadisticas", label: "Estadísticas" },
+  { id: "estadisticas", label: "Estadísticas", oculta: true },
+  { id: "veteranos", label: "Plantilla de Veteranos", oculta: true },
   { id: "liga", label: "Goleadores" },
   { id: "federacion", label: "Federación", admin: true },
   { id: "escudos", label: "Escudos", admin: true },
@@ -11,8 +12,8 @@ export const SECCIONES = [
   // Fichas: se abren tocando un equipo o un jugador, no desde el menú.
   { id: "equipo", label: "Ficha de equipo", oculta: true },
   { id: "jugador", label: "Ficha de jugador", oculta: true },
-  { id: "jugadores", label: "Jugadores" },
-  { id: "tecnicos", label: "Cuerpo técnico" },
+  { id: "jugadores", label: "Plantilla" },
+  { id: "tecnicos", label: "Técnicos" },
   { id: "directiva", label: "Directiva" },
   { id: "adestramentos", label: "Adestramentos" },
   { id: "multas", label: "Multas" },
@@ -76,11 +77,32 @@ export function cambiarParametros(
   }
   return next;
 }
+const SIN_CATEGORIA: ReadonlySet<Seccion> = new Set([
+  "inicio",
+  "convocatoria",
+  "alineacion",
+  "adestramentos",
+  "multas",
+  "jugadores",
+  "tecnicos",
+  "directiva",
+]);
+const SIN_TEMPORADA: ReadonlySet<Seccion> = new Set([
+  "inicio",
+  "convocatoria",
+  "alineacion",
+  "adestramentos",
+  "multas",
+]);
 export function rutaSeccion(section: Seccion, params: URLSearchParams): string {
-  const contexto =
-    section === "adestramentos"
-      ? cambiarParametros(params, { categoria: null, competicion: null, jornada: null })
-      : params;
+  const contexto = SIN_CATEGORIA.has(section)
+    ? cambiarParametros(params, {
+        categoria: null,
+        competicion: null,
+        jornada: null,
+        ...(SIN_TEMPORADA.has(section) ? { temporada: null } : {}),
+      })
+    : params;
   const query = contexto.toString();
   return `/admin/${section}${query ? `?${query}` : ""}`;
 }

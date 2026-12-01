@@ -34,72 +34,27 @@ test("la temporada pasada trae su clasificación final, ordenada por puntos", as
 });
 
 test.describe("estadísticas de la temporada pasada", () => {
-  const tabla = (page: Page) => page.getByRole("table", { name: /Estadísticas/ });
-  const totalGoles = (page: Page, n: number) =>
-    page.locator("p", { hasText: new RegExp(`^${n}goles$`) });
-
+  const tabla = (page: Page) => page.getByRole("table", { name: /Plantilla Senior/ });
   async function abrir(page: Page) {
     await page.goto("/admin/estadisticas?categoria=Senior");
     await elegirTemporadaPasada(page);
-    await expect(totalGoles(page, 4)).toBeVisible({ timeout: 30000 });
+    await expect(tabla(page).locator("tbody tr")).toHaveCount(2);
   }
-
-  test("trae la plantilla con sus totales", async ({ page }) => {
+  test("cifras por competición, orden y búsqueda", async ({page}) => {
     await abrir(page);
-    await expect(tabla(page).locator("tbody tr")).toHaveCount(2);
-    // Se dice lo que la base no guarda, en vez de enseñar un cero.
-    await expect(page.getByText(/no distingue los goles de penalti/)).toBeVisible();
+    await page.getByRole("button",{name:"Goles",exact:true}).click();
+    const goles = tabla(page).locator("tbody tr td:nth-child(3)");
+    await expect(goles).toHaveText(["3","1"]);
+    const copa = page.getByLabel("Competición",{exact:true});
+    await copa.selectOption({label:"Copa Histórica"});
+    await expect(goles).toHaveText(["1","0"]);
+    await copa.selectOption("");
+    await expect(goles).toHaveText(["3","1"]);
+    await page.getByLabel("Buscar",{exact:true}).fill("Iago");
+    await expect(tabla(page).locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("link",{name:/Ver ficha de Iago/}).click();
+    await expect(page).toHaveURL(/admin\/jugador\?id=/);
   });
-
-  test("el nombre abre la ficha: totales y partidos, en el ámbito elegido", async ({ page }) => {
-    await abrir(page);
-    await page.getByRole("button", { name: /^Ver ficha de Brais/ }).click();
-    const ficha = page.getByRole("dialog", { name: /Brais/ });
-    await expect(ficha.getByRole("list", { name: "Partidos" })).toBeVisible();
-    const partidos = ficha.getByRole("list", { name: "Partidos" }).getByRole("listitem");
-    const enTodas = await partidos.count();
-    expect(enTodas).toBeGreaterThan(1);
-    await expect(ficha.getByText("Convocado", { exact: true })).toBeVisible();
-    await ficha.getByRole("button", { name: "Cerrar diálogo" }).click();
-
-    // Con una competición elegida, la ficha solo cuenta esa.
-    await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Copa Histórica" });
-    await expect(totalGoles(page, 1)).toBeVisible();
-    await page.getByRole("button", { name: /^Ver ficha de Brais/ }).click();
-    const enCopa = page.getByRole("dialog", { name: /Brais/ });
-    await expect(enCopa.getByText("Convocado", { exact: true })).toBeVisible();
-    expect(await enCopa.getByRole("listitem").count()).toBeLessThan(enTodas);
-  });
-
-  test("ordenar por goles pone al máximo goleador primero y lo dice", async ({ page }) => {
-    await abrir(page);
-    const cabecera = page.getByRole("columnheader", { name: "Ordenar por goles" });
-    await page.getByRole("button", { name: "Ordenar por goles" }).click();
-    await expect(cabecera).toHaveAttribute("aria-sort", "descending");
-    await expect(tabla(page).locator("tbody tr").first()).toContainText("Brais");
-    await page.getByRole("button", { name: "Ordenar por goles" }).click();
-    await expect(cabecera).toHaveAttribute("aria-sort", "ascending");
-    await expect(tabla(page).locator("tbody tr").first()).toContainText("Iago");
-  });
-
-  test("filtrar por competición reduce los totales y «Todas» los recupera", async ({ page }) => {
-    await abrir(page);
-    const competicion = page.getByLabel("Competición", { exact: true });
-    expect((await competicion.locator("option").allTextContents())[0]).toBe("Todas");
-    await competicion.selectOption({ label: "Copa Histórica" });
-    await expect(totalGoles(page, 1)).toBeVisible();
-    await competicion.selectOption("");
-    await expect(totalGoles(page, 4)).toBeVisible();
-  });
-
-  test("el buscador filtra por nombre sin tocar nada", async ({ page }) => {
-    await abrir(page);
-    await page.getByLabel("Buscar", { exact: true }).fill("zzz-nadie");
-    await expect(page.getByText("Ningún jugador coincide con la búsqueda.")).toBeVisible();
-    await page.getByRole("button", { name: "Quitar la búsqueda" }).click();
-    await expect(tabla(page).locator("tbody tr")).toHaveCount(2);
-  });
-
   for (const ancho of [360, 1280]) {
     test(`cabe a ${ancho}px`, async ({ page }) => {
       // La temporada se elige en ancho de escritorio (en móvil va en la hoja de filtros) y

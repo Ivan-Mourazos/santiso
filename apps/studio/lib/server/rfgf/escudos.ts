@@ -5,7 +5,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { codigoDeTemporada } from "@santiso/actas";
 import { DIR_MEDIA, schema, type Db } from "@santiso/db";
-import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, count, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import sharp from "sharp";
 import { exigirSesion } from "@/lib/server/db";
@@ -629,6 +629,40 @@ export interface EscudoParaRevisar {
   actualizadoEn: string;
 }
 
+function escudoVisible(db: Db) {
+  const sustituyeGenerico = and(
+    sql`case when json_valid(${escudos.descripcion}) then json_extract(${escudos.descripcion}, '$.tipo') = 'generico' else 0 end`,
+    ne(escudos.propuesto, ""),
+    or(eq(escudos.estado, "pendiente"), and(eq(escudos.estado, "propuesto"), ne(escudos.original, ""))),
+  );
+  return and(
+    or(
+      inArray(escudos.estado, ["aceptado", "rechazado"]),
+      faltanEscudos(db),
+      and(
+        eq(escudos.descripcion, GENERICO),
+        isNotNull(escudos.propuesto),
+        or(eq(escudos.estado, "pendiente"), isNotNull(escudos.original)),
+      ),
+    ),
+    or(sql`not coalesce((${sustituyeGenerico}), 0)`, exists(equiposConGenerico(db))),
+  );
+}
+
+export async function contarEscudosPropuestos(db: Db): Promise<number> {
+  const [fila] = await db
+    .select({ total: count() })
+    .from(escudos)
+    .innerJoin(clubes, eq(clubes.codigo, escudos.clubCodigo))
+    .where(and(
+      eq(escudos.estado, "propuesto"),
+      escudoVisible(db),
+      exists(db.select({ id: equipos.id }).from(equipos)
+        .where(and(eq(equipos.clubCodigo, escudos.clubCodigo), eq(equipos.esPropio, false)))),
+    ));
+  return fila!.total;
+}
+
 export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
   await cerrarSustitucionesSinGenerico(db);
   const filas = await db
@@ -646,30 +680,15 @@ export async function escudosParaRevisar(db: Db): Promise<EscudoParaRevisar[]> {
       descripcion: escudos.descripcion,
       error: escudos.error,
       actualizadoEn: escudos.actualizadoEn,
-      usaGenerico: exists(equiposConGenerico(db)).mapWith(Boolean),
     })
     .from(escudos)
     .innerJoin(clubes, eq(clubes.codigo, escudos.clubCodigo))
     .innerJoin(equipos, eq(equipos.clubCodigo, escudos.clubCodigo))
-    .where(
-      and(
-        eq(equipos.esPropio, false),
-        or(
-          inArray(escudos.estado, ["aceptado", "rechazado"]),
-          faltanEscudos(db),
-          and(
-            eq(escudos.descripcion, GENERICO),
-            isNotNull(escudos.propuesto),
-            or(eq(escudos.estado, "pendiente"), isNotNull(escudos.original)),
-          ),
-        ),
-      ),
-    )
+    .where(and(eq(equipos.esPropio, false), escudoVisible(db)))
     .orderBy(asc(clubes.nombre), asc(equipos.nombre), asc(equipos.categoria));
   const fichas = new Map<string, EscudoParaRevisar>();
-  for (const { codigo, equipoId, equipo, categoria, descripcion, usaGenerico, ...fila } of filas) {
+  for (const { codigo, equipoId, equipo, categoria, descripcion, ...fila } of filas) {
     const sustituyeGenerico = Boolean(genericoEnSustitucion({ ...fila, descripcion }));
-    if (sustituyeGenerico && !usaGenerico) continue;
     let ficha = fichas.get(codigo);
     if (!ficha) {
       ficha = {

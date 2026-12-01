@@ -31,6 +31,7 @@ export async function cargarPlantillaFrenteActas(
 ): Promise<Resultado<PlantillaFrenteActas>> {
   const valida = categoriaDe(categoria);
   if (!valida) return fallo("Categoría desconocida.");
+  if (valida !== "Senior") return fallo("Veteranos es solo de consulta.");
   return capturar("No se pudo comparar la plantilla con las actas.", () =>
     plantillaFrenteActas(valida),
   );
@@ -60,6 +61,7 @@ export async function anadirJugadorDesdeActa(
   if (sinPermiso) return sinPermiso;
   const valida = categoriaDe(categoria);
   if (!valida) return fallo("Categoría desconocida.");
+  if (valida !== "Senior") return fallo("Veteranos es solo de consulta.");
   const temporada = await temporadaActiva();
   if (!temporada) return fallo("No hay temporada activa.");
   const filas = (await jugadoresRfgfDeCategoria(valida)).filter((f) => f.codigo === codigo);

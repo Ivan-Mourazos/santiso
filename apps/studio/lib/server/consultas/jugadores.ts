@@ -1,6 +1,6 @@
 import "server-only";
 import { schema } from "@santiso/db";
-import { claveNombre, normalizarCategoria, similitudTokens } from "@santiso/domain";
+import { esEquipoPropio, claveNombre, normalizarCategoria, similitudTokens } from "@santiso/domain";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { JugadorDto } from "@/lib/dto";
 import { urlMedia } from "@/lib/media";
@@ -19,6 +19,8 @@ const columnas = {
   foto: schema.jugadoresTemporada.foto,
   categoria: schema.jugadoresTemporada.categoria,
   fechaNacimiento: schema.jugadores.fechaNacimiento,
+  capitania: schema.jugadoresTemporada.capitania,
+  posicionesConocidas: schema.jugadores.posicionesConocidas,
   historial: schema.jugadores.historial,
 };
 
@@ -33,6 +35,8 @@ type Fila = {
   foto: string | null;
   categoria: string;
   fechaNacimiento: string | null;
+  capitania: number | null;
+  posicionesConocidas: string[];
   historial: string[];
 };
 
@@ -47,6 +51,8 @@ export const aJugadorDto = (f: Fila): JugadorDto => ({
   foto_url: f.foto ? urlMedia(f.foto) : null,
   categoria: f.categoria,
   fecha_nacimiento: f.fechaNacimiento,
+  capitania: f.capitania,
+  posicionesConocidas: f.posicionesConocidas,
   historial_deportivo: f.historial,
 });
 
@@ -170,4 +176,26 @@ export async function jugadoresParecidos(nombre: string): Promise<ParecidoJugado
     resultado.push({ ...persona, ultimaTemporada: ultima?.nombre ?? null });
   }
   return resultado;
+}
+
+/** Personas del Senior el año anterior, con inscripción local o convocatoria oficial. */
+export async function seniorAnterior() {
+  const activa = await resolverTemporada();
+  if (!activa) return null;
+  const inicio = Number(activa.nombre.slice(0,4)) - 1;
+  const curso = `${inicio}/${String(inicio + 1).slice(-2)}`;
+  const { db } = await obtenerDb();
+  const anterior = await db.select().from(schema.temporadas).where(eq(schema.temporadas.nombre,curso)).get();
+  const inscritos = new Set((await listarJugadores("Senior",activa.id)).map(j=>j.id));
+  const personas = new Map<string, {id:string;nombre:string; inscrito:boolean}>();
+  if (anterior) for (const j of await listarJugadores("Senior",anterior.id))
+    personas.set(j.id,{id:j.id,nombre:j.apodo || j.nombre,inscrito:inscritos.has(j.id)});
+  const archivo = await db.select({id:schema.jugadores.id,nombre:schema.jugadores.nombre,
+    apodo:schema.jugadores.apodo,cifras:schema.rfgfHistorico.cifras})
+    .from(schema.rfgfHistorico).innerJoin(schema.jugadores,eq(schema.jugadores.id,schema.rfgfHistorico.jugadorId))
+    .innerJoin(schema.rfgfGruposHistoricos,eq(schema.rfgfGruposHistoricos.codGrupo,schema.rfgfHistorico.codGrupo))
+    .where(and(eq(schema.rfgfGruposHistoricos.temporada,`${inicio}-${inicio+1}`),eq(schema.rfgfGruposHistoricos.categoria,"Senior")));
+  for (const j of archivo) if (j.cifras && j.cifras.convocados > 0 && (!j.cifras.equipo || esEquipoPropio(j.cifras.equipo)))
+    personas.set(j.id,{id:j.id,nombre:j.apodo || j.nombre,inscrito:inscritos.has(j.id)});
+  return {curso, temporadaId:activa.id, personas:[...personas.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"))};
 }

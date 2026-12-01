@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import {
-  ALINEACION_VACIA,
+  ALINEACION_VACIA, versionOnce,
   aplicarColocacion,
   alternarSuplente,
   colocacionDeAlineacion,
@@ -25,7 +25,7 @@ import { fechaCorta } from "@/lib/cartel2/modelo";
 import type { Colocacion } from "@/lib/cartel2/tactica";
 import type { CartelGuardado } from "@/lib/cartel2/pasos";
 import { cargarPantallaAlineacion, guardarAlineacion } from "@/lib/server/acciones/alineacion";
-import { guardarColocacion } from "@/lib/server/acciones/colocacion";
+
 import {
   cargarCartelesPartido,
 } from "@/lib/server/acciones/carteles-guardados";
@@ -132,21 +132,15 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
   const banco = pantalla?.jugadores.filter((j) => !alineacion.titulares.includes(j.id)) ?? [];
 
   async function guardar(): Promise<boolean> {
-    if (!partido) return false;
-    const r = await guardarAlineacion(partido.id, alineacion);
+    if (!partido || !enCampo || !pantalla?.version) return false;
+    const r = await guardarAlineacion(partido.id, alineacion,{colocacion:enCampo,version:pantalla.version});
     if (!r.ok) {
       showToast(r.error, "error");
       return false;
     }
     setGuardada(alineacion);
-    if (enCampo && alineacion.titulares.length > 0) {
-      const c = await guardarColocacion(partido.id, "previa", enCampo);
-      if (!c.ok) {
-        showToast(c.error, "error");
-        return false;
-      }
-      setColocacionGuardada(enCampo);
-    }
+    setPantalla({...pantalla,version:versionOnce(alineacion,enCampo,pantalla.convocados ?? null)});
+    setColocacionGuardada(enCampo);
     return true;
   }
 
@@ -162,7 +156,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
   /** La historia con lo que hay en pantalla; antes se guarda, para que el cartel case con la base. */
   async function prepararCartel() {
     if (!peticion) return null;
-    if (sucio && !bloqueada && !(await guardar())) return null;
+    if (!bloqueada && !(await guardar())) return null;
     return [peticion];
   }
 
@@ -234,20 +228,6 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
         />
       ) : (
         <>
-          {/* El cartel queda al final, tras el campo y el banco: desde arriba se llega de un toque. */}
-          {alineacion.titulares.length > 0 && (
-            <Button
-              variant="secondary"
-              className={styles.irCartel}
-              onClick={() =>
-                document
-                  .getElementById("cartel-once")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-            >
-              {carteles?.length ? "Compartir el cartel del once ↓" : "Generar el cartel del once ↓"}
-            </Button>
-          )}
           {enCampo && (
             <div className={styles.titulares}>
               <h4 className={styles.tituloGrupo}>
@@ -262,14 +242,27 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
                   nombre: nombreDeCartel(j),
                   dorsal: j.dorsal,
                   posicion: j.posicion,
+                  posicionesConocidas:j.posicionesConocidas,
                 }))}
+                onQuitar={(id,c)=>{
+                  setColocacion(c);
+                  setAlineacion(antes=>{
+                    const a = aplicarColocacion(antes,c.huecos,pantalla.convocados?.length);
+                    return {...a,suplentes:a.suplentes.filter(j=>j!==id)};
+                  });
+                }}
+                modoOnce
                 colocacion={enCampo}
                 soloLectura={bloqueada || ocupada}
                 capitanId={alineacion.capitanId}
                 onCapitan={(id) => setAlineacion((antes) => conCapitan(antes, id))}
                 onCambio={(c) => {
                   setColocacion(c);
-                  setAlineacion((antes) => conCapitanDePlantilla(aplicarColocacion(antes, c.huecos)));
+                  setAlineacion(antes => {
+                    const nueva = aplicarColocacion(antes,c.huecos,pantalla.convocados?.length);
+
+                    return conCapitanDePlantilla(nueva);
+                  });
                 }}
               />
             </div>
@@ -296,7 +289,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
                         disabled={bloqueada || ocupada}
                         onClick={() => setAlineacion((antes) => alternarSuplente(antes, j.id))}
                       >
-                        <b>{j.dorsal ?? ""}</b>
+                        <b>{j.dorsal ?? "—"}</b>
                         <span>{nombre}</span>
                       </button>
                     </li>

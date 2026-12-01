@@ -1,41 +1,37 @@
 .avisos {
   margin: 0 0 0.75rem;
-  padding: 0.75rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-sm);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .etiqueta {
   margin: 0;
   font-size: var(--ui-text-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ui-muted);
+  font-weight: 600;
+  color: var(--text-muted);
 }
 .avisos ul {
   list-style: none;
   margin: 0.4rem 0 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
 }
 .avisos li {
   display: grid;
-  gap: 0.1rem;
-  padding-left: 0.6rem;
-  /* Aviso con borde fino de su color y fondo tintado, sin franja lateral. */
-  border: 1px solid color-mix(in srgb, var(--ui-warning) 45%, transparent);
-  background-color: color-mix(in srgb, var(--ui-warning) 10%, transparent);
+  gap: 0.15rem;
+  padding: var(--ui-space-2) 0;
+  border-bottom: 1px solid var(--linea);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
-.avisos li[data-situacion="sancionado"],
-.avisos li[data-situacion="expulsado"] {
-  border-left-color: var(--ui-danger);
+.avisos li:last-child {
+  border-bottom: 0;
 }
 .avisos small,
 .avisos span {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-weight: 400;
 }
 
@@ -43,15 +39,15 @@
   display: block;
   width: fit-content;
   margin-top: 2px;
-  padding: 1px 6px;
+  padding: 1px 8px;
   border-radius: var(--ui-radius-pill);
   font-size: var(--ui-text-xs);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
-  color: #000;
-  background: var(--ui-warning);
+  color: var(--sobre-estado);
+  background: var(--pendiente);
 }
 .marca[data-situacion="sancionado"],
 .marca[data-situacion="expulsado"] {
-  background: var(--ui-danger);
+  background: var(--problema);
 }

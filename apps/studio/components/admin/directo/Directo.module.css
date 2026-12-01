@@ -15,50 +15,62 @@
   z-index: 2;
   display: grid;
   gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-surface);
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
+
 .marcador {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
+
 .marcador span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--ui-text-sm, 0.875rem);
-  font-weight: 700;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
 }
+
 .marcador span:last-child {
   text-align: right;
 }
+
 .marcador strong {
-  font: 850 1.875rem / 1 var(--ui-font-title);
+  font: 700 1.75rem / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
+
 .reloj {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+
 .parte {
-  font-size: var(--ui-text-sm, 0.875rem);
-  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
 }
+
 .tiempo {
   margin-left: auto;
-  font: 850 1.5rem / 1 var(--ui-font-title);
+  font: 700 1.35rem / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
+
 .tiempo[data-pausado] {
-  color: var(--ui-muted);
+  color: var(--text-muted);
 }
+
 .accionesReloj {
   display: flex;
   flex-wrap: wrap;
@@ -66,44 +78,60 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
 .accionesReloj:empty {
   display: none;
 }
+
 .duracion {
   display: grid;
   gap: 2px;
   margin-right: auto;
-  font-size: var(--ui-text-sm, 0.875rem);
-  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
 }
+
 .duracion input {
   width: 5rem;
   min-height: 44px;
-}
-.pendiente {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--ui-accent);
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.vistas {
+.pendiente {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  color: var(--marca-texto);
+}
+
+/* Carril de píldoras para Apuntar / Para cerrar el acta y Nosotros / Rival. */
+.vistas,
+.lados {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
 }
+
 .vistas button,
 .lados button {
   min-height: 44px;
-  border: 1px solid var(--ui-field-border);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
-  color: var(--ui-text);
-  font-weight: 700;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
+
 .vistas button[aria-selected="true"],
 .lados button[aria-pressed="true"] {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
+  background: var(--pildora);
+  color: var(--text);
+  box-shadow: var(--sombra-campo);
 }
 
 .botones {
@@ -111,10 +139,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+
 /* La nota ocupa la fila entera en el móvil: cinco botones en dos columnas. */
 .botonEvento[data-tipo="nota"] {
   grid-column: 1 / -1;
 }
+
 @media (min-width: 640px) {
   .botones {
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -123,73 +153,116 @@
     grid-column: auto;
   }
 }
+
 .botonEvento {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 64px;
-  border: 1px solid var(--ui-field-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-control);
-  color: var(--ui-text);
-  font-size: 1.05rem;
-  font-weight: 800;
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  color: var(--text);
+  font-size: var(--ui-text-base);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
 }
+
+.botonEvento:hover {
+  background: var(--relleno);
+}
+
 .botonEvento:active {
   transform: scale(0.98);
 }
+
 .botonEvento[data-tipo="gol"] {
-  border-color: var(--ui-accent);
+  background: var(--marca);
+  color: var(--sobre-marca);
+}
+
+.botonEvento[data-tipo="gol"]:hover {
+  filter: brightness(1.05);
 }
 
 .lista {
   display: grid;
-  gap: 6px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border-radius: var(--ui-radius-lg);
+  overflow: hidden;
 }
+
+.lista li {
+  border-bottom: 1px solid var(--linea);
+}
+
+.lista li:last-child {
+  border-bottom: 0;
+}
+
 .lista button {
   display: grid;
   grid-template-columns: 3.5rem auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 48px;
-  padding: 8px 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
-  color: var(--ui-text);
-  text-align: left;
-}
-.lista li[data-lado="rival"] button {
+  min-height: 50px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
-  color: var(--ui-muted);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
 }
+
+.lista button:hover {
+  background: var(--relleno);
+}
+
+.lista li[data-lado="rival"] button {
+  background: color-mix(in srgb, var(--relleno) 65%, transparent);
+  color: var(--text-muted);
+}
+
 .minuto {
-  font-weight: 800;
+  font-family: var(--ui-font-mono);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 .texto {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: var(--ui-text-sm);
 }
+
 .lado {
-  font-size: 0.75rem;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
   text-transform: uppercase;
-  color: var(--ui-muted);
+  color: var(--text-muted);
 }
+
 .repetido {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--ui-accent);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  color: var(--marca-texto);
 }
+
 .nota {
   margin: 0;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-sm, 0.875rem);
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
 }
 
 /* Hoja para apuntar un evento. */
@@ -197,21 +270,20 @@
   display: grid;
   gap: 14px;
 }
-.lados {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
+
 .rejillaCampo {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
+
 .rejillaCampo legend {
   margin-bottom: 6px;
-  font-weight: 700;
+  font-weight: 600;
+  font-size: var(--ui-text-sm);
 }
+
 .rejilla {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
@@ -220,6 +292,7 @@
   padding: 0;
   list-style: none;
 }
+
 .rejilla button {
   display: grid;
   justify-items: center;
@@ -227,40 +300,52 @@
   width: 100%;
   min-height: 56px;
   padding: 6px 4px;
-  border: 1px solid var(--ui-field-border);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
-  color: var(--ui-text);
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: var(--relleno);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
+
 .rejilla button[aria-pressed="true"] {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent-soft);
+  background: var(--marca-suave);
+  color: var(--marca-texto);
 }
+
 .rejilla strong {
-  font-size: 1.15rem;
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.1rem;
 }
+
 .rejilla span {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.75rem;
+  font-size: var(--ui-text-xs);
 }
+
 .fila {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+
 .casilla {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
 }
+
 .casilla input {
   width: 20px;
   height: 20px;
+  accent-color: var(--marca);
 }
+
 .pie {
   display: flex;
   justify-content: flex-end;
@@ -273,47 +358,70 @@
   display: grid;
   gap: 12px;
 }
+
 .cierre h3 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--ui-text-lg);
+  font-weight: 700;
 }
+
 .cierre h4 {
   margin: 0 0 6px;
-  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
 }
+
 .cierreLista {
   display: grid;
-  gap: 6px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border-radius: var(--ui-radius-lg);
+  overflow: hidden;
 }
+
 .cierreLista li {
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-surface);
-}
-.cierreLista li[data-lado="rival"] {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--linea);
   background: transparent;
-  color: var(--ui-muted);
 }
+
+.cierreLista li:last-child {
+  border-bottom: 0;
+}
+
+.cierreLista li[data-lado="rival"] {
+  background: color-mix(in srgb, var(--relleno) 65%, transparent);
+  color: var(--text-muted);
+}
+
 .cierreArriba {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
-  font-weight: 700;
+  font-weight: 600;
 }
+
 .cierreArriba .lado {
   margin-left: auto;
 }
+
 .cierreQuien {
   padding-left: calc(3.5rem + 10px);
   overflow-wrap: break-word;
+  font-size: var(--ui-text-sm);
 }
+
 .cierreArriba .minuto {
   min-width: 3.5rem;
 }

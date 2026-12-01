@@ -47,6 +47,7 @@ export async function guardarConvocatoria(
         .where(eq(schema.partidos.id, partidoId))
         .get();
       if (!partido) return fallo("El partido ya no existe.");
+      if (partido.categoria !== "Senior") return fallo("Veteranos es solo de consulta.");
       if (partido.estado === "finalizado")
         return fallo("El partido ya se jugó: su convocatoria no se cambia.");
       const inscritos = await db

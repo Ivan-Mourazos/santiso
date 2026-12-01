@@ -63,7 +63,7 @@
 }
 .action {
   padding: 0 var(--ui-space-3);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
   font-weight: 800;
 }
 .close {
@@ -72,7 +72,7 @@
 }
 .action:focus-visible,
 .close:focus-visible {
-  outline: 2px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
 @keyframes entrar {

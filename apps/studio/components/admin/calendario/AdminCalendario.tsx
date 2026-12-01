@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Select } from "@/components/ui/foundation/Fields";
 import { FiltrosMovil, useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
 import { partidosRecientes } from "@/lib/calendario/partidos-recientes";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
+import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import { borrarJornada } from "@/lib/server/acciones/calendario";
 import Descansos from "./Descansos";
 import DialogoJornadas from "./DialogoJornadas";
@@ -47,7 +47,6 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
   useUnsavedChanges(c.partidos.some(c.conCambios));
 
   const competicion = c.competicionesEnCategoria.find((x) => x.id === c.selectedCompetitionId);
-  const competicionEnlazadaId = c.competicionEnlazada ? c.selectedCompetitionId : null;
   const jornada = c.jornadas.find((j) => j.id === c.selectedJornada);
   const indiceJornada = c.jornadas.findIndex((j) => j.id === c.selectedJornada);
 
@@ -193,11 +192,11 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
             size="sm"
             variant="secondary"
             onClick={() => setDialogo("jornadas")}
-            disabled={!c.selectedCompetitionId}
+            disabled={!c.selectedCompetitionId || c.competicionEnlazada}
           >
             Jornadas…
           </Button>
-          {jornada && c.vista === "jornada" && (
+          {jornada && !c.competicionEnlazada && c.vista === "jornada" && (
             <Button size="sm" variant="danger" onClick={borrarLaJornada}>
               Borrar jornada
             </Button>
@@ -218,6 +217,16 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
         />
       ) : c.cargando && c.jornadas.length === 0 ? (
         <LoadingState title="Cargando jornadas…" />
+      ) : c.competicionEnlazada ? (
+        <EmptyState
+          title="Competición federada"
+          detail="Consulta sus partidos en Liga y actualiza sus datos en Federación."
+          action={
+            <StateLink href={`/admin/federacion?competicion=${encodeURIComponent(c.selectedCompetitionId ?? "")}&categoria=${encodeURIComponent(categoria)}`}>
+              Abrir Federación
+            </StateLink>
+          }
+        />
       ) : c.vista === "santiso" ? (
         <section className={styles.bloque} aria-label="Partidos del Santiso">
           <h3 className={styles.titulo}>Partidos del Santiso{!movil && " · toda la temporada"}</h3>
@@ -251,7 +260,6 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
                     key={p.id}
                     contexto={suJornada ? nombreJornada(suJornada) : undefined}
                     partido={p}
-                    competicionEnlazadaId={competicionEnlazadaId}
                     local={c.nombreEquipo(p.equipo_local_id)}
                     visitante={c.nombreEquipo(p.equipo_visitante_id)}
                     escudoLocal={c.escudoEquipo(p.equipo_local_id)}
@@ -292,7 +300,6 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
                   <FilaPartido
                     key={p.id}
                     partido={p}
-                    competicionEnlazadaId={competicionEnlazadaId}
                     local={c.nombreEquipo(p.equipo_local_id)}
                     visitante={c.nombreEquipo(p.equipo_visitante_id)}
                     escudoLocal={c.escudoEquipo(p.equipo_local_id)}
@@ -334,7 +341,7 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
         </>
       )}
 
-      {dialogo === "jornadas" && competicion && (
+      {dialogo === "jornadas" && competicion && !c.competicionEnlazada && (
         <DialogoJornadas
           competicionId={competicion.id}
           competicion={competicion.nombre}

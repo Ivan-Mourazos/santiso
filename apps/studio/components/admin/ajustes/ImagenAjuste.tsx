@@ -1,5 +1,6 @@
 "use client";
 
+import { FileTrigger } from "@/components/ui/foundation/FileTrigger";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { prepararImagen } from "@/lib/imagen-cliente";
@@ -110,20 +111,16 @@ export default function ImagenAjuste({
             </Button>
           </div>
         ) : (
-          <label className="file-input-label">
-            {actual ? "Cambiar imagen" : "Subir imagen"}
-            <input
+          <FileTrigger
               ref={entrada}
-              type="file"
-              className="hidden-input"
               accept="image/*"
               aria-label={`${actual ? "Cambiar" : "Subir"} ${titulo}`}
               onChange={(e) => {
                 const elegido = e.target.files?.[0];
                 if (elegido) setArchivo(elegido);
-              }}
-            />
-          </label>
+              }}>
+            {actual ? "Cambiar imagen" : "Subir imagen"}
+            </FileTrigger>
         )}
       </div>
     </section>

@@ -3,22 +3,22 @@
 import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { iniciales } from "@/lib/iniciales";
 import { fechaPartido } from "@/lib/jornada/fecha";
 import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { useStudio } from "@/components/studio/StudioContext";
+import { compartirArchivos } from "@/components/admin/cartel/compartirArchivos";
 import { Button } from "@/components/ui/foundation/Button";
-import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Select } from "@/components/ui/foundation/Fields";
 import { Toast } from "@/components/ui/foundation/Toast";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { type CartelesDelPartido, preparaConvocatoria } from "@/lib/jornada/vestiario";
 import {
   estadoPaso,
-  NOMBRE_FORMATO,
   PASOS,
   PASOS_DESPUES,
+  type CartelGuardado,
   type PasoCartel,
 } from "@/lib/cartel2/pasos";
 import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
@@ -37,12 +37,14 @@ const EVENTO = {
   roja: { icono: ICONO.tarjeta_roja, nombre: NOMBRE_TIPO.tarjeta_roja },
 } as const;
 
-function Escudo({ url }: { url: string | null }) {
+function Escudo({ url, nombre }: { url: string | null; nombre: string }) {
   return url ? (
     // eslint-disable-next-line @next/next/no-img-element -- escudo del catálogo local
     <img className={styles.escudo} src={url} alt="" />
   ) : (
-    <span className={styles.escudo} aria-hidden="true" />
+    <span className={`${styles.escudo} ${styles.sinEscudo}`} aria-hidden="true">
+      {iniciales(nombre)}
+    </span>
   );
 }
 
@@ -54,48 +56,25 @@ function marcadorDe(p: PartidoDeLiga) {
     : null;
 }
 
-function EquipoMarcador({
-  equipo,
-  enlazar,
-}: {
-  equipo: PartidoDeLiga["local"];
-  enlazar: boolean;
-}) {
-  const contenido = (
-    <>
-      <Escudo url={equipo.escudoUrl} />
-      {equipo.nombre}
-    </>
-  );
-  const propio = equipo.propio || undefined;
-  return enlazar ? (
-    <Link
-      className={styles.equipo}
-      href={`/admin/equipo?id=${encodeURIComponent(equipo.id)}`}
-      transitionTypes={["nav-forward"]}
-      aria-label={`Ficha de ${equipo.nombre}`}
-      data-propio={propio}
-    >
-      {contenido}
-    </Link>
-  ) : (
-    <span className={styles.equipo} data-propio={propio}>
-      {contenido}
+function EquipoMarcador({ equipo }: { equipo: PartidoDeLiga["local"] }) {
+  return (
+    <span className={styles.equipo} data-propio={equipo.propio || undefined}>
+      <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
+      <span>{equipo.nombre}</span>
     </span>
   );
 }
 
-/** El mismo orden y las mismas posiciones en la fila y en la hoja. */
-function MarcadorPartido({ partido: p, enlazar = false }: { partido: PartidoDeLiga; enlazar?: boolean }) {
+function MarcadorPartido({ partido: p }: { partido: PartidoDeLiga }) {
   const resultado = marcadorDe(p);
   const hora = fechaPartido(p.fecha).hora;
   const rotulo = rotuloInterrupcion(p.estado, p.federacion);
   return (
-    <span className={styles.cruce} data-marcador-partido={enlazar ? "detalle" : "fila"}>
+    <span className={styles.cruce} data-marcador-partido="fila">
       <span className={styles.marcador}>
-        <EquipoMarcador equipo={p.local} enlazar={enlazar} />
+        <EquipoMarcador equipo={p.local} />
         {resultado && <strong className={styles.tantos}>{p.golesLocal}</strong>}
-        <EquipoMarcador equipo={p.visitante} enlazar={enlazar} />
+        <EquipoMarcador equipo={p.visitante} />
         {resultado && <strong className={styles.tantos}>{p.golesVisitante}</strong>}
       </span>
       {rotulo ? (
@@ -128,27 +107,79 @@ function ContextoPartido({ partido: p, id }: { partido: PartidoDeLiga; id?: stri
   );
 }
 
-function Fila({ partido: p, onAbrir }: { partido: PartidoDeLiga; onAbrir: () => void }) {
-  const contextoId = useId();
-  const rotulo = rotuloInterrupcion(p.estado, p.federacion);
-  return (
-    <button
-      type="button"
-      className={styles.fila}
-      data-propio={p.local.propio || p.visitante.propio || undefined}
-      data-id-partido={p.id}
-      onClick={onAbrir}
-      aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}${rotulo ? `, ${rotulo}` : p.motivoProvisional ? ", resultado provisional" : ""}`}
-      aria-describedby={contextoId}
-    >
-      <MarcadorPartido partido={p} />
-      <ContextoPartido partido={p} id={contextoId} />
-    </button>
+async function archivosDePaso(paso: PasoCartel, guardados: CartelGuardado[]): Promise<File[]> {
+  return Promise.all(
+    guardados.map(async (g) => {
+      const res = await fetch(g.url);
+      if (!res.ok) throw new Error(`No se pudo descargar el cartel (HTTP ${res.status}).`);
+      const blob = await res.blob();
+      return new File([blob], `${paso}-${g.formato}.png`, { type: blob.type || "image/png" });
+    }),
   );
 }
 
-/** Las medidas de cada formato, para el botón de descarga: cabe en una línea. */
-const FORMATO_CORTO = { publicacion: "4:5", historia: "9:16" } as const;
+function CompartirPaso({
+  paso,
+  guardados,
+  compartiendo,
+  onCompartir,
+}: {
+  paso: PasoCartel;
+  guardados: CartelGuardado[];
+  compartiendo: PasoCartel | null;
+  onCompartir: (paso: PasoCartel, archivos: File[]) => void;
+}) {
+  const [archivosListos, setArchivosListos] = useState<File[] | "error" | null>(null);
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    // Preparar fuera del toque conserva la activación del usuario para navigator.share.
+    void archivosDePaso(paso, guardados).then(
+      (archivos) => {
+        if (vigente) setArchivosListos(archivos);
+      },
+      () => {
+        if (vigente) setArchivosListos("error");
+      },
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [paso, guardados, intento]);
+
+  return (
+    <>
+      <Button
+        size="sm"
+        pending={archivosListos === null || compartiendo === paso}
+        pendingLabel={compartiendo === paso ? "Compartiendo…" : "Preparando…"}
+        disabled={archivosListos === "error" || compartiendo !== null}
+        aria-label={`Compartir ${PASOS[paso].nombre}`}
+        onClick={() => {
+          if (Array.isArray(archivosListos)) onCompartir(paso, archivosListos);
+        }}
+      >
+        Compartir
+      </Button>
+      {archivosListos === "error" && (
+        <div className={styles.nota}>
+          <span role="alert">No se pudo preparar el cartel para compartir.</span>{" "}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setArchivosListos(null);
+              setIntento((n) => n + 1);
+            }}
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
 
 /** Dónde se hace el cartel de cada paso para un partido concreto. */
 function enlaceDelPaso(paso: PasoCartel, partidoId: string, categoria: string) {
@@ -162,8 +193,8 @@ function enlaceDelPaso(paso: PasoCartel, partidoId: string, categoria: string) {
 }
 
 /**
- * Los carteles de un partido del Santiso que ya no está en la mesa (el de ayer, uno de hace
- * semanas): los guardados se descargan aquí mismo y cualquiera se puede hacer o rehacer.
+ * Los carteles de un partido del Santiso: los guardados se comparten aquí mismo (con descarga
+ * automática si el navegador no soporta compartir archivos) y cualquiera se puede hacer o rehacer.
  */
 function CartelesDelPartidoLiga({
   partido: p,
@@ -172,8 +203,9 @@ function CartelesDelPartidoLiga({
   partido: PartidoDeLiga;
   categoria: string;
 }) {
-  const { acceso } = useStudio();
+  const { acceso, showToast } = useStudio();
   const [carteles, setCarteles] = useState<{ id: string; deEste: CartelesDelPartido } | null>(null);
+  const [compartiendo, setCompartiendo] = useState<PasoCartel | null>(null);
   // Si la búsqueda falla se dice, con «Reintentar»: antes se quedaba «Buscando…» para siempre.
   const [fallo, setFallo] = useState<{ id: string; error: string } | null>(null);
   const [intento, setIntento] = useState(0);
@@ -190,6 +222,20 @@ function CartelesDelPartidoLiga({
       vigente = false;
     };
   }, [p.id, intento]);
+
+  async function compartir(paso: PasoCartel, files: File[]) {
+    if (compartiendo) return;
+    setCompartiendo(paso);
+    try {
+      const res = await compartirArchivos(files, PASOS[paso].nombre, "");
+      if (res === "descargado") showToast("Cartel descargado");
+    } catch {
+      showToast("No se pudo compartir el cartel.", "error");
+    } finally {
+      setCompartiendo(null);
+    }
+  }
+
   const error = fallo?.id === p.id ? fallo.error : null;
   const jugado = marcadorDe(p) !== null;
   const antes: PasoCartel[] = preparaConvocatoria(categoria)
@@ -198,9 +244,7 @@ function CartelesDelPartidoLiga({
   const deEste = carteles?.id === p.id ? carteles.deEste : null;
   // Jugado, primero lo de después; los técnicos solo hacen convocatoria y once. Ya jugado, la
   // convocatoria y el once no se hacen: solo se ven los carteles que se guardaron.
-  const pasos = (
-    jugado ? ([...PASOS_DESPUES, ...antes] as PasoCartel[]) : antes
-  )
+  const pasos = (jugado ? ([...PASOS_DESPUES, ...antes] as PasoCartel[]) : antes)
     .filter((paso) => acceso?.rol !== "tecnico" || paso === "convocatoria" || paso === "once")
     .filter(
       (paso) =>
@@ -243,16 +287,14 @@ function CartelesDelPartidoLiga({
                   {estado === "desactualizado" && <span>⚠ Con datos viejos</span>}
                 </div>
                 <div className={styles.accionesCartel}>
-                  {guardados.map((g) => (
-                    <a
-                      key={g.formato}
-                      href={g.url}
-                      download={`${paso}-${g.formato}.png`}
-                      aria-label={`Descargar ${PASOS[paso].nombre}: ${NOMBRE_FORMATO[g.formato]}`}
-                    >
-                      ↓ {guardados.length > 1 ? FORMATO_CORTO[g.formato] : ""}
-                    </a>
-                  ))}
+                  {guardados.length > 0 && (
+                    <CompartirPaso
+                      paso={paso}
+                      guardados={guardados}
+                      compartiendo={compartiendo}
+                      onCompartir={(paso, archivos) => void compartir(paso, archivos)}
+                    />
+                  )}
                   {!(jugado && (paso === "convocatoria" || paso === "once")) && (
                     <Link
                       href={enlaceDelPaso(paso, p.id, categoria)}
@@ -295,13 +337,14 @@ function Eventos({
             <li key={i} data-propio={equipo.propio || undefined}>
               <span className={styles.minuto}>{e.minuto !== null ? `${e.minuto}′` : "—"}</span>
               <span className={styles.lado}>
-                <Escudo url={equipo.escudoUrl} />
+                <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
                 {equipo.nombre}
               </span>
               <span className={styles.suceso}>
                 <span aria-hidden="true">{evento.icono}</span>
                 <span>
-                  {evento.nombre}{e.persona ? ` · ${e.persona}` : ""}
+                  {evento.nombre}
+                  {e.persona ? ` · ${e.persona}` : ""}
                 </span>
               </span>
             </li>
@@ -312,59 +355,101 @@ function Eventos({
   );
 }
 
-function Detalle({
+function FilaPartido({
   partido: p,
   abierto,
-  jornada,
   categoria,
   competicion,
+  onAlternar,
+  onCerrar,
   onNovedades,
-  onClose,
+  registrarBoton,
 }: {
-  partido: PartidoDeLiga | null;
+  partido: PartidoDeLiga;
   abierto: boolean;
-  jornada: number | null;
   categoria: string;
   competicion: PartidosDeLiga["competicion"];
+  onAlternar: () => void;
+  onCerrar: () => void;
   onNovedades: () => Promise<void>;
-  onClose: () => void;
+  registrarBoton: (el: HTMLButtonElement | null) => void;
 }) {
   const { acceso } = useStudio();
+  const contextoId = useId();
+  const panelId = useId();
+  const propio = p.local.propio || p.visitante.propio;
+  const rotulo = rotuloInterrupcion(p.estado, p.federacion);
   const puedeTraer = competicion.enlazada && acceso?.rol !== "tecnico";
-  const propio = !!p && (p.local.propio || p.visitante.propio);
-  const rotulo = p && rotuloInterrupcion(p.estado, p.federacion);
-  const goles = p?.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia") ?? [];
-  const tarjetas = p?.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia") ?? [];
+  const goles = p.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia");
+  const tarjetas = p.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia");
+
   return (
-    <Dialog
-      open={abierto}
-      onClose={onClose}
-      title={jornada ? `Jornada ${jornada}` : "Partido"}
-      closeLabel="Cerrar partido"
-      mobilePresentation="sheet"
-      lightDismiss
+    <article
+      className={styles.item}
+      data-propio={propio || undefined}
+      data-abierto={abierto || undefined}
+      data-id-partido={p.id}
     >
-      {p && (
-        <div className={styles.detalle}>
-          <div className={styles.cabeceraPartido}>
-            <MarcadorPartido partido={p} enlazar />
-            <ContextoPartido partido={p} />
-            {rotulo && p.federacion && (
-              <small className={styles.arbitro}>
-                {rotulo} según la federación. La federación no indica el motivo.
-              </small>
-            )}
-            {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
-            {p.motivoProvisional && (
-              <Toast
-                kind="warning"
-                message="Resultado provisional: aún no hay acta oficial. Puede ser el del descanso."
-              />
-            )}
+      <button
+        ref={registrarBoton}
+        type="button"
+        className={styles.fila}
+        data-propio={propio || undefined}
+        data-id-partido={p.id}
+        aria-expanded={abierto}
+        aria-controls={panelId}
+        onClick={onAlternar}
+        aria-label={`${p.local.nombre} ${marcadorDe(p) ?? "contra"} ${p.visitante.nombre}${rotulo ? `, ${rotulo}` : p.motivoProvisional ? ", resultado provisional" : ""}`}
+        aria-describedby={contextoId}
+      >
+        <span className={styles.filaCuerpo}>
+          <MarcadorPartido partido={p} />
+          <ContextoPartido partido={p} id={contextoId} />
+        </span>
+      </button>
+      {abierto && (
+        <section
+          id={panelId}
+          className={styles.detalle}
+          data-detalle-partido={p.id}
+          aria-label={`Detalle de ${p.local.nombre} contra ${p.visitante.nombre}`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              onCerrar();
+            }
+          }}
+        >
+          <div className={styles.fichasEquipos}>
+            {[p.local, p.visitante].map((equipo) => (
+              <Link
+                key={equipo.id}
+                className={styles.enlaceFicha}
+                href={`/admin/equipo?id=${encodeURIComponent(equipo.id)}`}
+                transitionTypes={["nav-forward"]}
+                aria-label={`Ficha de ${equipo.nombre}`}
+                data-propio={equipo.propio || undefined}
+              >
+                <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
+                <span>{equipo.nombre}</span>
+              </Link>
+            ))}
           </div>
+          {rotulo && p.federacion && (
+            <small className={styles.arbitro}>
+              {rotulo} según la federación. La federación no indica el motivo.
+            </small>
+          )}
+          {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
+          {p.motivoProvisional && (
+            <Toast
+              kind="warning"
+              message="Resultado provisional: aún no hay acta oficial. Puede ser el del descanso."
+            />
+          )}
           {(propio || puedeTraer) && (
             <div className={styles.acciones}>
-              {propio && (
+              {propio && categoria === "Senior" && (
                 <Link
                   href={`/admin/directo?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`}
                   transitionTypes={["nav-forward"]}
@@ -383,7 +468,9 @@ function Detalle({
               )}
             </div>
           )}
-          {propio && <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />}
+          {propio && (
+            <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />
+          )}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
           <Eventos titulo="Tarjetas" eventos={tarjetas} partido={p} />
           {p.enlaceActa && (
@@ -391,15 +478,15 @@ function Detalle({
               Acta en futgal.es ↗
             </a>
           )}
-        </div>
+        </section>
       )}
-    </Dialog>
+    </article>
   );
 }
 
 /**
- * Liga → Partidos: abre en la jornada que toca. Todos los partidos en filas, el nuestro el
- * primero; cada uno abre su hoja. Sin pasos ni tareas: los carteles se hacen desde la hoja.
+ * Liga → Partidos: abre en la jornada que toca. Todos los partidos en filas-tarjeta que se
+ * despliegan en el sitio (una abierta a la vez); el nuestro, el primero.
  */
 export default function AdminPartidos({ categoria }: { categoria: string }) {
   const { params, setParams } = useStudio();
@@ -415,73 +502,9 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
   const partidoPedido = params.get("partido");
   const [datos, setDatos] = useState<PartidosDeLiga | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Conserva el contenido hasta terminar la salida nativa de la hoja.
-  const [detallePartido, setDetallePartido] = useState<{
-    partido: PartidoDeLiga;
-    abierto: boolean;
-    apertura: number;
-  } | null>(null);
-  const pantallaRef = useRef<HTMLDivElement>(null);
-  const transicionPartido = useRef<ViewTransition | null>(null);
+  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  const botonesRef = useRef(new Map<string, HTMLButtonElement>());
   const generacion = useRef(0);
-
-  function cambiarDetalle(partido: PartidoDeLiga | null) {
-    const actualizar = () => {
-      setDetallePartido((actual) =>
-        partido
-          ? { partido, abierto: true, apertura: (actual?.apertura ?? 0) + 1 }
-          : actual && { ...actual, abierto: false },
-      );
-    };
-    const pantalla = pantallaRef.current;
-    const id = (partido ?? detallePartido?.partido)?.id;
-    if (
-      !pantalla || !id || !document.startViewTransition ||
-      typeof ViewTransition === "undefined" || !("types" in ViewTransition.prototype) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      actualizar();
-      return;
-    }
-    if (transicionPartido.current) {
-      transicionPartido.current.skipTransition();
-      void transicionPartido.current.finished.then(actualizar, actualizar);
-      return;
-    }
-    const fila = () =>
-      pantalla.querySelector<HTMLElement>(
-        `[data-id-partido="${CSS.escape(id)}"] [data-marcador-partido="fila"]`,
-      );
-    const detalle = () =>
-      pantalla.querySelector<HTMLElement>('dialog[open] [data-marcador-partido="detalle"]');
-    const origen = partido ? fila() : detalle();
-    if (!origen || !fila()) {
-      actualizar();
-      return;
-    }
-
-    // Solo participa el marcador que cambia de sitio. El diálogo sigue siendo modal nativo.
-    const nombre = "marcador-partido";
-    origen.style.viewTransitionName = nombre;
-    let destino: HTMLElement | null = null;
-    const transicion = document.startViewTransition({
-      types: ["partido"],
-      update: () => {
-        origen.style.viewTransitionName = "";
-        flushSync(actualizar);
-        destino = partido ? detalle() : fila();
-        if (destino) destino.style.viewTransitionName = nombre;
-      },
-    });
-    transicionPartido.current = transicion;
-    // El navegador puede saltarse la animación si se oculta la página durante el cambio.
-    void transicion.ready.catch(() => {});
-    void transicion.finished.finally(() => {
-      origen.style.viewTransitionName = "";
-      if (destino) destino.style.viewTransitionName = "";
-      transicionPartido.current = null;
-    }).catch(() => {});
-  }
 
   const cargar = useCallback(async (competicionId: string, numero: number | null) => {
     const esta = ++generacion.current;
@@ -520,18 +543,17 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
       vigente = false;
     };
   }, [partidoPedido, setParams]);
-  // Con su jornada cargada, se abre su detalle y se quita del enlace (cerrar no lo reabre).
+  // Con su jornada cargada, se despliega ese partido y se quita del enlace (cerrar no lo reabre).
   useEffect(() => {
     if (!partidoPedido || !datos) return;
     const encontrado = datos.partidos.find((p) => p.id === partidoPedido);
     if (!encontrado) return;
     const id = window.setTimeout(() => {
-      setDetallePartido((actual) => ({
-        partido: encontrado,
-        abierto: true,
-        apertura: (actual?.apertura ?? 0) + 1,
-      }));
+      setAbiertoId(encontrado.id);
       setParams({ partido: null }, true);
+      const boton = botonesRef.current.get(encontrado.id);
+      boton?.scrollIntoView({ block: "nearest" });
+      boton?.focus();
     }, 0);
     return () => window.clearTimeout(id);
   }, [partidoPedido, datos, setParams]);
@@ -563,8 +585,11 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
   const numeros = datos.jornadas.map((j) => j.numero);
   const posicion = datos.numero === null ? -1 : numeros.indexOf(datos.numero);
   const fechaJornada = datos.jornadas[posicion]?.fecha ?? null;
-  const ir = (numero: number | undefined) =>
-    numero !== undefined && setParams({ j: numero === datos.actual ? null : String(numero) });
+  const ir = (numero: number | undefined) => {
+    if (numero === undefined) return;
+    setAbiertoId(null);
+    setParams({ j: numero === datos.actual ? null : String(numero) });
+  };
   // El nuestro, el primero; los demás por día y hora, y los que aún no tienen hora al final de
   // su día (antes salían en el orden de la federación: un «—» delante de las 12:00).
   const orden = (p: PartidoDeLiga) =>
@@ -577,12 +602,15 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
   );
 
   return (
-    <div className={styles.pantalla} ref={pantallaRef}>
+    <div className={styles.pantalla}>
       {competicionesEnCategoria.length > 1 && (
         <Select
           label="Competición"
           value={selectedCompetitionId}
-          onChange={(e) => setSelectedCompetitionId(e.target.value)}
+          onChange={(e) => {
+            setAbiertoId(null);
+            setSelectedCompetitionId(e.target.value);
+          }}
         >
           {competicionesEnCategoria.map((c) => (
             <option key={c.id} value={c.id}>
@@ -629,11 +657,27 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
             // Jornada repartida en varios días: el día encima de cada grupo (la fila solo lleva
             // la hora). Con un solo día ya sale bajo «Jornada N».
             const dia = fechaPartido(p.fecha).dia;
-            const nuevoDia = variosDias && (i === 0 || fechaPartido(filas[i - 1]!.fecha).dia !== dia);
+            const nuevoDia =
+              variosDias && (i === 0 || fechaPartido(filas[i - 1]!.fecha).dia !== dia);
             return (
               <Fragment key={p.id}>
                 {nuevoDia && <h3 className={styles.dia}>{dia}</h3>}
-                <Fila partido={p} onAbrir={() => cambiarDetalle(p)} />
+                <FilaPartido
+                  partido={p}
+                  abierto={abiertoId === p.id}
+                  categoria={categoria}
+                  competicion={datos.competicion}
+                  onAlternar={() => setAbiertoId((actual) => (actual === p.id ? null : p.id))}
+                  onCerrar={() => {
+                    setAbiertoId(null);
+                    botonesRef.current.get(p.id)?.focus();
+                  }}
+                  onNovedades={() => cargar(selectedCompetitionId, datos.numero)}
+                  registrarBoton={(el) => {
+                    if (el) botonesRef.current.set(p.id, el);
+                    else botonesRef.current.delete(p.id);
+                  }}
+                />
               </Fragment>
             );
           })}
@@ -641,16 +685,6 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
       ) : (
         <EmptyState title="Esta jornada no tiene partidos." />
       )}
-      <Detalle
-        key={detallePartido?.apertura}
-        abierto={detallePartido?.abierto ?? false}
-        partido={datos.partidos.find((p) => p.id === detallePartido?.partido.id) ?? detallePartido?.partido ?? null}
-        jornada={datos.numero}
-        categoria={categoria}
-        competicion={datos.competicion}
-        onNovedades={() => cargar(selectedCompetitionId, datos.numero)}
-        onClose={() => cambiarDetalle(null)}
-      />
     </div>
   );
 }

@@ -1,140 +1,164 @@
-/* Pantalla de Carteles (6E). Tokens de la Fase 3A; el dibujo del cartel no depende de esto. */
+/* Pantalla de Carteles. El dibujo del cartel no depende de esto. */
 
 .pantalla {
   display: grid;
-  gap: var(--ui-space-4, 1rem);
+  gap: var(--ui-space-4);
   container-type: inline-size;
 }
+
 .columnas {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ui-space-5, 1.5rem);
+  gap: var(--ui-space-5);
   align-items: start;
 }
+
 .formulario {
   min-width: 0;
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border: 0;
   border-radius: var(--ui-radius-lg);
-  padding: var(--ui-space-5, 1.5rem);
+  padding: var(--ui-space-5);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
 
 /* ─── Acciones ─── */
 .acciones {
   display: grid;
-  gap: var(--ui-space-3, 0.75rem);
-  margin-top: var(--ui-space-6, 2rem);
+  gap: var(--ui-space-3);
+  margin-top: var(--ui-space-6);
 }
+
 .acciones :global(button) {
   width: 100%;
 }
 
 /* ─── Texto para Instagram ─── */
 .instagram {
-  margin-top: var(--ui-space-5, 1.5rem);
-  padding: var(--ui-space-4, 1rem);
-  background: var(--ui-raised, #242424);
-  border: 1px solid rgb(255 255 255 / 10%);
+  margin-top: var(--ui-space-5);
+  padding: var(--ui-space-4);
+  background: var(--relleno);
+  border: 0;
   border-radius: var(--ui-radius);
+  --ui-field-face: var(--surface);
+  --ui-field-shadow: var(--sombra-campo);
 }
+
 .instagramCabecera {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--ui-space-3, 0.75rem);
-  margin-bottom: var(--ui-space-3, 0.75rem);
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-3);
 }
+
 .instagramCabecera h4 {
   margin: 0;
   font-size: var(--ui-text-xs);
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--ui-muted);
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
 }
+
 .instagramCabecera p {
   margin: 0.25rem 0 0;
-  color: var(--ui-muted, #aaa);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
   line-height: 1.4;
 }
+
 .instagramAcciones {
   display: flex;
   gap: 0.4rem;
 }
+
 /* Editable: se lee como el pie de una publicación, no como código. */
 .instagram textarea {
   width: 100%;
   min-height: 10rem;
-  padding: 0.6rem 0.75rem;
-  background: var(--ui-bg, #0b0b0c);
-  border: 1px solid var(--ui-border, #444);
-  border-radius: var(--ui-radius-sm);
-  color: var(--ui-text, #e5e5e5);
+  padding: 0.65rem 0.75rem;
+  background: var(--surface);
+  box-shadow: var(--sombra-campo);
+  border: 0;
+  border-radius: var(--ui-radius);
+  color: var(--text);
   font: inherit;
   font-size: var(--ui-text-body);
   line-height: 1.5;
   resize: vertical;
 }
+
 .instagram textarea:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
+
 .instagramContador {
   margin: 0.35rem 0 0;
-  color: var(--ui-muted, #aaa);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
   text-align: right;
+  font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
+
 .instagramContador[data-excede="true"] {
-  color: var(--ui-danger, #f87171);
-  font-weight: 800;
+  color: var(--problema);
+  font-weight: 700;
 }
 
 /* ─── Previsualización ─── */
 .previsualizacion {
   min-width: 0;
 }
+
 .marco {
   position: sticky;
   top: 88px;
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border: 0;
   border-radius: var(--ui-radius-lg);
   overflow: hidden;
 }
+
 .marcoCabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-space-3, 0.75rem);
-  padding: var(--ui-space-3, 0.75rem) var(--ui-space-4, 1rem);
-  border-bottom: 1px solid rgb(255 255 255 / 6%);
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-bottom: 1px solid var(--linea);
 }
+
 .marcoCabecera h3 {
   margin: 0;
   font-size: var(--ui-text-xs);
-  font-weight: 900;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--ui-muted);
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
 }
+
 .medidas {
   font-size: var(--ui-text-xs);
-  font-weight: 800;
-  color: var(--ui-muted, #aaa);
+  font-weight: 700;
+  color: var(--text-muted);
+  font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
+
 .lienzo {
-  padding: var(--ui-space-3, 0.75rem);
-  background: #000;
+  padding: var(--ui-space-3);
+  background: var(--visor-oscuro);
   display: flex;
   justify-content: center;
 }
+
 .lienzo canvas {
   max-width: 100%;
   max-height: calc(100vh - 250px);
@@ -143,25 +167,29 @@
   display: block;
   border-radius: var(--ui-radius);
 }
+
 .pie a {
-  color: var(--ui-accent);
-  font-weight: 700;
+  color: var(--marca-texto);
+  font-weight: 600;
 }
 
 /* ─── Lado del Santiso ─── */
 .lado {
-  margin-top: var(--ui-space-6, 2rem);
+  margin-top: var(--ui-space-6);
 }
+
 .lado > span {
   display: block;
   margin-bottom: 0.4rem;
   font-size: var(--ui-text-sm);
-  font-weight: 700;
+  font-weight: 600;
 }
+
 .ladoBotones {
   display: flex;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2);
 }
+
 .ladoBotones > * {
   flex: 1;
 }
@@ -171,6 +199,7 @@
     grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
   }
 }
+
 @container (width < 51rem) {
   .marco {
     position: static;
@@ -179,7 +208,7 @@
     max-height: 60vh;
   }
   .formulario {
-    padding: var(--ui-space-4, 1rem);
+    padding: var(--ui-space-4);
   }
 }
 
@@ -189,6 +218,8 @@
     border: 0;
     box-shadow: none;
     background: none;
+    --ui-field-face: var(--surface);
+    --ui-field-shadow: var(--sombra-campo);
   }
   .formulario :is(summary, button, input, select, textarea) {
     scroll-margin-block: 72px;
@@ -202,14 +233,19 @@
     margin-top: 0.5rem;
   }
   .instagram {
-    padding: 0.5rem;
-  }
-  .instagramCabecera p {
-    display: none;
+    padding: 0.75rem;
+    background: var(--surface);
+    box-shadow: var(--sombra-panel);
+    border-radius: var(--ui-radius-lg);
   }
   .instagram textarea {
     min-height: 6rem;
     max-height: 12rem;
+    background: var(--relleno);
+    box-shadow: none;
+  }
+  .instagramCabecera p {
+    display: none;
   }
   .lado > span {
     margin-bottom: 0.25rem;
@@ -229,7 +265,7 @@
     min-height: 44px !important;
     min-width: 44px !important;
   }
-  .formulario :global(.file-input-label) {
+  .formulario [data-file-trigger] {
     min-height: 44px;
   }
   .instagramAcciones {
@@ -249,16 +285,28 @@
 /* «Después del partido»: el resultado arriba y debajo los desplegables Carteles y Eventos. */
 .despues {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.75rem;
   max-width: 760px;
   min-width: 0;
 }
-.seccion,
+
+.seccion {
+  min-width: 0;
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
+}
+
 .seccionInterior {
   min-width: 0;
-  border: 1px solid var(--ui-border);
+  border: 0;
   border-radius: var(--ui-radius);
+  background: var(--relleno);
 }
+
 .seccion > summary,
 .seccionInterior > summary {
   display: flex;
@@ -268,48 +316,57 @@
   min-height: 52px;
   padding: 0.35rem 1rem;
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 600;
   list-style: none;
 }
+
 .seccionInterior > summary {
   min-height: 44px;
   padding-inline: 0.75rem;
   font-size: var(--ui-text-sm);
 }
+
 .seccion > summary::-webkit-details-marker,
 .seccionInterior > summary::-webkit-details-marker {
   display: none;
 }
+
 .seccion > summary small {
   margin-left: 0.35rem;
-  color: var(--ui-muted);
-  font-weight: 700;
+  color: var(--text-muted);
+  font-weight: 500;
 }
+
 .seccion > summary > svg,
 .seccionInterior > summary > svg {
   flex: none;
 }
+
 @media (prefers-reduced-motion: no-preference) {
   .seccion > summary > svg,
   .seccionInterior > summary > svg {
     transition: transform var(--ui-duration) var(--ui-ease);
   }
 }
+
 .seccion[open] > summary > svg,
 .seccionInterior[open] > summary > svg {
   transform: rotate(180deg);
 }
+
 .seccion > summary:focus-visible,
 .seccionInterior > summary:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
+
 .seccionContenido {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-  padding: 0 0.75rem 0.75rem;
+  padding: 0 0.9rem 0.9rem;
 }
+
 .seccionContenido .seccionInterior > :not(summary) {
   margin: 0 0.75rem 0.75rem;
 }

@@ -7,10 +7,12 @@
   overflow: hidden;
   overscroll-behavior: contain;
   color: var(--ui-text);
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
+  background: var(--surface);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
   box-shadow: var(--ui-shadow, none);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
   font-family: var(--ui-font-body);
   overflow-wrap: anywhere;
 }
@@ -24,7 +26,7 @@
   flex-direction: column;
 }
 .dialog[open]::backdrop {
-  background-color: rgb(0 0 0 / 60%);
+  background-color: var(--velo);
 }
 .dialog:not([open]),
 .dialog:not([open])::backdrop {
@@ -87,7 +89,6 @@
   font-size: var(--ui-text-2xl);
   line-height: 1.1;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .description {
   color: var(--ui-muted);
@@ -112,31 +113,10 @@
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-5);
 }
-.button,
-.danger {
-  min-height: 44px;
-  min-width: 44px;
-  padding: var(--ui-space-2) var(--ui-space-4);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised);
-  color: var(--ui-text);
-  font: inherit;
-  cursor: pointer;
-}
-.danger {
-  border-color: var(--ui-danger);
-  color: var(--ui-danger);
-}
 /* El foco llega al título al abrir, para el lector de pantalla; a la vista no hace falta marco. */
 .title:focus,
 .title:focus-visible {
   outline: none;
-}
-.button:disabled,
-.danger:disabled {
-  opacity: 0.6;
-  cursor: wait;
 }
 
 .focusGuard {
@@ -176,7 +156,6 @@
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     padding-left: max(0.75rem, env(safe-area-inset-left));
     border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
-    border-width: 1px 0 0;
   }
   .dialog.sheet::before {
     content: "";
@@ -208,6 +187,6 @@
   cursor: pointer;
 }
 .cerrar:focus-visible {
-  outline: 3px solid var(--ui-accent);
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
 }

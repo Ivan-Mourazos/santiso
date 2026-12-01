@@ -10,8 +10,13 @@ test("el calendario carga jornadas y partidos desde la base de datos local", asy
   await page.getByText("Amistosos y torneos", { exact: true }).first().click();
   await page.waitForTimeout(2500);
 
-  // La pantalla llega hasta pintar la tabla de partidos de una jornada.
-  await expect(page.getByRole("button", { name: "Guardar", exact: true }).first()).toBeVisible();
+  const federacion = page.getByRole("link", { name: "Abrir Federación" });
+  const guardar = page.getByRole("button", { name: "Guardar", exact: true }).first();
+  await expect(federacion.or(guardar)).toBeVisible();
+  if (await federacion.isVisible()) {
+    await expect(federacion).toHaveAttribute("href", /\/admin\/federacion\?competicion=/);
+    await expect(guardar).toHaveCount(0);
+  }
   expect(errores).toEqual([]);
   expect(externas).toEqual([]);
 });
@@ -21,6 +26,12 @@ test("«Partidos del Santiso» junta los del club de toda la temporada con su ho
 }) => {
   await page.goto("/admin/calendario?categoria=Senior&vista=santiso");
   const lista = page.getByRole("region", { name: "Partidos del Santiso" });
+  const federacion = page.getByRole("link", { name: "Abrir Federación" });
+  await expect(federacion.or(lista)).toBeVisible({ timeout: 30000 });
+  if (await federacion.isVisible()) {
+    await expect(page.getByLabel("Fecha y hora", { exact: true })).toHaveCount(0);
+    return;
+  }
   await expect(lista.getByLabel("Fecha y hora", { exact: true }).first()).toBeVisible({
     timeout: 30000,
   });

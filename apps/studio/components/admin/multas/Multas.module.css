@@ -1,74 +1,70 @@
-/* Multas del club. Pensada primero para el móvil: una columna y botones grandes. */
+/* Multas del club: paneles lisos sin borde, filas desplegables (una a la vez) y cifras en mono. */
 
 .panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--ui-space-3);
   width: 100%;
-  max-width: 46rem;
+  max-width: 48rem;
   margin: 0 auto;
 }
 
 .cabecera h3 {
   margin: 0;
-  font: 800 var(--ui-text-xl) var(--ui-font-title, sans-serif);
+  font: 700 var(--ui-text-lg) / 1.2 var(--ui-font-body);
 }
 
 .cabecera p,
 .nota,
 .vacio {
   margin: 0.25rem 0 0;
-  color: var(--ui-muted, #aaa);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
 .seccion {
   display: grid;
-  gap: 0.9rem;
-  padding-top: 0.75rem;
+  gap: var(--ui-space-4);
+  padding-top: var(--ui-space-2);
 }
 
 /* ─── Alta rápida ─── */
 
 .alta {
   display: grid;
-  gap: 0.6rem;
-  padding: 1rem;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-panel-face, var(--ui-surface, #171717));
-  box-shadow: var(--ui-panel-shadow, none);
+  gap: var(--ui-space-3);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
 }
 
 .importes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: 0.6rem;
+  gap: var(--ui-space-3);
   align-items: start;
 }
 
-/* Opciones para marcar (prendas): botones que se quedan hundidos. */
 .opciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .opciones legend {
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--ui-space-1);
   font-size: var(--ui-text-sm);
-  font-weight: 800;
+  font-weight: 700;
 }
 
-/* ─── Lista ─── */
+/* ─── Lista y filtros ─── */
 
 .filtros {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--ui-space-2);
 }
 
 .formularioPdf {
@@ -87,27 +83,26 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  gap: var(--ui-space-1) var(--ui-space-3);
   margin: 0;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-panel-face);
-  box-shadow: var(--ui-panel-shadow);
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 .cifra strong {
-  font: 900 2.5rem/1 var(--ui-font-title, sans-serif);
-  color: var(--ui-accent);
+  font: 700 2rem / 1 var(--ui-font-mono);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
 }
 .cifra span {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
 .lista {
   display: grid;
-  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -115,28 +110,26 @@
 
 .lista li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "quien importe"
-    "acciones acciones";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "quien importe acciones";
   align-items: center;
-  gap: 0.4rem 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised, #242424);
+  gap: var(--ui-space-2) var(--ui-space-3);
+  min-height: var(--ui-row);
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border: 0;
+  border-top: 1px solid var(--linea);
+  background: transparent;
 }
 
 /* Pagada: se queda en la lista, pero en segundo plano. */
 .lista li[data-pagada="true"] {
-  opacity: 0.65;
+  opacity: 0.6;
 }
 
-/* Tocar quién y por qué abre la multa (para quitarla); el cobro va a un toque en la fila. */
 .quien {
   grid-area: quien;
   display: grid;
-  gap: 0.15rem;
+  gap: 2px;
   min-width: 0;
   min-height: 44px;
   align-content: center;
@@ -149,37 +142,32 @@
   cursor: pointer;
 }
 
+.quien strong {
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+}
+
 .quien span {
-  color: var(--ui-muted, #aaa);
-  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
   overflow-wrap: anywhere;
 }
 
 .importe {
   grid-area: importe;
-  font: 900 var(--ui-text-lg) var(--ui-font-title, sans-serif);
+  font: 600 var(--ui-text-body) / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
 .accionesFila {
   grid-area: acciones;
   display: flex;
-  gap: 0.4rem;
+  gap: var(--ui-space-1);
 }
 
-.accionesFila > button:first-child {
-  flex: 1;
-}
-
-/* Móvil: filas sin marco, con espacio para que el motivo se pueda leer entero. */
 @media (max-width: 639px) {
-  .panel {
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
   .cabecera {
     position: absolute;
     width: 1px;
@@ -190,34 +178,15 @@
     white-space: nowrap;
   }
   .seccion {
-    gap: 0.5rem;
-    padding-top: 0.5rem;
-  }
-  /* Dentro de la hoja el formulario no necesita su propio marco. */
-  .alta {
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
+    gap: var(--ui-space-3);
+    padding-top: var(--ui-space-1);
   }
   .alta :is(input, select, button) {
     min-height: 44px;
   }
-  .lista {
-    gap: 0;
-  }
   .lista li {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "quien importe acciones";
-    gap: 0 0.5rem;
-    min-height: 56px;
-    padding: 0.25rem 0 0.25rem 0.5rem;
-    border-width: 0 0 1px;
-    border-radius: 0;
-    background: none;
-  }
-  .quien {
-    gap: 0;
+    gap: 0 var(--ui-space-2);
+    padding: var(--ui-space-2) var(--ui-space-3);
   }
   .cabeceraGrupo .quien strong,
   .quien span {
@@ -225,41 +194,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .quien span {
-    font-size: var(--ui-text-xs);
-  }
   .lista .quien strong {
     overflow-wrap: anywhere;
-  }
-  .importe {
-    font-size: var(--ui-text-base);
-  }
-  .accionesFila {
-    gap: 0.25rem;
   }
   .accionesFila > button {
     min-width: 44px;
     min-height: 44px;
-    padding-inline: 0.5rem;
+    padding-inline: var(--ui-space-3);
     font-size: var(--ui-text-xs);
-  }
-  .accionesFila > button:first-child {
-    flex: none;
   }
   .movimientoAcciones > button {
     min-height: 44px;
-  }
-}
-
-/* Con sitio, todo en una línea. */
-@media (min-width: 640px) {
-  .lista li {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "quien importe acciones";
-  }
-  .accionesFila > button:first-child {
-    flex: none;
-    min-width: 7.5rem;
   }
 }
 
@@ -268,7 +213,7 @@
 .totales {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: var(--ui-space-2);
 }
 
 @media (max-width: 639px) {
@@ -279,41 +224,52 @@
 
 .totales > div {
   display: grid;
-  gap: 0.15rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: var(--ui-radius);
-  background: var(--ui-raised, #242424);
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 
 .totales strong {
-  font: 900 var(--ui-text-xl) var(--ui-font-title, sans-serif);
-  color: var(--ui-accent, #f5c518);
+  font: 700 var(--ui-text-lg) / 1 var(--ui-font-mono);
+  color: var(--marca-texto);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .totales span {
-  color: var(--ui-muted, #aaa);
-  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  text-align: right;
 }
 
 .tabla {
   width: 100%;
   border-collapse: collapse;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
 
 .tabla th,
 .tabla td {
-  padding: 0.45rem 0.5rem;
-  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-bottom: 1px solid var(--linea);
   text-align: right;
+  white-space: nowrap;
 }
 
-/* Cifras y cabeceras nunca se parten («MULT/AS», «5 / €»): si falta ancho, lo cede el nombre. */
-.tabla th,
 .tabla td {
-  white-space: nowrap;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-sm);
+}
+
+.tabla tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
 }
 
 .tabla th:first-child {
@@ -321,29 +277,28 @@
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 .tabla thead th {
-  color: var(--ui-muted, #aaa);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .tabla td[data-debe="true"] {
-  color: var(--ui-warning, #f59e0b);
-  font-weight: 800;
+  color: var(--pendiente);
+  font-weight: 700;
 }
 
 /* ─── Normas ─── */
 
 .tituloGrupo {
-  margin: 0 0 0.4rem;
-  color: var(--ui-muted);
+  margin: 0 0 var(--ui-space-2);
+  padding: 0 var(--ui-space-1);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-weight: 600;
 }
 
 .normas {
@@ -351,6 +306,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  overflow: hidden;
 }
 
 .cabeceraNormas {
@@ -373,24 +332,34 @@
   gap: var(--ui-space-4);
   min-height: var(--ui-row);
   width: 100%;
-  padding: var(--ui-space-2) var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-4);
   border: 0;
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
   background: transparent;
-  color: var(--ui-text);
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.normaFila:hover {
-  background: var(--ui-raised);
+.normas li:last-child .normaFila {
+  border-bottom: 0;
+}
+
+@media (hover: hover) {
+  .normaFila:hover {
+    background: var(--relleno);
+  }
 }
 
 .normaTexto {
   display: grid;
   gap: var(--ui-space-1);
   overflow-wrap: anywhere;
+}
+
+.normaTexto strong {
+  font-weight: 600;
 }
 
 .normaChips {
@@ -400,16 +369,18 @@
 }
 
 .normaChips > span {
-  padding: 0.15rem 0.5rem;
+  padding: 2px var(--ui-space-2);
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-control);
-  color: var(--ui-muted);
+  background: var(--relleno);
+  color: var(--text-muted);
   font-size: var(--ui-text-xs);
 }
 
 .normaImporte {
-  font-weight: 800;
+  font-family: var(--ui-font-mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -428,7 +399,7 @@
   justify-self: start;
   gap: var(--ui-space-2);
   min-height: 44px;
-  color: var(--ui-text);
+  color: var(--text);
   font-size: var(--ui-text-sm);
   cursor: pointer;
 }
@@ -438,13 +409,13 @@
   height: 20px;
 }
 
-/* Pendientes / Todas: selector de píldora, no dos botones amarillos. */
+/* Pendientes / Todas: carril con píldora. */
 .segmento {
   display: flex;
-  gap: 2px;
-  padding: 2px;
+  gap: var(--ui-space-1);
+  padding: 4px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-raised);
+  background: var(--relleno);
 }
 .segmento button {
   min-height: 44px;
@@ -452,16 +423,16 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--ui-muted);
-  font: 800 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text-muted);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
 }
 .segmento button[aria-pressed="true"] {
-  background: var(--ui-control);
-  color: var(--ui-text);
+  background: var(--pildora);
+  color: var(--text);
 }
-/* «Nueva multa», la acción principal, abajo y al alcance del pulgar: fija sobre la barra de
-   pestañas (no `sticky`: el panel tiene su propio desplazamiento horizontal y lo anularía). */
+
+/* «Nueva multa», acción principal fija sobre la barra inferior en móvil. */
 .nueva {
   position: fixed;
   left: max(0.75rem, env(safe-area-inset-left));
@@ -471,20 +442,20 @@
   display: grid;
 }
 .nueva button {
-  min-height: 44px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 55%);
+  min-height: 48px;
+  box-shadow: var(--sombra-panel);
 }
-/* Hueco al final para que el botón fijo no tape la última multa. */
 .seccion:has(.nueva) {
-  padding-bottom: 4rem;
+  padding-bottom: 4.5rem;
 }
+
 .detalle {
   display: grid;
   gap: var(--ui-space-4);
 }
 .detalleImporte {
   margin: 0;
-  font: 800 var(--ui-text-2xl) / 1 var(--ui-font-title);
+  font: 700 var(--ui-text-2xl) / 1 var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
 }
 .detalle dl {
@@ -497,10 +468,13 @@
   justify-content: space-between;
   gap: var(--ui-space-3);
   padding-bottom: var(--ui-space-2);
-  border-bottom: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--linea);
+}
+.detalle dl div:last-child {
+  border-bottom: 0;
 }
 .detalle dt {
-  color: var(--ui-muted);
+  color: var(--text-muted);
 }
 .detalle dd {
   margin: 0;
@@ -514,94 +488,124 @@
 
 .cifra[data-negativa="true"] strong,
 .negativo {
-  color: var(--ui-danger, #ef4444);
+  color: var(--problema);
 }
+
 .movimientos {
   display: grid;
-  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
   min-width: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  overflow: hidden;
 }
 .movimientos li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-bottom: 1px solid var(--linea);
+}
+.movimientos li:last-child {
+  border-bottom: 0;
+}
+.movimientos li > strong {
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 .movimientoTexto {
   display: grid;
-  gap: 0.2rem;
+  gap: 2px;
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .movimientoTexto span {
-  font-size: var(--ui-text-sm);
-  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  color: var(--text-muted);
 }
 .movimientoAcciones {
   grid-column: 1 / -1;
   display: flex;
-  gap: 0.5rem;
+  gap: var(--ui-space-2);
 }
+
 @media (min-width: 640px) {
   .totales {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-/* Una fila por persona; al abrirla, sus multas. */
+/* Una fila por persona dentro de un solo panel; al abrirla, sus multas debajo. */
 .grupos {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  overflow: hidden;
+}
+
+.grupos > li {
+  border-bottom: 1px solid var(--linea);
+}
+.grupos > li:last-child {
+  border-bottom: 0;
 }
 
 .grupoPersona {
-  border-bottom: 1px solid var(--ui-line);
+  min-width: 0;
 }
 
 .cabeceraGrupo {
   width: 100%;
   border: 0;
-  background: none;
+  background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 56px;
-  padding: 0.25rem 0.5rem;
+  gap: var(--ui-space-3);
+  min-height: var(--ui-row);
+  padding: var(--ui-space-2) var(--ui-space-4);
   cursor: pointer;
 }
 
-/* Flecha que gira al abrir. */
+@media (hover: hover) {
+  .cabeceraGrupo:hover {
+    background: var(--relleno);
+  }
+}
+
 .cabeceraGrupo::after {
   content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  border-right: 2px solid var(--ui-accent);
-  border-bottom: 2px solid var(--ui-accent);
-  transform: rotate(45deg);
-  transition: transform 150ms ease;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--text-muted);
+  mask: var(--icono-chevron) center / contain no-repeat;
+  transition: rotate var(--ui-duration) var(--ui-ease);
 }
 
 .cabeceraGrupo[aria-expanded="true"]::after {
-  transform: rotate(225deg);
+  rotate: 180deg;
+  background: var(--marca-texto);
 }
 
 .cabeceraGrupo .quien {
   cursor: inherit;
 }
 
-.grupoPersona > .lista {
-  margin: 0 0 0.5rem 0.75rem;
+.cabeceraGrupo > * {
+  grid-area: auto;
 }
 
 .cobrarTodo {
@@ -609,8 +613,9 @@
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
-  padding: 0 0.5rem 0.5rem;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border-top: 1px solid var(--linea);
 }
 
 .cobrarTodo span {
@@ -622,11 +627,6 @@
   .cabeceraGrupo::after {
     transition: none;
   }
-}
-
-/* `.quien` e `.importe` traen áreas con nombre de la fila de multa: aquí van en orden. */
-.cabeceraGrupo > * {
-  grid-area: auto;
 }
 
 .panel:has(.altaLateral) {
@@ -642,21 +642,18 @@
 
 .altaLateral {
   min-width: 0;
-  padding: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius);
-  background: var(--ui-panel-face);
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  --ui-field-face: var(--relleno);
+  --ui-field-shadow: none;
+  box-shadow: var(--sombra-panel);
 }
 
 .altaLateral h4 {
   margin: 0 0 var(--ui-space-3);
-  font: 800 var(--ui-text-lg) var(--ui-font-title);
-}
-
-.altaLateral .alta {
-  padding: 0;
-  border: 0;
-  box-shadow: none;
+  font: 700 var(--ui-text-lg) var(--ui-font-body);
 }
 
 @container (width >= 700px) {
@@ -666,19 +663,13 @@
   }
 }
 
-.grupoPersona .importe,
-.cobrarTodo button,
-.detalleImporte {
-  font-variant-numeric: tabular-nums;
-}
-
 .cabeceraGrupo .importe {
-  color: var(--ui-text);
-  font-weight: 800;
+  color: var(--text);
+  font-weight: 700;
 }
 
 .lista .importe {
-  color: var(--ui-muted);
+  color: var(--text-muted);
   font-weight: 600;
 }
 

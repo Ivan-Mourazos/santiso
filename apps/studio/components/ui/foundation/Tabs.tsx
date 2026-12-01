@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode, type KeyboardEvent } from "react";
+import { startTransition, useId, ViewTransition, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./Tabs.module.css";
 
 export interface TabsProps {
@@ -14,8 +14,14 @@ export interface TabsProps {
 
 export function Tabs({ value, onValueChange, label, items, variant = "linea" }: TabsProps) {
   const id = useId();
+  const indicadorId = "tabs-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
   const enabled = items.filter((item) => !item.disabled);
   const focusValue = enabled.some((item) => item.value === value) ? value : enabled[0]?.value;
+
+  function cambiar(nextValue: string) {
+    if (nextValue === value) return;
+    startTransition(() => onValueChange(nextValue));
+  }
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, current: string) {
     const index = enabled.findIndex((item) => item.value === current);
@@ -41,7 +47,7 @@ export function Tabs({ value, onValueChange, label, items, variant = "linea" }: 
     if (!target) return;
     const targetIndex = items.findIndex((item) => item.value === target.value);
     event.currentTarget.ownerDocument.getElementById(id + "-tab-" + targetIndex)?.focus();
-    onValueChange(target.value);
+    cambiar(target.value);
   }
 
   return (
@@ -62,10 +68,15 @@ export function Tabs({ value, onValueChange, label, items, variant = "linea" }: 
             tabIndex={item.value === focusValue ? 0 : -1}
             disabled={item.disabled}
             className={styles.tab}
-            onClick={() => onValueChange(item.value)}
+            onClick={() => cambiar(item.value)}
             onKeyDown={(event) => navigate(event, item.value)}
           >
-            {item.label}
+            {item.value === value && (
+              <ViewTransition name={indicadorId} share="indicador-subnav" default="none">
+                <span className={styles.indicador} aria-hidden="true" />
+              </ViewTransition>
+            )}
+            <span className={styles.etiqueta}>{item.label}</span>
           </button>
         ))}
       </div>

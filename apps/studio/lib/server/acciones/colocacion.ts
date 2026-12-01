@@ -40,11 +40,15 @@ export async function guardarColocacion(
 
   const { db } = await obtenerDb();
   const partido = await db
-    .select({ estado: schema.partidos.estado })
+    .select({ estado: schema.partidos.estado, categoria: schema.competiciones.categoria })
     .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
     .where(eq(schema.partidos.id, partidoId))
     .get();
   if (!partido) return fallo("El partido ya no existe.");
+  if (momento === "previa" && partido.categoria !== "Senior")
+    return fallo("Veteranos es solo de consulta.");
   if (momento === "previa" && partido.estado === "finalizado")
     return fallo("El partido ya se jugó: su alineación no se cambia.");
 

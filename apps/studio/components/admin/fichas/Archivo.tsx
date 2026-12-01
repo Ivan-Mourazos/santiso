@@ -12,9 +12,17 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { cargarArchivoHistorico } from "@/lib/server/acciones/fichas-rfgf";
-import type { ArchivoHistorico } from "@/lib/server/consultas/fichas-rfgf";
+import type { ArchivoHistorico, PartidoDeArchivo } from "@/lib/server/consultas/fichas-rfgf";
 import { Resultado, fechaCorta } from "./comunes";
 import styles from "./Fichas.module.css";
+
+const ICONO: Record<PartidoDeArchivo["eventos"][number]["tipo"], string> = {
+  gol: "⚽",
+  gol_propia: "⚽ (p.p.)",
+  amarilla: "🟨",
+  doble_amarilla: "🟨🟨",
+  roja: "🟥",
+};
 
 /**
  * Archivo de temporadas pasadas: por temporada, los grupos en los que jugó el club y sus partidos
@@ -122,9 +130,19 @@ export default function Archivo({ categoria }: { categoria: string }) {
                                   </>
                                 )}
                               </small>
+                              {p.eventos.length > 0 && (
+                                <small>
+                                  {p.eventos
+                                    .map((e) => `${ICONO[e.tipo]} ${e.persona}${e.minuto !== null ? ` ${e.minuto}'` : ""}`)
+                                    .join(" · ")}
+                                </small>
+                              )}
+                              {p.aviso && <small>{p.aviso}</small>}
                             </span>
                             <span className={styles.marcador}>
-                              {p.golesLocal ?? "–"}–{p.golesVisitante ?? "–"}
+                              {p.golesLocal !== null && p.golesVisitante !== null
+                                ? `${p.golesLocal}–${p.golesVisitante}`
+                                : "—"}
                               <Resultado r={p.resultado} />
                             </span>
                           </li>

@@ -73,14 +73,7 @@ for (const ancho of [360, 390]) {
       await abrir(page, seccion);
       const titulo = page.getByRole("heading", { level: 1 });
       expect(await titulo.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      const categoria = page.getByRole("group", { name: "Categoría deportiva" });
-      if (seccion === "adestramentos") {
-        await expect(categoria).toHaveCount(0);
-        continue;
-      }
-      const a = (await titulo.boundingBox())!;
-      const b = (await categoria.boundingBox())!;
-      expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+      await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
     }
   });
 
@@ -101,13 +94,13 @@ for (const ancho of [360, 390]) {
     }
   });
 
-  test(`Más: Adestramentos ocupa una fila y mantiene su nombre entero a ${ancho}px`, async ({
+  test(`Más y Equipo: entradas enteras sin arrastrar categoría a ${ancho}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: ancho, height: 800 });
-    await abrir(page, "inicio?categoria=Veteranos");
+    await abrir(page, "partidos?categoria=Veteranos");
     await page.getByRole("button", { name: "Más", exact: true }).tap();
-    const enlace = page.getByRole("dialog").getByRole("link", { name: "Adestramentos" });
+    const enlace = page.getByRole("dialog").getByRole("link", { name: /^Directiva/ });
     await expect(enlace).toBeVisible();
     await expect(enlace).not.toHaveAttribute("href", /categoria=/);
     const medidas = await enlace.evaluate((el) => {
@@ -120,6 +113,11 @@ for (const ancho of [360, 390]) {
       };
     });
     expect(medidas).toEqual({ lineas: 1, diferencia: 0 });
+    await page.getByRole("button", { name: "Cerrar menú" }).tap();
+    await page.getByRole("button", { name: "Equipo", exact: true }).tap();
+    await expect(
+      page.getByRole("navigation", { name: "Equipo" }).getByRole("link", { name: "Adestramentos" }),
+    ).not.toHaveAttribute("href", /categoria=/);
   });
 }
 
@@ -171,7 +169,13 @@ for (const ancho of [360, 390]) {
     await abrir(page, "calendario?vista=santiso");
     const lista = page.getByRole("region", { name: "Partidos del Santiso", exact: true });
     const filas = lista.locator("[data-contexto=true][data-cambios]");
-    await expect(filas.first()).toBeVisible();
+    const federacion = page.getByRole("link", { name: "Abrir Federación" });
+    await expect(filas.first().or(federacion)).toBeVisible();
+    if (await federacion.isVisible()) {
+      expect((await federacion.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+      return;
+    }
     const caja = (await filas.first().boundingBox())!;
     expect(caja.y + caja.height).toBeLessThanOrEqual(600);
     expect(

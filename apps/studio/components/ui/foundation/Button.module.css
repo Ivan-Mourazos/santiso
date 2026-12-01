@@ -1,5 +1,5 @@
 /*
- * Tres niveles: principal (amarillo con brillo, uno por pantalla), secundario (gris) y de texto.
+ * Tres niveles: principal (color de marca, uno por pantalla), secundario (gris) y de texto.
  * En píldora; al pulsar se encogen un 3 %. En pantallas táctiles, 48 px de alto; los pequeños, 44 px.
  */
 .button {
@@ -11,7 +11,7 @@
   min-height: 40px;
   max-width: 100%;
   padding: 0 var(--ui-space-4);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--ui-radius-pill);
   font: 800 var(--ui-text-body) / 1.2 var(--ui-font-body);
   cursor: pointer;
@@ -35,23 +35,20 @@
 }
 .secondary {
   background: var(--ui-control);
-  border-color: var(--ui-line);
   color: var(--ui-text);
 }
 .ghost {
   background: transparent;
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .danger {
   background: transparent;
-  border-color: color-mix(in srgb, var(--ui-danger) 55%, transparent);
   color: var(--ui-danger);
 }
 /* Desactivado: opaco y apagado, sin brillo. Con transparencia se veía lo de debajo y el
    amarillo quedaba mostaza. */
 .button:disabled {
   cursor: not-allowed;
-  border-color: var(--ui-line);
   background: var(--ui-control);
   box-shadow: none;
   color: var(--ui-muted);
@@ -62,19 +59,19 @@
 }
 @media (hover: hover) {
   .primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--ui-accent) 88%, white);
+    background: var(--marca-hover);
   }
   .secondary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--ui-control) 85%, white);
+    background: var(--relleno-encima);
   }
   .ghost:not(:disabled):hover,
   .danger:not(:disabled):hover {
-    background: rgb(255 255 255 / 6%);
+    background: var(--relleno-encima);
   }
 }
 .button:focus-visible {
-  outline: 3px solid var(--ui-accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .button:not(:disabled):active {
   transform: scale(0.97);
@@ -82,8 +79,7 @@
 /* Botones de selección (Senior/Veteranos, Diagonal/Enfrentados…): el elegido, en amarillo suave. */
 .button[aria-pressed="true"]:not(:disabled) {
   background: var(--ui-accent-soft);
-  border-color: var(--ui-accent);
-  color: var(--ui-accent);
+  color: var(--marca-texto);
 }
 .primary[aria-pressed="true"]:not(:disabled) {
   background: var(--ui-accent);

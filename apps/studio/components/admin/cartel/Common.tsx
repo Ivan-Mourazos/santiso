@@ -15,7 +15,7 @@ import { porJugarDeCategoria } from "@/lib/jornada/proximos";
 import { formatLiteralMatchDate } from "@/lib/match-date-time";
 import cartel from "./Cartel.module.css";
 import styles from "./Formularios.module.css";
-import { Flecha } from "./PlegableMovil";
+import { Flecha } from "@/components/ui/foundation/Collapsible";
 
 export const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <h4 className={styles.seccion}>{children}</h4>
@@ -179,15 +179,15 @@ function EquipoDelCruce({
 
 /**
  * Sombra detrás del escudo con el color del club, para que los escudos oscuros se distingan
- * sobre el fondo oscuro. Sin color, o con uno casi negro, se usa un blanco suave.
+ * sobre el fondo oscuro. Sin color, o con uno casi negro, se usa el contraste del tema.
  */
 function haloDeClub(color?: string | null) {
   const m = /^#?([0-9a-f]{6})$/i.exec(color?.trim() ?? "");
-  if (!m) return "rgb(255 255 255 / 45%)";
+  if (!m) return "var(--halo-neutro)";
   const n = parseInt(m[1]!, 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   const luz = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luz < 0.18 ? "rgb(255 255 255 / 45%)" : `rgb(${r} ${g} ${b} / 85%)`;
+  return luz < 0.18 || luz > 0.85 ? "var(--halo-neutro)" : `rgb(${r} ${g} ${b} / 85%)`;
 }
 
 /** El cruce de un partido como se verá en el cartel: contexto, equipos con marcador y fecha. */

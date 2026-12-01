@@ -174,14 +174,9 @@ function Registro({
   const [soloPendientes, setSoloPendientes] = useState(true);
   // La multa abierta en la hoja de detalle (para quitarla o deshacer el cobro).
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
-  // Las personas desplegadas en la lista.
-  const [desplegadas, setDesplegadas] = useState<Set<string>>(() => new Set());
-  const alternar = (clave: string) =>
-    setDesplegadas((antes) => {
-      const despues = new Set(antes);
-      if (!despues.delete(clave)) despues.add(clave);
-      return despues;
-    });
+  // La persona desplegada en la lista (una abierta a la vez).
+  const [desplegada, setDesplegada] = useState<string | null>(null);
+  const alternar = (clave: string) => setDesplegada((antes) => (antes === clave ? null : clave));
   const abierta = pantalla.multas.find((m) => m.id === abiertaId) ?? null;
 
   const persona = pantalla.personas.find((p) => p.clave === personaClave);
@@ -502,7 +497,7 @@ function Registro({
                   <button
                     type="button"
                     className={styles.cabeceraGrupo}
-                    aria-expanded={desplegadas.has(clave)}
+                    aria-expanded={desplegada === clave}
                     onClick={() => alternar(clave)}
                   >
                     <span className={styles.quien}>
@@ -519,7 +514,7 @@ function Registro({
                           : "Al día"}
                     </span>
                   </button>
-                  {desplegadas.has(clave) && (!soloPendientes || g.pendientes > 1) && (
+                  {desplegada === clave && (!soloPendientes || g.pendientes > 1) && (
                     <div className={styles.cobrarTodo}>
                       {!soloPendientes && (
                         <span className={styles.nota}>Cobrado {euros(g.cobrado)}</span>
@@ -537,7 +532,7 @@ function Registro({
                       )}
                     </div>
                   )}
-                  {desplegadas.has(clave) && (
+                  {desplegada === clave && (
                     <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
                       {g.multas.map((m) => (
                         <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>

@@ -23,6 +23,12 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/admin/jornada", destination: "/admin/inicio", permanent: false },
+      {
+        source: "/admin/jugadores",
+        has: [{ type: "query", key: "categoria", value: "Veteranos" }],
+        destination: "/admin/veteranos",
+        permanent: false,
+      },
       ...["importar", "actas", "importar-jornada"].map((vieja) => ({
         source: `/admin/${vieja}`,
         destination: "/admin/federacion",

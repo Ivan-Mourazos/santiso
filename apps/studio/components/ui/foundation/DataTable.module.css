@@ -1,9 +1,7 @@
 .scroll {
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border-radius: var(--ui-radius-lg);
 }
 .table {
   border-collapse: collapse;
@@ -26,9 +24,10 @@
   background: var(--ui-raised);
 }
 .table .numeric {
+  font-family: var(--ui-font-mono);
   text-align: right;
 }
 .table tbody th {
   font-weight: 700;
-  min-width: 12rem;
+  overflow-wrap: anywhere;
 }

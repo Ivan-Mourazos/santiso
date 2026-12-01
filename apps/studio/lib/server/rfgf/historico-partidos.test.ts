@@ -107,6 +107,13 @@ function descargador(): DescargadorRfgf & { llamadas: string[] } {
 const tic = (d: DescargadorRfgf, n = 0, maximo = 2) =>
   historico.avanzarHistorico(d, new Date(AHORA.getTime() + n * 600_000), maximo);
 
+async function leerGrupo(codGrupo: string) {
+  const { archivoHistorico } = await import("../consultas/fichas-rfgf");
+  const grupo = (await archivoHistorico()).flatMap((t) => t.grupos).find((g) => g.codGrupo === codGrupo);
+  if (!grupo) throw new Error("Falta el grupo de prueba");
+  return { partidos: grupo.partidos, resumen: grupo.archivo };
+}
+
 it("pedir solo encola; sin petición no descarga partidos; solicitud repetida conserva progreso", async () => {
   const d = descargador();
   expect((await historico.estadoHistorico())[0]?.archivoPartidos.estado).toBe("no_pedido");
@@ -116,9 +123,9 @@ it("pedir solo encola; sin petición no descarga partidos; solicitud repetida co
   expect(d.llamadas).toEqual([]);
   expect((await historico.estadoHistorico())[0]?.archivoPartidos.estado).toBe("en_cola");
   await tic(d);
-  const antes = await archivo.partidosHistoricos("300");
+  const antes = await leerGrupo("300");
   await archivo.pedirPartidosHistoricos("300", new Date(AHORA.getTime() + 10));
-  expect(await archivo.partidosHistoricos("300")).toEqual(antes);
+  expect(await leerGrupo("300")).toEqual(antes);
   await expect(archivo.pedirPartidosHistoricos("inexistente")).rejects.toThrow("grupo");
 });
 
@@ -132,7 +139,7 @@ it("guarda resultado y eventos reales de ambos lados, ordenados y sin calendario
     expect(d.llamadas.length - antes).toBeLessThanOrEqual(2);
     estados.push((await historico.estadoHistorico())[0]!.archivoPartidos.texto);
   }
-  const lectura = await archivo.partidosHistoricos("300");
+  const lectura = await leerGrupo("300");
   expect(lectura.resumen).toMatchObject({
     total: 2,
     listos: 2,
@@ -153,10 +160,15 @@ it("guarda resultado y eventos reales de ambos lados, ordenados y sin calendario
     expect(p.eventos.filter((e) => !e.tipo.startsWith("gol"))).toHaveLength(
       f.tarjetas.filter((t) => t.tipo !== "desconocido").length,
     );
-    expect(new Set(p.eventos.map((e) => e.lado))).toEqual(new Set(["local", "visitante"]));
-    expect(p.eventos.every((e) => e.persona && e.personaClave)).toBe(true);
+    const eventos = await conexion.db
+      .select()
+      .from(s.rfgfHistoricoEventos)
+      .where(eq(s.rfgfHistoricoEventos.partidoId, p.id))
+      .orderBy(sql`rowid`);
+    expect(new Set(eventos.map((e) => e.lado))).toEqual(new Set(["local", "visitante"]));
+    expect(eventos.every((e) => e.persona && e.personaClave)).toBe(true);
     expect(
-      p.eventos.map(({ lado, persona, personaClave, tipo, minuto, tecnico }) => ({
+      eventos.map(({ lado, persona, personaClave, tipo, minuto, tecnico }) => ({
         lado,
         persona,
         personaClave,
@@ -201,14 +213,14 @@ it("acta fallida rota, deja avanzar otra y se reintenta en otro tic", async () =
   await archivo.pedirPartidosHistoricos("300", AHORA);
   await tic(d, 0); // Calendario y HTML 1.
   await tic(d, 1); // Acta 1 falla; HTML 18.
-  expect((await archivo.partidosHistoricos("300")).partidos[0]).toMatchObject({
-    estado: "error",
-    intentos: 2,
-  });
+  const fallido = (await leerGrupo("300")).partidos[0];
+  expect(fallido?.estado).toBe("error");
+  expect(await conexion.db.select().from(s.rfgfHistoricoPartidos)
+    .where(eq(s.rfgfHistoricoPartidos.id, fallido!.id))).toMatchObject([{ intentos: 2 }]);
   await tic(d, 2, 1); // Primero acta no intentada 18.
-  expect((await archivo.partidosHistoricos("300")).partidos[1]?.estado).toBe("listo");
+  expect((await leerGrupo("300")).partidos[1]?.estado).toBe("listo");
   await tic(d, 3);
-  expect((await archivo.partidosHistoricos("300")).resumen.estado).toBe("terminado");
+  expect((await leerGrupo("300")).resumen.estado).toBe("terminado");
   expect(d.llamadas.filter((url) => new URL(url).searchParams.get("CodActa") === "1")).toHaveLength(
     2,
   );
@@ -240,7 +252,7 @@ it("cifras y archivo comparten dos páginas incluso con errores y candado ocupad
     expect(d.llamadas.length - antes).toBeLessThanOrEqual(2);
   }
   expect(d.llamadas.some((url) => url.includes("Estadisticas"))).toBe(true);
-  expect((await archivo.partidosHistoricos("300")).resumen.listos).toBeGreaterThan(0);
+  expect((await leerGrupo("300")).resumen.listos).toBeGreaterThan(0);
   expect(await db.select().from(s.competiciones)).toHaveLength(1);
   expect((await db.select().from(s.competiciones))[0]?.id).toBe(c!.id);
   globalThis.santisoRedRfgfEnMarcha = true;
@@ -325,10 +337,10 @@ it("sin acta usa PDF de jornada y nunca toma el marcador del HTML", async () => 
   };
   await archivo.pedirPartidosHistoricos("300", AHORA);
   for (let i = 0; i < 3; i++) await tic(d, i);
-  const { partidos, resumen } = await archivo.partidosHistoricos("300");
+  const { partidos, resumen } = await leerGrupo("300");
   expect(partidos[0]).toMatchObject({
     estado: "sin_acta",
-    codActa: null,
+    enlaceActa: null,
     golesLocal: 2,
     golesVisitante: 1,
     eventos: [],
@@ -361,7 +373,7 @@ it("acta incompatible avisa; fallo posterior del PDF de jornada no repite esa ac
   };
   await archivo.pedirPartidosHistoricos("300", AHORA);
   for (let i = 0; i < 6; i++) await tic(d, i);
-  const lectura = await archivo.partidosHistoricos("300");
+  const lectura = await leerGrupo("300");
   expect(lectura.resumen.estado).toBe("terminado");
   expect(lectura.partidos[0]).toMatchObject({
     estado: "sin_acta",
@@ -392,7 +404,7 @@ it("descubre 26 partidos de fixture de calendario y separa fecha nominal de efec
   const d = descargador();
   await archivo.pedirPartidosHistoricos("300", AHORA);
   await tic(d, 0, 1);
-  const lectura = await archivo.partidosHistoricos("300");
+  const lectura = await leerGrupo("300");
   expect(lectura.resumen).toMatchObject({
     total: 26,
     listos: 0,
@@ -439,10 +451,10 @@ it("fallo de calendario rota entre grupos y se reintenta después, sin tocar gru
   await tic(d, 0);
   // El grupo que falla prueba también la web; el otro lee su PDF.
   expect(d.llamadas).toHaveLength(3);
-  expect((await archivo.partidosHistoricos("301")).resumen.total).toBe(2);
+  expect((await leerGrupo("301")).resumen.total).toBe(2);
   await tic(d, 1);
-  expect((await archivo.partidosHistoricos("300")).resumen.total).toBe(2);
-  expect((await archivo.partidosHistoricos("302")).resumen.estado).toBe("no_pedido");
+  expect((await leerGrupo("300")).resumen.total).toBe(2);
+  expect((await leerGrupo("302")).resumen.estado).toBe("no_pedido");
   expect(
     d.llamadas.some((url) => url.includes("codgrupo=302") || url.includes("CodGrupo=302")),
   ).toBe(false);
