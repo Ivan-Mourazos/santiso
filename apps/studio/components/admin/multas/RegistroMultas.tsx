@@ -230,13 +230,11 @@ export function RegistroMultas({
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
-          <Button
-            className={styles.altaGeneral}
-            aria-haspopup="dialog"
-            onClick={() => abrirAlta("")}
-          >
-            Nueva multa
-          </Button>
+          <div className={styles.altaGeneral}>
+            <Button aria-haspopup="dialog" onClick={() => abrirAlta("")}>
+              Nueva multa
+            </Button>
+          </div>
         </div>
         {filas.length ? (
           <ul className={styles.grupos} aria-label="Multas por persona">

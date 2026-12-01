@@ -430,17 +430,25 @@
   }
   .buscarYAlta .altaGeneral {
     position: fixed;
-    inset-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
-    bottom: var(--studio-barra-abajo);
+    inset: auto 0 0;
     z-index: 30;
-    min-height: 48px;
+    padding: var(--ui-space-2) max(0.75rem, env(safe-area-inset-right)) var(--studio-barra-abajo)
+      max(0.75rem, env(safe-area-inset-left));
+    background: var(--bg);
+  }
+  .altaGeneral > button {
+    width: 100%;
     box-shadow: var(--sombra-panel);
   }
   .multasListado {
-    padding-bottom: 4.5rem;
+    /* El contenedor de Studio ya reserva la navegación inferior. */
+    --espacio-alta: calc(var(--ui-control-h) + var(--ui-space-2));
+    padding-block-end: var(--espacio-alta);
   }
   .multasListado :is(button, a) {
-    scroll-margin-block-end: calc(var(--studio-barra-abajo) + 4rem);
+    scroll-margin-block-end: calc(
+      var(--studio-barra-abajo) + var(--espacio-alta) + var(--ui-space-3)
+    );
   }
 }
 
