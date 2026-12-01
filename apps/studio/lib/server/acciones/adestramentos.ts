@@ -1,10 +1,11 @@
 "use server";
 import { schema as s } from "@santiso/db";
-import { claveNombre } from "@santiso/domain";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { asegurarConceptos } from "../conceptos-asistencia";
+import { nuevaVersion } from "../version-vestuario";
+import { and, desc, inArray, sql, eq, isNull } from "drizzle-orm";
 import { conceptoDe, cambioDe, type Marca } from "@/lib/adestramentos/modelo";
 import { CATEGORIA_MULTAS, esDia, importeDeMulta, textoDeConcepto } from "@/lib/multas/modelo";
-import { capturar, fallo } from "@/lib/resultado";
+import { capturar, exito, fallo } from "@/lib/resultado";
 import { obtenerDb } from "../db";
 import { personas } from "../personas-multas";
 
@@ -21,68 +22,74 @@ export async function cargarAdestramentos(categoria: string) {
     "No se pudieron cargar los entrenamientos. Comprueba la temporada activa.",
     async () => {
       const { db } = await obtenerDb();
-      const temporada = await activa(db);
-      const entrenamientos = await db
-        .select()
-        .from(s.entrenamientos)
-        .where(
-          and(
-            eq(s.entrenamientos.temporadaId, temporada.id),
-            eq(s.entrenamientos.categoria, categoria),
-          ),
-        )
-        .orderBy(desc(s.entrenamientos.fecha));
-      const marcas = await db
-        .select({
-          asistencia: s.asistencias,
-          nombreJugador: s.jugadores.nombre,
-          apodoJugador: s.jugadores.apodo,
-          multaConcepto: s.multas.concepto,
-          nombreStaff: s.staff.nombre,
-          pagadaEn: s.multas.pagadaEn,
-          importeCentimos: s.multas.importeCentimos,
-        })
-        .from(s.asistencias)
-        .innerJoin(s.entrenamientos, eq(s.entrenamientos.id, s.asistencias.entrenamientoId))
-        .leftJoin(s.jugadores, eq(s.jugadores.id, s.asistencias.jugadorId))
-        .leftJoin(s.staff, eq(s.staff.id, s.asistencias.staffId))
-        .leftJoin(s.multas, eq(s.multas.id, s.asistencias.multaId))
-        .where(
-          and(
-            eq(s.entrenamientos.temporadaId, temporada.id),
-            eq(s.entrenamientos.categoria, categoria),
-          ),
-        );
-      const lista = await personas(db, temporada.id, categoria);
-      for (const { asistencia: a, nombreJugador, nombreStaff, apodoJugador } of marcas) {
-        const clave = a.jugadorId ? `jugador:${a.jugadorId}` : `staff:${a.staffId}`;
-        if (!lista.some((p) => p.clave === clave))
-          lista.push({
-            clave,
-            id: (a.jugadorId ?? a.staffId)!,
-            tipo: a.jugadorId ? "jugador" : "staff",
-            nombre: nombreJugador ? apodoJugador?.trim() || nombreJugador : nombreStaff!,
-            detalle: "Fuera de la plantilla actual",
-            adestrador: !!a.staffId,
-          });
-      }
-      const conceptos = await db
-        .select()
-        .from(s.multasConceptos)
-        .where(eq(s.multasConceptos.grupo, "adestramento"));
-      return {
-        temporada,
-        entrenamientos,
-        marcas,
-        personas: lista,
-        conceptos,
-        actuales: (await personas(db, temporada.id, categoria)).map((p) => p.clave),
-      };
+      return db.transaction(async (db) => {
+        const vinculos = await asegurarConceptos(db);
+        const temporada = await activa(db);
+        const entrenamientos = await db
+          .select()
+          .from(s.entrenamientos)
+          .where(
+            and(
+              eq(s.entrenamientos.temporadaId, temporada.id),
+              eq(s.entrenamientos.categoria, categoria),
+            ),
+          )
+          .orderBy(desc(s.entrenamientos.fecha));
+        const marcas = await db
+          .select({
+            asistencia: s.asistencias,
+            nombreJugador: s.jugadores.nombre,
+            apodoJugador: s.jugadores.apodo,
+            multaConcepto: s.multas.concepto,
+            nombreStaff: s.staff.nombre,
+            pagadaEn: s.multas.pagadaEn,
+            importeCentimos: s.multas.importeCentimos,
+          })
+          .from(s.asistencias)
+          .innerJoin(s.entrenamientos, eq(s.entrenamientos.id, s.asistencias.entrenamientoId))
+          .leftJoin(s.jugadores, eq(s.jugadores.id, s.asistencias.jugadorId))
+          .leftJoin(s.staff, eq(s.staff.id, s.asistencias.staffId))
+          .leftJoin(s.multas, eq(s.multas.id, s.asistencias.multaId))
+          .where(
+            and(
+              eq(s.entrenamientos.temporadaId, temporada.id),
+              eq(s.entrenamientos.categoria, categoria),
+            ),
+          );
+        const lista = await personas(db, temporada.id, categoria);
+        const actuales = lista.map((p) => p.clave);
+        for (const { asistencia: a, nombreJugador, nombreStaff, apodoJugador } of marcas) {
+          const clave = a.jugadorId ? `jugador:${a.jugadorId}` : `staff:${a.staffId}`;
+          if (!lista.some((p) => p.clave === clave))
+            lista.push({
+              clave,
+              id: (a.jugadorId ?? a.staffId)!,
+              tipo: a.jugadorId ? "jugador" : "staff",
+              nombre: nombreJugador ? apodoJugador?.trim() || nombreJugador : nombreStaff!,
+              detalle: "Fuera de la plantilla actual",
+              adestrador: !!a.staffId,
+            });
+        }
+        const conceptos = await db
+          .select()
+          .from(s.multasConceptos)
+          .where(eq(s.multasConceptos.grupo, "adestramento"));
+        return {
+          temporada,
+          entrenamientos,
+          marcas,
+          personas: lista,
+          conceptos,
+          actuales,
+          vinculos,
+        };
+      });
     },
   );
 }
 export async function guardarAdestramento(entrada: {
   id?: string;
+  actualizadoEn?: string;
   categoria: string;
   fecha: string;
   hora?: string;
@@ -104,129 +111,210 @@ export async function guardarAdestramento(entrada: {
     new Set(entrada.marcas.map((m) => m.personaClave)).size !== entrada.marcas.length
   )
     return fallo("Lista no válida.");
-  return capturar("No se pudo guardar. Revisa si ya hay un entrenamiento ese día.", async () => {
-    const { db } = await obtenerDb();
-    return db.transaction(async (tx) => {
-      const temporada = await activa(tx);
-      const lista = await personas(tx, temporada.id, categoria);
-      const anteriores = entrada.id
-        ? await tx.select().from(s.asistencias).where(eq(s.asistencias.entrenamientoId, entrada.id))
-        : [];
-      let id = entrada.id;
-      if (id) {
-        const [existente] = await tx
-          .select()
+  const resultado = await capturar(
+    "No se pudo guardar. Revisa si ya hay un entrenamiento ese día.",
+    async () => {
+      const { db } = await obtenerDb();
+      return db.transaction(async (tx) => {
+        const temporada = await activa(tx);
+        const lista = await personas(tx, temporada.id, categoria);
+        const anteriores = entrada.id
+          ? await tx
+              .select()
+              .from(s.asistencias)
+              .where(eq(s.asistencias.entrenamientoId, entrada.id))
+          : [];
+        const [mismoDia] = await tx
+          .select({ id: s.entrenamientos.id })
           .from(s.entrenamientos)
           .where(
             and(
-              eq(s.entrenamientos.id, id),
               eq(s.entrenamientos.temporadaId, temporada.id),
               eq(s.entrenamientos.categoria, categoria),
+              eq(s.entrenamientos.fecha, entrada.fecha),
             ),
           );
-        if (!existente || existente.fecha !== entrada.fecha)
-          throw new Error("Entrenamiento no válido");
-        await tx
-          .update(s.entrenamientos)
-          .set({ hora: entrada.hora?.trim() || null, nota: entrada.nota?.trim() || null })
-          .where(eq(s.entrenamientos.id, id));
-      } else {
-        const [nuevo] = await tx
-          .insert(s.entrenamientos)
-          .values({
-            temporadaId: temporada.id,
-            categoria,
-            fecha: entrada.fecha,
-            hora: entrada.hora?.trim() || null,
-            nota: entrada.nota?.trim() || null,
-          })
-          .returning();
-        id = nuevo!.id;
-      }
-      const claveDe = (a: typeof s.asistencias.$inferSelect) =>
-        a.jugadorId ? `jugador:${a.jugadorId}` : `staff:${a.staffId}`;
-      const esperadas = new Set([...anteriores.map(claveDe), ...lista.map((p) => p.clave)]);
-      if (
-        [...esperadas].some((clave) => !entrada.marcas.some((m) => m.personaClave === clave)) ||
-        entrada.marcas.some((m) => !esperadas.has(m.personaClave))
-      )
-        throw new Error("La plantilla ha cambiado. Recarga la lista.");
-      const avisos: string[] = [];
-      for (const original of entrada.marcas) {
-        const m = {
-          ...original,
-          justificado: original.estado === "presente" ? false : original.justificado,
-          motivo: original.estado === "presente" ? null : original.motivo?.trim() || null,
-        };
-        const antes = anteriores.find((a) => claveDe(a) === m.personaClave);
-        const [multa] = antes?.multaId
-          ? await tx.select().from(s.multas).where(eq(s.multas.id, antes.multaId))
-          : [];
-        const accion = cambioDe(antes, m, multa);
-        let multaId = antes?.multaId ?? null;
-        if (accion === "avisar")
-          avisos.push(
-            `${lista.find((p) => p.clave === m.personaClave)?.nombre ?? m.personaClave}: multa pagada conservada. Revísala a mano en Multas.`,
-          );
-        else if (accion === "mantener") {
-          if (multa?.pagadaEn && multa.nota !== m.motivo)
-            avisos.push("Multa pagada conservada. Revisa el motivo a mano en Multas.");
-          if (multa && !multa.pagadaEn)
-            await tx
-              .update(s.multas)
-              .set({ nota: m.motivo })
-              .where(and(eq(s.multas.id, multa.id), isNull(s.multas.pagadaEn)));
-        } else {
-          if (multa)
-            await tx
-              .delete(s.multas)
-              .where(and(eq(s.multas.id, multa.id), isNull(s.multas.pagadaEn)));
-          multaId = null;
-          const nombre = conceptoDe(m);
-          if (nombre) {
-            const [concepto] = await tx
-              .select()
-              .from(s.multasConceptos)
-              .where(
-                and(
-                  eq(s.multasConceptos.grupo, "adestramento"),
-                  eq(s.multasConceptos.clave, claveNombre(nombre)),
-                  eq(s.multasConceptos.activo, true),
-                ),
-              );
-            if (!concepto)
-              avisos.push(`${nombre}: concepto ausente o inactivo. Asistencia guardada sin multa.`);
-            else {
-              const [nueva] = await tx
-                .insert(s.multas)
-                .values({
-                  temporadaId: temporada.id,
-                  jugadorId: m.personaClave.startsWith("jugador:") ? m.personaClave.slice(8) : null,
-                  staffId: m.personaClave.startsWith("staff:") ? m.personaClave.slice(6) : null,
-                  concepto: textoDeConcepto(concepto, 1, []),
-                  importeCentimos: importeDeMulta(concepto, 1, m.personaClave.startsWith("staff:")),
-                  fecha: entrada.fecha,
-                  nota: m.motivo,
-                })
-                .returning();
-              multaId = nueva!.id;
-            }
-          }
+        if (mismoDia && mismoDia.id !== entrada.id)
+          return fallo("Ya hay un entrenamiento ese día. Elige otra fecha.");
+        let id = entrada.id;
+        if (id) {
+          const [existente] = await tx
+            .select()
+            .from(s.entrenamientos)
+            .where(
+              and(
+                eq(s.entrenamientos.id, id),
+                eq(s.entrenamientos.temporadaId, temporada.id),
+                eq(s.entrenamientos.categoria, categoria),
+              ),
+            );
+          if (!existente)
+            return {
+              ok: false as const,
+              error: "El entrenamiento ya no está en la temporada activa.",
+              actual: null,
+            };
+          if (entrada.actualizadoEn !== existente.actualizadoEn)
+            return {
+              ok: false as const,
+              error: "Otro móvil cambió esta lista. Revisa la versión actual.",
+              actual: { entrenamiento: existente, marcas: anteriores },
+            };
         }
-        const valores = { estado: m.estado, justificado: m.justificado, motivo: m.motivo, multaId };
-        if (antes)
-          await tx.update(s.asistencias).set(valores).where(eq(s.asistencias.id, antes.id));
-        else
-          await tx.insert(s.asistencias).values({
-            ...valores,
-            entrenamientoId: id!,
+        const claveDe = (a: typeof s.asistencias.$inferSelect) =>
+          a.jugadorId ? `jugador:${a.jugadorId}` : `staff:${a.staffId}`;
+        const permitidas = new Set([...anteriores.map(claveDe), ...lista.map((p) => p.clave)]);
+        if (
+          (entrada.id ? anteriores.map(claveDe) : [...permitidas]).some(
+            (clave) => !entrada.marcas.some((m) => m.personaClave === clave),
+          ) ||
+          entrada.marcas.some((m) => !permitidas.has(m.personaClave))
+        )
+          return fallo("La plantilla ha cambiado. Recarga la lista.");
+        if (id) {
+          await tx
+            .update(s.entrenamientos)
+            .set({
+              fecha: entrada.fecha,
+              actualizadoEn: nuevaVersion(entrada.actualizadoEn!),
+              hora: entrada.hora?.trim() || null,
+              nota: entrada.nota?.trim() || null,
+            })
+            .where(eq(s.entrenamientos.id, id));
+        } else {
+          const [nuevo] = await tx
+            .insert(s.entrenamientos)
+            .values({
+              temporadaId: temporada.id,
+              categoria,
+              fecha: entrada.fecha,
+              hora: entrada.hora?.trim() || null,
+              nota: entrada.nota?.trim() || null,
+            })
+            .returning();
+          id = nuevo!.id;
+        }
+        const avisos: string[] = [];
+        const sinNorma = new Set<"tardeId" | "faltaId">();
+        const vinculos = await asegurarConceptos(tx);
+        const conceptos = await tx
+          .select()
+          .from(s.multasConceptos)
+          .where(eq(s.multasConceptos.grupo, "adestramento"));
+        const ids = anteriores.flatMap((a) => (a.multaId ? [a.multaId] : []));
+        const multas = new Map(
+          (ids.length ? await tx.select().from(s.multas).where(inArray(s.multas.id, ids)) : []).map(
+            (m) => [m.id, m],
+          ),
+        );
+        const porPersona = new Map(anteriores.map((a) => [claveDe(a), a]));
+        const pendientes: (typeof s.multas.$inferInsert)[] = [];
+        const retirar: string[] = [];
+        const marcas: (typeof s.asistencias.$inferInsert)[] = [];
+        for (const original of entrada.marcas) {
+          const m = {
+            ...original,
+            justificado: original.estado === "presente" ? false : original.justificado,
+            motivo: original.estado === "presente" ? null : original.motivo?.trim() || null,
+          };
+          const antes = porPersona.get(m.personaClave);
+          const multa = antes?.multaId ? multas.get(antes.multaId) : undefined;
+          const accion = cambioDe(antes, m, multa);
+          let multaId = antes?.multaId ?? null;
+          const persona = {
             jugadorId: m.personaClave.startsWith("jugador:") ? m.personaClave.slice(8) : null,
             staffId: m.personaClave.startsWith("staff:") ? m.personaClave.slice(6) : null,
-          });
-      }
-      return { id: id!, avisos };
-    });
-  });
+          };
+          if (multa?.pagadaEn) {
+            if (accion === "avisar" || multa.nota !== m.motivo)
+              avisos.push(
+                `${lista.find((p) => p.clave === m.personaClave)?.nombre ?? m.personaClave}: multa pagada conservada. Revísala a mano en Multas.`,
+              );
+          } else if (accion === "mantener") {
+            if (multa && (multa.fecha !== entrada.fecha || multa.nota !== m.motivo))
+              pendientes.push({
+                ...multa,
+                fecha: entrada.fecha,
+                nota: m.motivo,
+                actualizadoEn: nuevaVersion(multa.actualizadoEn),
+              });
+          } else {
+            const nombre = conceptoDe(m);
+            const conceptoId = m.estado === "tarde" ? vinculos.tardeId : vinculos.faltaId;
+            const concepto = nombre && conceptos.find((c) => c.id === conceptoId && c.activo);
+            if (concepto) {
+              multaId ??= crypto.randomUUID();
+              pendientes.push({
+                ...persona,
+                id: multaId,
+                temporadaId: temporada.id,
+                fecha: entrada.fecha,
+                nota: m.motivo,
+                concepto: textoDeConcepto(concepto, 1, []),
+                importeCentimos: importeDeMulta(concepto, 1, !!persona.staffId),
+                actualizadoEn: multa ? nuevaVersion(multa.actualizadoEn) : nuevaVersion(),
+              });
+            } else {
+              if (multaId) retirar.push(multaId);
+              multaId = null;
+              if (nombre) {
+                sinNorma.add(m.estado === "tarde" ? "tardeId" : "faltaId");
+                avisos.push(
+                  `${nombre}: Vincular norma (ausente o inactiva). Asistencia guardada sin multa.`,
+                );
+              }
+            }
+          }
+          if (
+            !antes ||
+            antes.estado !== m.estado ||
+            antes.justificado !== m.justificado ||
+            antes.motivo !== m.motivo ||
+            antes.multaId !== multaId
+          )
+            marcas.push({
+              ...persona,
+              id: antes?.id,
+              entrenamientoId: id!,
+              estado: m.estado,
+              justificado: m.justificado,
+              motivo: m.motivo,
+              multaId,
+            });
+        }
+        if (retirar.length) await tx.delete(s.multas).where(inArray(s.multas.id, retirar));
+        if (pendientes.length)
+          await tx
+            .insert(s.multas)
+            .values(pendientes)
+            .onConflictDoUpdate({
+              target: s.multas.id,
+              set: {
+                concepto: sql`excluded.concepto`,
+                importeCentimos: sql`excluded.importe_centimos`,
+                fecha: sql`excluded.fecha`,
+                nota: sql`excluded.nota`,
+                actualizadoEn: sql`excluded.actualizado_en`,
+              },
+            });
+        if (marcas.length)
+          await tx
+            .insert(s.asistencias)
+            .values(marcas)
+            .onConflictDoUpdate({
+              target: s.asistencias.id,
+              set: {
+                estado: sql`excluded.estado`,
+                justificado: sql`excluded.justificado`,
+                motivo: sql`excluded.motivo`,
+                multaId: sql`excluded.multa_id`,
+              },
+            });
+        return exito({ id: id!, avisos, sinNorma: [...sinNorma] });
+      });
+    },
+  );
+  return resultado.ok ? resultado.datos : resultado;
 }
 export async function borrarAdestramento(id: string) {
   return capturar("No se pudo borrar el entrenamiento.", async () => {

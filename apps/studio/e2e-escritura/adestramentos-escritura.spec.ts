@@ -7,9 +7,6 @@ test("crear entrenamiento, pasar lista y ver multa automática en móvil", async
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
-  // Inicializa catálogo con las normas habituales de Multas.
-  await page.goto("/admin/multas");
-  await expect(page.getByRole("button", { name: "Nueva multa" })).toBeVisible({ timeout: 30000 });
   await page.goto("/admin/adestramentos?categoria=Veteranos");
   await expect(page).toHaveURL(/\/admin\/adestramentos$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
@@ -194,6 +191,8 @@ test("crear entrenamiento, pasar lista y ver multa automática en móvil", async
   await page.goto("/admin/multas");
   await page.getByRole("button", { name: "Todas", exact: true }).click();
   await abrirMultas();
+  await multa.getByRole("button", { name: /^Pagada:.*Volver a pendiente/ }).click();
+  await expect(multa.getByRole("button", { name: /^Cobrar a/ })).toBeVisible();
   await multa.getByRole("button", { name: /^Ver la multa/ }).click();
   await page.getByRole("button", { name: /^Quitar la multa/ }).click();
   await page.getByRole("button", { name: "Confirmar", exact: true }).click();

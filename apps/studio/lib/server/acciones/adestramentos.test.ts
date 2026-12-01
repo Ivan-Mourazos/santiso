@@ -49,8 +49,17 @@ async function entorno() {
     { personaClave: `jugador:${j!.id}`, estado: "tarde", justificado: false, motivo: "Tráfico" },
     { personaClave: `staff:${tecnico!.id}`, estado: "tarde", justificado: false },
   ];
-  const guardar = (id?: string) =>
-    acciones.guardarAdestramento({ id, categoria: "Senior", fecha: "2026-11-01", marcas });
+  const guardar = async (id?: string) =>
+    acciones.guardarAdestramento({
+      id,
+      actualizadoEn: id
+        ? (await db.select().from(s.entrenamientos).where(eq(s.entrenamientos.id, id)))[0]
+            ?.actualizadoEn
+        : undefined,
+      categoria: "Senior",
+      fecha: "2026-11-01",
+      marcas,
+    });
   const alta = async () => {
     const r = await guardar();
     if (!r.ok) throw new Error(r.error);
@@ -109,6 +118,7 @@ describe("acciones asistencia con base temporal", () => {
     for (const m of multas) await e.db.delete(e.s.multas).where(eq(e.s.multas.id, m.id));
     expect((await e.db.select().from(e.s.asistencias)).every((a) => a.multaId === null)).toBe(true);
     e.marcas[0]!.motivo = "Otro motivo";
+    e.marcas[1]!.estado = "ausente";
     await e.guardar(id);
     expect(await e.db.select().from(e.s.multas)).toHaveLength(0);
   });
@@ -117,13 +127,109 @@ describe("acciones asistencia con base temporal", () => {
     await e.db.update(e.s.multasConceptos).set({ activo: false });
     const r = await e.guardar();
     expect(r.ok && r.datos.avisos.length).toBe(2);
+    expect(r.ok && r.datos.sinNorma).toEqual(["tardeId"]);
     expect(await e.db.select().from(e.s.asistencias)).toHaveLength(2);
     expect(await e.db.select().from(e.s.multas)).toHaveLength(0);
     await e.db.delete(e.s.multasConceptos);
     if (!r.ok) throw new Error(r.error);
     e.marcas[0]!.estado = "ausente";
     const cambio = await e.guardar(r.datos.id);
-    expect(cambio.ok && cambio.datos.avisos.length).toBe(1);
+    expect(cambio.ok && cambio.datos.avisos.length).toBe(0);
+  });
+  it("dos móviles, fichaje posterior y cambio de fecha solo de las pendientes", async () => {
+    const e = await entorno();
+    const id = await e.alta();
+    const [entreno] = await e.db.select().from(e.s.entrenamientos);
+    const [nuevo] = await e.db.insert(e.s.jugadores).values({ nombre: "Fichaje" }).returning();
+    await e.db
+      .insert(e.s.jugadoresTemporada)
+      .values({ jugadorId: nuevo!.id, temporadaId: entreno!.temporadaId, categoria: "Senior" });
+    await e.db
+      .update(e.s.multas)
+      .set({ pagadaEn: "2026-11-02" })
+      .where(eq(e.s.multas.jugadorId, e.marcas[0]!.personaClave.slice(8)));
+    const borrador = {
+      id,
+      actualizadoEn: entreno!.actualizadoEn,
+      categoria: "Senior",
+      fecha: "2026-11-03",
+      marcas: e.marcas,
+    };
+    expect(await e.acciones.guardarAdestramento(borrador)).toMatchObject({ ok: true });
+    expect(await e.acciones.guardarAdestramento({ ...borrador, nota: "Otro móvil" })).toMatchObject(
+      {
+        ok: false,
+        actual: { entrenamiento: { fecha: borrador.fecha }, marcas: expect.any(Array) },
+      },
+    );
+    const filas = await e.db.select().from(e.s.multas);
+    const { editarMultaPendiente } = await import("./multas");
+    expect(await editarMultaPendiente(filas.find((m) => !m.pagadaEn)!)).toMatchObject({
+      ok: false,
+    });
+    expect(filas.find((m) => m.pagadaEn)?.fecha).toBe("2026-11-01");
+    expect(filas.find((m) => !m.pagadaEn)?.fecha).toBe(borrador.fecha);
+    expect(await e.db.select().from(e.s.asistencias)).toHaveLength(2);
+    const [actual] = await e.db.select().from(e.s.entrenamientos);
+    await e.db
+      .insert(e.s.entrenamientos)
+      .values({ temporadaId: actual!.temporadaId, categoria: "Senior", fecha: "2026-11-04" });
+    expect(
+      await e.acciones.guardarAdestramento({
+        ...borrador,
+        actualizadoEn: actual!.actualizadoEn,
+        fecha: "2026-11-04",
+      }),
+    ).toMatchObject({ ok: false, error: expect.stringContaining("Ya hay") });
+    expect(
+      await e.acciones.guardarAdestramento({
+        ...borrador,
+        actualizadoEn: actual!.actualizadoEn,
+        marcas: [
+          ...e.marcas,
+          { personaClave: `jugador:${nuevo!.id}`, estado: "presente", justificado: false },
+        ],
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await e.db.select().from(e.s.asistencias)).toHaveLength(3);
+  });
+  it("pasar lista primero siembra una vez y usa el ID tras renombrar", async () => {
+    const e = await entorno();
+    await e.db.delete(e.s.multasConceptos);
+    const carga = await e.acciones.cargarAdestramentos("Senior");
+    if (!carga.ok) throw Error(carga.error);
+    const id = carga.datos.vinculos.tardeId!;
+    await e.db
+      .update(e.s.multasConceptos)
+      .set({ nombre: "Retraso", clave: "retraso" })
+      .where(eq(e.s.multasConceptos.id, id));
+    await e.alta();
+    const { cargarPantallaMultas } = await import("./multas");
+    const multas = await cargarPantallaMultas();
+    expect(
+      multas.ok && multas.datos.multas.every((m) => m.entrenamientoId && m.concepto === "Retraso"),
+    ).toBe(true);
+  });
+  it("un nombre ambiguo queda sin vínculo y no se vuelve a inferir", async () => {
+    const e = await entorno();
+    await e.db.insert(e.s.multasConceptos).values({
+      nombre: "Chegar tarde (inxustificado)",
+      clave: "clave-antigua",
+      grupo: "adestramento",
+      importeCentimos: 150,
+    });
+    const r = await e.acciones.cargarAdestramentos("Senior");
+    expect(r.ok && r.datos.vinculos.tardeId).toBeNull();
+    await e.db.delete(e.s.multasConceptos).where(eq(e.s.multasConceptos.clave, "clave-antigua"));
+    const guardado = await e.guardar();
+    expect(guardado.ok && guardado.datos.sinNorma).toEqual(["tardeId"]);
+    const { vincularNormaAsistencia, cargarPantallaMultas } = await import("./multas");
+    const [norma] = await e.db.select().from(e.s.multasConceptos);
+    expect(await vincularNormaAsistencia("tardeId", "inexistente")).toMatchObject({ ok: false });
+    expect(await vincularNormaAsistencia("tardeId", norma!.id)).toMatchObject({ ok: true });
+    const pantalla = await cargarPantallaMultas();
+    expect(pantalla.ok && pantalla.datos.vinculos.tardeId).toBe(norma!.id);
+    expect(await e.db.select().from(e.s.multas)).toHaveLength(0);
   });
   it("histórico conserva personas fuera de plantilla", async () => {
     const e = await entorno();
@@ -227,34 +333,32 @@ describe("acciones asistencia con base temporal", () => {
       multas.ok && multas.datos.personas.filter((p) => p.clave === e.marcas[1]!.personaClave),
     ).toHaveLength(1);
   });
-  it("quitar ultima plantilla de jugador con asistencias borra en cascada sin error", async () => {
+  it("quitar ultima plantilla de jugador con asistencias conserva histórico y caja", async () => {
     const e = await entorno();
     await e.alta();
+    await e.db.update(e.s.multas).set({ pagadaEn: "2026-11-02" });
     const [inscripcion] = await e.db.select().from(e.s.jugadoresTemporada);
     const { quitarJugadorDeTemporada } = await import("./jugadores");
     expect(await quitarJugadorDeTemporada(inscripcion!.id)).toEqual({ ok: true, datos: null });
-    expect(await e.db.select().from(e.s.jugadores)).toHaveLength(0);
+    expect(await e.db.select().from(e.s.jugadores)).toHaveLength(1);
     expect(await e.db.select().from(e.s.jugadoresTemporada)).toHaveLength(0);
     const asistencias = await e.db.select().from(e.s.asistencias);
-    expect(asistencias).toHaveLength(1);
-    expect(asistencias[0]!.jugadorId).toBeNull();
+    expect(asistencias).toHaveLength(2);
     const multas = await e.db.select().from(e.s.multas);
-    expect(multas).toHaveLength(1);
-    expect(multas[0]!.jugadorId).toBeNull();
+    expect(multas.filter((m) => m.pagadaEn).reduce((s, m) => s + m.importeCentimos, 0)).toBe(210);
   });
-  it("quitar ultimo papel de tecnico con asistencias borra en cascada sin error", async () => {
+  it("quitar ultimo papel de tecnico con asistencias conserva histórico y caja", async () => {
     const e = await entorno();
     await e.alta();
+    await e.db.update(e.s.multas).set({ pagadaEn: "2026-11-02" });
     const [inscripcion] = await e.db.select().from(e.s.staffTemporada);
     const { quitarMiembroStaffDeTemporada } = await import("./staff");
     expect(await quitarMiembroStaffDeTemporada(inscripcion!.id)).toEqual({ ok: true, datos: null });
-    expect(await e.db.select().from(e.s.staff)).toHaveLength(0);
+    expect(await e.db.select().from(e.s.staff)).toHaveLength(1);
     expect(await e.db.select().from(e.s.staffTemporada)).toHaveLength(0);
     const asistencias = await e.db.select().from(e.s.asistencias);
-    expect(asistencias).toHaveLength(1);
-    expect(asistencias[0]!.staffId).toBeNull();
+    expect(asistencias).toHaveLength(2);
     const multas = await e.db.select().from(e.s.multas);
-    expect(multas).toHaveLength(1);
-    expect(multas[0]!.staffId).toBeNull();
+    expect(multas.filter((m) => m.pagadaEn).reduce((s, m) => s + m.importeCentimos, 0)).toBe(210);
   });
 });

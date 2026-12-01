@@ -18,6 +18,7 @@ export function cambioDe(
 ) {
   const cambio =
     !antes || antes.estado !== despues.estado || antes.justificado !== despues.justificado;
+  if (antes && conceptoDe(antes) && conceptoDe(despues) && !multa) return "mantener";
   if (!cambio) return "mantener";
   if (multa?.pagadaEn) return "avisar";
   if (conceptoDe(despues)) return "crear";

@@ -257,7 +257,9 @@ export async function quitarJugadorDeTemporada(inscripcionId: string): Promise<R
         .limit(1);
       const archivo = await tx.select({ id: schema.rfgfHistorico.jugadorId }).from(schema.rfgfHistorico)
         .where(eq(schema.rfgfHistorico.jugadorId,inscripcion.jugadorId)).limit(1).get();
-      if (!archivo && !otraInscripcion && !convocatoria && !evento && !cambio) {
+      const [multa] = await tx.select({ id: schema.multas.id }).from(schema.multas).where(eq(schema.multas.jugadorId, inscripcion.jugadorId)).limit(1);
+      const [asistencia] = await tx.select({ id: schema.asistencias.id }).from(schema.asistencias).where(eq(schema.asistencias.jugadorId, inscripcion.jugadorId)).limit(1);
+      if (!multa && !asistencia && !archivo && !otraInscripcion && !convocatoria && !evento && !cambio) {
         await tx.delete(schema.jugadores).where(eq(schema.jugadores.id, inscripcion.jugadorId));
       }
       return null;

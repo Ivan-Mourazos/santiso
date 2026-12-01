@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
-import { claveNombre } from "@santiso/domain";
+
 import { Button } from "@/components/ui/foundation/Button";
 import { Field } from "@/components/ui/foundation/Fields";
 import { LoadingState, ErrorState } from "@/components/ui/foundation/States";
-import { conceptoDe, cambioDe, type Marca, type Estado } from "@/lib/adestramentos/modelo";
+import { cambioDe, type Marca, type Estado } from "@/lib/adestramentos/modelo";
 import { hoyLocal } from "@/lib/jornada/semana";
 import { CATEGORIA_MULTAS, euros, importeDeMulta } from "@/lib/multas/modelo";
 import { sinConexion } from "@/lib/resultado";
@@ -28,6 +28,7 @@ export default function AdminAdestramentos({
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const [editor, setEditor] = useState(false);
   const [id, setId] = useState<string>();
+  const [versionVista, setVersionVista] = useState<string>();
   const [fecha, setFecha] = useState(hoyLocal);
   const [hora, setHora] = useState("");
   const [nota, setNota] = useState("");
@@ -57,6 +58,8 @@ export default function AdminAdestramentos({
     );
   function abrir(e?: Carga["entrenamientos"][number]) {
     setId(e?.id);
+    setVersionVista(e?.actualizadoEn);
+    setError("");
     setFecha(e?.fecha ?? hoyLocal());
     setHora(e?.hora ?? "");
     setNota(e?.nota ?? "");
@@ -65,7 +68,7 @@ export default function AdminAdestramentos({
       datos!.personas
         .filter(
           (p) =>
-            datos!.actuales.includes(p.clave) ||
+            (!e && datos!.actuales.includes(p.clave)) ||
             previas.some(
               (a) =>
                 (a.asistencia.jugadorId
@@ -109,16 +112,28 @@ export default function AdminAdestramentos({
       ) !== "crear"
     )
       return [];
-    const c = datos.conceptos.find((c) => c.activo && c.clave === claveNombre(conceptoDe(m)!));
+    const c = datos.conceptos.find(
+      (c) =>
+        c.activo &&
+        c.id === (m.estado === "tarde" ? datos!.vinculos.tardeId : datos!.vinculos.faltaId),
+    );
     return c ? [importeDeMulta(c, 1, m.personaClave.startsWith("staff:"))] : [];
   });
   async function guardar() {
     setOcupado(true);
-    const r = await guardarAdestramento({ id, categoria: CATEGORIA_MULTAS, fecha, hora, nota, marcas }).catch(
-      sinConexion,
-    );
-    if (!r.ok) setError(r.error);
-    else {
+    const r = await guardarAdestramento({
+      id,
+      actualizadoEn: versionVista,
+      categoria: CATEGORIA_MULTAS,
+      fecha,
+      hora,
+      nota,
+      marcas,
+    }).catch(sinConexion);
+    if (!r.ok) {
+      if ("actual" in r) await cargar();
+      setError(r.error);
+    } else {
       setEditor(false);
       setDetalleId(r.datos.id);
       showToast(["Asistencia guardada.", ...r.datos.avisos].join(" "));
@@ -178,7 +193,7 @@ export default function AdminAdestramentos({
               type="date"
               required
               value={fecha}
-              disabled={!!id}
+
               onChange={(e) => setFecha(e.target.value)}
             />
             <Field
@@ -239,7 +254,12 @@ export default function AdminAdestramentos({
                     />
                     {!m.justificado &&
                       !datos.conceptos.some(
-                        (c) => c.activo && c.clave === claveNombre(conceptoDe(m)!),
+                        (c) =>
+                          c.activo &&
+                          c.id ===
+                            (m.estado === "tarde"
+                              ? datos!.vinculos.tardeId
+                              : datos!.vinculos.faltaId),
                       ) && <p>Concepto ausente o inactivo: se guardará sin multa.</p>}
                   </>
                 )}

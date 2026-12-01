@@ -202,7 +202,9 @@ export async function quitarMiembroStaffDeTemporada(
         .from(schema.staffTemporada)
         .where(eq(schema.staffTemporada.staffId, papel.staffId))
         .limit(1);
-      if (!otro) await tx.delete(schema.staff).where(eq(schema.staff.id, papel.staffId));
+      const [multa] = await tx.select({ id: schema.multas.id }).from(schema.multas).where(eq(schema.multas.staffId, papel.staffId)).limit(1);
+      const [asistencia] = await tx.select({ id: schema.asistencias.id }).from(schema.asistencias).where(eq(schema.asistencias.staffId, papel.staffId)).limit(1);
+      if (!multa && !asistencia && !otro) await tx.delete(schema.staff).where(eq(schema.staff.id, papel.staffId));
       return null;
     }),
   );
