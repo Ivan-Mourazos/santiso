@@ -36,18 +36,15 @@ export function TraerPartidoRfgf({
     try {
       const r = await traerActaRfgf(competicionId, partidoId);
       if (!r.ok) return avisar(r.error, "error");
-      const { actas, resultados, horarios, revisar, avisos, errores } = r.datos;
+      const { actasTratadas, horarios, revisar, avisos, errores } = r.datos;
       if (errores.length) avisar(errores.join(" · "), "error");
-      else if (avisos.length && enDialogo)
-        setAviso({ mensaje: avisos.join(" · "), tipo: "warning" });
-      else if (horarios.length) avisar([...horarios, ...revisar].join(" · "));
-      else if (actas || resultados) avisar("Acta traída de la federación");
-      else
-        avisar(
-          avisos.join(" · ") || "La federación no tiene nada nuevo de este partido.",
-          "warning",
-        );
-      if (avisos.length && !actas && !resultados) return;
+      else if (revisar.length)
+        avisar(["Acta por revisar", ...horarios, ...revisar].join(" · "), "warning");
+      else if (avisos.length) avisar([...avisos, ...horarios].join(" · "), "warning");
+      else if (actasTratadas) avisar(["Acta leída", ...horarios].join(" · "));
+      else if (horarios.length) avisar(horarios.join(" · "), "warning");
+      else avisar("Aún no publicada", "warning");
+      if (avisos.length && !actasTratadas) return;
       try {
         await onNovedades();
       } catch {

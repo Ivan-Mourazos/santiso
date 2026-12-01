@@ -1,5 +1,6 @@
 import { esEquipoPropio } from "@santiso/domain";
 import "server-only";
+import { cuentaEnAgregados } from "../rfgf/estado-partido";
 import { schema } from "@santiso/db";
 import type { Categoria } from "@santiso/domain";
 import { aliasedTable, and, eq, inArray, or } from "drizzle-orm";
@@ -73,6 +74,7 @@ export async function fichaDeJugador(ambito: AmbitoFicha): Promise<FichaJugador 
     .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
     .where(
       and(
+        cuentaEnAgregados,
         eq(schema.partidoParticipaciones.jugadorId, ambito.jugadorId),
         eq(schema.competiciones.temporadaId, ambito.temporadaId),
         eq(schema.competiciones.categoria, ambito.categoria),

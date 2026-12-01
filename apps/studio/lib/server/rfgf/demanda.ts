@@ -7,7 +7,7 @@ import { parecido } from "@/lib/importar/emparejar";
 import { grupoDeEnlace, urlActaPdf, urlJornada } from "@/lib/rfgf/enlace";
 import { jornadasPorJugar } from "@/lib/rfgf/horarios";
 import { partidosDeJornada } from "@/lib/rfgf/jornada";
-import { partidoDeActa } from "@/lib/rfgf/plan";
+import { estaInterrumpido, partidoDeActa } from "@/lib/rfgf/plan";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 import { AVISO_RFGF_OCUPADA, conCandadoRfgf } from "./candado";
@@ -174,8 +174,10 @@ export async function traerActa(
     if (!partido) throw new Error("Ese partido no pertenece a la competición.");
     // Forzar permite corregir lo guardado, pero un PDF durante el partido puede ser parcial.
     const pudoAcabar = puedeHaberTerminado(partido.fecha, ahora);
-    if (!pudoAcabar && !partido.conMarcador) {
-      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
+    if (!pudoAcabar && !partido.conMarcador && !estaInterrumpido(partido)) {
+      resumen.avisos.push(
+        "Aún no publicada. El partido aún puede estar en juego. Vuelve a intentarlo más tarde.",
+      );
       return;
     }
     const candidatos = partidos.filter((p) => p.jornada === partido.jornada);
@@ -191,26 +193,48 @@ export async function traerActa(
       await registrarInterrupcion(partido, publicado.estado, resumen, true);
       return;
     }
-    if (!pudoAcabar) {
-      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
-      return;
-    }
-    const { db } = await obtenerDb();
-    const [apunte] = await db
-      .select({ codActa: schema.rfgfActas.codActa })
-      .from(schema.rfgfActas)
-      .where(
-        and(
-          eq(schema.rfgfActas.competicionId, competicionId),
-          eq(schema.rfgfActas.partidoId, partidoId),
-        ),
+    if (publicado && !publicado.codActa && estaInterrumpido(partido)) {
+      await tratarJornada(
+        partido.jornada,
+        competicion.grupo,
+        candidatos,
+        descargador,
+        resumen,
+        false,
+        ahora,
+        { partidoId, pagina },
       );
-    const codActa = publicado ? publicado.codActa : apunte?.codActa;
-    if (!codActa) {
-      resumen.avisos.push("La federación todavía no tiene acta de ese partido.");
+      if (resumen.horarios.length) return;
+    }
+    if (!pudoAcabar) {
+      resumen.avisos.push(
+        "Aún no publicada. El partido aún puede estar en juego. Vuelve a intentarlo más tarde.",
+      );
       return;
     }
-    await procesarActaPedida(codActa, competicion, partido, descargador, resumen, ahora);
+    if (cruces.length > 1 || (!publicado && pagina.length) ||
+      (publicado?.codActa && pagina.filter((c) => c.codActa === publicado.codActa).length !== 1)) {
+      resumen.revisar.push("No se pudo identificar el cruce en la jornada.");
+      return;
+    }
+    const codActa = publicado?.codActa;
+    if (!codActa) {
+      resumen.avisos.push(
+        partido.marcadorOficial
+          ? "Solo marcador. La federación todavía no tiene acta de ese partido."
+          : "Aún no publicada. La federación todavía no tiene acta de ese partido.",
+      );
+      return;
+    }
+    await procesarActaPedida(
+      codActa,
+      competicion,
+      partido,
+      candidatos,
+      descargador,
+      resumen,
+      ahora,
+    );
   });
 }
 
@@ -233,10 +257,21 @@ export async function traerActaPorCodigo(
       return;
     }
     if (!puedeHaberTerminado(partido.fecha, ahora)) {
-      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
+      resumen.avisos.push(
+        "Aún no publicada. El partido aún puede estar en juego. Vuelve a intentarlo más tarde.",
+      );
       return;
     }
-    await procesarActaPedida(codActa, competicion, partido, descargador, resumen, ahora, { pdf, ficha });
+    await procesarActaPedida(
+      codActa,
+      competicion,
+      partido,
+      candidatos,
+      descargador,
+      resumen,
+      ahora,
+      { pdf, ficha },
+    );
   });
 }
 
@@ -244,6 +279,7 @@ async function procesarActaPedida(
   codActa: string,
   competicion: Awaited<ReturnType<typeof competicionEnlazada>>,
   partido: PartidoConEquipos,
+  candidatos: PartidoConEquipos[],
   descargador: DescargadorRfgf,
   resumen: ResumenPeticionRfgf,
   ahora: Date,
@@ -257,7 +293,7 @@ async function procesarActaPedida(
       competicion.grupo,
       { id: competicionId, categoria: competicion.categoria },
       partido,
-      [partido],
+      candidatos,
       descargador,
       resumen,
       salida,
@@ -266,6 +302,8 @@ async function procesarActaPedida(
       leida,
     );
     resumen.actasTratadas = 1;
+    if (salida.aviso && !resumen.revisar.length)
+      resumen.avisos.push("Solo marcador. " + salida.aviso);
     const { db } = await obtenerDb();
     await db
       .update(schema.rfgfActas)

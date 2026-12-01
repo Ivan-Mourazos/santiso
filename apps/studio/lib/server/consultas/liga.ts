@@ -1,4 +1,5 @@
 import "server-only";
+import { coberturaActa } from "../rfgf/estado-partido";
 import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { aliasedTable, and, eq, isNotNull } from "drizzle-orm";
 import type { JugadorPlantilla } from "@/lib/actas/enlazar";
@@ -72,7 +73,7 @@ export async function pantallaLiga(
       visitante: schema.partidos.equipoVisitanteId,
       id: schema.partidos.id,
       golesLocal: schema.partidos.golesLocal,
-      golesVisitante: schema.partidos.golesVisitante,
+      cobertura: coberturaActa,
     })
     .from(schema.partidos)
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
@@ -85,35 +86,10 @@ export async function pantallaLiga(
       ultimaJornada.set(equipo, Math.max(ultimaJornada.get(equipo) ?? 0, p.jornada));
     }
   }
-  // Un acta «cargada» de un partido con goles pero sin ningún evento es un acta que no se leyó.
-  const conEventos = new Set(
-    (
-      await db
-        .selectDistinct({ id: schema.ligaEventos.partidoId })
-        .from(schema.ligaEventos)
-        .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
-        .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
-        .where(eq(schema.jornadas.competicionId, competicionId))
-    ).map((f) => f.id),
-  );
-  // Partidos cuya acta ya se bajó (se supiera leer o no).
-  const bajados = new Set(
-    (
-      await db
-        .selectDistinct({ id: schema.rfgfActas.partidoId })
-        .from(schema.rfgfActas)
-        .where(
-          and(eq(schema.rfgfActas.competicionId, competicionId), eq(schema.rfgfActas.eventos, true)),
-        )
-    ).map((f) => f.id),
-  );
   const sinLeer = jugados.filter(
-    (p) =>
-      bajados.has(p.id) &&
-      (p.golesLocal ?? 0) + (p.golesVisitante ?? 0) > 0 &&
-      !conEventos.has(p.id),
+    (p) => p.cobertura === "revisar" || p.cobertura === "solo_marcador",
   ).length;
-  const cargados = jugados.filter((p) => bajados.has(p.id)).length - sinLeer;
+  const cargados = jugados.filter((p) => p.cobertura === "leida").length;
 
   const propios = new Set(filas.filter((f) => f.propio).map((f) => f.equipoId));
   const plantilla =
@@ -139,7 +115,7 @@ export async function pantallaLiga(
     partidosCargados: cargados,
     partidosSinLeer: sinLeer,
     jornadasPorTraer: [
-      ...new Set(jugados.filter((p) => !bajados.has(p.id)).map((p) => p.jornada)),
+      ...new Set(jugados.filter((p) => p.cobertura !== "leida").map((p) => p.jornada)),
     ].sort((a, b) => b - a),
     propios: [...propios],
   };

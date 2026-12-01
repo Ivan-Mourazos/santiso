@@ -24,6 +24,8 @@ vi.mock("@santiso/actas", async (original) => {
   const real = await original<typeof import("@santiso/actas")>();
   return {
     ...real,
+    parsearFichaPdf: vi.fn(real.parsearFichaPdf),
+    marcadorDeFichaPdf: vi.fn(real.marcadorDeFichaPdf),
     parsearJornadaPdf: async (bytes: Uint8Array) =>
       new TextDecoder().decode(bytes.subarray(0, 4)) === "%PDF"
         ? real.parsearJornadaPdf(bytes)
@@ -339,6 +341,11 @@ it("un aplazado conserva el acta propia, avisa y solo vuelve a finalizar con un 
     { estado: "revisar", aviso: expect.stringContaining("Se conserva el acta del Santiso") },
   ]);
 
+  const { leerEstadisticasJugadores } = await import("../consultas/estadisticas-jugadores");
+  const [temporada] = await db.select().from(s.temporadas);
+  const estadisticas = await leerEstadisticasJugadores(db, { temporadaId: temporada!.id, categoria: "Senior" });
+  expect(estadisticas.filas.every((jugador) => jugador.convocados === 0 && jugador.goles === 0)).toBe(true);
+
   await traerJornada(competicionId, 1, desdeFederacion.descargador, AHORA);
   expect(desdeFederacion.pedidas.pdf).toEqual([]);
   expect(await db.select().from(s.partidos)).toMatchObject([
@@ -546,7 +553,7 @@ it("del PDF de jornada salen los marcadores; el acta se pide una vez para goles 
   });
   const pdf = [
     "EQUIPO LOCAL",
-    "4 - 1",
+    "8 - 2",
     "14-09-2025",
     "12:00",
     "EQUIPO VISITANTE",
@@ -559,7 +566,7 @@ it("del PDF de jornada salen los marcadores; el acta se pide una vez para goles 
   const db = await leer();
   const [partido] = await db.select().from(s.partidos).where(eq(s.partidos.id, partidoId));
   // El marcador es el del PDF de jornada: el acta ya no lo pisa.
-  expect(partido).toMatchObject({ golesLocal: 4, golesVisitante: 1, estado: "finalizado" });
+  expect(partido).toMatchObject({ golesLocal: 8, golesVisitante: 2, estado: "finalizado" });
   expect(pedidas.jornadas).toEqual([1]);
   expect(pedidas.pdf).toHaveLength(1);
 
@@ -984,7 +991,7 @@ it("en una copa añade los cruces que se van sorteando, con su equipo nuevo", as
   expect(segunda?.crucesNuevos).toBe(0);
 });
 
-it("corrige solo un resultado ya guardado si la federación publica otro y vuelve a por su acta", async () => {
+it("conserva el resultado anterior en revisión si la corrección no tiene un acta identificada", async () => {
   const { s, db, competicionId, porJugarId, sincronizarCompeticion, leerPartido } =
     await conPartidoPorJugar();
   // Guardado el mismo día con el acta aún abierta: 1–1, con sus eventos ya apuntados.
@@ -1008,12 +1015,16 @@ it("corrige solo un resultado ya guardado si la federación publica otro y vuelv
     "EQUIPO LOCAL",
     "Campo: Campo Nuevo - Hierba Artificial",
   ]);
-  const resumen = await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10));
-  expect(await leerPartido()).toMatchObject({ golesLocal: 1, golesVisitante: 2 });
-  expect(resumen?.horarios.join(" ")).toContain("resultado corregido a 1–2");
+  const resumen = await sincronizarCompeticion(
+    competicionId,
+    descargador,
+    new Date(2025, 8, 22, 10),
+  );
+  expect(await leerPartido()).toMatchObject({ golesLocal: 1, golesVisitante: 1 });
+  expect(resumen?.errores).toEqual([]);
   expect(pedidas.jornadas).toContain(2);
   const apunte = await db.select().from(s.rfgfActas).where(eq(s.rfgfActas.codActa, "777"));
-  expect(apunte).toEqual([]);
+  expect(apunte).toMatchObject([{ estado: "revisar", eventos: false }]);
 });
 
 it("sin novedad en la federación, un resultado guardado no se toca ni se repite su acta", async () => {
@@ -1034,4 +1045,115 @@ it("sin novedad en la federación, un resultado guardado no se toca ni se repite
   const resumen = await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10));
   expect(await leerPartido()).toMatchObject({ golesLocal: 1, golesVisitante: 2 });
   expect(resumen?.horarios.join(" ")).not.toContain("corregido");
+});
+
+it.each(["leida", "solo_marcador", "revisar"] as const)(
+  "distingue el 0–0 con cobertura %s",
+  async (cobertura) => {
+    const { s, partidoId, competicionId, leer } = await preparar({ santiso: false });
+    const lectores = await import("@santiso/actas");
+    const ficha = await lectores.parsearFichaPdf(FICHA);
+    if (cobertura === "leida") {
+      vi.mocked(lectores.parsearFichaPdf).mockResolvedValueOnce({
+        ...ficha,
+        marcador: [0, 0],
+        goles: [],
+        tarjetas: [],
+      });
+    } else {
+      vi.mocked(lectores.parsearFichaPdf).mockRejectedValueOnce(new Error("Eventos ilegibles"));
+      vi.mocked(lectores.marcadorDeFichaPdf).mockResolvedValueOnce(
+        cobertura === "revisar" ? null : [0, 0],
+      );
+    }
+    const db = await leer();
+    if (cobertura === "revisar")
+      await db.update(s.partidos).set({ golesLocal: 0, golesVisitante: 0, estado: "finalizado" });
+    const { traerActa } = await import("./demanda");
+    const { descargador } = descargadorDe(paginaJornada("Equipo Local", "Equipo Visitante", "901"));
+    const resumen = await traerActa(competicionId, partidoId, descargador, AHORA);
+    expect(resumen.errores).toEqual([]);
+    const { coberturaActa } = await import("./estado-partido");
+    expect(
+      await db
+        .select({ cobertura: coberturaActa })
+        .from(s.partidos)
+        .innerJoin(s.jornadas, eq(s.jornadas.id, s.partidos.jornadaId)),
+    ).toEqual([{ cobertura }]);
+    expect(await db.select().from(s.rfgfActas)).toMatchObject([{ eventos: cobertura === "leida" }]);
+    const { pantallaLiga } = await import("../consultas/liga");
+    expect(await pantallaLiga(competicionId)).toMatchObject({
+      partidosJugados: 1,
+      partidosCargados: cobertura === "leida" ? 1 : 0,
+      partidosSinLeer: cobertura === "leida" ? 0 : 1,
+    });
+  },
+);
+
+it("un jugador sin correspondencia en una corrección conserva ambas actas y el marcador", async () => {
+  const { s, partidoId, competicionId, leer } = await preparar();
+  const { traerActa } = await import("./demanda");
+  const { descargador } = descargadorDe(paginaJornada("Equipo Local", "Equipo Visitante", "901"));
+  await traerActa(competicionId, partidoId, descargador, AHORA);
+  const db = await leer();
+  const antes = await db.select().from(s.ligaEventos);
+  const propia = await db.select().from(s.partidoEventos);
+  const lectores = await import("@santiso/actas");
+  const ficha = await lectores.parsearFichaPdf(FICHA);
+  await db
+    .update(s.jugadores)
+    .set({ nombre: "Otra Persona" })
+    .where(eq(s.jugadores.nombre, "Persona Apellido 27"));
+  vi.mocked(lectores.parsearFichaPdf).mockResolvedValueOnce({ ...ficha, marcador: [9, 2] });
+  expect((await traerActa(competicionId, partidoId, descargador, AHORA)).revisar).toHaveLength(1);
+  expect(await db.select().from(s.partidos)).toMatchObject([{ golesLocal: 8, golesVisitante: 2 }]);
+  expect(await db.select().from(s.ligaEventos)).toEqual(antes);
+  expect(await db.select().from(s.partidoEventos)).toEqual(propia);
+  expect(await db.select().from(s.rfgfActas)).toMatchObject([
+    { estado: "revisar", eventos: false },
+  ]);
+});
+
+it.each(["normal", "ambiguo", "aplazado"])("reprogramación oficial con cruce %s", async (caso) => {
+  const { s, db, competicionId, porJugarId, leerPartido } = await conPartidoPorJugar();
+  await db.update(s.partidos).set({ estado: "aplazado" }).where(eq(s.partidos.id, porJugarId));
+  const html = paginaJornada("EQUIPO VISITANTE", "EQUIPO LOCAL", null);
+  const pagina =
+    caso === "normal"
+      ? html
+      : caso === "ambiguo"
+        ? html + html
+        : html.replace(
+            "EQUIPO VISITANTE</a>",
+            "EQUIPO VISITANTE</a><span class=icon_text>Aplazado</span>",
+          );
+  const { descargador } = descargadorDe(pagina, cruce("28-09-2025", "17:00", "Campo Nuevo"));
+  const { traerJornada } = await import("./demanda");
+  await traerJornada(competicionId, 2, descargador, AHORA);
+  expect((await leerPartido()).estado).toBe(caso === "normal" ? "programado" : "aplazado");
+});
+
+it("un fallo al sustituir los eventos de Liga revierte también el acta propia", async () => {
+  const { s, partidoId, competicionId, leer } = await preparar();
+  const { traerActa } = await import("./demanda");
+  const { descargador } = descargadorDe(paginaJornada("Equipo Local", "Equipo Visitante", "901"));
+  const db = await leer();
+  await traerActa(competicionId, partidoId, descargador, AHORA);
+  const leerAmbas = () =>
+    Promise.all([
+      db.select().from(s.partidoEventos),
+      db.select().from(s.partidoParticipaciones),
+      db.select().from(s.ligaEventos),
+      db.select().from(s.ligaAlineaciones),
+    ]);
+  const antes = await leerAmbas();
+  await db.run(
+    "CREATE TRIGGER rechazo BEFORE INSERT ON liga_eventos BEGIN SELECT RAISE(ABORT, 'fallo simulado'); END",
+  );
+  const resumen = await traerActa(competicionId, partidoId, descargador, AHORA);
+  expect(resumen.revisar).toHaveLength(1);
+  expect(await leerAmbas()).toEqual(antes);
+  expect(await db.select().from(s.rfgfActas)).toMatchObject([
+    { estado: "revisar", eventos: false },
+  ]);
 });

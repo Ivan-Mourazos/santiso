@@ -173,11 +173,11 @@ describe("pantallaJornada", () => {
     });
     expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
     await db.update(s.rfgfActas).set({ estado: "resultado" });
-    expect(await motivos()).toEqual([null, null, null, null]);
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
     await db.update(s.rfgfActas).set({ estado: "guardada" });
-    expect(await motivos()).toEqual([null, null, null, null]);
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
     await db.update(s.rfgfActas).set({ estado: "revisar", eventos: true });
-    expect(await motivos()).toEqual([null, null, null, null]);
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
     await db.delete(s.rfgfActas);
     await db.insert(s.ligaEventos).values({
       partidoId: "sin-acta",
@@ -186,7 +186,30 @@ describe("pantallaJornada", () => {
       persona: "Jugador Ficticio",
       personaClave: "jugador ficticio",
     });
+    expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
+    await db
+      .insert(s.ajustes)
+      .values({
+        id: "rfgf:marcador:sin-acta",
+        valor: { local: 0, visitante: 0, cobertura: "leida" },
+      });
     expect(await motivos()).toEqual([null, null, null, null]);
+  });
+
+  it("separa el tanteo de la libreta del marcador guardado y del oficial", async () => {
+    const {db} = conexion;
+    const id = "sin-acta";
+    const leer = async () => (await partidosDeLiga("ligav", 3))!.partidos.find((p) => p.id === id);
+    expect(await leer()).toMatchObject({ origen: "manual", cobertura: "desconocida" });
+    await db.update(s.partidos).set({ estado: "programado", golesLocal: null, golesVisitante: null }).where(eq(s.partidos.id, id));
+    await db.insert(s.partidoDirectoEventos).values({
+      id: "gol-libreta", partidoId: id, tipo: "gol", lado: "propio", propia: true, parte: 1,
+    });
+    expect(await leer()).toMatchObject({ estado: "programado", origen: "libreta",
+      marcadorLibreta: [0,1], golesLocal: null, cobertura: "desconocida" });
+    await db.update(s.partidos).set({estado:"finalizado", golesLocal:0,golesVisitante:0}).where(eq(s.partidos.id,id));
+    await db.insert(s.ajustes).values({id: "rfgf:marcador:" + id, valor:{local:0, visitante:0, cobertura:"solo_marcador"}});
+    expect(await leer()).toMatchObject({origen:"federacion",cobertura:"solo_marcador",marcadorLibreta:null});
   });
 
   it.each(["aplazado", "cancelado", "programado"] as const)(

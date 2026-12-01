@@ -440,12 +440,31 @@ function FilaPartido({
               {rotulo} según la federación. La federación no indica el motivo.
             </small>
           )}
+          {p.origen && (
+            <small className={styles.arbitro}>
+              {p.origen === "federacion"
+                ? "Marcador de la federación"
+                : p.origen === "libreta"
+                  ? `Libreta · ${p.marcadorLibreta?.join("–")}`
+                  : "Marcador del Studio"}
+            </small>
+          )}
+          {p.horaPendiente && <small className={styles.arbitro}>Hora por confirmar</small>}
+          {p.campoPendiente && <small className={styles.arbitro}>Campo por confirmar</small>}
+          {p.federacion && (p.golesLocal !== null || p.cobertura === "revisar") && (
+            <small className={styles.arbitro}>
+              {p.cobertura === "leida"
+                ? p.eventos.length === 0 && p.golesLocal === 0 && p.golesVisitante === 0
+                  ? "Sin goles ni tarjetas"
+                  : "Acta leída"
+                : p.cobertura === "revisar"
+                  ? "Acta por revisar. Faltan datos del acta"
+                  : "Faltan datos del acta"}
+            </small>
+          )}
           {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
           {p.motivoProvisional && (
-            <Toast
-              kind="warning"
-              message="Resultado provisional: aún no hay acta oficial. Puede ser el del descanso."
-            />
+            <Toast kind="warning" message="Resultado provisional. Pendiente de acta completa." />
           )}
           {(propio || puedeTraer) && (
             <div className={styles.acciones}>
@@ -468,9 +487,7 @@ function FilaPartido({
               )}
             </div>
           )}
-          {propio && (
-            <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />
-          )}
+          {propio && <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
           <Eventos titulo="Tarjetas" eventos={tarjetas} partido={p} />
           {p.enlaceActa && (

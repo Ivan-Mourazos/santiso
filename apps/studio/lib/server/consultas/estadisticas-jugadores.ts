@@ -1,4 +1,5 @@
 import "server-only";
+import { cuentaEnAgregados } from "../rfgf/estado-partido";
 import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import {
   calcularEstadisticasJugadores,
@@ -71,7 +72,7 @@ export async function leerEstadisticasJugadores(
     .innerJoin(schema.partidos, eq(schema.partidos.id, schema.partidoParticipaciones.partidoId))
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
-    .where(filtro);
+    .where(and(filtro, cuentaEnAgregados));
   const eventos = await db
     .select({
       id: schema.partidoEventos.id,
@@ -85,7 +86,7 @@ export async function leerEstadisticasJugadores(
     .innerJoin(schema.partidos, eq(schema.partidos.id, schema.partidoEventos.partidoId))
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
-    .where(filtro);
+    .where(and(filtro, cuentaEnAgregados));
   const inscripciones = await db
     .select({
       jugadorId: schema.jugadoresTemporada.jugadorId,

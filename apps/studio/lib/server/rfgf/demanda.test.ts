@@ -214,7 +214,7 @@ it("estado sin red: distingue jornadas completas, incompletas, por jugar y cuent
   const { estadoFederacion } = await import("./estado");
   const estado = await estadoFederacion(competicionId, AHORA);
   expect(estado!.jornadas.map((j) => j.estado)).toEqual([
-    "completa",
+    "incompleta",
     "incompleta",
     "por_jugar",
     "por_jugar",
@@ -223,8 +223,8 @@ it("estado sin red: distingue jornadas completas, incompletas, por jugar y cuent
   expect(estado!.jornadas[0]).toMatchObject({
     partidos: 1,
     conResultado: 1,
-    conActaTratada: 1,
-    pendientes: 0,
+    conActaTratada: 0,
+    pendientes: 1,
   });
   expect(estado!.jornadas[1]).toMatchObject({ pendientes: 1 });
   expect(estado!.jornadas[0]!.encuentros[0]).toMatchObject({
@@ -349,8 +349,8 @@ it("sin acta publicada devuelve aviso sin error", async () => {
 });
 
 it("candado compartido: una petición, diario e histórico no descargan durante otra operación", async () => {
-  const { competicionId } = await preparar();
-  const { traerJornada, traerHorarios } = await import("./demanda");
+  const { competicionId, partidos } = await preparar();
+  const { traerActa, traerJornada, traerHorarios } = await import("./demanda");
   const { sincronizarTodo, sincronizarCompeticion } = await import("./sincronizar");
   const { avanzarHistorico, traerTemporadaHistorica } = await import("./historico");
   const { descargador, urls } = descargadorDe();
@@ -374,6 +374,10 @@ it("candado compartido: una petición, diario e histórico no descargan durante 
   try {
     expect(await traerHorarios(competicionId, descargador, AHORA)).toMatchObject({
       avisos: [expect.stringContaining("en marcha")],
+    });
+    expect(await traerActa(competicionId, partidos[0]!.id, descargador, AHORA)).toMatchObject({
+      avisos: [expect.stringContaining("Federación ocupada")],
+      actasTratadas: 0,
     });
     expect(await sincronizarTodo(descargador, AHORA)).toEqual([]);
     expect(await sincronizarCompeticion(competicionId, descargador, AHORA)).toBeNull();
@@ -717,6 +721,10 @@ it("clasificación explica sanción conocida y reconoce causas desconocidas", as
     partidoId: partidos[0]!.id,
     estado: "resultado",
     eventos: true,
+  });
+  await db.insert(s.ajustes).values({
+    id: "rfgf:marcador:" + partidos[0]!.id,
+    valor: { local: 8, visitante: 2, cobertura: "leida" },
   });
   simulacion.oficial = [
     { ...oficial("EQUIPO LOCAL", 1, 8, 2), sancion: 2 },

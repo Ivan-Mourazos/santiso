@@ -651,6 +651,11 @@ async function sembrar() {
     enlace:
       "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=1&codcompeticion=1&codgrupo=1",
   });
+  // El PDF acredita el empate del partido de prueba sin eventos.
+  await db.insert(schema.ajustes).values({
+    id: "rfgf:marcador:vestiario-resultado",
+    valor: { local: 0, visitante: 0, cobertura: "leida" },
+  });
   // Un cruce sin el Santiso en la misma jornada federada.
   await db.insert(schema.partidos).values({
     id: "federacion-ajeno-e2e",

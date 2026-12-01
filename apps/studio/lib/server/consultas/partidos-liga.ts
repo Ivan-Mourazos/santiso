@@ -7,6 +7,7 @@ import { cartelesDePartidos } from "@/lib/server/carteles/guardados";
 import { urlMedia } from "@/lib/media";
 import { grupoDeEnlace, urlActaWeb } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
+import { estadoFederativoPartido, type CoberturaActa } from "../rfgf/estado-partido";
 import { motivoProvisional } from "./resultado-provisional";
 import { competicionFederada } from "./competicion-federada";
 import { rotuloInterrupcion, type RotuloInterrupcion } from "@/lib/jornada/interrupcion";
@@ -29,6 +30,11 @@ export interface PartidoDeLiga {
   visitante: EquipoDePartido;
   golesLocal: number | null;
   golesVisitante: number | null;
+  cobertura: CoberturaActa;
+  origen: "federacion" | "manual" | "libreta" | null;
+  marcadorLibreta: [number, number] | null;
+  horaPendiente: boolean;
+  campoPendiente: boolean;
   motivoProvisional: "sin_acta_oficial" | null;
   campo: string | null;
   arbitro: string | null;
@@ -98,10 +104,12 @@ async function filasDeCompeticion(competicionId: string) {
       id: schema.partidos.id,
       jornada: schema.jornadas.numero,
       fecha: schema.partidos.fecha,
-      estado: schema.partidos.estado,
+      ...estadoFederativoPartido,
       federacion: competicionFederada,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
+      fechaOficial: schema.rfgfPartidos.fecha,
+      campoOficial: schema.rfgfPartidos.campo,
       motivoProvisional,
       campo: schema.campos.nombre,
       arbitro: schema.partidos.arbitro,
@@ -119,6 +127,7 @@ async function filasDeCompeticion(competicionId: string) {
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
     .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
+    .leftJoin(schema.rfgfPartidos, eq(schema.rfgfPartidos.partidoId, schema.partidos.id))
     .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
     .where(eq(schema.jornadas.competicionId, competicionId))
     .orderBy(asc(schema.jornadas.numero), asc(schema.partidos.fecha));
@@ -217,6 +226,22 @@ export async function partidosDeLiga(
         .from(schema.ligaEventos)
         .where(inArray(schema.ligaEventos.partidoId, ids))
     : [];
+  const idsLibreta = deLaJornada.filter((p) => p.origen === "libreta").map((p) => p.id);
+  const golesLibreta = idsLibreta.length
+    ? await db
+        .select({
+          partidoId: schema.partidoDirectoEventos.partidoId,
+          lado: schema.partidoDirectoEventos.lado,
+          propia: schema.partidoDirectoEventos.propia,
+        })
+        .from(schema.partidoDirectoEventos)
+        .where(
+          and(
+            inArray(schema.partidoDirectoEventos.partidoId, idsLibreta),
+            eq(schema.partidoDirectoEventos.tipo, "gol"),
+          ),
+        )
+    : [];
   const actas = ids.length
     ? await db
         .select({ partidoId: schema.rfgfActas.partidoId, codActa: schema.rfgfActas.codActa })
@@ -236,6 +261,10 @@ export async function partidosDeLiga(
     actual,
     numero: elegida,
     partidos: deLaJornada.map((f) => {
+      const libreta = golesLibreta.filter((g) => g.partidoId === f.id);
+      const golesLocales = libreta.filter(
+        (g) => ((g.lado === "propio") !== g.propia) === f.localPropio,
+      ).length;
       const acta = actas.find((a) => a.partidoId === f.id);
       return {
         id: f.id,
@@ -256,6 +285,12 @@ export async function partidosDeLiga(
         },
         golesLocal: f.golesLocal,
         golesVisitante: f.golesVisitante,
+        cobertura: f.cobertura,
+        origen: f.origen,
+        marcadorLibreta:
+          f.origen === "libreta" ? [golesLocales, libreta.length - golesLocales] : null,
+        horaPendiente: f.federacion && f.estado === "programado" && !f.fechaOficial?.includes("T"),
+        campoPendiente: f.federacion && f.estado === "programado" && !f.campoOficial,
         motivoProvisional: f.motivoProvisional,
         campo: f.campo,
         arbitro: f.arbitro,
@@ -267,8 +302,7 @@ export async function partidosDeLiga(
             persona: e.persona,
             minuto: e.minuto,
             // Un gol en propia lleva el equipo de quien lo marcó: suma al otro lado.
-            lado:
-              (e.equipoId === f.localId) !== (e.tipo === "gol_propia") ? "local" : "visitante",
+            lado: (e.equipoId === f.localId) !== (e.tipo === "gol_propia") ? "local" : "visitante",
           })),
         enlaceActa: acta && grupo ? urlActaWeb(grupo, acta.codActa) : null,
         conActa: Number(f.participaciones) > 0,

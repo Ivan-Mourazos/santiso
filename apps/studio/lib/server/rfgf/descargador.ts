@@ -50,6 +50,8 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
       },
       redirect: "manual",
       signal: AbortSignal.timeout(ESPERA_MS),
+    }).catch((cause: unknown) => {
+      throw new Error("Fallo de conexión con la federación.", { cause });
     });
     for (const galleta of federacion ? respuesta.headers.getSetCookie() : []) {
       const par = galleta.split(";")[0] ?? "";

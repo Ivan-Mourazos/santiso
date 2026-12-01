@@ -6,7 +6,7 @@ declare global {
 }
 
 export const AVISO_RFGF_OCUPADA =
-  "Ya hay una operación con la federación en marcha. Espera a que termine.";
+  "Federación ocupada. Ya hay una operación con la federación en marcha. Espera a que termine.";
 
 /** Reserva toda la operación, sin esperar ni encolar. `null` significa que no llegó a empezar. */
 export async function conCandadoRfgf<T>(operacion: () => Promise<T>): Promise<T | null> {
