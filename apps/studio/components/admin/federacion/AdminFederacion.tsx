@@ -221,7 +221,7 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
   const actual = deCategoria.find((c) => c.competicionId === actualId);
   const escudos = (
     <Link href="/admin/escudos" className={s.accesoEscudos}>
-      Escudos{porDecidir !== null && ` · ${porDecidir} por decidir`}
+      Escudos{porDecidir !== null && porDecidir > 0 && ` · ${porDecidir} por decidir`}
     </Link>
   );
   if (!actual) {

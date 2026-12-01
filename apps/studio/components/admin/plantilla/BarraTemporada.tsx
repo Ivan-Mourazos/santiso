@@ -53,7 +53,7 @@ export default function BarraTemporada({
         </div>
       )}
       {actual && !actual.activa && (
-        <p role="status" style={{ margin: 0, color: "#f59e0b", fontSize: "0.85rem" }}>
+        <p role="status" style={{ margin: 0, color: "var(--pendiente)", fontSize: "0.85rem" }}>
           {soloConsulta ? "Temporada anterior · Solo lectura" : <> Estás viendo {actual.nombre}. Lo que cambies se guarda en esa temporada, no en la actual. </>}
         </p>
       )}
