@@ -681,6 +681,9 @@
 }
 
 @media (pointer: fine) {
+  .lateral {
+    flex-basis: 256px;
+  }
   .sidebar {
     padding-block: 0.5rem;
   }
@@ -710,6 +713,7 @@
   .enlacesEnColumnas .link {
     line-height: 1.15;
     font-size: var(--ui-text-sm);
+    overflow-wrap: anywhere;
   }
   .cuenta,
   .sidebar > .tema {
