@@ -35,9 +35,12 @@ function consultarMultas(db: Db, temporadaId: string | SQLWrapper) {
       importeCentimos: schema.multas.importeCentimos,
       fecha: schema.multas.fecha,
       nota: schema.multas.nota,
+      entrenamientoId: schema.asistencias.entrenamientoId,
+      actualizadoEn: schema.multas.actualizadoEn,
       pagadaEn: schema.multas.pagadaEn,
     })
     .from(schema.multas)
+    .leftJoin(schema.asistencias, eq(schema.asistencias.multaId, schema.multas.id))
     .leftJoin(schema.jugadores, eq(schema.jugadores.id, schema.multas.jugadorId))
     .leftJoin(schema.staff, eq(schema.staff.id, schema.multas.staffId))
     .where(eq(schema.multas.temporadaId, temporadaId))
@@ -60,7 +63,15 @@ export async function multasDe(db: Db, temporadaId: string): Promise<Multa[]> {
 }
 
 export function gastosDe(db: Db, temporadaId: string | SQLWrapper) {
-  return db.select().from(schema.boteGastos).where(eq(schema.boteGastos.temporadaId, temporadaId));
+  return db
+    .select()
+    .from(schema.boteGastos)
+    .where(eq(schema.boteGastos.temporadaId, temporadaId))
+    .orderBy(
+      desc(schema.boteGastos.fecha),
+      desc(schema.boteGastos.creadoEn),
+      desc(schema.boteGastos.id),
+    );
 }
 
 /** Lectura del PDF, independiente de la inicialización del catálogo de la pantalla. */

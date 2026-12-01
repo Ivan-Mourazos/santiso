@@ -2,12 +2,12 @@
 
 import { schema } from "@santiso/db";
 import { claveNombre } from "@santiso/domain";
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, sql, eq, inArray, isNull, ne } from "drizzle-orm";
 import { hoyLocal } from "@/lib/jornada/semana";
 import {
   CATEGORIA_MULTAS,
-  CONCEPTOS_DEL_CLUB,
   esDia,
+  euros,
   errorGasto,
   GRUPOS_MULTA,
   importeDeMulta,
@@ -18,7 +18,9 @@ import {
   type GrupoMulta,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
-import { capturar, fallo, type Resultado } from "@/lib/resultado";
+import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
+import { nuevaVersion } from "../version-vestuario";
+import { asegurarConceptos } from "../conceptos-asistencia";
 import { personas } from "../personas-multas";
 import { gastosDe, multasDe, temporadaActivaMultas } from "../lecturas-multas";
 import { obtenerDb } from "@/lib/server/db";
@@ -46,27 +48,16 @@ async function conceptos(db: Db): Promise<ConceptoMulta[]> {
     );
 }
 
-/** La primera vez, el catálogo son las normas del club; después manda lo que haya en la tabla. */
-async function sembrarConceptos(db: Db) {
-  const [alguno] = await db
-    .select({ id: schema.multasConceptos.id })
-    .from(schema.multasConceptos)
-    .limit(1);
-  if (alguno) return;
-  await db
-    .insert(schema.multasConceptos)
-    .values(CONCEPTOS_DEL_CLUB.map((c, orden) => ({ ...c, clave: claveNombre(c.nombre), orden })));
-}
-
 /** Todo lo de la pantalla de Multas, de la temporada activa, en un viaje. */
 export async function cargarPantallaMultas(): Promise<Resultado<PantallaMultas>> {
   return capturar("No se pudieron cargar las multas.", async () => {
     const { db } = await obtenerDb();
-    await sembrarConceptos(db);
+    const vinculos = await db.transaction(asegurarConceptos);
     const temporada = await temporadaActivaMultas(db);
     if (!temporada) {
       return {
         temporada: null,
+        vinculos,
         conceptos: await conceptos(db),
         personas: [],
         multas: [],
@@ -75,12 +66,47 @@ export async function cargarPantallaMultas(): Promise<Resultado<PantallaMultas>>
     }
     return {
       temporada,
+      vinculos,
       conceptos: await conceptos(db),
       personas: await personas(db, temporada.id, CATEGORIA_MULTAS),
       multas: await multasDe(db, temporada.id),
       gastos: await gastosDe(db, temporada.id),
     };
   });
+}
+
+/** Cambia solo el vínculo elegido. El importe y el texto de las multas existentes se conservan. */
+export async function vincularNormaAsistencia(
+  tipo: "tardeId" | "faltaId",
+  conceptoId: string | null,
+) {
+  if (tipo !== "tardeId" && tipo !== "faltaId") return fallo("Tipo de asistencia desconocido.");
+  const { db } = await obtenerDb();
+  const r = await capturar("No se pudo vincular la norma.", () =>
+    db.transaction(async (tx) => {
+      const vinculos = await asegurarConceptos(tx);
+      if (conceptoId !== null) {
+        const [norma] = await tx
+          .select({ id: schema.multasConceptos.id })
+          .from(schema.multasConceptos)
+          .where(
+            and(
+              eq(schema.multasConceptos.id, conceptoId),
+              eq(schema.multasConceptos.grupo, "adestramento"),
+              eq(schema.multasConceptos.activo, true),
+            ),
+          );
+        if (!norma) return fallo("Elige una norma activa de entrenamiento.");
+      }
+      const valor = { ...vinculos, [tipo]: conceptoId };
+      await tx
+        .update(schema.ajustes)
+        .set({ valor })
+        .where(eq(schema.ajustes.id, "vestuario.conceptos_asistencia"));
+      return exito(valor);
+    }),
+  );
+  return r.ok ? r.datos : r;
 }
 
 export interface NuevaMulta {
@@ -155,16 +181,43 @@ export async function ponerMulta(entrada: NuevaMulta): Promise<Resultado<null>> 
   });
 }
 
-/** Marca una multa como pagada (hoy) o la vuelve a dejar pendiente. */
-export async function cambiarPagoMulta(id: string, pagada: boolean): Promise<Resultado<null>> {
-  return capturar("No se pudo cambiar el pago.", async () => {
-    const { db } = await obtenerDb();
-    await db
-      .update(schema.multas)
-      .set({ pagadaEn: pagada ? hoyLocal() : null })
-      .where(eq(schema.multas.id, id));
-    return null;
-  });
+type EstadoPago = { id: string; actualizadoEn: string; pagadaEn: string | null };
+type ReciboPago = EstadoPago & { anterior: string | null };
+
+async function escribirPago(vista: EstadoPago, pagadaEn: string | null) {
+  const { db } = await obtenerDb();
+  const m = schema.multas;
+  const resultado = await capturar("No se pudo cambiar el pago.", () =>
+    db.transaction(async (tx) => {
+      const activa = await temporadaActivaMultas(tx);
+      if (!activa) return fallo("No hay temporada activa.");
+      const filtro = and(eq(m.id, vista.id), eq(m.temporadaId, activa.id));
+      const [actual] = await tx.select().from(m).where(filtro);
+      if (
+        !actual ||
+        actual.actualizadoEn !== vista.actualizadoEn ||
+        actual.pagadaEn !== vista.pagadaEn
+      )
+        return {
+          ok: false as const,
+          error: "La multa ha cambiado. Revisa su estado.",
+          actual: actual ?? null,
+        };
+      const actualizadoEn = nuevaVersion(actual.actualizadoEn);
+      await tx.update(m).set({ pagadaEn, actualizadoEn }).where(filtro);
+      return exito({ id: vista.id, actualizadoEn, pagadaEn, anterior: actual.pagadaEn });
+    }),
+  );
+  return resultado.ok ? resultado.datos : resultado;
+}
+
+export async function cambiarPagoMulta(vista: EstadoPago, pagar: boolean) {
+  if (pagar === !!vista.pagadaEn) return fallo("El estado previo del pago no coincide.");
+  return escribirPago(vista, pagar ? hoyLocal() : null);
+}
+export async function deshacerPagoMulta(recibo: ReciboPago) {
+  if (recibo.anterior !== null && !esDia(recibo.anterior)) return fallo("Fecha de pago no válida.");
+  return escribirPago(recibo, recibo.anterior);
 }
 
 interface ReciboCobroMultas {
@@ -177,7 +230,8 @@ interface ReciboCobroMultas {
 /** Cobra las pendientes de esa persona en un único cambio y devuelve las filas que cobró. */
 export async function cobrarPendientesPersona(
   personaClave: string,
-): Promise<Resultado<ReciboCobroMultas>> {
+  esperadas: { id: string; importeCentimos: number }[],
+) {
   const [tipo, id, sobrante] = personaClave.split(":");
   if ((tipo !== "jugador" && tipo !== "staff") || !id || sobrante !== undefined) {
     return fallo("Elige a quién cobrar.");
@@ -185,58 +239,153 @@ export async function cobrarPendientesPersona(
   const multas = schema.multas;
   const persona = tipo === "jugador" ? multas.jugadorId : multas.staffId;
 
-  return capturar("No se pudieron cobrar las multas pendientes.", async () => {
+  const resultado = await capturar("No se pudieron cobrar las multas pendientes.", async () => {
     const { db } = await obtenerDb();
     return db.transaction(async (tx) => {
       const temporada = await temporadaActivaMultas(tx);
       if (!temporada) throw new Error("No hay temporada activa.");
+      const filtro = and(
+        eq(multas.temporadaId, temporada.id),
+        eq(persona, id),
+        isNull(multas.pagadaEn),
+      );
+      const actuales = await tx.select().from(multas).where(filtro);
+      const importes = new Map(esperadas.map((m) => [m.id, m.importeCentimos]));
+      const importeCentimos = actuales.reduce((n, m) => n + m.importeCentimos, 0);
+      if (
+        esperadas.length !== actuales.length ||
+        actuales.some((m) => importes.get(m.id) !== m.importeCentimos)
+      )
+        return {
+          ok: false as const,
+          error: `Las pendientes cambiaron. Nuevo total: ${euros(importeCentimos)}.`,
+          actual: { pendientes: actuales, importeCentimos },
+        };
       const ahora = new Date();
       const pagadaEn = hoyLocal(ahora);
-      const actualizadoEn = ahora.toISOString();
+      const actualizadoEn = nuevaVersion(...actuales.map((m) => m.actualizadoEn));
       const cobradas = await tx
         .update(multas)
         .set({ pagadaEn, actualizadoEn })
-        .where(and(eq(multas.temporadaId, temporada.id), eq(persona, id), isNull(multas.pagadaEn)))
+        .where(filtro)
         .returning({ id: multas.id, importeCentimos: multas.importeCentimos });
-      return {
+      return exito({
         ids: cobradas.map((multa) => multa.id),
         pagadaEn,
         actualizadoEn,
         importeCentimos: cobradas.reduce((total, multa) => total + multa.importeCentimos, 0),
-      };
+      });
     });
   });
+  return resultado.ok ? resultado.datos : resultado;
 }
 
 export async function deshacerCobroPendientes(
   cobro: Pick<ReciboCobroMultas, "ids" | "pagadaEn" | "actualizadoEn">,
 ): Promise<Resultado<null>> {
-  return capturar("No se pudo deshacer el cobro.", async () => {
+  const r = await capturar("No se pudo deshacer el cobro.", async () => {
     const { db } = await obtenerDb();
-    if (!cobro.ids.length) return null;
-    const multas = schema.multas;
-    await db
-      .update(multas)
-      .set({ pagadaEn: null })
-      // Si se volvió a cobrar después, incluso el mismo día, la marca del cobro ya es otra.
-      .where(
-        and(
-          inArray(multas.id, cobro.ids),
-          eq(multas.pagadaEn, cobro.pagadaEn),
-          eq(multas.actualizadoEn, cobro.actualizadoEn),
-        ),
-      );
-    return null;
+    return db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) return fallo("No hay temporada activa.");
+      if (!cobro.ids.length) return exito(null);
+      const m = schema.multas;
+      const filtro = and(eq(m.temporadaId, temporada.id), inArray(m.id, cobro.ids));
+      const filas = await tx.select({ id: m.id }).from(m).where(filtro);
+      if (filas.length !== cobro.ids.length)
+        return fallo("El cobro ya no pertenece íntegro a la temporada activa.");
+      const revertidas = await tx
+        .update(m)
+        .set({ pagadaEn: null, actualizadoEn: nuevaVersion(cobro.actualizadoEn) })
+        .where(
+          and(filtro, eq(m.pagadaEn, cobro.pagadaEn), eq(m.actualizadoEn, cobro.actualizadoEn)),
+        )
+        .returning({ id: m.id });
+      return revertidas.length ? exito(null) : fallo("Las multas cambiaron después de este cobro.");
+    });
   });
+  return r.ok ? r.datos : r;
 }
 
 /** Quita una multa puesta por error. */
 export async function quitarMulta(id: string): Promise<Resultado<null>> {
-  return capturar("No se pudo quitar la multa.", async () => {
-    const { db } = await obtenerDb();
-    await db.delete(schema.multas).where(eq(schema.multas.id, id));
-    return null;
-  });
+  const { db } = await obtenerDb();
+  const m = schema.multas;
+  const r = await capturar("No se pudo quitar la multa.", () =>
+    db
+      .delete(m)
+      .where(
+        and(
+          eq(m.id, id),
+          isNull(m.pagadaEn),
+          eq(
+            m.temporadaId,
+            db
+              .select({ id: schema.temporadas.id })
+              .from(schema.temporadas)
+              .where(eq(schema.temporadas.activa, true)),
+          ),
+        ),
+      )
+      .returning({ id: m.id }),
+  );
+  return !r.ok
+    ? r
+    : r.datos.length
+      ? exito(null)
+      : fallo(
+          "Solo puedes quitar una multa pendiente de la temporada activa. Si está pagada, vuelve a pendiente primero.",
+        );
+}
+
+export async function editarMultaPendiente(entrada: {
+  id: string;
+  actualizadoEn: string;
+  fecha: string;
+  importeCentimos: number;
+  nota?: string | null;
+}) {
+  if (
+    !esDia(entrada.fecha) ||
+    !Number.isSafeInteger(entrada.importeCentimos) ||
+    entrada.importeCentimos <= 0
+  )
+    return fallo("Revisa la fecha y el importe.");
+  const { db } = await obtenerDb();
+  const m = schema.multas;
+  const r = await capturar("No se pudo editar la multa.", () =>
+    db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) return fallo("No hay temporada activa.");
+      const [fila] = await tx
+        .select({ actual: m, entrenamientoId: schema.asistencias.entrenamientoId })
+        .from(m)
+        .leftJoin(schema.asistencias, eq(schema.asistencias.multaId, m.id))
+        .where(and(eq(m.id, entrada.id), eq(m.temporadaId, temporada.id)));
+      if (
+        !fila ||
+        fila.entrenamientoId ||
+        fila.actual.pagadaEn ||
+        fila.actual.actualizadoEn !== entrada.actualizadoEn
+      )
+        return {
+          ok: false as const,
+          error: "Solo puedes editar una multa manual pendiente y actualizada.",
+          actual: fila ?? null,
+        };
+      await tx
+        .update(m)
+        .set({
+          fecha: entrada.fecha,
+          importeCentimos: entrada.importeCentimos,
+          nota: entrada.nota?.trim() || null,
+          actualizadoEn: nuevaVersion(fila.actual.actualizadoEn),
+        })
+        .where(eq(m.id, entrada.id));
+      return exito(null);
+    }),
+  );
+  return r.ok ? r.datos : r;
 }
 
 export interface ConceptoEditado {
@@ -260,43 +409,51 @@ export async function guardarConcepto(entrada: ConceptoEditado): Promise<Resulta
   const grupo = entrada.grupo as GrupoMulta;
   const clave = claveNombre(nombre);
   const { db } = await obtenerDb();
-  const [repetido] = await db
-    .select({ id: schema.multasConceptos.id })
-    .from(schema.multasConceptos)
-    .where(
-      and(
-        eq(schema.multasConceptos.grupo, grupo),
-        eq(schema.multasConceptos.clave, clave),
-        entrada.id ? ne(schema.multasConceptos.id, entrada.id) : undefined,
-      ),
-    );
-  if (repetido) return fallo("Ya hay un concepto con ese nombre en ese grupo.");
+  const r = await capturar("No se pudo guardar el concepto.", () =>
+    db.transaction(async (tx) => {
+      await asegurarConceptos(tx);
+      const [repetido] = await tx
+        .select({ id: schema.multasConceptos.id })
+        .from(schema.multasConceptos)
+        .where(
+          and(
+            eq(schema.multasConceptos.grupo, grupo),
+            eq(schema.multasConceptos.clave, clave),
+            entrada.id ? ne(schema.multasConceptos.id, entrada.id) : undefined,
+          ),
+        );
+      if (repetido) return fallo("Ya hay un concepto con ese nombre en ese grupo.");
 
-  return capturar("No se pudo guardar el concepto.", async () => {
-    const valores = {
-      nombre,
-      clave,
-      grupo,
-      importeCentimos: entrada.importeCentimos,
-      porUnidad: entrada.porUnidad,
-      opciones: entrada.porUnidad
-        ? [...new Set((entrada.opciones ?? []).map((o) => o.trim()))].filter(Boolean)
-        : [],
-      activo: entrada.activo,
-    };
-    if (entrada.id) {
-      await db
-        .update(schema.multasConceptos)
-        .set(valores)
-        .where(eq(schema.multasConceptos.id, entrada.id));
-    } else {
-      await db.insert(schema.multasConceptos).values({ ...valores, orden: 999 });
-    }
-    return null;
-  });
+      const valores = {
+        nombre,
+        clave,
+        grupo,
+        importeCentimos: entrada.importeCentimos,
+        porUnidad: entrada.porUnidad,
+        opciones: entrada.porUnidad
+          ? [...new Set((entrada.opciones ?? []).map((o) => o.trim()))].filter(Boolean)
+          : [],
+        activo: entrada.activo,
+      };
+      if (entrada.id) {
+        await tx
+          .update(schema.multasConceptos)
+          .set(valores)
+          .where(eq(schema.multasConceptos.id, entrada.id));
+      } else {
+        await tx.insert(schema.multasConceptos).values({
+          ...valores,
+          orden: sql`(select coalesce(max(orden), -1) + 1 from multas_conceptos)`,
+        });
+      }
+      return exito(null);
+    }),
+  );
+  return r.ok ? r.datos : r;
 }
 
 export interface GastoEditado {
+  actualizadoEn?: string;
   id?: string;
   concepto: string;
   importeCentimos: number;
@@ -305,46 +462,43 @@ export interface GastoEditado {
 }
 
 /** Alta y edición solo en la temporada activa; misma barrera de sesión que ponerMulta. */
-export async function guardarGasto(entrada: GastoEditado): Promise<Resultado<null>> {
+export async function guardarGasto(entrada: GastoEditado) {
   const error = errorGasto(entrada);
   if (error) return fallo(error);
   const { db } = await obtenerDb();
-  const [temporada] = await db
-    .select()
-    .from(schema.temporadas)
-    .where(eq(schema.temporadas.activa, true));
-  if (!temporada) return fallo("No hay temporada activa.");
-  if (entrada.id) {
-    const [gasto] = await db
-      .select()
-      .from(schema.boteGastos)
-      .where(
-        and(eq(schema.boteGastos.id, entrada.id), eq(schema.boteGastos.temporadaId, temporada.id)),
-      );
-    if (!gasto) return fallo("Ese gasto no pertenece a la temporada activa.");
-  }
-  return capturar("No se pudo guardar el gasto.", async () => {
-    const valores = {
-      concepto: entrada.concepto.trim(),
-      importeCentimos: entrada.importeCentimos,
-      fecha: entrada.fecha,
-      nota: entrada.nota?.trim() || null,
-    };
-    if (entrada.id) {
-      await db
-        .update(schema.boteGastos)
-        .set(valores)
-        .where(
-          and(
-            eq(schema.boteGastos.id, entrada.id),
-            eq(schema.boteGastos.temporadaId, temporada.id),
-          ),
+  const r = await capturar("No se pudo guardar el gasto.", () =>
+    db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) return fallo("No hay temporada activa.");
+      const valores = {
+        concepto: entrada.concepto.trim(),
+        importeCentimos: entrada.importeCentimos,
+        fecha: entrada.fecha,
+        nota: entrada.nota?.trim() || null,
+      };
+      if (entrada.id) {
+        const filtro = and(
+          eq(schema.boteGastos.id, entrada.id),
+          eq(schema.boteGastos.temporadaId, temporada.id),
         );
-    } else {
-      await db.insert(schema.boteGastos).values({ ...valores, temporadaId: temporada.id });
-    }
-    return null;
-  });
+        const [actual] = await tx.select().from(schema.boteGastos).where(filtro);
+        if (!actual || actual.actualizadoEn !== entrada.actualizadoEn)
+          return {
+            ok: false as const,
+            error: "El gasto ha cambiado o no pertenece a la temporada activa.",
+            actual: actual ?? null,
+          };
+        await tx
+          .update(schema.boteGastos)
+          .set({ ...valores, actualizadoEn: nuevaVersion(actual.actualizadoEn) })
+          .where(filtro);
+      } else {
+        await tx.insert(schema.boteGastos).values({ ...valores, temporadaId: temporada.id });
+      }
+      return exito(null);
+    }),
+  );
+  return r.ok ? r.datos : r;
 }
 
 export async function borrarGasto(id: string): Promise<Resultado<null>> {

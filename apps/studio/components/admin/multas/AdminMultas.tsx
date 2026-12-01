@@ -27,6 +27,7 @@ import {
 } from "@/lib/multas/modelo";
 import {
   cambiarPagoMulta,
+  deshacerPagoMulta,
   cobrarPendientesPersona,
   deshacerCobroPendientes,
   guardarGasto,
@@ -94,7 +95,9 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
   return (
     <div className={styles.panel}>
       <header className={styles.cabecera}>
-        <h3>Multas del {CATEGORIA_MULTAS} · {pantalla.temporada.nombre}</h3>
+        <h3>
+          Multas del {CATEGORIA_MULTAS} · {pantalla.temporada.nombre}
+        </h3>
         <p>Registro interno del vestuario con informe descargable en PDF.</p>
       </header>
       <Tabs
@@ -257,8 +260,11 @@ function Registro({
   /** Cobrar avisa con «Deshacer»: un toque de más no obliga a buscar la multa en «Todas». */
   async function cobrar(multa: Multa) {
     const pagar = !multa.pagadaEn;
-    const r = await cambiarPagoMulta(multa.id, pagar);
-    if (!r.ok) return showToast(r.error, "error");
+    const r = await cambiarPagoMulta(multa, pagar);
+    if (!r.ok) {
+      if ("actual" in r) await recargar();
+      return showToast(r.error, "error");
+    }
     await recargar();
     showToast(
       pagar
@@ -268,7 +274,7 @@ function Registro({
       {
         label: "Deshacer",
         onClick: () =>
-          void cambiarPagoMulta(multa.id, !pagar)
+          void deshacerPagoMulta(r.datos)
             .catch(sinConexion)
             .then((x) => (x.ok ? recargar() : showToast(x.error, "error"))),
       },
@@ -279,8 +285,16 @@ function Registro({
   async function cobrarTodo(clave: string, persona: string) {
     setCobrando(clave);
     try {
-      const r = await cobrarPendientesPersona(clave).catch(sinConexion);
-      if (!r.ok) return showToast(r.error, "error");
+      const r = await cobrarPendientesPersona(
+        clave,
+        pantalla.multas
+          .filter((m) => !m.pagadaEn && m.personaClave === clave)
+          .map(({ id, importeCentimos }) => ({ id, importeCentimos })),
+      ).catch(sinConexion);
+      if (!r.ok) {
+        if ("actual" in r) await recargar();
+        return showToast(r.error, "error");
+      }
       await recargar();
       if (!r.datos.ids.length) return showToast(`${persona} ya está al día.`);
       showToast(`Cobrado a ${persona}: ${euros(r.datos.importeCentimos)}`, "success", {
@@ -806,6 +820,7 @@ function FormularioGasto({
     e.preventDefault();
     const entrada = {
       id: gasto?.id,
+      actualizadoEn: gasto?.actualizadoEn,
       importeCentimos: centimosDe(importe) ?? 0,
       concepto,
       fecha,

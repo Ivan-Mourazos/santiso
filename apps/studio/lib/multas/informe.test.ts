@@ -3,6 +3,8 @@ import { crearInformeMultas, htmlInformeMultas, nombreInformeMultas } from "./in
 import { euros, type Multa, type PantallaMultas } from "./modelo";
 
 const base: Multa = {
+  actualizadoEn: "2026-10-01",
+  entrenamientoId: null,
   id: "1",
   persona: "Nombre completo",
   personaClave: "jugador:1",
@@ -33,6 +35,7 @@ const datos: Pick<PantallaMultas, "temporada" | "personas" | "multas" | "gastos"
   gastos: [
     {
       id: "g",
+      actualizadoEn: "2026-10-01",
       fecha: "2026-11-29",
       concepto: "Petos & material",
       importeCentimos: 50,
