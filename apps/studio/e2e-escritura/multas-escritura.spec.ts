@@ -26,7 +26,7 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   const alta = page.getByRole("form", { name: "Nueva multa" });
   await expect(alta).toBeVisible({ timeout: 30000 });
 
-  await alta.getByLabel("A quién").selectOption({ label: "Uno Aliñación Ficticio · Senior · 1" });
+  await alta.getByRole("button", { name: "Uno Aliñación Ficticio", exact: true }).click();
   await alta.getByLabel("Motivo", { exact: true }).selectOption({
     label: "Non traer material — 1,00 €",
   });
@@ -34,10 +34,13 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   await alta.getByRole("button", { name: "Peto", exact: true }).click();
   await alta.getByRole("button", { name: "Medias 1ª", exact: true }).click();
   await expect(alta.getByLabel("Importe (€)")).toHaveValue("2,00");
-  await alta.getByRole("button", { name: "Poner multa" }).click();
+  await page
+    .getByRole("dialog", { name: "Nueva multa" })
+    .getByRole("button", { name: "Poner multa", exact: true })
+    .click();
   await expect(page.getByText("Multa apuntada")).toBeVisible();
+  await expect(alta).toBeHidden();
 
-  await page.getByRole("button", { name: "Cerrar diálogo", exact: true }).click();
   // Una fila por persona: se despliega para ver sus multas.
   const multas = page.getByRole("list", { name: "Multas por persona" });
   const fila = page
@@ -131,26 +134,28 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   // Un motivo que no está en las normas: se escribe, con su importe.
   await page.getByRole("tab", { name: "Multas", exact: true }).click();
   await page.getByRole("button", { name: "Nueva multa", exact: true }).click();
-  await alta.getByLabel("A quién").selectOption({ label: "Dous · Senior · 2" });
+  await alta.getByRole("button", { name: "Dous", exact: true }).click();
   await alta
     .getByLabel("Motivo", { exact: true })
     .selectOption({ label: "Otro motivo (escribirlo)…" });
   await alta.getByLabel("Motivo de la multa").fill("Non poñer bote no bar");
   await alta.getByLabel("Importe (€)").fill("2,5");
-  await alta.getByRole("button", { name: "Poner multa" }).click();
-  await page.getByRole("button", { name: "Cerrar diálogo", exact: true }).click();
+  await alta.getByLabel("Fecha", { exact: true }).fill("2026-11-18");
+  await page.getByRole("button", { name: "Poner y seguir", exact: true }).click();
+  const seleccionadas = alta.getByRole("list", { name: "Personas seleccionadas" });
+  await expect(seleccionadas).toHaveCount(0);
+  await expect(alta.getByLabel("Motivo de la multa")).toHaveValue("Non poñer bote no bar");
+  await expect(alta.getByLabel("Fecha", { exact: true })).toHaveValue("2026-11-18");
   const porPersona = page.getByRole("list", { name: "Multas por persona" });
+
+  await alta.getByRole("button", { name: "Dous", exact: true }).click();
+  await alta.getByLabel("Motivo de la multa").fill("Material incompleto na segunda equipación");
+  await alta.getByLabel("Importe (€)").fill("1,25");
+  await page.getByRole("button", { name: "Poner multa", exact: true }).click();
+  await expect(alta).toBeHidden();
   await expect(porPersona.getByRole("list", { name: /^Multas de .*Dous/ })).toContainText(
     "Non poñer bote no bar",
   );
-
-  await page.getByRole("button", { name: "Nueva multa", exact: true }).click();
-  await alta.getByLabel("A quién").selectOption({ label: "Dous · Senior · 2" });
-  await alta.getByLabel("Motivo de la multa").fill("Material incompleto na segunda equipación");
-  await alta.getByLabel("Importe (€)").fill("1,25");
-  await alta.getByRole("button", { name: "Poner multa" }).click();
-  await expect(alta.getByLabel("A quién")).toHaveValue("");
-  await page.getByRole("button", { name: "Cerrar diálogo", exact: true }).click();
   await page.getByRole("button", { name: "Todas", exact: true }).click();
   const dous = porPersona.getByRole("button", { name: /^Dous \d multas/ });
   await expect(dous).toContainText("3,75 €");
@@ -164,6 +169,88 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   await expect(dous).toContainText("3,75 €");
 
   expect(errores).toEqual([]);
+});
+
+test("alta a cuatro personas con vista previa y deshacer del lote", async ({ page }) => {
+  const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
+  const cliente = createClient({ url: `file:${ruta}`, timeout: 5000 });
+  const db = drizzle(cliente);
+  const nombreTecnicos = ["Iria Técnica de Multas", "Bieito Técnico de Multas"];
+  const ids: string[] = [];
+  try {
+    await cliente.execute("PRAGMA foreign_keys = ON");
+    const [temporada] = await db
+      .select()
+      .from(schema.temporadas)
+      .where(eq(schema.temporadas.activa, true));
+    const tecnicos = await db
+      .insert(schema.staff)
+      .values(nombreTecnicos.map((nombre) => ({ nombre })))
+      .returning();
+    ids.push(...tecnicos.map(({ id }) => id));
+    await db.insert(schema.staffTemporada).values(
+      ids.map((staffId) => ({
+        temporadaId: temporada!.id,
+        staffId,
+        tipo: "tecnico" as const,
+        categoria: "Senior" as const,
+        cargo: "Entrenador",
+      })),
+    );
+
+    await page.goto("/admin/multas");
+    await page.getByRole("button", { name: "Nueva multa", exact: true }).click();
+    const alta = page.getByRole("dialog", { name: "Nueva multa" });
+    const buscar = alta.getByRole("searchbox", { name: "Buscar personas" });
+    await buscar.fill("2");
+    await expect(
+      alta.getByRole("button", { name: "Uno Aliñación Ficticio", exact: true }),
+    ).toHaveCount(0);
+    await alta.getByRole("button", { name: "Dous", exact: true }).click();
+    await buscar.fill("uno alinacion");
+    await alta.getByRole("button", { name: "Uno Aliñación Ficticio", exact: true }).click();
+    await buscar.fill("multas");
+    const grupo = alta.getByRole("group", { name: "Cuerpo técnico ×2" });
+    for (const nombre of nombreTecnicos)
+      await grupo.getByRole("button", { name: new RegExp(nombre) }).click();
+    await expect(grupo).not.toContainText("Senior ·");
+    await alta.getByRole("button", { name: "Cerrar selector", exact: true }).click();
+    await alta
+      .getByLabel("Motivo", { exact: true })
+      .selectOption({ label: "Non traer material — 1,00 €" });
+    await alta.getByRole("button", { name: "Peto", exact: true }).click();
+    await alta.getByLabel("Nota (opcional)").fill("Alta de cuatro para deshacer");
+    const seleccionadas = alta.getByRole("list", { name: "Personas seleccionadas" });
+    await expect(seleccionadas.getByRole("listitem")).toHaveCount(4);
+    await expect(seleccionadas.getByRole("button", { name: /Quitar a Dous/ })).toContainText(
+      "1,00 €",
+    );
+    await expect(seleccionadas.getByRole("button", { name: /Quitar a Iria/ })).toContainText(
+      "2,00 €",
+    );
+    await alta.getByRole("button", { name: "Poner 4 multas · 6,00 €", exact: true }).click();
+    await expect(alta).toBeHidden();
+    await expect(page.getByText("4 multas apuntadas · 6,00 €", { exact: true })).toBeVisible();
+
+    const lote = eq(schema.multas.nota, "Alta de cuatro para deshacer");
+    const filas = await db.select().from(schema.multas).where(lote);
+    expect(filas).toHaveLength(4);
+    for (const fila of filas) {
+      expect(fila.concepto).toBe("Non traer material: Peto");
+      expect(fila.importeCentimos).toBe(fila.staffId ? 200 : 100);
+    }
+
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect(page.getByText("Alta de multas deshecha", { exact: true })).toBeVisible();
+    expect(await db.select().from(schema.multas).where(lote)).toEqual([]);
+  } finally {
+    try {
+      await db.delete(schema.multas).where(eq(schema.multas.nota, "Alta de cuatro para deshacer"));
+      if (ids.length) await db.delete(schema.staff).where(inArray(schema.staff.id, ids));
+    } finally {
+      cliente.close();
+    }
+  }
 });
 
 test("enlace a persona, cobro actualizado, edición y retirada de multas", async ({ page }) => {
@@ -215,7 +302,7 @@ test("enlace a persona, cobro actualizado, edición y retirada de multas", async
     await expect(filaPersona).toBeFocused();
     await expect(filaPersona).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "+ Multa", exact: true }).click();
-    await expect(page.getByLabel("A quién")).toHaveValue(clave);
+    await expect(page.getByRole("list", { name: "Personas seleccionadas" })).toContainText("Xoán");
     await page.getByRole("button", { name: "Cerrar diálogo", exact: true }).click();
 
     const [manual] = await db

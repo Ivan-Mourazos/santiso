@@ -5,8 +5,6 @@ import { claveNombre } from "@santiso/domain";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Field } from "@/components/ui/foundation/Fields";
-import { lineaDe } from "@/lib/cartel2/tactica";
-import { iniciales } from "@/lib/iniciales";
 import {
   ESTADOS_INFORME_MULTAS,
   NOMBRE_ESTADO_INFORME_MULTAS,
@@ -20,14 +18,16 @@ import { sinConexion } from "@/lib/resultado";
 import {
   cambiarPagoMulta,
   cobrarPendientesPersona,
+  deshacerAltaMultas,
   deshacerCobroPendientes,
   deshacerPagoMulta,
   quitarMulta,
+  type ReciboAltaMultas,
 } from "@/lib/server/acciones/multas";
-import plantilla from "../plantilla/Plantilla.module.css";
 import { AltaMulta } from "./AltaMulta";
 import { DetalleMulta } from "./DetalleMulta";
 import { ExportarMultas } from "./ExportarMultas";
+import { EscudeteMultas } from "./EscudeteMultas";
 import styles from "./Multas.module.css";
 
 export interface FeedbackMultas {
@@ -70,7 +70,6 @@ export function RegistroMultas({
   const [busqueda, setBusqueda] = useState("");
   const [desplegada, setDesplegada] = useState(personaEnlazada);
   const [alta, setAlta] = useState<string | null>(null);
-  const [personaAlta, setPersonaAlta] = useState("");
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [revision, setRevision] = useState<({ clave: string; nombre: string } & CobroVisto) | null>(
@@ -124,9 +123,29 @@ export function RegistroMultas({
     ];
   });
 
-  function abrirAlta(clave: string) {
-    setPersonaAlta(clave);
-    setAlta(clave);
+  async function altaGuardada(recibo: ReciboAltaMultas, claves: string[], seguir: boolean) {
+    if (!seguir) setAlta(null);
+    await recargar();
+    setFiltro("pendientes");
+    setBusqueda("");
+    setDesplegada(claves.length === 1 ? claves[0]! : null);
+    showToast(
+      claves.length === 1
+        ? `Multa apuntada · ${euros(recibo.importeCentimos)}`
+        : `${claves.length} multas apuntadas · ${euros(recibo.importeCentimos)}`,
+      "success",
+      {
+        label: "Deshacer",
+        onClick: () =>
+          void deshacerAltaMultas(recibo)
+            .catch(sinConexion)
+            .then(async (resultado) => {
+              await recargar();
+              if (!resultado.ok) showToast(resultado.error, "error");
+              else showToast(claves.length === 1 ? "Multa retirada" : "Alta de multas deshecha");
+            }),
+      },
+    );
   }
 
   async function cambiarPago(multa: Multa, pagar: boolean) {
@@ -231,7 +250,7 @@ export function RegistroMultas({
             onChange={(e) => setBusqueda(e.target.value)}
           />
           <div className={styles.altaGeneral}>
-            <Button aria-haspopup="dialog" onClick={() => abrirAlta("")}>
+            <Button aria-haspopup="dialog" onClick={() => setAlta("")}>
               Nueva multa
             </Button>
           </div>
@@ -252,18 +271,7 @@ export function RegistroMultas({
                     aria-controls={abierta ? controles : undefined}
                     onClick={() => setDesplegada(abierta ? null : clave)}
                   >
-                    <span
-                      className={plantilla.escudete}
-                      data-linea={lineaDe(persona?.posicion ?? null) ?? undefined}
-                      aria-hidden="true"
-                    >
-                      {persona?.fotoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
-                        <img src={persona.fotoUrl} alt="" />
-                      ) : (
-                        (persona?.dorsal ?? iniciales(nombre))
-                      )}
-                    </span>
+                    <EscudeteMultas persona={persona} nombre={nombre} />
                     <span className={styles.quien}>
                       <strong>{nombre}</strong>
                       <span>{visibles.length ? porPagar(visibles.length) : "—"}</span>
@@ -299,7 +307,7 @@ export function RegistroMultas({
                               size="sm"
                               variant="secondary"
                               aria-haspopup="dialog"
-                              onClick={() => abrirAlta(clave)}
+                              onClick={() => setAlta(clave)}
                             >
                               + Multa
                             </Button>
@@ -384,26 +392,14 @@ export function RegistroMultas({
           </p>
         )}
       </div>
-      <Dialog
-        open={alta !== null}
-        onClose={() => setAlta(null)}
-        title="Nueva multa"
-        mobilePresentation="sheet"
-      >
+      {alta !== null && (
         <AltaMulta
           pantalla={pantalla}
-          personaClave={personaAlta}
-          setPersonaClave={setPersonaAlta}
-          showToast={showToast}
-          guardada={async (clave) => {
-            await recargar();
-            setFiltro("pendientes");
-            setBusqueda("");
-            setDesplegada(clave);
-            setPersonaAlta(alta ?? "");
-          }}
+          personaInicial={alta}
+          cerrar={() => setAlta(null)}
+          guardada={altaGuardada}
         />
-      </Dialog>
+      )}
       <Dialog
         open={Boolean(abierta)}
         onClose={() => setAbiertaId(null)}

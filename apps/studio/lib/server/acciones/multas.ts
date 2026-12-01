@@ -9,6 +9,7 @@ import {
   esDia,
   euros,
   errorGasto,
+  FACTOR_ADESTRADOR,
   GRUPOS_MULTA,
   importeDeMulta,
   OTRO_MOTIVO,
@@ -121,65 +122,150 @@ export interface NuevaMulta {
   unidades: number;
   /** Opciones marcadas («Medias 1ª», «Peto»): cada una es una unidad. */
   opciones?: string[];
-  /** Importe total escrito a mano; sin él, el que marcan las normas. */
+  /** Importe manual; sin él, el que marcan las normas. */
   importeCentimos?: number | null;
   fecha: string;
   nota?: string;
 }
 
-/** Pone una multa en la temporada activa. El importe sale de las normas salvo que se escriba otro. */
-export async function ponerMulta(entrada: NuevaMulta): Promise<Resultado<null>> {
-  const [tipo, personaId] = entrada.personaClave.split(":");
-  if ((tipo !== "jugador" && tipo !== "staff") || !personaId) return fallo("Elige a quién.");
+type DatosAltaMultas = Omit<NuevaMulta, "personaClave"> & { personasClaves: string[] };
+
+export interface ReciboAltaMultas {
+  temporadaId: string;
+  importeCentimos: number;
+  multas: { id: string; actualizadoEn: string; persona: string }[];
+}
+
+/** Un importe manual individual es final; en un lote es la base antes del ×2. */
+async function crearMultas(
+  entrada: DatosAltaMultas,
+  temporadaVista?: string,
+): Promise<Resultado<ReciboAltaMultas>> {
+  const { personasClaves } = entrada;
+  if (!personasClaves.length || personasClaves.some((clave) => !clave))
+    return fallo("Elige a quién.");
+  if (new Set(personasClaves).size !== personasClaves.length)
+    return fallo("Elige a cada persona una sola vez.");
   if (!esDia(entrada.fecha)) return fallo("La fecha no es válida.");
-  const { db } = await obtenerDb();
-  const [temporada] = await db
-    .select({ id: schema.temporadas.id })
-    .from(schema.temporadas)
-    .where(eq(schema.temporadas.activa, true));
-  if (!temporada) return fallo("No hay temporada activa.");
   const libre = entrada.conceptoId === OTRO_MOTIVO;
   const motivo = entrada.motivo?.trim() ?? "";
   if (libre && !motivo) return fallo("Escribe el motivo de la multa.");
-  const [concepto] = libre
-    ? []
-    : await db
-        .select(COLUMNAS_CONCEPTO)
-        .from(schema.multasConceptos)
-        .where(eq(schema.multasConceptos.id, entrada.conceptoId));
-  if (!libre && !concepto) return fallo("Elige el motivo de la multa.");
-  const gente = await personas(db, temporada.id, CATEGORIA_MULTAS);
-  const persona = gente.find((p) => p.clave === entrada.personaClave);
-  if (!persona) return fallo("Esa persona no está en la plantilla del Senior de esta temporada.");
-
-  const aMano = entrada.importeCentimos;
-  if (aMano !== undefined && aMano !== null && !(Number.isInteger(aMano) && aMano > 0)) {
+  const aMano = entrada.importeCentimos ?? null;
+  if (aMano !== null && !(Number.isSafeInteger(aMano) && aMano > 0)) {
     return fallo("El importe no es válido.");
   }
-  // Motivo libre: no hay norma de la que sacar el importe, así que hay que escribirlo.
-  let texto = motivo;
-  let importeCentimos = aMano ?? null;
-  if (concepto) {
-    const elegidas = (entrada.opciones ?? []).filter((o) => concepto.opciones.includes(o));
-    const unidades = unidadesDe(concepto, entrada.unidades, elegidas);
-    texto = textoDeConcepto(concepto, unidades, elegidas);
-    importeCentimos ??= importeDeMulta(concepto, unidades, persona.adestrador);
-  }
-  if (importeCentimos === null) return fallo("Escribe el importe de la multa.");
-  const importe = importeCentimos;
+  if (libre && aMano === null) return fallo("Escribe el importe de la multa.");
 
-  return capturar("No se pudo guardar la multa.", async () => {
-    await db.insert(schema.multas).values({
-      temporadaId: temporada.id,
-      jugadorId: tipo === "jugador" ? personaId : null,
-      staffId: tipo === "staff" ? personaId : null,
-      concepto: texto,
-      importeCentimos: importe,
-      fecha: entrada.fecha,
-      nota: entrada.nota?.trim() || null,
-    });
-    return null;
-  });
+  const { db } = await obtenerDb();
+  const normas = schema.multasConceptos;
+  const resultado = await capturar("No se pudieron guardar las multas.", () =>
+    db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) return fallo("No hay temporada activa.");
+      if (temporadaVista !== undefined && temporada.id !== temporadaVista)
+        return fallo("La temporada activa ha cambiado. Vuelve a abrir Multas.");
+      const [concepto] = libre
+        ? []
+        : await tx
+            .select(COLUMNAS_CONCEPTO)
+            .from(normas)
+            .where(and(eq(normas.id, entrada.conceptoId), eq(normas.activo, true)));
+      if (!libre && !concepto) return fallo("Elige un motivo activo para la multa.");
+
+      const gente = new Map(
+        (await personas(tx, temporada.id, CATEGORIA_MULTAS)).map((persona) => [
+          persona.clave,
+          persona,
+        ]),
+      );
+      const elegidas = [...new Set(entrada.opciones)].filter((opcion) =>
+        concepto?.opciones.includes(opcion),
+      );
+      const unidades = concepto ? unidadesDe(concepto, entrada.unidades, elegidas) : 1;
+      const texto = concepto ? textoDeConcepto(concepto, unidades, elegidas) : motivo;
+      const importeBase = aMano ?? (concepto ? importeDeMulta(concepto, unidades, false) : 0);
+      const importeIndividual = aMano !== null && personasClaves.length === 1;
+      const actualizadoEn = nuevaVersion();
+      const nota = entrada.nota?.trim() || null;
+      const filas: (typeof schema.multas.$inferInsert)[] = [];
+      const multas: ReciboAltaMultas["multas"] = [];
+      let total = 0;
+      for (const clave of personasClaves) {
+        const persona = gente.get(clave);
+        if (!persona)
+          return fallo("Esa persona no está en la plantilla del Senior de esta temporada.");
+        const id = crypto.randomUUID();
+        const importeCentimos =
+          importeBase * (persona.adestrador && !importeIndividual ? FACTOR_ADESTRADOR : 1);
+        filas.push({
+          id,
+          actualizadoEn,
+          temporadaId: temporada.id,
+          jugadorId: persona.tipo === "jugador" ? persona.id : null,
+          staffId: persona.tipo === "staff" ? persona.id : null,
+          concepto: texto,
+          importeCentimos,
+          fecha: entrada.fecha,
+          nota,
+        });
+        multas.push({ id, actualizadoEn, persona: persona.nombre });
+        total += importeCentimos;
+      }
+      if (!Number.isSafeInteger(total) || total <= 0) return fallo("El importe no es válido.");
+      await tx.insert(schema.multas).values(filas);
+      return exito({ temporadaId: temporada.id, importeCentimos: total, multas });
+    }),
+  );
+  return resultado.ok ? resultado.datos : resultado;
+}
+
+export async function ponerMulta({
+  personaClave,
+  ...entrada
+}: NuevaMulta): Promise<Resultado<null>> {
+  const resultado = await crearMultas({ ...entrada, personasClaves: [personaClave] });
+  return resultado.ok ? exito(null) : resultado;
+}
+
+export async function ponerMultas(
+  entrada: DatosAltaMultas & { temporadaId: string },
+): Promise<Resultado<ReciboAltaMultas>> {
+  if (!entrada.temporadaId) return fallo("No hay temporada activa.");
+  return crearMultas(entrada, entrada.temporadaId);
+}
+
+export async function deshacerAltaMultas(
+  recibo: Pick<ReciboAltaMultas, "temporadaId" | "multas">,
+): Promise<Resultado<null>> {
+  const ids = recibo.multas.map((multa) => multa.id);
+  if (!ids.length || new Set(ids).size !== ids.length) return fallo("El recibo no es válido.");
+  const { db } = await obtenerDb();
+  const m = schema.multas;
+  const resultado = await capturar("No se pudo deshacer el alta de multas.", () =>
+    db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (temporada?.id !== recibo.temporadaId)
+        return fallo("La temporada de estas multas ya no está activa.");
+      const filtro = and(eq(m.temporadaId, recibo.temporadaId), inArray(m.id, ids));
+      const filas = await tx
+        .select({ id: m.id, actualizadoEn: m.actualizadoEn, pagadaEn: m.pagadaEn })
+        .from(m)
+        .where(filtro);
+      const actuales = new Map(filas.map((fila) => [fila.id, fila]));
+      const cambiadas = recibo.multas.flatMap((multa) => {
+        const actual = actuales.get(multa.id);
+        if (!actual) return [`${multa.persona} (retirada)`];
+        if (actual.pagadaEn) return [`${multa.persona} (cobrada)`];
+        if (actual.actualizadoEn !== multa.actualizadoEn) return [`${multa.persona} (modificada)`];
+        return [];
+      });
+      if (cambiadas.length)
+        return fallo(`El lote no se deshizo. Revisa estas multas. ${cambiadas.join(", ")}.`);
+      await tx.delete(m).where(filtro);
+      return exito(null);
+    }),
+  );
+  return resultado.ok ? resultado.datos : resultado;
 }
 
 type EstadoPago = { id: string; actualizadoEn: string; pagadaEn: string | null };

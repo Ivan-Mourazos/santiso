@@ -32,8 +32,167 @@
 .alta {
   display: grid;
   gap: var(--ui-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   --ui-field-face: var(--relleno);
   --ui-field-shadow: none;
+}
+
+.grupoAlta {
+  display: grid;
+}
+
+.selectorPersonas,
+.grupoAlta {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.selectorPersonas,
+.selectorAbierto {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.selectorPersonas > legend,
+.grupoAlta > legend {
+  margin-bottom: var(--ui-space-1);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+
+.grupoAlta > legend {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+}
+
+.selectorPersonas > button {
+  justify-self: start;
+}
+
+.chipsAlta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chipsAlta li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chipAlta {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text);
+  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chipAlta strong {
+  font: 600 var(--ui-text-sm) var(--ui-font-mono);
+  white-space: nowrap;
+}
+
+.chipAlta span:last-child {
+  color: var(--text-muted);
+}
+
+.personasAlta {
+  display: grid;
+  gap: var(--ui-space-2);
+  max-block-size: min(16rem, 35dvh);
+  padding-inline-end: var(--ui-space-1);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.personaAlta {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.personaAlta[aria-pressed="true"] {
+  background: var(--marca-suave);
+}
+
+.personaAlta:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .chipAlta:hover,
+  .personaAlta[aria-pressed="false"]:hover {
+    background: var(--relleno-encima);
+  }
+}
+
+.nombreAlta {
+  display: grid;
+  gap: 2px;
+}
+
+.nombreAlta strong {
+  font-weight: 600;
+}
+
+.nombreAlta small {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+}
+
+.marcaAlta {
+  visibility: hidden;
+  color: var(--marca-texto);
+  font-weight: 700;
+}
+
+.personaAlta[aria-pressed="true"] .marcaAlta {
+  visibility: visible;
+}
+
+.accionesAlta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.accionesAlta button {
+  min-height: 44px;
+}
+
+.errorAlta {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--problema);
+  font-size: var(--ui-text-sm);
 }
 
 .importes {

@@ -1,5 +1,5 @@
 import { resumirBote } from "../../multas/modelo";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -65,6 +65,135 @@ describe("multas del club", () => {
     if (!r.ok) throw new Error(r.error);
     return r.datos;
   }
+
+  it("da de alta un lote con prendas, técnico al doble y recibo para deshacerlo entero", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const concepto = conceptos.find((c) => c.nombre === "Non traer material")!;
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: concepto.id,
+      unidades: 1,
+      opciones: ["Medias 1ª", "Peto", "Peto", "No existe"],
+      fecha: "2026-10-04",
+      nota: " Reposición ",
+    });
+    if (!alta.ok) throw new Error(alta.error);
+    expect(alta.datos.importeCentimos).toBe(600);
+    expect(alta.datos.temporadaId).toBe(temporada!.id);
+    const { multas } = await pantalla(acciones);
+    expect(alta.datos.multas).toHaveLength(2);
+    for (const multa of multas) {
+      expect(multa).toMatchObject({
+        concepto: "Non traer material: Medias 1ª, Peto",
+        fecha: "2026-10-04",
+        nota: "Reposición",
+        importeCentimos: multa.personaClave === mister ? 400 : 200,
+        pagadaEn: null,
+      });
+      expect(alta.datos.multas).toContainEqual(
+        expect.objectContaining({ id: multa.id, actualizadoEn: multa.actualizadoEn }),
+      );
+    }
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toEqual({ ok: true, datos: null });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("valida todo el lote y la temporada antes de escribir", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const entrada = {
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: conceptos[0]!.id,
+      unidades: 1,
+      fecha: "2026-10-04",
+    };
+    expect(await acciones.ponerMultas({ ...entrada, temporadaId: "anterior" })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("temporada"),
+    });
+    expect(
+      await acciones.ponerMultas({ ...entrada, personasClaves: [jugador, jugador] }),
+    ).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await acciones.ponerMultas({ ...entrada, personasClaves: [jugador, "staff:ausente"] }),
+    ).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Senior"),
+    });
+    await db
+      .update(s.multasConceptos)
+      .set({ activo: false })
+      .where(eq(s.multasConceptos.id, entrada.conceptoId));
+    expect(await acciones.ponerMultas(entrada)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("activo"),
+    });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("revierte el alta completa si falla la inserción de un integrante", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    await db.run(sql`CREATE TRIGGER fallar_al_insertar_tecnico BEFORE INSERT ON multas
+      WHEN NEW.staff_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'fallo de prueba'); END`);
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: conceptos[0]!.id,
+      unidades: 1,
+      fecha: "2026-10-04",
+    });
+    expect(alta).toMatchObject({ ok: false });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("rechaza deshacer si alguna cambió y distingue multas editadas, cobradas y retiradas", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada } = await pantalla(acciones);
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: "otro",
+      motivo: "Multa libre",
+      importeCentimos: 120,
+      unidades: 1,
+      fecha: "2026-10-04",
+    });
+    if (!alta.ok) throw new Error(alta.error);
+    expect(alta.datos.importeCentimos).toBe(360);
+    const { multas } = await pantalla(acciones);
+    const jugadorMulta = multas.find((m) => m.personaClave === jugador)!;
+    const tecnicoMulta = multas.find((m) => m.personaClave === mister)!;
+    expect(jugadorMulta.importeCentimos).toBe(120);
+    expect(tecnicoMulta.importeCentimos).toBe(240);
+    expect(
+      await acciones.editarMultaPendiente({ ...tecnicoMulta, importeCentimos: 300 }),
+    ).toMatchObject({
+      ok: true,
+    });
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Manuel Adestrador (modificada)"),
+    });
+    expect((await pantalla(acciones)).multas).toHaveLength(2);
+    expect(await acciones.cambiarPagoMulta(jugadorMulta, true)).toMatchObject({ ok: true });
+    expect(await acciones.quitarMulta(tecnicoMulta.id)).toMatchObject({ ok: true });
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Bareto (cobrada), Manuel Adestrador (retirada)"),
+    });
+    expect((await pantalla(acciones)).multas).toEqual([
+      expect.objectContaining({ id: jugadorMulta.id, pagadaEn: "2026-10-06" }),
+    ]);
+  });
 
   it("la primera vez carga las normas del club, una sola vez, y la gente de la temporada", async () => {
     const { acciones } = await entorno();
