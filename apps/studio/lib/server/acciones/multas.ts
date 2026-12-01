@@ -15,6 +15,7 @@ import {
   textoDeConcepto,
   unidadesDe,
   type ConceptoMulta,
+  type GastoBote,
   type GrupoMulta,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
@@ -501,18 +502,27 @@ export async function guardarGasto(entrada: GastoEditado) {
   return r.ok ? r.datos : r;
 }
 
-export async function borrarGasto(id: string): Promise<Resultado<null>> {
+export async function borrarGasto({ id, actualizadoEn }: Pick<GastoBote, "id" | "actualizadoEn">) {
   const { db } = await obtenerDb();
-  const [temporada] = await db
-    .select()
-    .from(schema.temporadas)
-    .where(eq(schema.temporadas.activa, true));
-  if (!temporada) return fallo("No hay temporada activa.");
-  const filtro = and(eq(schema.boteGastos.id, id), eq(schema.boteGastos.temporadaId, temporada.id));
-  const [gasto] = await db.select().from(schema.boteGastos).where(filtro);
-  if (!gasto) return fallo("Ese gasto no pertenece a la temporada activa.");
-  return capturar("No se pudo borrar el gasto.", async () => {
-    await db.delete(schema.boteGastos).where(filtro);
-    return null;
-  });
+  const r = await capturar("No se pudo borrar el gasto.", () =>
+    db.transaction(async (tx) => {
+      const temporada = await temporadaActivaMultas(tx);
+      if (!temporada) return fallo("No hay temporada activa.");
+      const filtro = and(
+        eq(schema.boteGastos.id, id),
+        eq(schema.boteGastos.temporadaId, temporada.id),
+      );
+      const [actual] = await tx.select().from(schema.boteGastos).where(filtro);
+      if (!actual || actual.actualizadoEn !== actualizadoEn) {
+        return {
+          ok: false as const,
+          error: "El gasto ha cambiado o no pertenece a la temporada activa.",
+          actual: actual ?? null,
+        };
+      }
+      await tx.delete(schema.boteGastos).where(filtro);
+      return exito(null);
+    }),
+  );
+  return r.ok ? r.datos : r;
 }

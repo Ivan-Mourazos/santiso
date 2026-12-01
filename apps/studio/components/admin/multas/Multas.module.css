@@ -187,92 +187,73 @@
     padding-inline: var(--ui-space-3);
     font-size: var(--ui-text-xs);
   }
-  .movimientoAcciones > button {
-    min-height: 44px;
-  }
 }
 
 /* ─── Bote ─── */
 
-.totales {
+.bote {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ui-space-2);
+  gap: var(--ui-space-4);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
 }
 
-@media (max-width: 639px) {
-  .totales > div:last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-.totales > div {
+.caja {
   display: grid;
   gap: var(--ui-space-1);
-  padding: var(--ui-space-4);
-  border: 0;
-  border-radius: var(--ui-radius-lg);
-  background: var(--surface);
-  box-shadow: var(--sombra-panel);
+  margin: 0;
 }
 
-.totales strong {
-  font: 700 var(--ui-text-lg) / 1 var(--ui-font-mono);
-  color: var(--marca-texto);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.totales span {
+.caja span,
+.totales dt {
   color: var(--text-muted);
-  font-size: var(--ui-text-xs);
-  text-align: right;
-}
-
-.tabla {
-  width: 100%;
-  border-collapse: collapse;
-  border-radius: var(--ui-radius-lg);
-  background: var(--surface);
-  box-shadow: var(--sombra-panel);
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-}
-
-.tabla th,
-.tabla td {
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border-bottom: 1px solid var(--linea);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tabla td {
-  font-family: var(--ui-font-mono);
   font-size: var(--ui-text-sm);
 }
 
-.tabla tbody tr:last-child :is(th, td) {
-  border-bottom: 0;
-}
-
-.tabla th:first-child {
-  width: 100%;
-  text-align: left;
-  white-space: normal;
+.caja strong {
+  color: var(--marca-texto);
+  font: 700 2.5rem / 1 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  font-weight: 600;
 }
 
-.tabla thead th {
-  color: var(--text-muted);
-  font-size: var(--ui-text-xs);
-  font-weight: 600;
+.bote > p[role="status"] {
+  margin: 0;
+  font-size: var(--ui-text-sm);
 }
 
-.tabla td[data-debe="true"] {
-  color: var(--pendiente);
-  font-weight: 700;
+.totales {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding-block: var(--ui-space-3);
+  border-block: 1px solid var(--linea);
+  text-align: right;
+}
+
+.totales dd {
+  margin: var(--ui-space-1) 0 0;
+  font: 600 var(--ui-text-body) / 1.2 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.carrilMovimientos {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+
+.carrilMovimientos .tituloGrupo {
+  margin: 0;
+}
+
+.carrilMovimientos .segmento {
+  justify-self: start;
 }
 
 /* ─── Normas ─── */
@@ -489,7 +470,7 @@
   gap: var(--ui-space-2);
 }
 
-.cifra[data-negativa="true"] strong,
+.caja[data-negativa="true"] strong,
 .negativo {
   color: var(--problema);
 }
@@ -505,42 +486,53 @@
   box-shadow: var(--sombra-panel);
   overflow: hidden;
 }
-.movimientos li {
+.movimientos li + li {
+  border-top: 1px solid var(--linea);
+}
+
+.movimiento {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--ui-space-2);
-  padding: var(--ui-space-3) var(--ui-space-4);
-  border-bottom: 1px solid var(--linea);
+  min-height: var(--ui-row);
+  width: 100%;
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
-.movimientos li:last-child {
-  border-bottom: 0;
+
+button.movimiento {
+  cursor: pointer;
 }
-.movimientos li > strong {
-  font-family: var(--ui-font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
+
+button.movimiento:focus-visible {
+  outline-offset: -2px;
 }
+
+@media (hover: hover) {
+  button.movimiento:hover {
+    background: var(--relleno);
+  }
+}
+
 .movimientoTexto {
   display: grid;
   gap: 2px;
-  overflow-wrap: anywhere;
   min-width: 0;
-}
-.movimientoTexto span {
-  font-size: var(--ui-text-xs);
-  color: var(--text-muted);
-}
-.movimientoAcciones {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: var(--ui-space-2);
+  overflow-wrap: anywhere;
 }
 
-@media (min-width: 640px) {
-  .totales {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.movimientoTexto strong {
+  font-weight: 600;
+}
+
+.movimientoTexto span {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
 }
 
 /* Una fila por persona dentro de un solo panel; al abrirla, sus multas debajo. */

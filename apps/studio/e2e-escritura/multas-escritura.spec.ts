@@ -66,11 +66,43 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   const movimientos = page.getByRole("list", { name: "Movimientos" });
   await expect(movimientos).toContainText("-1,50 €");
   await expect(movimientos).toContainText("+2,00 €");
-  await page.getByRole("button", { name: "Editar gasto: Material para entrenar" }).click();
+  const filtroMovimientos = page.getByRole("group", { name: "Qué movimientos se ven" });
+  await filtroMovimientos.getByRole("button", { name: "Cobros" }).click();
+  await expect(movimientos).toContainText("+2,00 €");
+  await expect(movimientos).not.toContainText("Material para entrenar");
+  await filtroMovimientos.getByRole("button", { name: "Gastos" }).click();
+  await expect(movimientos).toContainText("-1,50 €");
+  await expect(movimientos).not.toContainText("+2,00 €");
+  await filtroMovimientos.getByRole("button", { name: "Todos" }).click();
+  await expect(movimientos).toContainText("+2,00 €");
+
+  const abrirGasto = movimientos.getByRole("button", {
+    name: /^Editar gasto: Material para entrenar/,
+  });
+  const otraPagina = await page.context().newPage();
+  await otraPagina.goto("/admin/multas");
+  await otraPagina.getByRole("tab", { name: "Bote" }).click();
+  await otraPagina.getByRole("button", { name: /^Editar gasto: Material para entrenar/ }).click();
+  const editorAtrasado = otraPagina.getByRole("dialog", { name: "Editar gasto" });
+  await editorAtrasado.getByLabel("Importe (€)").fill("4,50");
+
+  await abrirGasto.click();
+  const editor = page.getByRole("dialog", { name: "Editar gasto" });
+  await expect(editor).toBeVisible();
   await gasto.getByLabel("Importe (€)").fill("3");
   await gasto.getByRole("button", { name: "Guardar gasto" }).click();
   await expect(caja).toContainText("-1,00 €");
   await expect(page.getByText("Se ha gastado más de lo cobrado")).toBeVisible();
+  await editorAtrasado.getByRole("button", { name: "Guardar gasto" }).click();
+  await expect(editorAtrasado.getByRole("alert")).toContainText("El gasto ha cambiado");
+  await expect(
+    editorAtrasado.getByText("Material para entrenar · 3,00 €", { exact: false }),
+  ).toBeVisible();
+  await expect(editorAtrasado.getByLabel("Importe (€)")).toHaveValue("4,50");
+  await expect(editorAtrasado.getByRole("button", { name: "Guardar gasto" })).toBeDisabled();
+  await editorAtrasado.getByRole("button", { name: "Cargar gasto actual" }).click();
+  await expect(editorAtrasado.getByLabel("Importe (€)")).toHaveValue("3,00");
+  await otraPagina.close();
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     for (const elemento of document.querySelectorAll("*")) {
@@ -84,16 +116,16 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
   await expect(page.getByText("Gasto guardado", { exact: true })).toBeHidden({ timeout: 10000 });
   await page.setViewportSize({ width: 360, height: 1100 });
   await page.screenshot({ path: testInfo.outputPath("bote-360.png"), fullPage: true });
-  await page.getByRole("button", { name: "Borrar gasto: Material para entrenar" }).click();
-  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await abrirGasto.click();
+  await editor.getByRole("button", { name: "Borrar gasto", exact: true }).click();
+  await editor.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(caja).toContainText("-1,00 €");
-  await page.getByRole("button", { name: "Borrar gasto: Material para entrenar" }).click();
-  await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await editor.getByRole("button", { name: "Borrar gasto", exact: true }).click();
+  await editor.getByRole("button", { name: "Confirmar borrado", exact: true }).click();
   await expect(caja).toContainText("2,00 €");
   await expect(movimientos.getByText("Material para entrenar")).toHaveCount(0);
-  await expect(page.getByRole("table", { name: "Multas por persona" })).toContainText(
-    "Uno Aliñación Ficticio",
-  );
+  await expect(page.getByText("Gastado", { exact: true }).locator("..")).toContainText("—");
+  await expect(page.getByRole("table", { name: "Multas por persona" })).toHaveCount(0);
 
   // Un motivo que no está en las normas: se escribe, con su importe.
   await page.getByRole("tab", { name: "Multas", exact: true }).click();

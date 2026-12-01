@@ -430,12 +430,16 @@ describe("multas del club", () => {
     expect(actual.gastos).toHaveLength(1);
     expect(resumirBote(actual.multas, actual.gastos).gastadoCentimos).toBe(500);
     expect(await acciones.guardarGasto({ ...base, id: ajeno!.id })).toMatchObject({ ok: false });
-    expect(await acciones.borrarGasto(ajeno!.id)).toMatchObject({ ok: false });
+    expect(await acciones.borrarGasto(ajeno!)).toMatchObject({ ok: false, actual: null });
     expect(
       (await db.select().from(s.boteGastos).where(eq(s.boteGastos.id, ajeno!.id)))[0]!
         .importeCentimos,
     ).toBe(9999);
-    expect(await acciones.borrarGasto(gasto!.id)).toMatchObject({ ok: true });
+    expect(await acciones.borrarGasto(gasto!)).toMatchObject({
+      ok: false,
+      actual: { concepto: "Material" },
+    });
+    expect(await acciones.borrarGasto(actual.gastos[0]!)).toMatchObject({ ok: true });
     expect((await pantalla(acciones)).gastos).toEqual([]);
     await db.update(s.temporadas).set({ activa: false });
     expect(await acciones.guardarGasto(base)).toMatchObject({
