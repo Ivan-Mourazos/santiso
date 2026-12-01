@@ -140,12 +140,9 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     ],
   });
 
-  // Reintentar borra la anotación para que la siguiente pasada la vuelva a traer.
-  expect(await acciones.reintentarActaRfgf("1")).toEqual({ ok: true, datos: null });
-  expect((await db.select().from(s.rfgfActas)).map((a) => a.codActa)).toEqual(["2"]);
   // No toca lo que no está por revisar.
-  await acciones.reintentarActaRfgf("2");
-  expect(await db.select().from(s.rfgfActas)).toHaveLength(1);
+  expect(await acciones.reintentarActaRfgf("2")).toMatchObject({ ok: false });
+  expect(await db.select().from(s.rfgfActas)).toHaveLength(2);
 
   // Con el acta ya guardada a mano, deja de pedirse revisión.
   await db
@@ -199,9 +196,18 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
   ]);
   expect(revisar[0]?.enlace).toContain("CodActa=10");
 
-  // Reintentar las quita para volver a pedirlas; la que está bien se queda.
-  for (const codActa of ["10", "11", "12"]) await acciones.reintentarActaRfgf(codActa);
-  expect((await db.select().from(s.rfgfActas)).map((a) => a.codActa)).toEqual(["12"]);
+  const apuntes = await db.select().from(s.rfgfActas);
+  // El candado ocupado no cambia la incidencia, incluso sin partido identificado.
+  globalThis.santisoRedRfgfEnMarcha = true;
+  try {
+    expect(await acciones.reintentarActaRfgf("10")).toMatchObject({
+      ok: true,
+      datos: { avisos: [expect.stringContaining("operación con la federación en marcha")] },
+    });
+  } finally {
+    globalThis.santisoRedRfgfEnMarcha = false;
+  }
+  expect(await db.select().from(s.rfgfActas)).toEqual(apuntes);
 });
 
 it("carga en bloque la competición elegida, las incidencias, el selector y los escudos sin red", async () => {

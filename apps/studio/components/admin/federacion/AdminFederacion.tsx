@@ -90,6 +90,7 @@ function frase(r: {
   avisos?: string[];
   errores?: string[];
 }) {
+  if (r.errores?.length) return { error: r.errores.join(" · ") };
   const partes = [
     r.resultados ? `${r.resultados} resultado${r.resultados > 1 ? "s" : ""}` : "",
     r.actas ? `${r.actas} acta${r.actas > 1 ? "s" : ""}` : "",
@@ -188,14 +189,16 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
   async function traer<T>(
     clave: string,
     accion: () => Promise<Resultado<T>>,
-    resumen: (datos: T) => string,
+    resumen: (datos: T) => string | { error: string },
   ) {
     if (trayendo) return;
     setTrayendo(clave);
     try {
       const r = await accion();
       if (!r.ok) return showToast(r.error, "error");
-      showToast(resumen(r.datos));
+      const mensaje = resumen(r.datos);
+      if (typeof mensaje === "string") showToast(mensaje);
+      else showToast(mensaje.error, "error");
       await cargarPantalla();
     } catch {
       showToast("No se pudo hablar con la federación. Vuelve a intentarlo en un rato.", "error");
@@ -309,11 +312,8 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
         }
         void traer(
           `reintentar:${codActa}`,
-          async () => {
-            const preparado = await reintentarActaRfgf(codActa);
-            return preparado.ok ? comprobarRfgfAhora() : preparado;
-          },
-          (texto) => texto,
+          () => reintentarActaRfgf(codActa),
+          frase,
         );
       }}
     />

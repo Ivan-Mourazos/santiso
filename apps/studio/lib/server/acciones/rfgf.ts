@@ -17,6 +17,7 @@ import {
 import {
   actualizarClasificacion,
   traerActa,
+  traerActaPorCodigo,
   traerCifrasDeJugador,
   traerCifrasJugadores,
   traerHorarios,
@@ -288,27 +289,29 @@ export async function completarCompeticionRfgf(competicionId: string): Promise<R
   });
 }
 
-/** Tras arreglar lo que impedía guardar un acta (dar de alta a un jugador), se vuelve a intentar. */
-export async function reintentarActaRfgf(codActa: string): Promise<Resultado<null>> {
+/** Reintenta el acta concreta; el apunte sigue visible mientras quede algo por resolver. */
+export async function reintentarActaRfgf(codActa: string): Promise<Resultado<ResumenPeticionRfgf>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
-  return capturar("No se pudo preparar el reintento.", async () => {
-    const { db } = await obtenerDb();
-    await db
-      .delete(schema.rfgfActas)
-      // Fuera el apunte si tiene algún problema: la próxima comprobación la vuelve a traer.
-      // Lo que se guardó bien no se toca.
-      .where(
-        and(
-          eq(schema.rfgfActas.codActa, codActa),
-          or(
-            inArray(schema.rfgfActas.estado, ["revisar", "error"]),
-            ne(schema.rfgfActas.aviso, ""),
-          ),
+  const { db } = await obtenerDb();
+  const [acta] = await db
+    .select({ competicionId: schema.rfgfActas.competicionId, partidoId: schema.rfgfActas.partidoId })
+    .from(schema.rfgfActas)
+    .where(
+      and(
+        eq(schema.rfgfActas.codActa, codActa),
+        or(
+          inArray(schema.rfgfActas.estado, ["revisar", "error"]),
+          ne(schema.rfgfActas.aviso, ""),
         ),
-      );
-    return null;
-  });
+      ),
+    );
+  if (!acta) return fallo("El acta ya no está pendiente de revisión.");
+  return capturar("No se pudo reintentar el acta.", () =>
+    acta.partidoId
+      ? traerActa(acta.competicionId, acta.partidoId, crearDescargador())
+      : traerActaPorCodigo(acta.competicionId, codActa, crearDescargador()),
+  );
 }
 
 /** Lectura local: obtenerDb comprueba la sesión, sin exigir rol de administrador. */

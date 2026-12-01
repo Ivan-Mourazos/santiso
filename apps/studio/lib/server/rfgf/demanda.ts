@@ -1,10 +1,10 @@
 import "server-only";
 
 import { schema } from "@santiso/db";
-import type { parsearClasificacionPdf } from "@santiso/actas";
+import { parsearFichaPdf, type Ficha, type parsearClasificacionPdf } from "@santiso/actas";
 import { and, eq } from "drizzle-orm";
 import { parecido } from "@/lib/importar/emparejar";
-import { grupoDeEnlace, urlJornada } from "@/lib/rfgf/enlace";
+import { grupoDeEnlace, urlActaPdf, urlJornada } from "@/lib/rfgf/enlace";
 import { jornadasPorJugar } from "@/lib/rfgf/horarios";
 import { partidosDeJornada } from "@/lib/rfgf/jornada";
 import { partidoDeActa } from "@/lib/rfgf/plan";
@@ -24,6 +24,7 @@ import {
   tratarActasJornada,
   registrarEscudosJornada,
   tratarJornada,
+  type PartidoConEquipos,
   type ResumenRfgf,
 } from "./sincronizar";
 
@@ -209,31 +210,71 @@ export async function traerActa(
       resumen.avisos.push("La federación todavía no tiene acta de ese partido.");
       return;
     }
-    const salida = { aviso: "" };
-    try {
-      await tratarActa(
-        codActa,
-        competicion.grupo,
-        { id: competicionId, categoria: competicion.categoria },
-        partido,
-        [partido],
-        descargador,
-        resumen,
-        salida,
-        true,
-        ahora,
-      );
-      resumen.actasTratadas = 1;
-      await db
-        .update(schema.rfgfActas)
-        .set({ aviso: salida.aviso, actualizadoEn: ahora.toISOString() })
-        .where(eq(schema.rfgfActas.codActa, codActa));
-    } catch (error) {
-      const detalle = detalleError(error);
-      await anotar(codActa, competicionId, partidoId, "error", detalle, false);
-      throw error;
-    }
+    await procesarActaPedida(codActa, competicion, partido, descargador, resumen, ahora);
   });
+}
+
+/** Si falta el cruce local, la propia acta identifica equipos y jornada con una sola descarga. */
+export async function traerActaPorCodigo(
+  competicionId: string,
+  codActa: string,
+  descargador: DescargadorRfgf,
+  ahora = new Date(),
+): Promise<ResumenPeticionRfgf> {
+  return pedir(competicionId, async (competicion, resumen) => {
+    const pdf = await descargador.pdf(urlActaPdf(competicion.grupo, codActa));
+    const ficha = await parsearFichaPdf(pdf);
+    const candidatos = (await partidosDeCompeticion(competicionId)).filter(
+      (p) => p.jornada === ficha.jornada,
+    );
+    const partido = partidoDeActa(ficha.local.nombre, ficha.visitante.nombre, candidatos);
+    if (!partido) {
+      resumen.revisar.push("Sigue sin encontrarse el partido de esta acta en la jornada.");
+      return;
+    }
+    if (!puedeHaberTerminado(partido.fecha, ahora)) {
+      resumen.avisos.push("El partido aún puede estar en juego. Vuelve a intentarlo más tarde.");
+      return;
+    }
+    await procesarActaPedida(codActa, competicion, partido, descargador, resumen, ahora, { pdf, ficha });
+  });
+}
+
+async function procesarActaPedida(
+  codActa: string,
+  competicion: Awaited<ReturnType<typeof competicionEnlazada>>,
+  partido: PartidoConEquipos,
+  descargador: DescargadorRfgf,
+  resumen: ResumenPeticionRfgf,
+  ahora: Date,
+  leida?: { pdf: Uint8Array; ficha: Ficha },
+) {
+  const { competicionId } = resumen;
+  const salida = { aviso: "" };
+  try {
+    await tratarActa(
+      codActa,
+      competicion.grupo,
+      { id: competicionId, categoria: competicion.categoria },
+      partido,
+      [partido],
+      descargador,
+      resumen,
+      salida,
+      true,
+      ahora,
+      leida,
+    );
+    resumen.actasTratadas = 1;
+    const { db } = await obtenerDb();
+    await db
+      .update(schema.rfgfActas)
+      .set({ aviso: salida.aviso, actualizadoEn: ahora.toISOString() })
+      .where(eq(schema.rfgfActas.codActa, codActa));
+  } catch (error) {
+    await anotar(codActa, competicionId, partido.id, "error", detalleError(error), false);
+    throw error;
+  }
 }
 
 /** Todos los PDF de jornadas por jugar. La selección por jornada conserva el criterio de fechas existente. */

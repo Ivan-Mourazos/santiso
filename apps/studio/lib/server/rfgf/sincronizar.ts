@@ -441,6 +441,7 @@ export async function tratarActa(
   /** Corrección explícita: sustituye también lo ya guardado. */
   forzar = false,
   ahora = new Date(),
+  leida?: { pdf: Uint8Array; ficha: Ficha },
 ) {
   const cruce = `${enLaWeb.local} – ${enLaWeb.visitante}`;
   const partido = partidoDeActa(enLaWeb.local, enLaWeb.visitante, candidatos);
@@ -462,13 +463,13 @@ export async function tratarActa(
 
   // Un fallo de red sale de aquí como excepción y se reintenta en la siguiente pasada. Lo que
   // venga después (no saber leer el PDF) no mejora reintentando: queda para revisar.
-  const pdf = await descargador.pdf(urlActaPdf(grupo, codActa));
+  const pdf = leida?.pdf ?? (await descargador.pdf(urlActaPdf(grupo, codActa)));
   // Primero la lectura completa, que es la exacta. Si tropieza con algo (un evento escrito de
   // forma rara), queda la tolerante, que solo busca el marcador.
   let ficha: Ficha | null = null;
   let tropiezo = "formato desconocido";
   try {
-    ficha = await parsearFichaPdf(pdf);
+    ficha = leida?.ficha ?? (await parsearFichaPdf(pdf));
   } catch (error) {
     if (error instanceof Error) tropiezo = error.message;
   }
