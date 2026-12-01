@@ -111,9 +111,73 @@ async function archivosDePaso(paso: PasoCartel, guardados: CartelGuardado[]): Pr
   return Promise.all(
     guardados.map(async (g) => {
       const res = await fetch(g.url);
+      if (!res.ok) throw new Error(`No se pudo descargar el cartel (HTTP ${res.status}).`);
       const blob = await res.blob();
       return new File([blob], `${paso}-${g.formato}.png`, { type: blob.type || "image/png" });
     }),
+  );
+}
+
+function CompartirPaso({
+  paso,
+  guardados,
+  compartiendo,
+  onCompartir,
+}: {
+  paso: PasoCartel;
+  guardados: CartelGuardado[];
+  compartiendo: PasoCartel | null;
+  onCompartir: (paso: PasoCartel, archivos: File[]) => void;
+}) {
+  const [archivosListos, setArchivosListos] = useState<File[] | "error" | null>(null);
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    let vigente = true;
+    // Preparar fuera del toque conserva la activación del usuario para navigator.share.
+    void archivosDePaso(paso, guardados).then(
+      (archivos) => {
+        if (vigente) setArchivosListos(archivos);
+      },
+      () => {
+        if (vigente) setArchivosListos("error");
+      },
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [paso, guardados, intento]);
+
+  return (
+    <>
+      <Button
+        size="sm"
+        pending={archivosListos === null || compartiendo === paso}
+        pendingLabel={compartiendo === paso ? "Compartiendo…" : "Preparando…"}
+        disabled={archivosListos === "error" || compartiendo !== null}
+        aria-label={`Compartir ${PASOS[paso].nombre}`}
+        onClick={() => {
+          if (Array.isArray(archivosListos)) onCompartir(paso, archivosListos);
+        }}
+      >
+        Compartir
+      </Button>
+      {archivosListos === "error" && (
+        <div className={styles.nota}>
+          <span role="alert">No se pudo preparar el cartel para compartir.</span>{" "}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setArchivosListos(null);
+              setIntento((n) => n + 1);
+            }}
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -141,7 +205,6 @@ function CartelesDelPartidoLiga({
 }) {
   const { acceso, showToast } = useStudio();
   const [carteles, setCarteles] = useState<{ id: string; deEste: CartelesDelPartido } | null>(null);
-  const [archivosListos, setArchivosListos] = useState<Partial<Record<PasoCartel, File[]>>>({});
   const [compartiendo, setCompartiendo] = useState<PasoCartel | null>(null);
   // Si la búsqueda falla se dice, con «Reintentar»: antes se quedaba «Buscando…» para siempre.
   const [fallo, setFallo] = useState<{ id: string; error: string } | null>(null);
@@ -152,34 +215,22 @@ function CartelesDelPartidoLiga({
       .catch(sinConexion)
       .then((r) => {
         if (!vigente) return;
-        if (r.ok) {
-          const deEste = r.datos[p.id] ?? {};
-          setCarteles({ id: p.id, deEste });
-          // Pregenera File[] para mantener la activación del usuario al tocar «Compartir».
-          for (const [paso, lista] of Object.entries(deEste) as [PasoCartel, CartelGuardado[]][]) {
-            if (!lista?.length) continue;
-            void archivosDePaso(paso, lista)
-              .then((files) => {
-                if (vigente) setArchivosListos((prev) => ({ ...prev, [paso]: files }));
-              })
-              .catch(() => {});
-          }
-        } else setFallo({ id: p.id, error: r.error });
+        if (r.ok) setCarteles({ id: p.id, deEste: r.datos[p.id] ?? {} });
+        else setFallo({ id: p.id, error: r.error });
       });
     return () => {
       vigente = false;
     };
   }, [p.id, intento]);
 
-  async function compartir(paso: PasoCartel, guardados: CartelGuardado[]) {
+  async function compartir(paso: PasoCartel, files: File[]) {
     if (compartiendo) return;
     setCompartiendo(paso);
     try {
-      const files = archivosListos[paso] ?? (await archivosDePaso(paso, guardados));
       const res = await compartirArchivos(files, PASOS[paso].nombre, "");
       if (res === "descargado") showToast("Cartel descargado");
     } catch {
-      showToast("No se pudo preparar el cartel para compartir.", "error");
+      showToast("No se pudo compartir el cartel.", "error");
     } finally {
       setCompartiendo(null);
     }
@@ -237,15 +288,12 @@ function CartelesDelPartidoLiga({
                 </div>
                 <div className={styles.accionesCartel}>
                   {guardados.length > 0 && (
-                    <Button
-                      size="sm"
-                      pending={compartiendo === paso}
-                      pendingLabel="Preparando…"
-                      aria-label={`Compartir ${PASOS[paso].nombre}`}
-                      onClick={() => void compartir(paso, guardados)}
-                    >
-                      Compartir
-                    </Button>
+                    <CompartirPaso
+                      paso={paso}
+                      guardados={guardados}
+                      compartiendo={compartiendo}
+                      onCompartir={(paso, archivos) => void compartir(paso, archivos)}
+                    />
                   )}
                   {!(jugado && (paso === "convocatoria" || paso === "once")) && (
                     <Link
@@ -420,7 +468,7 @@ function FilaPartido({
               )}
             </div>
           )}
-          {propio && acceso?.rol !== "tecnico" && (
+          {propio && (
             <CartelesDelPartidoLiga key={p.id} partido={p} categoria={categoria} />
           )}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
