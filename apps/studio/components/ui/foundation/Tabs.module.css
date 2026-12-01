@@ -31,6 +31,7 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
+    background-color var(--ui-duration) var(--ui-ease),
     color var(--ui-duration) var(--ui-ease),
     transform var(--ui-duration) var(--ui-ease);
 }
@@ -46,6 +47,14 @@
 }
 .tab[aria-selected="true"] {
   color: var(--ui-text);
+}
+.list[data-indicador-local] .tab[aria-selected="true"] {
+  background-color: var(--pildora);
+}
+@media (prefers-reduced-motion: reduce) {
+  .list[data-indicador-local] .tab {
+    transition: none;
+  }
 }
 .segmentado .tab { font-size: var(--ui-text-sm); }
 .tab:disabled {

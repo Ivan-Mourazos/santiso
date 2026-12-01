@@ -1,5 +1,5 @@
 import { resumirBote } from "../../multas/modelo";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -65,6 +65,135 @@ describe("multas del club", () => {
     if (!r.ok) throw new Error(r.error);
     return r.datos;
   }
+
+  it("da de alta un lote con prendas, técnico al doble y recibo para deshacerlo entero", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const concepto = conceptos.find((c) => c.nombre === "Non traer material")!;
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: concepto.id,
+      unidades: 1,
+      opciones: ["Medias 1ª", "Peto", "Peto", "No existe"],
+      fecha: "2026-10-04",
+      nota: " Reposición ",
+    });
+    if (!alta.ok) throw new Error(alta.error);
+    expect(alta.datos.importeCentimos).toBe(600);
+    expect(alta.datos.temporadaId).toBe(temporada!.id);
+    const { multas } = await pantalla(acciones);
+    expect(alta.datos.multas).toHaveLength(2);
+    for (const multa of multas) {
+      expect(multa).toMatchObject({
+        concepto: "Non traer material: Medias 1ª, Peto",
+        fecha: "2026-10-04",
+        nota: "Reposición",
+        importeCentimos: multa.personaClave === mister ? 400 : 200,
+        pagadaEn: null,
+      });
+      expect(alta.datos.multas).toContainEqual(
+        expect.objectContaining({ id: multa.id, actualizadoEn: multa.actualizadoEn }),
+      );
+    }
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toEqual({ ok: true, datos: null });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("valida todo el lote y la temporada antes de escribir", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    const { schema: s } = await import("@santiso/db");
+    const entrada = {
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: conceptos[0]!.id,
+      unidades: 1,
+      fecha: "2026-10-04",
+    };
+    expect(await acciones.ponerMultas({ ...entrada, temporadaId: "anterior" })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("temporada"),
+    });
+    expect(
+      await acciones.ponerMultas({ ...entrada, personasClaves: [jugador, jugador] }),
+    ).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await acciones.ponerMultas({ ...entrada, personasClaves: [jugador, "staff:ausente"] }),
+    ).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Senior"),
+    });
+    await db
+      .update(s.multasConceptos)
+      .set({ activo: false })
+      .where(eq(s.multasConceptos.id, entrada.conceptoId));
+    expect(await acciones.ponerMultas(entrada)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("activo"),
+    });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("revierte el alta completa si falla la inserción de un integrante", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada, conceptos } = await pantalla(acciones);
+    const { db } = await (await import("../db")).obtenerDb();
+    await db.run(sql`CREATE TRIGGER fallar_al_insertar_tecnico BEFORE INSERT ON multas
+      WHEN NEW.staff_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'fallo de prueba'); END`);
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: conceptos[0]!.id,
+      unidades: 1,
+      fecha: "2026-10-04",
+    });
+    expect(alta).toMatchObject({ ok: false });
+    expect((await pantalla(acciones)).multas).toEqual([]);
+  });
+
+  it("rechaza deshacer si alguna cambió y distingue multas editadas, cobradas y retiradas", async () => {
+    const { acciones, jugador, mister } = await entorno();
+    const { temporada } = await pantalla(acciones);
+    const alta = await acciones.ponerMultas({
+      temporadaId: temporada!.id,
+      personasClaves: [jugador, mister],
+      conceptoId: "otro",
+      motivo: "Multa libre",
+      importeCentimos: 120,
+      unidades: 1,
+      fecha: "2026-10-04",
+    });
+    if (!alta.ok) throw new Error(alta.error);
+    expect(alta.datos.importeCentimos).toBe(360);
+    const { multas } = await pantalla(acciones);
+    const jugadorMulta = multas.find((m) => m.personaClave === jugador)!;
+    const tecnicoMulta = multas.find((m) => m.personaClave === mister)!;
+    expect(jugadorMulta.importeCentimos).toBe(120);
+    expect(tecnicoMulta.importeCentimos).toBe(240);
+    expect(
+      await acciones.editarMultaPendiente({ ...tecnicoMulta, importeCentimos: 300 }),
+    ).toMatchObject({
+      ok: true,
+    });
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Manuel Adestrador (modificada)"),
+    });
+    expect((await pantalla(acciones)).multas).toHaveLength(2);
+    expect(await acciones.cambiarPagoMulta(jugadorMulta, true)).toMatchObject({ ok: true });
+    expect(await acciones.quitarMulta(tecnicoMulta.id)).toMatchObject({ ok: true });
+    expect(await acciones.deshacerAltaMultas(alta.datos)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Bareto (cobrada), Manuel Adestrador (retirada)"),
+    });
+    expect((await pantalla(acciones)).multas).toEqual([
+      expect.objectContaining({ id: jugadorMulta.id, pagadaEn: "2026-10-06" }),
+    ]);
+  });
 
   it("la primera vez carga las normas del club, una sola vez, y la gente de la temporada", async () => {
     const { acciones } = await entorno();
@@ -149,12 +278,7 @@ describe("multas del club", () => {
 
     const { crearInformeMultas } = await import("../../multas/informe");
     const { leerInformeMultas } = await import("../lecturas-multas");
-    const informe = crearInformeMultas(
-      await leerInformeMultas(false),
-      "pendientes",
-      false,
-      "2026-10-06",
-    );
+    const informe = crearInformeMultas(await leerInformeMultas(false), "pendientes", false);
     expect(informe.grupos[0]).toMatchObject({
       persona: "Veterano Ficticio",
       pendienteCentimos: 375,
@@ -239,9 +363,23 @@ describe("multas del club", () => {
     const [multa] = (await pantalla(acciones)).multas;
     expect(multa?.pagadaEn).toBeNull();
 
-    await acciones.cambiarPagoMulta(multa!.id, true);
+    expect(await acciones.editarMultaPendiente({ ...multa!, importeCentimos: 153 })).toMatchObject({
+      ok: true,
+    });
+    expect(await acciones.cambiarPagoMulta(multa!, true)).toMatchObject({ ok: false });
+    await acciones.cambiarPagoMulta((await pantalla(acciones)).multas[0]!, true);
+    expect(await acciones.quitarMulta(multa!.id)).toMatchObject({ ok: false });
     expect((await pantalla(acciones)).multas[0]?.pagadaEn).toBe("2026-10-06");
-    await acciones.cambiarPagoMulta(multa!.id, false);
+    vi.setSystemTime(new Date(2026, 9, 8, 12, 0));
+    const desapuntar = await acciones.cambiarPagoMulta(
+      (await pantalla(acciones)).multas[0]!,
+      false,
+    );
+    if (!desapuntar.ok) throw Error(desapuntar.error);
+    expect(await acciones.deshacerPagoMulta(desapuntar.datos)).toMatchObject({ ok: true });
+    expect(await acciones.deshacerPagoMulta(desapuntar.datos)).toMatchObject({ ok: false });
+    expect((await pantalla(acciones)).multas[0]?.pagadaEn).toBe("2026-10-06");
+    await acciones.cambiarPagoMulta((await pantalla(acciones)).multas[0]!, false);
     expect((await pantalla(acciones)).multas[0]?.pagadaEn).toBeNull();
 
     await acciones.quitarMulta(multa!.id);
@@ -273,18 +411,32 @@ describe("multas del club", () => {
         { ...base, concepto: "Otra temporada", temporadaId: otra!.id },
       ])
       .returning();
-    const cobro = await acciones.cobrarPendientesPersona(jugador);
+    for (const vista of [[primera!], [primera!, { ...segunda!, importeCentimos: 249 }]]) {
+      expect(await acciones.cobrarPendientesPersona(jugador, vista)).toMatchObject({
+        ok: false,
+        actual: { importeCentimos: 375 },
+      });
+    }
+    expect(await acciones.quitarMulta(historica!.id)).toMatchObject({ ok: false });
+    expect(await acciones.cambiarPagoMulta(historica!, true)).toMatchObject({ ok: false });
+    const cobro = await acciones.cobrarPendientesPersona(jugador, [primera!, segunda!]);
     if (!cobro.ok) throw new Error(cobro.error);
     expect(cobro.datos.importeCentimos).toBe(375);
     expect(cobro.datos.ids.sort()).toEqual([primera!.id, segunda!.id].sort());
     expect(cobro.datos.pagadaEn).toBe("2026-10-06");
-    const pagarDeNuevo = await acciones.cobrarPendientesPersona(jugador);
+    const pagarDeNuevo = await acciones.cobrarPendientesPersona(jugador, []);
     expect(pagarDeNuevo).toMatchObject({ ok: true, datos: { ids: [], importeCentimos: 0 } });
 
     // La segunda se vuelve a cobrar más tarde ese mismo día. Su nuevo cobro no se revierte.
     vi.setSystemTime(new Date(2026, 9, 6, 13, 0));
-    await acciones.cambiarPagoMulta(segunda!.id, false);
-    await acciones.cambiarPagoMulta(segunda!.id, true);
+    await acciones.cambiarPagoMulta(
+      (await pantalla(acciones)).multas.find((m) => m.id === segunda!.id)!,
+      false,
+    );
+    await acciones.cambiarPagoMulta(
+      (await pantalla(acciones)).multas.find((m) => m.id === segunda!.id)!,
+      true,
+    );
     expect(await acciones.deshacerCobroPendientes(cobro.datos)).toMatchObject({ ok: true });
     const pagos = new Map((await db.select().from(s.multas)).map((m) => [m.id, m.pagadaEn]));
     expect(pagos.get(primera!.id)).toBeNull();
@@ -339,6 +491,20 @@ describe("multas del club", () => {
     });
     expect(despues.multas[0]).toMatchObject({ concepto: "Non ir no bus", importeCentimos: 2000 });
   });
+  it("asigna orden incremental a normas y devuelve gastos por fecha descendente", async () => {
+    const { acciones } = await entorno();
+    await pantalla(acciones);
+    const norma = { grupo: "partido", importeCentimos: 125, porUnidad: false, activo: true };
+    for (const nombre of ["Zeta", "Alfa"])
+      expect(await acciones.guardarConcepto({ ...norma, nombre })).toMatchObject({ ok: true });
+    const gasto = { concepto: "Material", importeCentimos: 50 };
+    for (const fecha of ["2026-10-04", "2026-10-06", "2026-10-05"])
+      expect(await acciones.guardarGasto({ ...gasto, fecha })).toMatchObject({ ok: true });
+    const datos = await pantalla(acciones);
+    expect(datos.conceptos.slice(-2).map((c) => c.nombre)).toEqual(["Zeta", "Alfa"]);
+    expect(datos.gastos.map((g) => g.fecha)).toEqual(["2026-10-06", "2026-10-05", "2026-10-04"]);
+  });
+
   it("gastos: valida, crea, edita, borra y aísla temporadas", async () => {
     const { acciones } = await entorno();
     const base = {
@@ -362,10 +528,14 @@ describe("multas del club", () => {
       await acciones.guardarGasto({
         ...base,
         id: gasto!.id,
+        actualizadoEn: gasto!.actualizadoEn,
         concepto: "Material",
         importeCentimos: 500,
       }),
     ).toMatchObject({ ok: true });
+    expect(
+      await acciones.guardarGasto({ ...base, id: gasto!.id, actualizadoEn: gasto!.actualizadoEn }),
+    ).toMatchObject({ ok: false, actual: { concepto: "Material" } });
     expect((await pantalla(acciones)).gastos[0]).toMatchObject({
       concepto: "Material",
       importeCentimos: 500,
@@ -384,12 +554,16 @@ describe("multas del club", () => {
     expect(actual.gastos).toHaveLength(1);
     expect(resumirBote(actual.multas, actual.gastos).gastadoCentimos).toBe(500);
     expect(await acciones.guardarGasto({ ...base, id: ajeno!.id })).toMatchObject({ ok: false });
-    expect(await acciones.borrarGasto(ajeno!.id)).toMatchObject({ ok: false });
+    expect(await acciones.borrarGasto(ajeno!)).toMatchObject({ ok: false, actual: null });
     expect(
       (await db.select().from(s.boteGastos).where(eq(s.boteGastos.id, ajeno!.id)))[0]!
         .importeCentimos,
     ).toBe(9999);
-    expect(await acciones.borrarGasto(gasto!.id)).toMatchObject({ ok: true });
+    expect(await acciones.borrarGasto(gasto!)).toMatchObject({
+      ok: false,
+      actual: { concepto: "Material" },
+    });
+    expect(await acciones.borrarGasto(actual.gastos[0]!)).toMatchObject({ ok: true });
     expect((await pantalla(acciones)).gastos).toEqual([]);
     await db.update(s.temporadas).set({ activa: false });
     expect(await acciones.guardarGasto(base)).toMatchObject({

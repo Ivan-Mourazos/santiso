@@ -93,6 +93,47 @@
   color: var(--text);
   font: 600 var(--ui-text-lg) / 1.2 var(--ui-font-body);
 }
+.vestuario {
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+}
+.vestuario h4 {
+  margin: 0;
+  font: 600 var(--ui-text-body) var(--ui-font-body);
+}
+.vestuario dl {
+  margin: 0;
+}
+.vestuario dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+.vestuario dl > div + div {
+  border-top: 1px solid var(--linea);
+}
+.vestuario dt a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--marca-texto);
+  font-weight: 600;
+}
+.vestuario dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font: var(--ui-text-xs) var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.vestuario dd small {
+  color: var(--text-muted);
+  font-size: inherit;
+}
 .enfrentamientos .cuadros {
   grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
 }

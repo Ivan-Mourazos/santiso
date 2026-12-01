@@ -26,6 +26,8 @@ export function ExportarMultas({
   const [archivo, setArchivo] = useState<File | null>(null);
   const [error, setError] = useState("");
   const selector = useRef<HTMLSelectElement>(null);
+  const puedeCompartir =
+    archivo && typeof navigator.share === "function" && navigator.canShare?.({ files: [archivo] });
 
   function abrir() {
     setEstado(estadoInicial);
@@ -118,13 +120,19 @@ export function ExportarMultas({
                 PDF listo.
               </p>
               <div className={styles.filtros}>
+                {puedeCompartir && (
+                  <Button
+                    onClick={() => void compartirArchivos([archivo], "Multas de la UD Santiso", "")}
+                  >
+                    Compartir
+                  </Button>
+                )}
                 <Button
-                  variant="secondary"
-                  onClick={() => void compartirArchivos([archivo], "Multas de la UD Santiso", "")}
+                  variant={puedeCompartir ? "secondary" : "primary"}
+                  onClick={() => void descargarArchivos([archivo])}
                 >
-                  Compartir
+                  Descargar
                 </Button>
-                <Button onClick={() => void descargarArchivos([archivo])}>Descargar</Button>
               </div>
             </>
           ) : (

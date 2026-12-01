@@ -50,7 +50,7 @@ export async function guardarLogoAjuste(
 ): Promise<Resultado<string>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
-  if (!esClaveAjuste(clave)) return fallo("Ajuste desconocido.");
+  if (!esClaveAjuste(clave) || clave === "vestuario.conceptos_asistencia") return fallo("Ajuste desconocido.");
   const imagen = await guardarImagenOpcional(formulario, "imagen", "cartel");
   if (!imagen.ok) return imagen;
   if (!imagen.datos) return fallo("Selecciona una imagen.");

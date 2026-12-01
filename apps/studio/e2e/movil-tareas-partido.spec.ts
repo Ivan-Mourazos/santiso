@@ -68,15 +68,17 @@ test("Once inicial mantiene el último foco y el pie visibles con borrador", asy
   expect(cartel.y + cartel.height).toBeLessThanOrEqual((await pestanas.boundingBox())!.y + 1);
 });
 
-test("Adestramentos deja espacio entre Crear entrenamiento y el listado", async ({ page }) => {
+test("Adestramentos deja espacio entre Pasar lista de hoy y el listado", async ({ page }) => {
   await page.goto("/admin/adestramentos");
-  const crear = page.getByRole("button", { name: "Crear entrenamiento" });
+  const crear = page.getByRole("button", { name: /^(Pasar|Abrir) lista de hoy$/ });
   const lista = page.getByRole("list", { name: "Entrenamientos" });
+  const vacio = page.getByText("Todavía no hay entrenamientos.");
   await expect(crear).toBeVisible();
-  await expect(lista).toBeAttached();
+  await expect(lista.or(vacio)).toBeVisible();
   const boton = (await crear.boundingBox())!;
   expect(boton.height).toBeGreaterThanOrEqual(44);
-  expect((await lista.boundingBox())!.y - (boton.y + boton.height)).toBeGreaterThanOrEqual(8);
+  const siguiente = (await lista.count()) ? lista : vacio.locator("..");
+  expect((await siguiente.boundingBox())!.y - (boton.y + boton.height)).toBeGreaterThanOrEqual(8);
 });
 
 test("Resultado y O Noso 11 muestran sus previsualizaciones y estados en orden", async ({ page }) => {

@@ -75,6 +75,8 @@ describe("dinero", () => {
 
 describe("resumen del bote", () => {
   const multa = (persona: string, importe: number, pagada: boolean): Multa => ({
+    actualizadoEn: "2026-10-01",
+    entrenamientoId: null,
     id: `${persona}-${importe}-${pagada}`,
     persona,
     personaClave: `jugador:${persona}`,
@@ -108,6 +110,8 @@ describe("resumen del bote", () => {
 
 describe("caja y movimientos", () => {
   const pagada: Multa = {
+    actualizadoEn: "2026-10-01",
+    entrenamientoId: null,
     id: "m",
     persona: "Ana",
     personaClave: "jugador:a",
@@ -119,6 +123,7 @@ describe("caja y movimientos", () => {
   };
   const gasto = {
     id: "g",
+    actualizadoEn: "2026-10-01",
     fecha: "2026-10-03",
     concepto: "Cena",
     importeCentimos: 200,

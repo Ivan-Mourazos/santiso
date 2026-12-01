@@ -6,6 +6,10 @@ const claveMedia = z.string().min(1);
 
 /** Ajustes globales: clave → esquema de su valor JSON. */
 export const AJUSTES = {
+  "vestuario.conceptos_asistencia": z.object({
+    tardeId: z.string().min(1).nullable(),
+    faltaId: z.string().min(1).nullable(),
+  }),
   "club.escudo": claveMedia,
   "cartel.logo_xunta": claveMedia,
   "cartel.logo_rfgf": claveMedia,

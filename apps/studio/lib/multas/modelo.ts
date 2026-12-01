@@ -41,11 +41,16 @@ export interface PersonaMulta {
   nombre: string;
   /** «Senior · 7», «Veteranos · Entrenador»… */
   detalle: string;
+  dorsal: number | null;
+  posicion: import("@santiso/domain").Posicion | null;
+  fotoUrl: string | null;
   /** Cuerpo técnico: paga el doble. */
   adestrador: boolean;
 }
 
 export interface Multa {
+  entrenamientoId: string | null;
+  actualizadoEn: string;
   id: string;
   persona: string;
   /** Clave de la persona (ver `PersonaMulta.clave`). */
@@ -58,6 +63,7 @@ export interface Multa {
 }
 
 export interface PantallaMultas {
+  vinculos: import("@santiso/domain").ValorAjuste<"vestuario.conceptos_asistencia">;
   temporada: { id: string; nombre: string } | null;
   conceptos: ConceptoMulta[];
   personas: PersonaMulta[];
@@ -229,6 +235,7 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const esDia = (texto: string) => DIA.test(texto) && !Number.isNaN(Date.parse(texto));
 
 export interface GastoBote {
+  actualizadoEn: string;
   id: string;
   fecha: string;
   concepto: string;

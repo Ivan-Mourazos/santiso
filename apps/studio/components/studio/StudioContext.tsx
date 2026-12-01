@@ -25,7 +25,7 @@ type StudioValue = {
   params: URLSearchParams;
   /** `tipo`: cómo se anima el cambio de pantalla (entrar, volver o cambiar de pestaña). */
   navigate: (href: string, tipo?: TipoNavegacion) => boolean;
-  setParams: (patch: Record<string, string | null>, replace?: boolean) => boolean;
+  setParams: (patch: Record<string, string | null>, replace?: boolean, local?: boolean) => boolean;
   /** Los avisos buenos se van solos a los 4 s (6 s si traen acción); los errores se quedan. */
   showToast: (
     message: string,
@@ -177,7 +177,7 @@ export function StudioProvider({
     [authorize, router, apuntarDestino],
   );
   const setParams = useCallback(
-    (patch: Record<string, string | null>, replace = false) => {
+    (patch: Record<string, string | null>, replace = false, local = false) => {
       const current = locationRef.current;
       const next = cambiarParametros(new URLSearchParams(current.query), patch).toString();
       if (next === current.query) return true;
@@ -189,13 +189,15 @@ export function StudioProvider({
         // Con un salto a otra pantalla en marcha, la corrección se deja: al volver se repite.
         if (destinoRef.current && destinoRef.current !== current.pathname) return true;
         locationRef.current = { pathname: current.pathname, query: next };
-        router.replace(href, { scroll: false });
+        if (local) window.history.replaceState(null, "", href);
+        else router.replace(href, { scroll: false });
         return true;
       }
       if (!authorize()) return false;
       drafts.current.clear();
       locationRef.current = { pathname: current.pathname, query: next };
-      router.push(href, { scroll: false });
+      if (local) window.history.pushState(null, "", href);
+      else router.push(href, { scroll: false });
       return true;
     },
     [router, authorize],
