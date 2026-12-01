@@ -149,12 +149,7 @@ describe("multas del club", () => {
 
     const { crearInformeMultas } = await import("../../multas/informe");
     const { leerInformeMultas } = await import("../lecturas-multas");
-    const informe = crearInformeMultas(
-      await leerInformeMultas(false),
-      "pendientes",
-      false,
-      "2026-10-06",
-    );
+    const informe = crearInformeMultas(await leerInformeMultas(false), "pendientes", false);
     expect(informe.grupos[0]).toMatchObject({
       persona: "Veterano Ficticio",
       pendienteCentimos: 375,

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const incluirBote = bote === "1";
     const datos = await leerInformeMultas(incluirBote);
     const fecha = hoyLocal();
-    const informe = crearInformeMultas(datos, estado, incluirBote, fecha);
+    const informe = crearInformeMultas(datos, estado, incluirBote);
     const pdf = await renderizarPdfMultas(informe);
     return new Response(new Uint8Array(pdf), {
       headers: {

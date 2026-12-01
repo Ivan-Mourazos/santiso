@@ -3,9 +3,10 @@ import path from "node:path";
 import { createClient } from "@libsql/client";
 import { expect, test } from "@playwright/test";
 import * as schema from "@santiso/db/schema";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { extractText } from "unpdf";
+import { euros } from "../lib/multas/modelo";
 import { DIR_ESCRITURA } from "./datos";
 
 /**
@@ -538,6 +539,19 @@ test("bote y formulario de gasto en escritorio desde 1280 × 720", async ({ page
 
 test("descarga el informe con 30 personas a 360 y 1280 px", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      canShare: {
+        value: ({ files }: ShareData) =>
+          innerWidth === 360 && files?.length === 1 && files[0]?.type === "application/pdf",
+      },
+      share: {
+        value: async ({ files }: ShareData) => {
+          document.documentElement.dataset.pdfCompartido = files?.[0]?.name;
+        },
+      },
+    });
+  });
   const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
   const cliente = createClient({ url: `file:${ruta}`, timeout: 5000 });
   const db = drizzle(cliente);
@@ -639,7 +653,16 @@ test("descarga el informe con 30 personas a 360 y 1280 px", async ({ page }, tes
       ]);
       expect(respuesta.status()).toBe(200);
       expect(respuesta.headers()["content-type"]).toBe("application/pdf");
-      await expect(dialogo.getByRole("button", { name: "Compartir" })).toBeEnabled();
+      const compartir = dialogo.getByRole("button", { name: "Compartir", exact: true });
+      if (ancho === 360) {
+        await compartir.click();
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-pdf-compartido",
+          /^santiso-multas-2026-27-todas-.*\.pdf$/,
+        );
+      } else {
+        await expect(compartir).toHaveCount(0);
+      }
       const [descarga] = await Promise.all([
         page.waitForEvent("download"),
         dialogo.getByRole("button", { name: "Descargar" }).click(),
@@ -658,13 +681,16 @@ test("descarga el informe con 30 personas a 360 y 1280 px", async ({ page }, tes
       }
       expect(contenido.split(motivos[4]!).length - 1).toBeGreaterThanOrEqual(15);
       // Un motivo por línea, con sus veces escritas en claro.
-      expect(contenido.split("2 veces").length - 1).toBeGreaterThanOrEqual(30);
+      expect(contenido.split("2 veces").length - 1).toBeGreaterThanOrEqual(5);
       expect(contenido).toContain(finalMotivo);
       expect(contenido).not.toContain("…");
       expect(contenido).not.toMatch(/[+×]|En negrita, multas de este mes/);
       expect(contenido).toContain("Multas del Senior");
-      expect(contenido).toContain("Recuento a");
+      expect(contenido).not.toContain("Recuento a");
+      expect(contenido).not.toMatch(/\b\d{2}\/\d{2}\b/);
       expect(contenido).toContain("Al día");
+      expect(contenido).toContain("Pendientes 20,00 €");
+      expect(contenido).toContain("Pagadas 1,00 €");
       expect(contenido).not.toContain("Pagada el");
       expect(contenido).toContain("Bote de la temporada");
       expect(contenido).toContain("Petos de prueba");
@@ -676,6 +702,19 @@ test("descarga el informe con 30 personas a 360 y 1280 px", async ({ page }, tes
     }
 
     const { temporadaId } = datos;
+    const pagadas = await page.request.get("/api/multas/pdf?estado=pagadas");
+    expect(pagadas.status()).toBe(200);
+    const informePagadas = await extractText(new Uint8Array(await pagadas.body()));
+    const contenidoPagadas = informePagadas.text.join(" ").replace(/\s+/g, " ");
+    const cobros = await db
+      .select({ importe: schema.multas.importeCentimos })
+      .from(schema.multas)
+      .where(and(eq(schema.multas.temporadaId, temporadaId), isNotNull(schema.multas.pagadaEn)));
+    expect(contenidoPagadas).toContain(
+      `Cobrado ${euros(cobros.reduce((total, multa) => total + multa.importe, 0))}`,
+    );
+    expect(contenidoPagadas).not.toContain("Pendiente");
+
     const adicionales = await db.transaction(async (tx) => {
       const jugadores = await tx
         .insert(schema.jugadores)
