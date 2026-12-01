@@ -17,6 +17,7 @@ test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async
     .click();
   await expect(page).toHaveURL(/\/admin\/jugadores$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
   await page.getByRole("link", { name: "Directiva", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/directiva$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);

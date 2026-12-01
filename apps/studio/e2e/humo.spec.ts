@@ -19,6 +19,7 @@ test("el panel carga con todas sus secciones", async ({ page }) => {
   page.on("pageerror", (error) => errores.push(error.message));
 
   await page.goto("/admin");
+  await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
 
   for (const seccion of SECCIONES) {
     await expect(page.getByText(seccion, { exact: true }).first()).toBeVisible();

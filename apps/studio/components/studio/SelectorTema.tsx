@@ -15,7 +15,7 @@ function leerTema() {
   return document.documentElement.dataset.tema ?? "sistema";
 }
 
-export function SelectorTema() {
+export function SelectorTema({ lateral = false }: { lateral?: boolean }) {
   const grupo = useId();
   const tema = useSyncExternalStore(observarTema, leerTema, () => "sistema");
 
@@ -32,8 +32,8 @@ export function SelectorTema() {
   }
 
   return (
-    <fieldset className={styles.tema}>
-      <legend>Tema</legend>
+    <fieldset className={styles.tema} aria-label={lateral ? "Tema" : undefined}>
+      {!lateral && <legend>Tema</legend>}
       <div className={styles.categories}>
         {opciones.map((opcion) => (
           <label key={opcion}>

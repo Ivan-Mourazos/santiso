@@ -112,6 +112,19 @@ export function StudioShell({
   if (section?.id === "veteranos") contextoLiga.set("categoria", category);
   // A 360 px la pestaña marcada puede quedar fuera: se desplaza hasta verla.
   const subnavRef = useRef<HTMLElement>(null);
+  const navLateralRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navLateralRef.current;
+    if (!nav) return;
+    const mas = nav.querySelector("details");
+    if (mas) mas.open = pestanaActiva === "mas";
+    if (nav.scrollHeight > nav.clientHeight) {
+      nav.querySelector('[aria-current="page"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [section?.id, category, pestanaActiva]);
   const [hayPestanasAlInicio, setHayPestanasAlInicio] = useState(false);
   const [hayPestanasAlFinal, setHayPestanasAlFinal] = useState(false);
   useEffect(() => {
@@ -217,7 +230,7 @@ export function StudioShell({
   /** Lateral de escritorio: las mismas pestañas y entradas que la barra del móvil. */
   function navigation() {
     return (
-      <nav aria-label="Navegación principal" className={styles.nav}>
+      <nav aria-label="Navegación principal" className={styles.nav} ref={navLateralRef}>
         <Link
           href="/admin/inicio"
           aria-current={seccionVisual === "inicio" ? "page" : undefined}
@@ -231,82 +244,101 @@ export function StudioShell({
         </Link>
         {pestanas
           .filter((p) => p.grupos)
-          .map((pestana) =>
-            pestana.id === "carteles" ? (
-              <Link
-                key="carteles"
-                href="/admin/carteles"
-                className={styles.link}
-                aria-current={pestanaVisual === "carteles" ? "page" : undefined}
-                onNavigate={(e) => {
-                  e.preventDefault();
-                  saltar("/admin/carteles", "carteles");
-                }}
+          .map((pestana) => {
+            if (pestana.id === "carteles")
+              return (
+                <Link
+                  key="carteles"
+                  href="/admin/carteles"
+                  className={styles.link}
+                  aria-current={pestanaVisual === "carteles" ? "page" : undefined}
+                  onNavigate={(e) => {
+                    e.preventDefault();
+                    saltar("/admin/carteles", "carteles");
+                  }}
+                >
+                  Carteles
+                </Link>
+              );
+            const entradas = gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
+              g.entradas.map((entrada) => (
+                <Link
+                  key={`${entrada.seccion}-${entrada.label}`}
+                  href={rutaEntrada(entrada)}
+                  aria-current={
+                    esActual(entrada, seccionVisual) &&
+                    !(
+                      SUBNAV_LIGA.some((item) => item.id === seccionVisual) &&
+                      categoriaVisual === "Veteranos"
+                    )
+                      ? "page"
+                      : undefined
+                  }
+                  className={styles.link}
+                  onNavigate={(event) => {
+                    event.preventDefault();
+                    ir(entrada);
+                  }}
+                >
+                  {entrada.label}
+                </Link>
+              )),
+            );
+            if (pestana.id === "mas")
+              return (
+                <details key={pestana.id} open={pestanaActiva === "mas"}>
+                  <summary className={styles.mas}>{pestana.label}</summary>
+                  <div className={styles.enlacesEnColumnas}>{entradas}</div>
+                </details>
+              );
+            return (
+              <section
+                key={pestana.id}
+                className={pestana.id === "liga" ? styles.ligas : undefined}
               >
-                Carteles
-              </Link>
-            ) : (
-              <section key={pestana.id}>
-                <h2 className={styles.group}>{pestana.label}</h2>
-                {gruposVisibles(pestana, visibles, tecnico).flatMap((g) =>
-                  g.entradas.map((entrada) => (
-                    <Link
-                      key={`${entrada.seccion}-${entrada.label}`}
-                      href={rutaEntrada(entrada)}
-                      aria-current={
-                        esActual(entrada, seccionVisual) &&
-                        !(
-                          SUBNAV_LIGA.some((item) => item.id === seccionVisual) &&
-                          categoriaVisual === "Veteranos"
-                        )
-                          ? "page"
-                          : undefined
-                      }
-                      className={styles.link}
-                      onNavigate={(event) => {
-                        event.preventDefault();
-                        ir(entrada);
-                      }}
-                    >
-                      {entrada.label}
-                    </Link>
-                  )),
-                )}
+                <div>
+                  <h2 className={styles.group}>{pestana.label}</h2>
+                  <div className={pestana.id === "equipo" ? styles.enlacesEnColumnas : undefined}>
+                    {entradas}
+                  </div>
+                </div>
                 {pestana.id === "liga" && (
                   <section aria-label="Consulta de Veteranos">
                     <h2 className={styles.group}>Veteranos</h2>
-                    {[...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const].filter((item) =>
-                      ["partidos", "clasificacion", "veteranos"].includes(item.id),
-                    ).map((item) => {
-                      const href = rutaSeccion(
-                        item.id,
-                        new URLSearchParams({ categoria: "Veteranos" }),
-                      );
-                      return (
-                        <Link
-                          key={item.id}
-                          href={href}
-                          className={styles.link}
-                          aria-label={item.label + " de Veteranos"}
-                          aria-current={
-                            seccionVisual === item.id && categoriaVisual === "Veteranos"
-                              ? "page"
-                              : undefined
-                          }
-                          onNavigate={(e) => {
-                            e.preventDefault();
-                            saltar(href, item.id, "Veteranos");
-                          }}
-                        >
-                          {item.label}
-                        </Link>
-                      );
-                    })}
+                    {[...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const]
+                      .filter((item) =>
+                        ["partidos", "clasificacion", "veteranos"].includes(item.id),
+                      )
+                      .map((item) => {
+                        const href = rutaSeccion(
+                          item.id,
+                          new URLSearchParams({ categoria: "Veteranos" }),
+                        );
+                        return (
+                          <Link
+                            key={item.id}
+                            href={href}
+                            className={styles.link}
+                            aria-label={item.label + " de Veteranos"}
+                            aria-current={
+                              seccionVisual === item.id && categoriaVisual === "Veteranos"
+                                ? "page"
+                                : undefined
+                            }
+                            onNavigate={(e) => {
+                              e.preventDefault();
+                              saltar(href, item.id, "Veteranos");
+                            }}
+                          >
+                            {item.label}
+                          </Link>
+                        );
+                      })}
                   </section>
                 )}
               </section>
-            ),
-          )}
+            );
+          })}
       </nav>
     );
   }
@@ -340,7 +372,7 @@ export function StudioShell({
               </button>
             </div>
           )}
-          <SelectorTema />
+          <SelectorTema lateral />
         </div>
       </aside>
       <div className={styles.main}>
