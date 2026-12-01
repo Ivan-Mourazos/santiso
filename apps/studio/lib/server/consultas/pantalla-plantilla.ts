@@ -17,7 +17,8 @@ export async function pantallaPlantilla(
   temporadaId?: string,
 ) {
   const temporada = await resolverTemporada(temporadaId);
-  if (!temporada) return { temporada, filas: [], competiciones: [], proximo: null, disciplina: [] };
+  if (!temporada)
+    return { temporada, filas: [], sinInscripcion: [], competiciones: [], proximo: null, disciplina: [] };
   const [plantilla, competiciones, partidos] = await Promise.all([
     listarJugadores(categoria, temporada.id),
     listarCompeticionesDeTemporada(temporada.id, categoria),
@@ -67,7 +68,14 @@ export async function pantallaPlantilla(
         : null,
     };
   });
-  return { temporada, filas, competiciones, proximo: partidos[0] ?? null, disciplina };
+  return {
+    temporada,
+    filas,
+    sinInscripcion: estadisticas.filas.filter((fila) => fila.inscripcionAusente),
+    competiciones,
+    proximo: partidos[0] ?? null,
+    disciplina,
+  };
 }
 
 async function disciplinaDeCompeticiones(

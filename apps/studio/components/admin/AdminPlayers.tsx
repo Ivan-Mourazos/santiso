@@ -30,6 +30,7 @@ import type { Posicion } from "@santiso/domain";
 import BarraTemporada from "./plantilla/BarraTemporada";
 import EditorJugador from "./plantilla/EditorJugador";
 import IncorporarDeTemporada, { type Elegido } from "./plantilla/IncorporarDeTemporada";
+import PlantillaFrenteActas from "./plantilla/PlantillaFrenteActas";
 import styles from "./plantilla/Plantilla.module.css";
 import { iniciales } from "@/lib/iniciales";
 
@@ -581,7 +582,57 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           )}
         </details>
       )}
+      {listo && editable && (
+        <PlantillaFrenteActas categoria={categoria} onAnadido={() => void fetchJugadores()} />
+      )}
       {contenido}
+
+      {listo && !!datos?.sinInscripcion.length && (
+        <section
+          className={`${styles.tablaSuperficie} ${styles.actasSinInscripcion}`}
+          aria-labelledby="actas-sin-inscripcion"
+        >
+          <h4 id="actas-sin-inscripcion">Con actas y sin inscripción</h4>
+          <table className={styles.fantasy} aria-labelledby="actas-sin-inscripcion">
+            <thead>
+              <tr>
+                <th scope="col">Jugador</th>
+                <th scope="col">PJ</th>
+                <th scope="col">G</th>
+                <th scope="col">TA</th>
+                <th scope="col">TR</th>
+                <th scope="col" className={styles.amplia}>Conv.</th>
+                <th scope="col" className={styles.amplia}>G. propia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {datos.sinInscripcion.map((j) => (
+                <tr key={j.jugadorId}>
+                  <td>
+                    <Link
+                      className={styles.filaFantasy}
+                      href={`/admin/jugador?id=${encodeURIComponent(j.jugadorId)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
+                      aria-label={`Ver ficha de ${apodo(j)}`}
+                      transitionTypes={["nav-forward"]}
+                    >
+                      <strong>{apodo(j)}</strong>
+                    </Link>
+                  </td>
+                  <td>
+                    {j.partidosJugados || "—"}
+                    {j.titularidades > 0 && <small>{j.titularidades} tit.</small>}
+                  </td>
+                  <td>{j.goles || "—"}</td>
+                  <td>{j.amarillas || "—"}</td>
+                  <td>{j.rojas || "—"}</td>
+                  <td className={styles.amplia}>{j.convocados || "—"}</td>
+                  <td className={styles.amplia}>{j.golesPropia || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {candidatos && (
         <IncorporarDeTemporada

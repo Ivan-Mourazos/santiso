@@ -701,6 +701,16 @@
   }
 }
 /* Plantilla frente a las actas: aviso de quién juega sin estar apuntado. */
+.actasSinInscripcion {
+  margin-top: var(--ui-space-4);
+}
+.actasSinInscripcion h4 {
+  margin: 0 0 var(--ui-space-2);
+  font-size: var(--ui-text-body);
+}
+.actasSinInscripcion td:first-child {
+  height: 44px;
+}
 .frenteActas {
   display: grid;
   gap: var(--ui-space-2);
@@ -709,10 +719,6 @@
 .frenteAviso {
   display: grid;
   gap: var(--ui-space-2);
-  padding: var(--ui-space-4);
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--marca-suave);
 }
 .frenteAviso h4 {
   margin: 0;
@@ -731,6 +737,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ui-space-3);
+  padding-block: var(--ui-space-2);
+  border-bottom: 1px solid var(--linea);
 }
 .frenteAviso li > span {
   display: grid;
