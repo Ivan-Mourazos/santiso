@@ -10,6 +10,26 @@ test.use({
   isMobile: true,
 });
 
+test("los enlaces antiguos abren Veteranos y conservan la temporada", async ({ page, request }) => {
+  const respuesta = await request.get(
+    "/admin/jugadores?categoria=Veteranos&temporada=temporada-anterior",
+    { maxRedirects: 0 },
+  );
+  expect(respuesta.status()).toBe(307);
+  const destino = new URL(respuesta.headers().location!, respuesta.url());
+  expect(destino.pathname).toBe("/admin/veteranos");
+  expect(destino.searchParams.get("temporada")).toBe("temporada-anterior");
+
+  await page.goto("/admin/veteranos");
+  await expect(page.getByRole("heading", { name: "Plantilla de Veteranos", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Categoría deportiva" }).getByRole("button", { name: "Veteranos" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("navigation", { name: "Liga" }).getByRole("link", { name: "Clasificación" }),
+  ).toHaveAttribute("href", "/admin/clasificacion?categoria=Veteranos");
+});
+
 /** Elige temporada y competición; donde van en la hoja de filtros, la abre y la cierra. */
 async function elegirConsulta(page: Page, enHoja: boolean) {
   const abrirHoja = page.getByRole("button", { name: /^Filtros: / });

@@ -84,6 +84,7 @@ export function StudioShell({
   const pathname = usePathname();
   const { params, navigate, setParams } = useStudio();
   const section = SECCIONES.find((item) => pathname === `/admin/${item.id}`);
+  const category = section?.id === "veteranos" ? "Veteranos" : categoriaDe(params);
   const visibles = new Set<Seccion>(seccionesDelMenu(acceso).map((item) => item.id));
   const tecnico = acceso?.rol === "tecnico";
   const pestanas = pestanasVisibles(visibles, tecnico);
@@ -94,7 +95,7 @@ export function StudioShell({
   const pestanaActiva = fichaEquipo ? "equipo" : pestanaDe(section?.id);
   // Solo en sus propias pantallas: en una ficha no quedaría ninguna marcada.
   const liga =
-    categoriaDe(params) === "Veteranos"
+    category === "Veteranos"
       ? [...SUBNAV_LIGA, { id: "veteranos", label: "Plantilla" } as const]
       : SUBNAV_LIGA;
   const subnavLiga = liga.some((item) => item.id === section?.id);
@@ -108,6 +109,7 @@ export function StudioShell({
   const contextoLiga = new URLSearchParams(
     [...params].filter(([clave]) => CONTEXTO_LIGA.includes(clave)),
   );
+  if (section?.id === "veteranos") contextoLiga.set("categoria", category);
   // A 360 px la pestaña marcada puede quedar fuera: se desplaza hasta verla.
   const subnavRef = useRef<HTMLElement>(null);
   const [hayPestanasAlInicio, setHayPestanasAlInicio] = useState(false);
@@ -143,7 +145,6 @@ export function StudioShell({
     plantilla?.id === "multiusos"
       ? (TITULO_TEMA[params.get("tema") ?? ""] ?? plantilla.label)
       : plantilla?.label;
-  const category = categoriaDe(params);
   const [, iniciarTransicion] = useTransition();
   const [destinoOptimista, marcarDestino] = useOptimistic({
     seccion: section?.id,

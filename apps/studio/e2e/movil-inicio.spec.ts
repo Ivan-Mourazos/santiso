@@ -79,7 +79,8 @@ test("inicio: la pestaña de abajo vuelve a la portada y Multas está en «Equip
   const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
   await expect(pestanas.getByRole("link", { name: "Multas" })).toHaveCount(0);
   await pestanas.getByRole("button", { name: "Equipo", exact: true }).tap();
-  await expect(page).toHaveURL(/\/admin\/convocatoria$/);
+  await expect(page).toHaveURL(/\/admin\/jugadores$/);
+  await expect(page.getByRole("heading", { name: "Plantilla", level: 1 })).toBeVisible();
   await page
     .getByRole("navigation", { name: "Equipo", exact: true })
     .getByRole("link", { name: "Multas", exact: true })
