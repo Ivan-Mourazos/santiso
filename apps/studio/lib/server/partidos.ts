@@ -1,6 +1,6 @@
 import "server-only";
 
-import { schema } from "@santiso/db";
+import { schema, type TransaccionDb } from "@santiso/db";
 import { fechaHoraDePartido } from "@santiso/domain";
 import { eq } from "drizzle-orm";
 import type { PartidoDto } from "@/lib/dto";
@@ -26,6 +26,7 @@ export async function guardarMarcador(
   id: string,
   local: string,
   visitante: string,
+  tx?: TransaccionDb,
 ): Promise<Resultado<PartidoDto>> {
   const textoLocal = local.trim();
   const textoVisitante = visitante.trim();
@@ -44,7 +45,7 @@ export async function guardarMarcador(
     }
   }
 
-  const { db } = await obtenerDb();
+  const db = tx ?? (await obtenerDb()).db;
   return capturar("No se pudo guardar el marcador.", async () => {
     const [fila] = await db
       .update(schema.partidos)
@@ -60,10 +61,14 @@ export async function guardarMarcador(
   });
 }
 
-export async function cambiarFechaPartido(id: string, fecha: string): Promise<Resultado<null>> {
+export async function cambiarFechaPartido(
+  id: string,
+  fecha: string,
+  tx?: TransaccionDb,
+): Promise<Resultado<null>> {
   const leida = leerFecha(fecha);
   if (!leida.ok) return leida;
-  const { db } = await obtenerDb();
+  const db = tx ?? (await obtenerDb()).db;
   const resultado = await capturar("No se pudo cambiar la fecha del partido.", async () => {
     await db.update(schema.partidos).set({ fecha: leida.datos }).where(eq(schema.partidos.id, id));
     return null;
@@ -71,8 +76,12 @@ export async function cambiarFechaPartido(id: string, fecha: string): Promise<Re
   return resultado.ok ? exito(null) : resultado;
 }
 
-export async function cambiarCampoPartido(id: string, campoId: string): Promise<Resultado<null>> {
-  const { db } = await obtenerDb();
+export async function cambiarCampoPartido(
+  id: string,
+  campoId: string,
+  tx?: TransaccionDb,
+): Promise<Resultado<null>> {
+  const db = tx ?? (await obtenerDb()).db;
   const resultado = await capturar("No se pudo cambiar el campo del partido.", async () => {
     await db
       .update(schema.partidos)
