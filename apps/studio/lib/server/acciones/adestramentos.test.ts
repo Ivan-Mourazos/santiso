@@ -361,4 +361,96 @@ describe("acciones asistencia con base temporal", () => {
     const multas = await e.db.select().from(e.s.multas);
     expect(multas.filter((m) => m.pagadaEn).reduce((s, m) => s + m.importeCentimos, 0)).toBe(210);
   });
+  it("fuera de lista omite fila en alta, retira pendiente y conserva pagada al editar", async () => {
+    const e = await entorno();
+    const jugadorClave = e.marcas[0]!.personaClave;
+    const staffClave = e.marcas[1]!.personaClave;
+    const alta = await e.acciones.guardarAdestramento({
+      categoria: "Senior",
+      fecha: "2026-11-01",
+      marcas: [e.marcas[0]!],
+      fuera: [staffClave],
+    });
+    expect(alta.ok).toBe(true);
+    if (!alta.ok) throw new Error(alta.error);
+    expect(await e.db.select().from(e.s.asistencias)).toHaveLength(1);
+    expect(await e.db.select().from(e.s.multas)).toHaveLength(1);
+
+    // Añade al técnico con multa y luego saca al jugador (pendiente) y al técnico (pagada).
+    const [e1] = await e.db.select().from(e.s.entrenamientos);
+    const ambos = await e.acciones.guardarAdestramento({
+      id: alta.datos.id,
+      actualizadoEn: e1!.actualizadoEn,
+      categoria: "Senior",
+      fecha: "2026-11-01",
+      marcas: e.marcas,
+    });
+    expect(ambos.ok).toBe(true);
+    await e.db
+      .update(e.s.multas)
+      .set({ pagadaEn: "2026-11-02" })
+      .where(eq(e.s.multas.staffId, staffClave.slice(6)));
+
+    const [e2] = await e.db.select().from(e.s.entrenamientos);
+    const fueraAmbos = await e.acciones.guardarAdestramento({
+      id: alta.datos.id,
+      actualizadoEn: e2!.actualizadoEn,
+      categoria: "Senior",
+      fecha: "2026-11-01",
+      marcas: [],
+      fuera: [jugadorClave, staffClave],
+    });
+    expect(fueraAmbos.ok && fueraAmbos.datos.avisos).toHaveLength(1);
+    expect(await e.db.select().from(e.s.asistencias)).toHaveLength(0);
+    const restantes = await e.db.select().from(e.s.multas);
+    expect(restantes).toHaveLength(1);
+    expect(restantes[0]?.pagadaEn).toBe("2026-11-02");
+  });
+  it("reincorporar no regenera la multa perdonada ni duplica la cobrada", async () => {
+    const e = await entorno();
+    const id = await e.alta();
+    await e.db
+      .delete(e.s.multas)
+      .where(eq(e.s.multas.jugadorId, e.marcas[0]!.personaClave.slice(8)));
+    const [cobrada] = await e.db.update(e.s.multas).set({ pagadaEn: "2026-11-02" }).returning();
+    const [antes] = await e.db.select().from(e.s.entrenamientos);
+    const borrador = {
+      id,
+      actualizadoEn: antes!.actualizadoEn,
+      categoria: "Senior",
+      fecha: antes!.fecha,
+    };
+    expect(
+      await e.acciones.guardarAdestramento({
+        ...borrador,
+        marcas: [],
+        fuera: e.marcas.map((m) => m.personaClave),
+      }),
+    ).toMatchObject({ ok: true });
+    const nueva = await e.acciones.guardarAdestramento({
+      categoria: "Senior",
+      fecha: antes!.fecha,
+      marcas: e.marcas,
+    });
+    expect(nueva).toMatchObject({
+      ok: false,
+      actual: {
+        entrenamiento: { id },
+        marcas: [],
+        previasFuera: expect.arrayContaining([
+          expect.objectContaining({ personaClave: e.marcas[0]!.personaClave, multaId: null }),
+          expect.objectContaining({
+            personaClave: e.marcas[1]!.personaClave,
+            pagadaEn: "2026-11-02",
+          }),
+        ]),
+      },
+    });
+    expect(await e.guardar(id)).toMatchObject({ ok: true });
+    expect(await e.db.select().from(e.s.multas)).toEqual([cobrada]);
+    expect((await e.db.select().from(e.s.asistencias)).map((a) => a.multaId).sort()).toEqual(
+      [cobrada!.id, null].sort(),
+    );
+    expect(await e.db.select().from(e.s.ajustes)).toHaveLength(1);
+  });
 });
