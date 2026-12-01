@@ -1,11 +1,11 @@
 "use client";
 
 import { sinConexion } from "@/lib/resultado";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
-import { Field, Select } from "@/components/ui/foundation/Fields";
-import { useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
+import { Field } from "@/components/ui/foundation/Fields";
+import { useStudio } from "@/components/studio/StudioContext";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { Tabs } from "@/components/ui/foundation/Tabs";
 import { hoyLocal } from "@/lib/jornada/semana";
@@ -13,56 +13,32 @@ import {
   CATEGORIA_MULTAS,
   centimosDe,
   euros,
-  GRUPOS_MULTA,
-  importeDeMulta,
-  NOMBRE_GRUPO,
-  OTRO_MOTIVO,
-  resumirMultas,
   resumirBote,
   errorGasto,
   type GastoBote,
-  unidadesDe,
-  type Multa,
   type PantallaMultas,
 } from "@/lib/multas/modelo";
-import {
-  cambiarPagoMulta,
-  deshacerPagoMulta,
-  cobrarPendientesPersona,
-  deshacerCobroPendientes,
-  guardarGasto,
-  borrarGasto,
-  cargarPantallaMultas,
-  ponerMulta,
-  quitarMulta,
-} from "@/lib/server/acciones/multas";
+import { guardarGasto, borrarGasto, cargarPantallaMultas } from "@/lib/server/acciones/multas";
 import styles from "./Multas.module.css";
 import { ExportarMultas } from "./ExportarMultas";
 import { NormasMultas } from "./NormasMultas";
-
-interface Props {
-  showToast: (
-    msg: string,
-    type?: "success" | "error",
-    action?: { label: string; onClick: () => void },
-  ) => void;
-  showConfirm: (msg: string, onConfirm: () => void) => void;
-}
+import { RegistroMultas, type FeedbackMultas } from "./RegistroMultas";
 
 const sinCeros = (centimos: number) => euros(centimos).replace(" €", "");
-const fechaCorta = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
 /**
  * Multas internas del club: se ponen desde el móvil en dos toques (quién y por qué; el importe
  * sale de las normas), se cobran y se ve el bote. Datos privados del vestuario.
  */
-export default function AdminMultas({ showToast, showConfirm }: Props) {
+export default function AdminMultas({ showToast, showConfirm }: FeedbackMultas) {
+  const { params } = useStudio();
+  const persona = params.get("persona");
   const [pantalla, setPantalla] = useState<PantallaMultas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pestana, setPestana] = useState("multas");
 
   const cargar = useCallback(async () => {
-    const r = await cargarPantallaMultas();
+    const r = await cargarPantallaMultas().catch(sinConexion);
     if (!r.ok) return setError(r.error);
     setError(null);
     setPantalla(r.datos);
@@ -109,7 +85,9 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
             value: "multas",
             label: "Multas",
             content: (
-              <Registro
+              <RegistroMultas
+                key={persona}
+                personaEnlazada={persona}
                 pantalla={pantalla}
                 recargar={cargar}
                 showToast={showToast}
@@ -146,509 +124,6 @@ export default function AdminMultas({ showToast, showConfirm }: Props) {
   );
 }
 
-// ─── Multas: alta rápida y lista ────────────────────────────────────────────────────────────
-
-function Registro({
-  pantalla,
-  recargar,
-  showToast,
-  showConfirm,
-}: {
-  pantalla: PantallaMultas;
-  recargar: () => Promise<void>;
-} & Props) {
-  const [personaClave, setPersonaClave] = useState("");
-  const [conceptoId, setConceptoId] = useState("");
-  /** Motivo escrito a mano, cuando no está en las normas. */
-  const [motivo, setMotivo] = useState("");
-  const libre = conceptoId === OTRO_MOTIVO;
-  const [unidades, setUnidades] = useState("1");
-  /** Opciones marcadas del concepto («Medias 1ª», «Peto»…): cada una es una unidad. */
-  const [elegidas, setElegidas] = useState<string[]>([]);
-  /** Importe escrito a mano; `null` = el de las normas. */
-  const [aMano, setAMano] = useState<string | null>(null);
-  const [fecha, setFecha] = useState(() => hoyLocal());
-  const [nota, setNota] = useState("");
-  const [ocupada, setOcupada] = useState(false);
-  const [cobrando, setCobrando] = useState<string | null>(null);
-  // En móvil la lista va primero y el alta se abre en una hoja; en escritorio siguen juntas.
-  const movil = useEsMovil();
-  const [alta, setAlta] = useState(false);
-  const [soloPendientes, setSoloPendientes] = useState(true);
-  // La multa abierta en la hoja de detalle (para quitarla o deshacer el cobro).
-  const [abiertaId, setAbiertaId] = useState<string | null>(null);
-  // La persona desplegada en la lista (una abierta a la vez).
-  const [desplegada, setDesplegada] = useState<string | null>(null);
-  const alternar = (clave: string) => setDesplegada((antes) => (antes === clave ? null : clave));
-  const abierta = pantalla.multas.find((m) => m.id === abiertaId) ?? null;
-
-  const persona = pantalla.personas.find((p) => p.clave === personaClave);
-  const concepto = pantalla.conceptos.find((c) => c.id === conceptoId);
-  const segunNormas = concepto
-    ? importeDeMulta(
-        concepto,
-        unidadesDe(concepto, Number(unidades), elegidas),
-        Boolean(persona?.adestrador),
-      )
-    : null;
-
-  const jugadores = pantalla.personas.filter((p) => p.tipo === "jugador");
-  const tecnicos = pantalla.personas.filter((p) => p.tipo === "staff");
-  const activos = pantalla.conceptos.filter((c) => c.activo);
-
-  // Una fila por persona: con 60 multas la lista medía casi 4000 px en el móvil.
-  const porPersona = useMemo(() => {
-    const grupos = new Map<
-      string,
-      { persona: string; multas: Multa[]; pendientes: number; pendiente: number; cobrado: number }
-    >();
-    for (const m of pantalla.multas) {
-      if (soloPendientes && m.pagadaEn) continue;
-      const g = grupos.get(m.personaClave) ?? {
-        persona: m.persona,
-        multas: [],
-        pendientes: 0,
-        pendiente: 0,
-        cobrado: 0,
-      };
-      g.multas.push(m);
-      if (m.pagadaEn) g.cobrado += m.importeCentimos;
-      else {
-        g.pendientes++;
-        g.pendiente += m.importeCentimos;
-      }
-      grupos.set(m.personaClave, g);
-    }
-    return [...grupos.entries()].sort(
-      (a, b) => b[1].pendiente - a[1].pendiente || a[1].persona.localeCompare(b[1].persona, "es"),
-    );
-  }, [pantalla.multas, soloPendientes]);
-
-  async function poner(e: React.FormEvent) {
-    e.preventDefault();
-    if (!personaClave) return showToast("Elige a quién.", "error");
-    if (!conceptoId) return showToast("Elige el motivo de la multa.", "error");
-    if (libre && !motivo.trim()) return showToast("Escribe el motivo de la multa.", "error");
-    if (libre && aMano === null) return showToast("Escribe el importe de la multa.", "error");
-    const importe = aMano === null ? null : centimosDe(aMano);
-    if (aMano !== null && importe === null) return showToast("El importe no es válido.", "error");
-    setOcupada(true);
-    try {
-      const r = await ponerMulta({
-        personaClave,
-        conceptoId,
-        motivo,
-        unidades: Number(unidades) || 1,
-        opciones: elegidas,
-        importeCentimos: importe,
-        fecha,
-        nota,
-      });
-      if (!r.ok) return showToast(r.error, "error");
-      await recargar();
-      showToast("Multa apuntada");
-      // Se queda el motivo y la fecha: lo normal es apuntar a varios seguidos por lo mismo.
-      setPersonaClave("");
-      setElegidas([]);
-      setAMano(null);
-      setNota("");
-    } finally {
-      setOcupada(false);
-    }
-  }
-
-  /** Cobrar avisa con «Deshacer»: un toque de más no obliga a buscar la multa en «Todas». */
-  async function cobrar(multa: Multa) {
-    const pagar = !multa.pagadaEn;
-    const r = await cambiarPagoMulta(multa, pagar);
-    if (!r.ok) {
-      if ("actual" in r) await recargar();
-      return showToast(r.error, "error");
-    }
-    await recargar();
-    showToast(
-      pagar
-        ? `Cobrada: ${multa.persona}, ${euros(multa.importeCentimos)}`
-        : "Multa otra vez pendiente",
-      "success",
-      {
-        label: "Deshacer",
-        onClick: () =>
-          void deshacerPagoMulta(r.datos)
-            .catch(sinConexion)
-            .then((x) => (x.ok ? recargar() : showToast(x.error, "error"))),
-      },
-    );
-  }
-
-  /** Todas las pendientes de una persona de una vez, con «Deshacer» para todas. */
-  async function cobrarTodo(clave: string, persona: string) {
-    setCobrando(clave);
-    try {
-      const r = await cobrarPendientesPersona(
-        clave,
-        pantalla.multas
-          .filter((m) => !m.pagadaEn && m.personaClave === clave)
-          .map(({ id, importeCentimos }) => ({ id, importeCentimos })),
-      ).catch(sinConexion);
-      if (!r.ok) {
-        if ("actual" in r) await recargar();
-        return showToast(r.error, "error");
-      }
-      await recargar();
-      if (!r.datos.ids.length) return showToast(`${persona} ya está al día.`);
-      showToast(`Cobrado a ${persona}: ${euros(r.datos.importeCentimos)}`, "success", {
-        label: "Deshacer",
-        onClick: () =>
-          void deshacerCobroPendientes(r.datos)
-            .catch(sinConexion)
-            .then((x) => (x.ok ? recargar() : showToast(x.error, "error"))),
-      });
-    } finally {
-      setCobrando(null);
-    }
-  }
-
-  function quitar(multa: Multa) {
-    showConfirm(`¿Quitar la multa de ${multa.persona} (${multa.concepto})?`, async () => {
-      const r = await quitarMulta(multa.id);
-      if (!r.ok) return showToast(r.error, "error");
-      setAbiertaId(null);
-      await recargar();
-      showToast("Multa quitada");
-    });
-  }
-
-  const formulario = (
-    <form className={styles.alta} onSubmit={(e) => void poner(e)} aria-label="Nueva multa">
-      <Select
-        label="A quién"
-        value={personaClave}
-        onChange={(e) => {
-          setPersonaClave(e.target.value);
-          setAMano(null);
-        }}
-      >
-        <option value="">Elegir…</option>
-        {jugadores.length > 0 && (
-          <optgroup label="Jugadores">
-            {jugadores.map((p) => (
-              <option key={p.clave} value={p.clave}>
-                {p.nombre} · {p.detalle}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {tecnicos.length > 0 && (
-          <optgroup label="Cuerpo técnico (pagan el doble)">
-            {tecnicos.map((p) => (
-              <option key={p.clave} value={p.clave}>
-                {p.nombre} · {p.detalle}
-              </option>
-            ))}
-          </optgroup>
-        )}
-      </Select>
-      <Select
-        label="Motivo"
-        value={conceptoId}
-        onChange={(e) => {
-          setConceptoId(e.target.value);
-          setAMano(null);
-          setUnidades("1");
-          setElegidas([]);
-        }}
-      >
-        <option value="">Elegir…</option>
-        {GRUPOS_MULTA.map((grupo) => (
-          <optgroup key={grupo} label={NOMBRE_GRUPO[grupo]}>
-            {activos
-              .filter((c) => c.grupo === grupo)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre} — {euros(c.importeCentimos)}
-                </option>
-              ))}
-          </optgroup>
-        ))}
-        <option value={OTRO_MOTIVO}>Otro motivo (escribirlo)…</option>
-      </Select>
-      {libre && (
-        <Field
-          label="Motivo de la multa"
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          placeholder="Non poñer bote no bar…"
-        />
-      )}
-      {concepto?.porUnidad && concepto.opciones.length > 0 && (
-        <fieldset className={styles.opciones}>
-          <legend>Qué falta ({euros(concepto.importeCentimos)} cada una)</legend>
-          {concepto.opciones.map((opcion) => {
-            const marcada = elegidas.includes(opcion);
-            return (
-              <Button
-                key={opcion}
-                size="sm"
-                variant={marcada ? "primary" : "secondary"}
-                aria-pressed={marcada}
-                onClick={() => {
-                  setAMano(null);
-                  setElegidas(
-                    marcada ? elegidas.filter((o) => o !== opcion) : [...elegidas, opcion],
-                  );
-                }}
-              >
-                {opcion}
-              </Button>
-            );
-          })}
-        </fieldset>
-      )}
-      <div className={styles.importes}>
-        {concepto?.porUnidad && concepto.opciones.length === 0 && (
-          <Field
-            label="Unidades"
-            type="number"
-            min={1}
-            inputMode="numeric"
-            value={unidades}
-            onChange={(e) => {
-              setUnidades(e.target.value);
-              setAMano(null);
-            }}
-          />
-        )}
-        <Field
-          label="Importe (€)"
-          inputMode="decimal"
-          value={aMano ?? (segunNormas === null ? "" : sinCeros(segunNormas))}
-          onChange={(e) => setAMano(e.target.value)}
-          hint={
-            persona?.adestrador && aMano === null && concepto
-              ? "Cuerpo técnico: el doble."
-              : undefined
-          }
-        />
-        <Field label="Fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-      </div>
-      <Field
-        label="Nota (opcional)"
-        value={nota}
-        onChange={(e) => setNota(e.target.value)}
-        placeholder="Partido contra…, detalle…"
-      />
-      <Button type="submit" pending={ocupada} pendingLabel="Apuntando…">
-        Poner multa
-      </Button>
-    </form>
-  );
-
-  const nueva = movil ? (
-    <>
-      <div className={styles.nueva}>
-        <Button onClick={() => setAlta(true)}>Nueva multa</Button>
-      </div>
-      <Dialog
-        open={alta}
-        onClose={() => setAlta(false)}
-        title="Nueva multa"
-        mobilePresentation="sheet"
-      >
-        {formulario}
-      </Dialog>
-    </>
-  ) : (
-    formulario
-  );
-
-  const sinCobrar = pantalla.multas.filter((m) => !m.pagadaEn);
-  const pendienteCentimos = resumirMultas(pantalla.multas).pendienteCentimos;
-
-  return (
-    <div className={styles.seccion}>
-      <div className={styles.multasListado}>
-        {sinCobrar.length > 0 && (
-          <p className={styles.cifra}>
-            <strong>{euros(pendienteCentimos)}</strong>
-            <span>
-              pendiente de cobrar · {sinCobrar.length} {sinCobrar.length === 1 ? "multa" : "multas"}
-            </span>
-          </p>
-        )}
-
-        <div className={styles.filtros}>
-          <div className={styles.segmento} role="group" aria-label="Qué multas se ven">
-            <button
-              type="button"
-              aria-pressed={soloPendientes}
-              onClick={() => setSoloPendientes(true)}
-            >
-              Pendientes
-            </button>
-            <button
-              type="button"
-              aria-pressed={!soloPendientes}
-              onClick={() => setSoloPendientes(false)}
-            >
-              Todas
-            </button>
-          </div>
-          <ExportarMultas estadoInicial={soloPendientes ? "pendientes" : "todas"} />
-        </div>
-
-        {porPersona.length === 0 ? (
-          <p className={styles.vacio}>
-            {pantalla.multas.length === 0
-              ? "Todavía no hay multas esta temporada."
-              : "No hay multas con ese filtro."}
-          </p>
-        ) : (
-          <ul className={styles.grupos} aria-label="Multas por persona">
-            {porPersona.map(([clave, g]) => (
-              <li key={clave}>
-                <div className={styles.grupoPersona}>
-                  <button
-                    type="button"
-                    className={styles.cabeceraGrupo}
-                    aria-expanded={desplegada === clave}
-                    onClick={() => alternar(clave)}
-                  >
-                    <span className={styles.quien}>
-                      <strong>{g.persona}</strong>
-                      <span>
-                        {g.multas.length} {g.multas.length === 1 ? "multa" : "multas"}
-                      </span>
-                    </span>
-                    <span className={styles.importe}>
-                      {soloPendientes
-                        ? euros(g.pendiente)
-                        : g.pendiente > 0
-                          ? `Pendiente ${euros(g.pendiente)}`
-                          : "Al día"}
-                    </span>
-                  </button>
-                  {desplegada === clave && (!soloPendientes || g.pendientes > 1) && (
-                    <div className={styles.cobrarTodo}>
-                      {!soloPendientes && (
-                        <span className={styles.nota}>Cobrado {euros(g.cobrado)}</span>
-                      )}
-                      {g.pendientes > 1 && (
-                        <Button
-                          size="sm"
-                          disabled={cobrando !== null && cobrando !== clave}
-                          pending={cobrando === clave}
-                          pendingLabel="Cobrando…"
-                          onClick={() => void cobrarTodo(clave, g.persona)}
-                        >
-                          Cobrar todo ({euros(g.pendiente)})
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                  {desplegada === clave && (
-                    <ul className={styles.lista} aria-label={`Multas de ${g.persona}`}>
-                      {g.multas.map((m) => (
-                        <li key={m.id} data-pagada={Boolean(m.pagadaEn)}>
-                          <button
-                            type="button"
-                            className={styles.quien}
-                            aria-haspopup="dialog"
-                            aria-label={`Ver la multa de ${m.persona}: ${m.concepto}`}
-                            onClick={() => setAbiertaId(m.id)}
-                          >
-                            <strong>{m.concepto}</strong>
-                            <span>
-                              {fechaCorta(m.fecha)}
-                              {m.nota ? ` · ${m.nota}` : ""}
-                            </span>
-                          </button>
-                          <span className={styles.importe}>{euros(m.importeCentimos)}</span>
-                          <div className={styles.accionesFila}>
-                            <Button
-                              size="sm"
-                              disabled={cobrando === clave}
-                              variant={m.pagadaEn ? "ghost" : "secondary"}
-                              aria-pressed={Boolean(m.pagadaEn)}
-                              aria-label={
-                                m.pagadaEn
-                                  ? `Pagada: ${m.persona}, ${m.concepto}. Volver a pendiente`
-                                  : `Cobrar a ${m.persona}: ${m.concepto}`
-                              }
-                              onClick={() => void cobrar(m)}
-                            >
-                              {m.pagadaEn ? `Pagada ${fechaCorta(m.pagadaEn)}` : "Cobrar"}
-                            </Button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {!movil && (
-        <section className={styles.altaLateral} aria-labelledby="multas-alta">
-          <h4 id="multas-alta">Nueva multa</h4>
-          {nueva}
-        </section>
-      )}
-      {movil && nueva}
-
-      <Dialog
-        open={abierta !== null}
-        onClose={() => setAbiertaId(null)}
-        title={abierta ? abierta.persona : "Multa"}
-        closeLabel="Cerrar multa"
-        mobilePresentation="sheet"
-      >
-        {abierta && (
-          <div className={styles.detalle}>
-            <p className={styles.detalleImporte}>{euros(abierta.importeCentimos)}</p>
-            <dl>
-              <div>
-                <dt>Motivo</dt>
-                <dd>{abierta.concepto}</dd>
-              </div>
-              <div>
-                <dt>Fecha</dt>
-                <dd>{fechaCorta(abierta.fecha)}</dd>
-              </div>
-              <div>
-                <dt>Estado</dt>
-                <dd>
-                  {abierta.pagadaEn ? `Pagada el ${fechaCorta(abierta.pagadaEn)}` : "Pendiente"}
-                </dd>
-              </div>
-              {abierta.nota && (
-                <div>
-                  <dt>Nota</dt>
-                  <dd>{abierta.nota}</dd>
-                </div>
-              )}
-            </dl>
-            <div className={styles.detalleAcciones}>
-              <Button variant="secondary" onClick={() => void cobrar(abierta)}>
-                {abierta.pagadaEn ? "Volver a pendiente" : "Cobrar"}
-              </Button>
-              <Button
-                variant="danger"
-                aria-label={`Quitar la multa de ${abierta.persona}: ${abierta.concepto}`}
-                onClick={() => quitar(abierta)}
-              >
-                Quitar multa
-              </Button>
-            </div>
-          </div>
-        )}
-      </Dialog>
-    </div>
-  );
-}
-
 // ─── Bote ───────────────────────────────────────────────────────────────────────────────────
 
 function Resumen({
@@ -659,7 +134,7 @@ function Resumen({
 }: {
   pantalla: PantallaMultas;
   recargar: () => Promise<void>;
-} & Props) {
+} & FeedbackMultas) {
   const resumen = resumirBote(pantalla.multas, pantalla.gastos);
   const [editar, setEditar] = useState<GastoBote | "nuevo" | null>(null);
   const [borrando, setBorrando] = useState(false);

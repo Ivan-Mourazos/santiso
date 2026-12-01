@@ -41,6 +41,9 @@ export interface PersonaMulta {
   nombre: string;
   /** «Senior · 7», «Veteranos · Entrenador»… */
   detalle: string;
+  dorsal: number | null;
+  posicion: import("@santiso/domain").Posicion | null;
+  fotoUrl: string | null;
   /** Cuerpo técnico: paga el doble. */
   adestrador: boolean;
 }

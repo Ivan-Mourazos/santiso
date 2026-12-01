@@ -390,7 +390,7 @@ test("pasar lista, fuera de lista, conflicto, cuadrante y multas automáticas", 
       .getByRole("listitem");
     await expect(multa).toContainText("Chegar tarde (inxustificado)");
     await expect(multa).toContainText("0,50 €");
-    await multa.getByRole("button", { name: /^Cobrar a/ }).click();
+    await multa.getByRole("button", { name: /^Cobrar \d/ }).click();
     await expect(multa).toHaveCount(0);
 
     await page.goto("/admin/adestramentos");
@@ -423,11 +423,18 @@ test("pasar lista, fuera de lista, conflicto, cuadrante y multas automáticas", 
     await page.goto("/admin/multas");
     await page.getByRole("button", { name: "Todas", exact: true }).click();
     await abrirMultas();
-    await multa.getByRole("button", { name: /^Pagada:.*Volver a pendiente/ }).click();
-    await expect(multa.getByRole("button", { name: /^Cobrar a/ })).toBeVisible();
     await multa.getByRole("button", { name: /^Ver la multa/ }).click();
-    await page.getByRole("button", { name: /^Quitar la multa/ }).click();
-    await page.getByRole("button", { name: "Confirmar", exact: true }).click();
+    const hojaMulta = page.getByRole("dialog", { name: "Uno Aliñación Ficticio" });
+    await hojaMulta.getByRole("button", { name: "Volver a pendiente" }).click();
+    await page
+      .getByRole("dialog", { name: "Volver a pendiente" })
+      .getByRole("button", { name: "Confirmar", exact: true })
+      .click();
+    await hojaMulta.getByRole("button", { name: "Quitar multa" }).click();
+    await page
+      .getByRole("dialog", { name: "Confirmar acción" })
+      .getByRole("button", { name: "Confirmar", exact: true })
+      .click();
     await expect(page.getByText("Multa quitada", { exact: true })).toBeVisible();
 
     await page.goto("/admin/adestramentos");

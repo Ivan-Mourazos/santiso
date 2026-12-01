@@ -17,6 +17,7 @@ import { CuadrosCifras, Resultado, fechaCorta } from "./comunes";
 import { traerCifrasDelJugadorRfgf } from "@/lib/server/acciones/rfgf";
 import styles from "./Fichas.module.css";
 import { IdentidadJugador } from "./IdentidadJugador";
+import { euros } from "@/lib/multas/modelo";
 
 /** «34 años», a día de hoy; `null` sin fecha de nacimiento. */
 function edad(nacimiento: string | null) {
@@ -371,6 +372,9 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             aria-label={`Esta temporada · ${categoria}`}
           >
             <h3>Esta temporada · {categoria}</h3>
+            {categoria === "Senior" && f.vestuario && params.get("origen") !== "veteranos" && (
+              <Vestuario jugadorId={j.id} datos={f.vestuario} />
+            )}
             {ficha.partidos.length > 0 && (
               <p className={styles.resumenActual}>
                 {ficha.partidos.filter((p) => p.jugo).length} PJ ·{" "}
@@ -469,5 +473,52 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
         </>
       )}
     </article>
+  );
+}
+
+function Vestuario({
+  jugadorId,
+  datos: { asistencia, multas },
+}: {
+  jugadorId: string;
+  datos: NonNullable<FichaCompletaDeJugador["vestuario"]>;
+}) {
+  return (
+    <section className={styles.vestuario} aria-label="Vestuario">
+      <h4>Vestuario</h4>
+      <dl>
+        <div>
+          <dt>
+            <Link href="/admin/adestramentos">Adestramentos</Link>
+          </dt>
+          <dd>
+            <strong>{asistencia ? `${asistencia.porcentaje} %` : "—"}</strong>
+            {asistencia && (
+              <small>
+                <abbr title="Tardanzas sin justificar">T</abbr> {asistencia.tardanzas} ·{" "}
+                <abbr title="Faltas sin justificar">F</abbr> {asistencia.faltas}
+              </small>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <Link href={`/admin/multas?persona=jugador:${encodeURIComponent(jugadorId)}`}>
+              Multas
+            </Link>
+          </dt>
+          <dd>
+            <strong>
+              {multas
+                ? multas.pendiente
+                  ? `Pendiente ${euros(multas.pendiente)}`
+                  : "Al día"
+                : "—"}
+            </strong>
+            {multas && <small>Cobrado {euros(multas.cobrado)}</small>}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

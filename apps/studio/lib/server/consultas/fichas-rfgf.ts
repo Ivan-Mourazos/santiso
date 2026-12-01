@@ -5,7 +5,7 @@ import { soloAdmin } from "@/lib/server/acceso/permisos";
 
 import { schema } from "@santiso/db";
 import { claveEquipo, claveNombre, normalizarNombreEquipo, type Categoria } from "@santiso/domain";
-import { aliasedTable, and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, count, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { FichaJugador } from "@/lib/estadisticas/ficha";
 import { nombreDelClub } from "@/lib/liga/apodos";
 import { personaDeActa } from "@/lib/liga/eventos";
@@ -563,6 +563,7 @@ export interface FichaCompletaDeJugador {
   };
   /** La temporada activa partido a partido, una por categoría en la que está inscrito. */
   actual: { temporadaId: string; categoria: Categoria; ficha: FichaJugador }[];
+  vestuario: Awaited<ReturnType<typeof vestuarioDelJugador>> | null;
   avisosDisciplina: Awaited<ReturnType<typeof avisosDisciplinaJugador>>;
   /** Todas las temporadas según la federación, de la más reciente a la más antigua. */
   temporadas: {
@@ -594,6 +595,53 @@ export function clavesDeJugador(nombre: string, nombresRfgf: readonly string[]):
     if (clave.split(" ").length >= 2) claves.add(clave);
   }
   return [...claves];
+}
+
+async function vestuarioDelJugador(
+  db: Awaited<ReturnType<typeof obtenerDb>>["db"],
+  temporadaId: string,
+  jugadorId: string,
+) {
+  const { asistencias, entrenamientos, multas } = schema;
+  const pagada = sql<boolean>`${multas.pagadaEn} is not null`.mapWith(Boolean);
+  const [marcas, importes] = await db.batch([
+    db
+      .select({ estado: asistencias.estado, justificado: asistencias.justificado, total: count() })
+      .from(asistencias)
+      .innerJoin(entrenamientos, eq(entrenamientos.id, asistencias.entrenamientoId))
+      .where(
+        and(
+          eq(entrenamientos.temporadaId, temporadaId),
+          eq(entrenamientos.categoria, "Senior"),
+          eq(asistencias.jugadorId, jugadorId),
+        ),
+      )
+      .groupBy(asistencias.estado, asistencias.justificado),
+    db
+      .select({ pagada, total: sql<number>`sum(${multas.importeCentimos})`.mapWith(Number) })
+      .from(multas)
+      .where(and(eq(multas.temporadaId, temporadaId), eq(multas.jugadorId, jugadorId)))
+      .groupBy(pagada),
+  ]);
+  const total = marcas.reduce((n, m) => n + m.total, 0);
+  const ausencias = marcas
+    .filter((m) => m.estado === "ausente")
+    .reduce((n, m) => n + m.total, 0);
+  return {
+    asistencia: total
+      ? {
+          porcentaje: Math.round(((total - ausencias) * 100) / total),
+          tardanzas: marcas.find((m) => m.estado === "tarde" && !m.justificado)?.total ?? 0,
+          faltas: marcas.find((m) => m.estado === "ausente" && !m.justificado)?.total ?? 0,
+        }
+      : null,
+    multas: importes.length
+      ? {
+          pendiente: importes.find((m) => !m.pagada)?.total ?? 0,
+          cobrado: importes.find((m) => m.pagada)?.total ?? 0,
+        }
+      : null,
+  };
 }
 
 /**
@@ -722,9 +770,10 @@ export async function fichaCompletaDeJugador(
   const conFoto = inscripciones.find((i) => i.foto);
 
   const senior = actual.find((i) => i.categoria === "Senior");
-  const [avisosDisciplina, otrosClubes] = await Promise.all([
+  const [avisosDisciplina, otrosClubes, vestuario] = await Promise.all([
     senior ? avisosDisciplinaJugador(senior.temporadaId, jugadorId) : [],
     otrosClubesDeJugador(jugadorId),
+    senior ? vestuarioDelJugador(db, senior.temporadaId, jugadorId) : null,
   ]);
 
   return {
@@ -745,6 +794,7 @@ export async function fichaCompletaDeJugador(
       codigosRfgf: [...new Set(oficiales.map((o) => o.codigo))],
     },
     actual,
+    vestuario,
     avisosDisciplina,
     temporadas,
     total: sumarCifras(grupos.flatMap((g) => (g.cifras ? [g.cifras] : []))),
