@@ -101,12 +101,18 @@ for (const ancho of [360, 390]) {
     await page.evaluate(() => {
       Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true });
     });
-    const descarga = page.waitForEvent("download");
+    // WebKit puede notificar las descargas en otro orden.
+    const descargas: string[] = [];
+    page.on("download", (descarga) => descargas.push(descarga.suggestedFilename()));
     await page
       .getByRole("region", { name: "Carrusel Axenda" })
       .getByRole("button", { name: "Compartir", exact: true })
       .tap();
-    expect((await descarga).suggestedFilename()).toBe("axenda-1.png");
+    await expect.poll(() => [...descargas].sort()).toEqual([
+      "axenda-1.png",
+      "axenda-2.png",
+      "axenda-3.png",
+    ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       ancho,
     );

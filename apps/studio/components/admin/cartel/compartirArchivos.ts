@@ -1,6 +1,8 @@
 /** Descarga cada fichero como si se pulsara un enlace (en el PC, a Descargas). */
-export function descargarArchivos(archivos: File[]) {
-  for (const archivo of archivos) {
+export async function descargarArchivos(archivos: File[]) {
+  for (const [indice, archivo] of archivos.entries()) {
+    // WebKit cancela las descargas anteriores si se disparan en el mismo turno.
+    if (indice > 0) await new Promise<void>((resolver) => setTimeout(resolver, 80));
     const url = URL.createObjectURL(archivo);
     const a = document.createElement("a");
     a.href = url;
@@ -24,11 +26,11 @@ export async function compartirArchivos(
       await navigator.share({ files: archivos, title: titulo, text: texto });
       return "compartido";
     }
-    descargarArchivos(archivos);
+    await descargarArchivos(archivos);
     return "descargado";
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return "cancelado";
-    descargarArchivos(archivos);
+    await descargarArchivos(archivos);
     return "descargado";
   }
 }

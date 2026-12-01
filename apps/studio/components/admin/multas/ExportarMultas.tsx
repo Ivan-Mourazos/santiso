@@ -124,7 +124,7 @@ export function ExportarMultas({
                 >
                   Compartir
                 </Button>
-                <Button onClick={() => descargarArchivos([archivo])}>Descargar</Button>
+                <Button onClick={() => void descargarArchivos([archivo])}>Descargar</Button>
               </div>
             </>
           ) : (
