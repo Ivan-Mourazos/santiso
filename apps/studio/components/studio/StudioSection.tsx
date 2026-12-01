@@ -8,7 +8,6 @@ import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
 import { useStudio } from "./StudioContext";
 import styles from "./StudioShell.module.css";
 const loading = () => <LoadingState title="Cargando sección…" />;
-const loadingTable = () => <LoadingState title="Cargando estadísticas…" shape="table" />;
 const loadingScoreboard = () => <LoadingState title="Abriendo el directo…" shape="scoreboard" />;
 const Home = dynamic(() => import("@/components/admin/inicio/AdminInicio"), { loading });
 const Matches = dynamic(() => import("@/components/admin/liga/AdminPartidos"), { loading });
@@ -95,7 +94,6 @@ export function StudioSection({ section }: { section: Seccion }) {
   const template = plantillaDeDireccion(params.get("plantilla"))?.id ?? null;
   if (!hydrated) {
     if (section === "directo") return loadingScoreboard();
-    if (section === "estadisticas") return loadingTable();
     return <LoadingState title="Preparando sección…" />;
   }
   return (

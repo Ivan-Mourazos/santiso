@@ -71,7 +71,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   if (!jugadorId)
     return (
       <div className={styles.ficha}>
-        <EmptyState title="Elige un jugador en Jugadores o en Estadísticas." />
+        <EmptyState title="Elige un jugador en Plantilla." />
       </div>
     );
   if (!estado || estado.id !== jugadorId) return <LoadingState title="Cargando la ficha…" />;

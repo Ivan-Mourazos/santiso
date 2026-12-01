@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import type { JugadorDto } from "@/lib/dto";
+import { cambiarParametros } from "@/lib/navigation/contexto";
 import {
   ETIQUETAS_POSICION,
   FILTRO_VACIO,
@@ -42,6 +43,9 @@ interface AdminPlayersProps {
 
 /** Qué tiene abierto el editor. `clave` cambia en cada apertura para montarlo de cero. */
 type EstadoEditor = { clave: number; jugador: JugadorDto | null } | null;
+type EstadoAnterior =
+  | { estado: "cargando" | "error" }
+  | { estado: "listo"; datos: Awaited<ReturnType<typeof consultarSeniorAnterior>> };
 
 const nombrePosicion = (posicion: string | null) =>
   posicion ? (ETIQUETAS_POSICION[posicion as keyof typeof ETIQUETAS_POSICION] ?? posicion) : "—";
@@ -77,8 +81,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     null,
   );
   const [cargandoCandidatos, setCargandoCandidatos] = useState(false);
-  const [anterior, setAnterior] =
-    useState<Awaited<ReturnType<typeof consultarSeniorAnterior>>>(null);
+  const [estadoAnterior, setEstadoAnterior] = useState<EstadoAnterior | null>(null);
+  const anterior = estadoAnterior?.estado === "listo" ? estadoAnterior.datos : null;
   const [incorporando, setIncorporando] = useState(false);
   const [otrasCategorias, setOtrasCategorias] = useState(false);
   const [filtro, setFiltro] = useState<FiltroJugadores>({
@@ -92,6 +96,18 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
 
   // Cada carga lleva un número: si llega tarde la respuesta de una carga anterior, se descarta.
   const generacion = useRef(0);
+
+  async function cargarAnterior() {
+    if (estadoAnterior?.estado === "cargando") return;
+    setEstadoAnterior({ estado: "cargando" });
+    try {
+      const datos = await consultarSeniorAnterior();
+      setEstadoAnterior({ estado: "listo", datos });
+    } catch (error) {
+      console.error(error);
+      setEstadoAnterior({ estado: "error" });
+    }
+  }
 
   const fetchJugadores = useCallback(async () => {
     if (!temporadaId) return;
@@ -437,10 +453,11 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                           href={`/admin/jugador?id=${encodeURIComponent(j.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
                           onClick={(event) => {
                             const url = new URL(location.href);
-                            url.searchParams.set("buscar", filtro.texto);
-                            url.searchParams.set("puesto", filtro.posicion);
-                            if (filtro.soloSinFoto) url.searchParams.set("sinfoto", "1");
-                            else url.searchParams.delete("sinfoto");
+                            url.search = cambiarParametros(url.searchParams, {
+                              buscar: filtro.texto.trim(),
+                              puesto: filtro.posicion,
+                              sinfoto: filtro.soloSinFoto ? "1" : null,
+                            }).toString();
                             history.replaceState(history.state, "", url);
                             sessionStorage.setItem("plantilla-fila", j.id);
                             sessionStorage.setItem(
@@ -539,14 +556,19 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
         <details
           className={styles.temporadaAnterior}
           onToggle={(e) => {
-            if (e.currentTarget.open)
-              void consultarSeniorAnterior()
-                .then(setAnterior)
-                .catch(() => showToast("No se pudo consultar la temporada anterior.", "error"));
+            if (e.currentTarget.open) void cargarAnterior();
           }}
         >
           <summary>Temporada anterior</summary>
-          {anterior ? (
+          {estadoAnterior?.estado === "error" ? (
+            <ErrorState
+              title="No se pudo consultar la temporada anterior"
+              detail="Comprueba la conexión e inténtalo de nuevo."
+              action={<Button onClick={() => void cargarAnterior()}>Reintentar</Button>}
+            />
+          ) : !estadoAnterior || estadoAnterior.estado === "cargando" ? (
+            <p role="status">Cargando temporada anterior…</p>
+          ) : anterior ? (
             <section aria-label={anterior.curso}>
               <h4>{anterior.curso}</h4>
               {anterior.personas.length === 0 && (
@@ -566,9 +588,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                       onClick={async () => {
                         const r = await incorporarAlSeniorActual(j.id);
                         if (!r.ok) return showToast(r.error, "error");
-                        setAnterior(await consultarSeniorAnterior());
-                        await fetchJugadores();
-                        await fetchCandidatos(false);
+                        await Promise.all([cargarAnterior(), fetchJugadores(), fetchCandidatos(false)]);
                       }}
                     >
                       Incorporar al Senior actual
@@ -578,7 +598,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
               ))}
             </section>
           ) : (
-            <p>Cargando…</p>
+            <p>No hay datos de la temporada anterior.</p>
           )}
         </details>
       )}
