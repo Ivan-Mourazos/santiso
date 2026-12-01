@@ -501,6 +501,7 @@
   }
   .barraSeccion[data-con-categoria] {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ui-space-2);
     border-bottom: 0;
   }

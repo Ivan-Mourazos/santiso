@@ -490,16 +490,16 @@ function FilaPartido({
  */
 export default function AdminPartidos({ categoria }: { categoria: string }) {
   const { params, setParams } = useStudio();
+  const pedida = Number(params.get("j")) || null;
+  // Mientras se ubica el partido, el contexto por defecto no debe sobrescribir el del enlace.
+  const partidoPedido = params.get("partido");
   const {
     selectedCompetitionId,
     setSelectedCompetitionId,
     competicionesEnCategoria,
     loadingCompeticiones,
     errorCompeticiones,
-  } = useCompeticiones(categoria, true);
-  const pedida = Number(params.get("j")) || null;
-  // `?partido=` abre el detalle de ese partido en su jornada (enlaces desde otras pantallas).
-  const partidoPedido = params.get("partido");
+  } = useCompeticiones(categoria, true, !partidoPedido);
   const [datos, setDatos] = useState<PartidosDeLiga | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
@@ -531,6 +531,7 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
         setParams(
           {
             categoria: r.datos.categoria,
+            temporada: r.datos.temporadaId,
             competicion: r.datos.competicionId,
             j: String(r.datos.numero),
             partido: partidoPedido,
@@ -545,7 +546,8 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
   }, [partidoPedido, setParams]);
   // Con su jornada cargada, se despliega ese partido y se quita del enlace (cerrar no lo reabre).
   useEffect(() => {
-    if (!partidoPedido || !datos) return;
+    if (!partidoPedido || !datos || datos.numero !== pedida ||
+        datos.competicion.id !== selectedCompetitionId) return;
     const encontrado = datos.partidos.find((p) => p.id === partidoPedido);
     if (!encontrado) return;
     const id = window.setTimeout(() => {
@@ -556,7 +558,7 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
       boton?.focus();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [partidoPedido, datos, setParams]);
+  }, [partidoPedido, datos, pedida, selectedCompetitionId, setParams]);
 
   if (errorCompeticiones || error)
     return (

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_SESION, accesoActivo } from "@/lib/acceso/config";
+import { esSeccion } from "@/lib/navigation/contexto";
 
 /**
  * Primera barrera del acceso: quien llega sin cookie de sesión no pasa de `/entrar`.
@@ -8,8 +9,15 @@ import { COOKIE_SESION, accesoActivo } from "@/lib/acceso/config";
  * `matcher` no puede dejarlas sin proteger.
  */
 export function proxy(request: NextRequest) {
-  if (!accesoActivo() || request.cookies.has(COOKIE_SESION)) return NextResponse.next();
   const { pathname } = request.nextUrl;
+  if (!accesoActivo() || request.cookies.has(COOKIE_SESION)) {
+    const seccion = /^\/admin\/([^/]+)$/.exec(pathname)?.[1];
+    // El layout del panel puede empezar a enviar HTML antes de que notFound() fije el estado.
+    if (seccion && !esSeccion(seccion)) {
+      return new NextResponse("Página no encontrada.", { status: 404 });
+    }
+    return NextResponse.next();
+  }
   if (pathname === "/entrar") return NextResponse.next();
   if (request.method !== "GET" || pathname.startsWith("/api/") || pathname.startsWith("/media/")) {
     return NextResponse.json(

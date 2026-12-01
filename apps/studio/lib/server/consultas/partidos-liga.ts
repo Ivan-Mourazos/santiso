@@ -127,11 +127,12 @@ async function filasDeCompeticion(competicionId: string) {
 /** Dónde está un partido: su competición, categoría y número de jornada. `null` si no existe. */
 export async function ubicacionDePartido(
   partidoId: string,
-): Promise<{ competicionId: string; categoria: string; numero: number } | null> {
+): Promise<{ competicionId: string; temporadaId: string; categoria: string; numero: number } | null> {
   const { db } = await obtenerDb();
   const [fila] = await db
     .select({
       competicionId: schema.competiciones.id,
+      temporadaId: schema.competiciones.temporadaId,
       categoria: schema.competiciones.categoria,
       numero: schema.jornadas.numero,
     })

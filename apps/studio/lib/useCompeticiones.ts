@@ -19,7 +19,11 @@ export function resolveContextId(
   return options.find((option) => option.id === fallback)?.id ?? options[0]?.id ?? "";
 }
 
-export function useCompeticiones(categoria?: string, sincronizarUrl = false) {
+export function useCompeticiones(
+  categoria?: string,
+  sincronizarUrl = false,
+  resolverContextoUrl = true,
+) {
   const provider = useOptionalStudio();
   const studio = sincronizarUrl ? provider : null;
   const setParams = studio?.setParams;
@@ -95,6 +99,7 @@ export function useCompeticiones(categoria?: string, sincronizarUrl = false) {
   }, [loadCompeticiones]);
 
   useEffect(() => {
+    if (!resolverContextoUrl) return;
     if (!loaded || loadingCompeticiones || errorCompeticiones || !categoria) return;
     if (setParams) {
       const patch: Record<string, string | null> = {};
@@ -107,6 +112,7 @@ export function useCompeticiones(categoria?: string, sincronizarUrl = false) {
       if (Object.keys(patch).length) setParams(patch, true);
     } else setLocalSelection(selectedCompetitionId);
   }, [
+    resolverContextoUrl,
     requestedJornada,
     loaded,
     loadingCompeticiones,
