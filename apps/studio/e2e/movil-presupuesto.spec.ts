@@ -229,20 +229,40 @@ for (const { seccion, fila, altoFila, pendiente } of PRESUPUESTOS) {
 test("multas: el bote no parte palabras ni importes y las casillas de normas se tocan bien", async ({
   page,
 }) => {
+  const ancho = 360;
+  await page.setViewportSize({ width: ancho, height: 800 });
   await abrir(page, "multas");
-  await page.getByRole("tab", { name: "Bote" }).tap();
-  const tabla = page.getByRole("table", { name: "Multas por persona" });
-  if (await tabla.count()) {
-    // Cifras y cabeceras en una sola línea: ni «MULT/AS» ni «5 / €». El nombre sí puede partirse.
-    const cortes = await tabla
-      .locator("thead th:not(:first-child), tbody td")
-      .evaluateAll((celdas) => celdas.map((celda) => getComputedStyle(celda).whiteSpace));
-    expect(new Set(cortes)).toEqual(new Set(["nowrap"]));
-    const caja = (await tabla.boundingBox())!;
-    expect(Math.round(caja.x + caja.width)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  }
-  await page.getByRole("tab", { name: "Normas" }).tap();
-  await page.getByRole("button", { name: /^Añadir norma de / }).first().tap();
+  await page.getByRole("tab", { name: "Bote", exact: true }).tap();
+  const saldo = page.getByRole("region", { name: "Saldo del bote" });
+  await expect(saldo).toBeVisible();
+  const { caja, lecturas } = await saldo.evaluate((panel) => {
+    const { left, right } = panel.getBoundingClientRect();
+    return {
+      caja: { left, right },
+      lecturas: Array.from(panel.querySelectorAll("strong, dt, dd"), (celda) => {
+        const rango = document.createRange();
+        rango.selectNodeContents(celda);
+        const fragmentos = Array.from(rango.getClientRects());
+        return {
+          lineas: new Set(fragmentos.map((rect) => rect.top)).size,
+          dentro: fragmentos.every((rect) => rect.left >= left && rect.right <= right),
+        };
+      }),
+    };
+  });
+  expect(caja.left).toBeGreaterThanOrEqual(0);
+  expect(caja.right).toBeLessThanOrEqual(ancho);
+  expect(lecturas).toEqual(Array.from({ length: 7 }, () => ({ lineas: 1, dentro: true })));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    ancho,
+  );
+
+  await page.getByRole("tab", { name: "Normas", exact: true }).tap();
+  const normas = page.getByRole("tabpanel", { name: "Normas", exact: true });
+  await normas
+    .getByRole("button", { name: /^Añadir norma de / })
+    .first()
+    .tap();
   const editor = page.getByRole("dialog", { name: "Añadir norma" });
   const casillas = editor.locator("label:has(input[type=checkbox])");
   await expect(casillas.first()).toBeVisible();
@@ -253,6 +273,6 @@ test("multas: el bote no parte palabras ni importes y las casillas de normas se 
   await editor.getByRole("checkbox", { name: "Por unidad" }).check();
   await expect(editor.getByLabel("Opciones")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-    page.viewportSize()!.width,
+    ancho,
   );
 });

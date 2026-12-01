@@ -10,9 +10,18 @@ export interface TabsProps {
   items: readonly { value: string; label: string; content: ReactNode; disabled?: boolean }[];
   /** «segmentado» para pestañas dentro de una pantalla que ya lleva las suyas arriba. */
   variant?: "linea" | "segmentado";
+  /** Con false, el cambio es inmediato y la píldora se pinta con CSS. */
+  transicionCompartida?: boolean;
 }
 
-export function Tabs({ value, onValueChange, label, items, variant = "linea" }: TabsProps) {
+export function Tabs({
+  value,
+  onValueChange,
+  label,
+  items,
+  variant = "linea",
+  transicionCompartida = true,
+}: TabsProps) {
   const id = useId();
   const indicadorId = "tabs-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
   const enabled = items.filter((item) => !item.disabled);
@@ -20,7 +29,8 @@ export function Tabs({ value, onValueChange, label, items, variant = "linea" }: 
 
   function cambiar(nextValue: string) {
     if (nextValue === value) return;
-    startTransition(() => onValueChange(nextValue));
+    if (transicionCompartida) startTransition(() => onValueChange(nextValue));
+    else onValueChange(nextValue);
   }
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>, current: string) {
@@ -55,6 +65,7 @@ export function Tabs({ value, onValueChange, label, items, variant = "linea" }: 
       <div
         role="tablist"
         aria-label={label}
+        data-indicador-local={!transicionCompartida || undefined}
         className={variant === "segmentado" ? `${styles.list} ${styles.segmentado}` : styles.list}
       >
         {items.map((item, index) => (
@@ -71,7 +82,7 @@ export function Tabs({ value, onValueChange, label, items, variant = "linea" }: 
             onClick={() => cambiar(item.value)}
             onKeyDown={(event) => navigate(event, item.value)}
           >
-            {item.value === value && (
+            {transicionCompartida && item.value === value && (
               <ViewTransition name={indicadorId} share="indicador-subnav" default="none">
                 <span className={styles.indicador} aria-hidden="true" />
               </ViewTransition>

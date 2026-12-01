@@ -63,10 +63,12 @@ export default function AdminMultas({ showToast, showConfirm }: FeedbackMultas) 
         </h3>
         <p>Registro interno del vestuario con informe descargable en PDF.</p>
       </header>
+      {/* Cambiar de Bote a Normas con la animación compartida puede cerrar la página en WebKit. */}
       <Tabs
         label="Multas"
         value={pestana}
         onValueChange={setPestana}
+        transicionCompartida={false}
         items={[
           {
             value: "multas",
