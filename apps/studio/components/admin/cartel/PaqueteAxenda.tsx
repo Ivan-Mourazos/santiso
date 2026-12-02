@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import type { FormatoCartel } from "@/lib/cartel2/modelo";
 import { paqueteAxenda } from "@/lib/cartel2/axenda";
@@ -12,7 +12,7 @@ import type { SelectorMatch } from "./Common";
 import type { CartelTeam } from "./useCartelForm";
 import type { FormState, AssetUrls } from "./types";
 import { colorDeEscudo, exportable } from "./PilotoCartel";
-import { compartirArchivos } from "./compartirArchivos";
+import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
 import s from "./PaqueteAxenda.module.css";
 
 export function PaqueteAxenda({
@@ -22,7 +22,6 @@ export function PaqueteAxenda({
   equipos,
   dbMatches,
   setMatches,
-  texto,
   showToast,
 }: {
   form: FormState;
@@ -31,23 +30,21 @@ export function PaqueteAxenda({
   equipos: CartelTeam[];
   dbMatches: SelectorMatch[];
   setMatches: (matches: NextMatch[]) => void;
-  texto: string;
   showToast: (m: string, t?: "success" | "error") => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [paquete, setPaquete] = useState<{ clave: string; archivos: File[] } | null>(null);
   const [compartiendo, setCompartiendo] = useState(false);
   const bloqueo = useRef(false);
-  const generacion = useRef(0);
-  useEffect(
-    () => () => {
-      generacion.current++;
-    },
-    [],
-  );
+  const render = useRef<{ clave: string; control: AbortController } | null>(null);
   const logos = recursosDeCartel(equipos, recursos);
   const clave = JSON.stringify([form.matches, formato, logos]);
   const listo = paquete?.clave === clave ? paquete.archivos : null;
+
+  useLayoutEffect(() => {
+    if (render.current && render.current.clave !== clave) render.current.control.abort();
+  }, [clave]);
+  useLayoutEffect(() => () => render.current?.control.abort(), []);
 
   async function preparar() {
     if (bloqueo.current) return;
@@ -63,8 +60,9 @@ export function PaqueteAxenda({
     }
     bloqueo.current = true;
     setOcupado(true);
-    const turno = ++generacion.current;
+    const control = new AbortController();
     const claveNueva = JSON.stringify([matches, formato, logos]);
+    render.current = { clave: claveNueva, control };
     setMatches(matches);
     try {
       const ids = matches.filter((m) => m.rival.trim() && m.partidoId).map((m) => m.partidoId!);
@@ -88,22 +86,24 @@ export function PaqueteAxenda({
       for (const lamina of paqueteAxenda(portada)) {
         const respuesta = await fetch("/api/carteles/png", {
           method: "POST",
+          signal: control.signal,
           headers: { "content-type": "application/json" },
           body: JSON.stringify(await exportable(lamina.peticion)),
         });
         if (!respuesta.ok) throw new Error("No se pudo generar el carrusel. Vuelve a prepararlo.");
         archivos.push(new File([await respuesta.blob()], lamina.nombre, { type: "image/png" }));
       }
-      if (turno === generacion.current) {
+      if (!control.signal.aborted) {
         setPaquete({ clave: claveNueva, archivos });
         showToast("Carrusel listo para compartir.");
       }
     } catch (e) {
-      if (turno === generacion.current)
+      if (!control.signal.aborted)
         showToast(e instanceof Error ? e.message : "No se pudo preparar el carrusel.", "error");
     } finally {
       bloqueo.current = false;
-      if (turno === generacion.current) setOcupado(false);
+      render.current = null;
+      setOcupado(false);
     }
   }
   async function compartir() {
@@ -111,7 +111,7 @@ export function PaqueteAxenda({
     bloqueo.current = true;
     setCompartiendo(true);
     try {
-      await compartirArchivos(listo, "Axenda UD Santiso", texto);
+      await compartirArchivos(listo);
     } finally {
       bloqueo.current = false;
       setCompartiendo(false);
@@ -135,6 +135,15 @@ export function PaqueteAxenda({
         {listo && (
           <Button onClick={() => void compartir()} disabled={compartiendo}>
             {compartiendo ? "Abriendo…" : "Compartir"}
+          </Button>
+        )}
+        {listo && (
+          <Button
+            variant="secondary"
+            disabled={compartiendo || ocupado}
+            onClick={() => void descargarArchivos(listo)}
+          >
+            Guardar en el dispositivo
           </Button>
         )}
       </div>

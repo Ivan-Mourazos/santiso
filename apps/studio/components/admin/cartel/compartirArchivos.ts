@@ -18,12 +18,14 @@ export async function descargarArchivos(archivos: File[]) {
  */
 export async function compartirArchivos(
   archivos: File[],
-  titulo: string,
-  texto: string,
+  titulo?: string,
+  texto?: string,
 ): Promise<"compartido" | "descargado" | "cancelado"> {
   try {
     if (navigator.share && navigator.canShare?.({ files: archivos })) {
-      await navigator.share({ files: archivos, title: titulo, text: texto });
+      await navigator.share(
+        titulo ? { files: archivos, title: titulo, text: texto } : { files: archivos },
+      );
       return "compartido";
     }
     await descargarArchivos(archivos);

@@ -136,7 +136,7 @@
   }
   .vista {
     flex: none;
-    aspect-ratio: 4 / 5;
+    aspect-ratio: var(--proporcion-cartel, 4 / 5);
   }
   .controles {
     width: 100%;
@@ -182,5 +182,9 @@
 
 .piloto[data-solo-vista] .vista {
   flex: none;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--proporcion-cartel, 4 / 5);
+}
+
+.vista[data-historia] {
+  --proporcion-cartel: 9 / 16;
 }

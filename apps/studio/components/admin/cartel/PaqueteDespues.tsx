@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { archivosActuales, estadoCarrusel } from "@/lib/cartel2/despues";
 import type { PeticionCartel } from "@/lib/cartel2/modelo";
 import { estadoPaso, PASOS, PASOS_DESPUES, type CartelGuardado } from "@/lib/cartel2/pasos";
-import { compartirArchivos } from "./compartirArchivos";
+import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
 import s from "./CartelesDelPaso.module.css";
 
 type PasoDespues = (typeof PASOS_DESPUES)[number];
@@ -25,8 +25,7 @@ const ESTADO = {
 
 /**
  * Lo de después del partido, que se publica junto: el Resultado y O Noso 11 en un carrusel.
- * «Generar» hace y guarda los dos; «Compartir» los entrega a la vez, en orden, con
- * el texto de Instagram. Si cambian los datos, se avisa y se ofrece actualizarlos.
+ * «Generar» hace y guarda los dos; «Compartir» los entrega a la vez, en orden. Si cambian los datos, se avisa y se ofrece actualizarlos.
  */
 export function PaqueteDespues({
   partidoId,
@@ -34,7 +33,6 @@ export function PaqueteDespues({
   preparar,
   firma,
   antesDeGuardar,
-  texto,
   motivo,
   showToast,
   onCambio,
@@ -47,7 +45,6 @@ export function PaqueteDespues({
   /** Guarda la colocación de O Noso 11. Devuelve el mensaje si falla. */
   antesDeGuardar: () => Promise<string | null>;
   firma: Record<PasoDespues, string>;
-  texto: string;
   motivo?: string | null;
   showToast: (msg: string, type?: "success" | "error") => void;
   onCambio?: (guardados: GuardadosDespues) => void;
@@ -146,7 +143,7 @@ export function PaqueteDespues({
     bloqueo.current = true;
     setCompartiendo(true);
     try {
-      await compartirArchivos(ficheros, "UD Santiso", texto);
+      await compartirArchivos(ficheros);
     } finally {
       bloqueo.current = false;
       setCompartiendo(false);
@@ -209,6 +206,7 @@ export function PaqueteDespues({
             {compartiendo ? "Abriendo…" : "Compartir"}
           </Button>
         )}
+        {ficheros && <Button variant="secondary" disabled={compartiendo || generando} onClick={() => void descargarArchivos(ficheros)}>Guardar en el dispositivo</Button>}
       </div>
       <Dialog
         open={viendo !== null}

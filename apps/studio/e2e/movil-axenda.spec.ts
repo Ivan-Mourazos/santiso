@@ -44,7 +44,7 @@ for (const ancho of [360, 390]) {
         value: async (datos: ShareData) => {
           (window as unknown as { axendaCompartida: unknown }).axendaCompartida = {
             nombres: datos.files?.map((f) => f.name),
-            texto: datos.text,
+            campos: Object.keys(datos),
           };
         },
         configurable: true,
@@ -96,7 +96,7 @@ for (const ancho of [360, 390]) {
       ),
     ).toEqual({
       nombres: ["axenda-1.png", "axenda-2.png", "axenda-3.png"],
-      texto: "Axenda editada 💛🖤",
+      campos: ["files"],
     });
     await page.evaluate(() => {
       Object.defineProperty(navigator, "canShare", { value: () => false, configurable: true });

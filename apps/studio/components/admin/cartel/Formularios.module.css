@@ -341,13 +341,6 @@ button.partidoElegido:focus-visible {
   margin-top: 0;
 }
 
-@media (max-width: 640px) {
-  .pareja,
-  .parejaAncha {
-    grid-template-columns: 1fr;
-  }
-}
-
 .deslizador {
   margin-bottom: var(--ui-space-3);
 }
@@ -661,6 +654,13 @@ button.partidoElegido:focus-visible {
   }
   .filaEventoDatos {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .pareja,
+  .parejaAncha {
+    grid-template-columns: 1fr;
   }
 }
 

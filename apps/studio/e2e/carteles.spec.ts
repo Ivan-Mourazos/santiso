@@ -199,3 +199,43 @@ test("la categoría del enlace manda al abrir el cartel", async ({ page }) => {
     { timeout: 20000 },
   );
 });
+
+test("editar durante la exportación descarta el PNG anterior incluso con doble toque", async ({page}) => {
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    let peticiones = 0;
+    window.fetch = async (...args) => {
+      if (String(args[0]) !== "/api/carteles/png") return original(...args);
+      const n = ++peticiones;
+      document.documentElement.dataset.peticiones = String(n);
+      if (n === 1) {
+        await new Promise<void>((resolve) => {
+          args[1]?.signal?.addEventListener("abort", () => resolve(), {once: true});
+        });
+      }
+      if (n === 2) return Response.json({error: "No cabe el texto."}, {status: 422});
+      return new Response(String(n), {headers: {"content-type": "image/png"}});
+    };
+    Object.defineProperty(navigator, "canShare", {value: () => true});
+    Object.defineProperty(navigator, "share", {value: async ({files}: ShareData) => {
+      document.documentElement.dataset.compartido = await files![0]!.text();
+    }});
+  });
+  await page.goto("/admin/carteles?plantilla=comunicado");
+  await page.waitForLoadState("networkidle");
+  const titulo = page.getByLabel("Título", {exact: true});
+  await titulo.fill("Primero");
+  const compartir = page.getByRole("button", {name: "Compartir", exact: true});
+  await compartir.evaluate(el => {(el as HTMLButtonElement).click(); (el as HTMLButtonElement).click()});
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-peticiones", "1");
+  await titulo.fill("Segundo");
+  await expect(compartir).toBeEnabled();
+  await compartir.click();
+  await expect(page.getByRole("alert").filter({hasText: "No cabe el texto."})).toBeVisible();
+  await expect(html).not.toHaveAttribute("data-compartido", /.+/);
+  await page.getByRole("button", {name: "Reintentar", exact: true}).click();
+  await expect(html).toHaveAttribute("data-compartido", "3");
+  await compartir.click();
+  await expect(html).toHaveAttribute("data-peticiones", "3");
+});

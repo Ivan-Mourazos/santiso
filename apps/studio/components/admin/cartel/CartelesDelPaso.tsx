@@ -135,15 +135,13 @@ export function CartelesDelPaso({
   async function compartir(g: CartelGuardado) {
     const fichero = ficheros[g.url];
     if (compartiendo.current) return;
-    if (!fichero || !navigator.canShare?.({ files: [fichero] })) {
+    if (!fichero) {
       descargar(g);
       return;
     }
     compartiendo.current = true;
     try {
-      await navigator.share({ files: [fichero] });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) descargar(g);
+      await compartirArchivos([fichero]);
     } finally {
       compartiendo.current = false;
     }
@@ -156,7 +154,7 @@ export function CartelesDelPaso({
     if (!listos || compartiendo.current) return;
     compartiendo.current = true;
     try {
-      await compartirArchivos(archivos, nombre, "");
+      await compartirArchivos(archivos);
     } catch {
       showToast("No se pudo compartir el cartel.", "error");
     } finally {
@@ -202,6 +200,7 @@ export function CartelesDelPaso({
                 >
                   Ver
                 </Button>
+                <Button variant="secondary" onClick={() => descargar(g)}>Guardar en el dispositivo</Button>
               </div>
             </li>
           ))}

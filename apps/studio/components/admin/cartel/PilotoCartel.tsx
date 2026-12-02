@@ -3,7 +3,7 @@
 import { sinConexion } from "@/lib/resultado";
 import { prepararFotoSubida } from "@/lib/cartel2/subida";
 import { cargarFotoGuardada } from "@/lib/server/acciones/carteles-guardados";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
 import { Cartel } from "@/components/cartel2/Cartel";
 import { Button } from "@/components/ui/foundation/Button";
@@ -17,6 +17,7 @@ import {
   type FotoCartel,
   type PeticionCartel,
 } from "@/lib/cartel2/modelo";
+import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
 import { Deslizador } from "./Common";
 import styles from "./PilotoCartel.module.css";
 import type { AssetUrls, FormState, TemplateId } from "./types";
@@ -258,34 +259,52 @@ export default function PilotoCartel({
   const pngActual = png?.clave === clavePng ? png.archivo : null;
   const falloPng = errorPng?.clave === clavePng ? errorPng.mensaje : null;
 
+  const pendiente = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    setExportando(false);
+    return () => {
+      pendiente.current?.abort();
+      pendiente.current = null;
+    };
+  }, [clavePng, previas.cargando, previas.error]);
+
   async function generar(): Promise<File | null> {
-    if (previas.cargando || previas.error) return null;
+    if (pendiente.current || previas.cargando || previas.error) return null;
+    const control = new AbortController();
+    pendiente.current = control;
     const clave = clavePng;
     setExportando(true);
     setErrorPng(null);
     try {
       const respuesta = await fetch("/api/carteles/png", {
         method: "POST",
+        signal: control.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify(await exportable(peticion)),
       });
       if (respuesta.status === 422) {
         falloAlPreparar.current = clave;
         const aviso = (await respuesta.json()) as { error: string };
+        control.signal.throwIfAborted();
         setErrorPng({ clave, mensaje: aviso.error });
         return null;
       }
       if (!respuesta.ok) throw new Error(String(respuesta.status));
       const archivo = new File([await respuesta.blob()], nombrePng, { type: "image/png" });
+      control.signal.throwIfAborted();
       setPng({ clave: clavePng, archivo });
       return archivo;
     } catch {
+      if (control.signal.aborted) return null;
       // Con este fallo apuntado, el móvil no vuelve a intentarlo solo: queda el botón.
       falloAlPreparar.current = clave;
       setErrorPng({ clave, mensaje: "No se pudo preparar el PNG." });
       return null;
     } finally {
-      setExportando(false);
+      if (pendiente.current === control) {
+        pendiente.current = null;
+        setExportando(false);
+      }
     }
   }
 
@@ -332,30 +351,12 @@ export default function PilotoCartel({
     return () => clearTimeout(espera);
   }, [guardado, soloVista, esMovil, aLaVista, previaLista, pngActual, exportando, clavePng]);
 
-  function guardar(archivo: File) {
-    const url = URL.createObjectURL(archivo);
-    const enlace = document.createElement("a");
-    enlace.href = url;
-    enlace.download = archivo.name;
-    enlace.click();
-    // Safari necesita que la URL siga viva al empezar la descarga.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast("Cartel descargado");
-  }
-
   async function compartirArchivo(archivo: File) {
     if (compartiendoRef.current) return;
     compartiendoRef.current = true;
     setCompartiendo(true);
     try {
-      if (!navigator.share || !navigator.canShare?.({ files: [archivo] })) {
-        guardar(archivo);
-        return;
-      }
-      // Sin espera de red antes de share: conserva la activación del toque.
-      await navigator.share({ files: [archivo] });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) guardar(archivo);
+      if (await compartirArchivos([archivo]) === "descargado") showToast("Cartel descargado");
     } finally {
       compartiendoRef.current = false;
       setCompartiendo(false);
@@ -466,6 +467,11 @@ export default function PilotoCartel({
                         : "Compartir"}
             </Button>
           )}
+          {!guardado && pngActual && (
+            <Button size="sm" variant="secondary" disabled={compartiendo} onClick={() => void descargarArchivos([pngActual])}>
+              Guardar en el dispositivo
+            </Button>
+          )}
         </div>
       </div>
       )}
@@ -513,7 +519,7 @@ export default function PilotoCartel({
           />
         </details>
       )}
-      <div ref={caja} className={styles.vista}>
+      <div data-historia={medidas.alto === 1920 || undefined} ref={caja} className={styles.vista}>
         {escala > 0 && (
           <div
             className={styles.escalado}

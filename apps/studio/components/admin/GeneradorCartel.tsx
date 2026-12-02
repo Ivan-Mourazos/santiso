@@ -272,7 +272,6 @@ export default function GeneradorCartel({
                       preparar={despues.preparar}
                       firma={despues.firma}
                       antesDeGuardar={despues.guardarFinal}
-                      texto={instagramText}
                       motivo={despues.motivo}
                       showToast={showToast}
                       previa={(paso) => (
@@ -359,7 +358,6 @@ export default function GeneradorCartel({
               equipos={equipos}
               dbMatches={dbMatches}
               setMatches={(m) => set("matches", m)}
-              texto={instagramText}
               showToast={showToast}
             />
           )}
