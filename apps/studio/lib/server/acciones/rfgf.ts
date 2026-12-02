@@ -223,13 +223,17 @@ export async function guardarEnlaceRfgf(
     );
   }
   return capturar("No se pudo guardar el enlace.", async () => {
-    await db
-      .insert(schema.rfgfCompeticiones)
-      .values({ competicionId, enlace: texto })
-      .onConflictDoUpdate({
-        target: schema.rfgfCompeticiones.competicionId,
-        set: { enlace: texto },
-      });
+    await db.transaction(async tx => {
+      const [previo] = await tx.select({ enlace: schema.rfgfCompeticiones.enlace })
+        .from(schema.rfgfCompeticiones).where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+      const mismoGrupo = previo && JSON.stringify(grupoDeEnlace(previo.enlace)) === JSON.stringify(grupoDeEnlace(texto));
+      await tx.insert(schema.rfgfCompeticiones)
+        .values({ competicionId, enlace: texto })
+        .onConflictDoUpdate({
+          target: schema.rfgfCompeticiones.competicionId,
+          set: { enlace: texto, ...(mismoGrupo ? {} : { clasificacion: null }) },
+        });
+    });
     return null;
   });
 }

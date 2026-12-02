@@ -822,7 +822,7 @@ it("guarda el árbitro de un partido ya jugado, aunque ya tuviera marcador", asy
 it("compara la clasificación con la oficial y deja dicho en qué no cuadra", async () => {
   const { s, db, competicionId, sincronizarCompeticion } = await conPartidoPorJugar();
   const oficial = (equipo: string, puntos: number, golesFavor: number, golesContra: number) => ({
-    posicion: 1,
+    posicion: equipo === "EQUIPO LOCAL" ? 1 : 2,
     equipo,
     puntos,
     jugados: 1,
@@ -853,6 +853,10 @@ it("compara la clasificación con la oficial y deja dicho en qué no cuadra", as
     diferencias: ["Equipo Visitante: 1 puntos en la oficial y 0 aquí."],
     sanciones: [],
   });
+  expect(fila?.clasificacion?.tabla).toMatchObject({
+    jornada: 1, leidaEn: AHORA.toISOString(),
+    filas: [{ posicion: 1, puntos: 3 }, { posicion: 2, puntos: 1 }],
+  });
   expect(fila?.resumen).toContain("la clasificación no cuadra con la oficial en 1 equipo");
 
   // Cuando cuadra, se guarda sin diferencias.
@@ -867,6 +871,14 @@ it("compara la clasificación con la oficial y deja dicho en qué no cuadra", as
   );
   const [despues] = await db.select().from(s.rfgfCompeticiones);
   expect(despues?.clasificacion?.diferencias).toEqual([]);
+  const completa = despues?.clasificacion?.tabla;
+  expect(completa?.filas[1]?.puntos).toBe(0);
+  globalThis.clasificacionDeMentira = [oficial("EQUIPO LOCAL", 3, 1, 0)];
+  await sincronizarCompeticion(competicionId, descargadorDe("").descargador,
+    new Date(AHORA.getTime() + 8 * 3_600_000));
+  const [parcial] = await db.select().from(s.rfgfCompeticiones);
+  expect(parcial?.clasificacion?.tabla).toEqual(completa);
+  expect(parcial?.clasificacion?.diferencias).not.toEqual([]);
 });
 
 it("apunta a los jugadores del club con su código y trae sus cifras oficiales", async () => {

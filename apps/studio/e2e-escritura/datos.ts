@@ -8,4 +8,4 @@ import path from "node:path";
  */
 export const DIR_ESCRITURA =
   process.env.SANTISO_E2E_DIR ?? mkdtempSync(path.join(os.tmpdir(), "santiso-e2e-escritura-"));
-export const PUERTO_ESCRITURA = 3111;
+export const PUERTO_ESCRITURA = Number(new URL(process.env.STUDIO_E2E_URL ?? "http://127.0.0.1:3111").port);

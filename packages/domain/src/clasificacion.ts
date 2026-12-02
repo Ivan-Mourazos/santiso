@@ -19,6 +19,16 @@ export interface LineaClasificacion {
   diferencia: number;
 }
 
+export interface TablaOficialClasificacion {
+  jornada: number;
+  leidaEn: string;
+  filas: (Omit<LineaClasificacion, "diferencia"> & {
+    posicion: number;
+    equipo: string;
+    sancion: number;
+  })[];
+}
+
 const nuevaLinea = (equipoId: string): LineaClasificacion => ({
   equipoId,
   puntos: 0,
@@ -41,11 +51,12 @@ const nuevaLinea = (equipoId: string): LineaClasificacion => ({
  * pero allí se aplicaba dentro del comparador de `sort`, donde no funciona: al no ser
  * transitivo, el orden de dos equipos podía deducirse a través de un tercero sin llegar a
  * compararlos. La mini-liga resuelve eso y además cubre los empates de tres o más.
- * La Fase 6 añade `clasificacion_ajustes` y desempates configurables por competición.
+ * Los ajustes se aplican antes de formar los grupos de equipos empatados.
  */
 export function calcularClasificacion(
   equipoIds: readonly string[],
   partidos: readonly PartidoClasificacion[],
+  ajustes: readonly { equipoId: string; puntos: number }[] = [],
 ): LineaClasificacion[] {
   const tabla = new Map(equipoIds.map((id) => [id, nuevaLinea(id)]));
 
@@ -78,6 +89,11 @@ export function calcularClasificacion(
       local.puntos++;
       visitante.puntos++;
     }
+  }
+
+  for (const ajuste of ajustes) {
+    const fila = tabla.get(ajuste.equipoId);
+    if (fila) fila.puntos += ajuste.puntos;
   }
 
   const filas = [...tabla.values()].map((linea) => ({

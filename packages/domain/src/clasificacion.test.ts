@@ -22,6 +22,22 @@ const posicionDe = (tabla: { equipoId: string }[], equipoId: string) => {
 };
 
 describe("calcularClasificacion", () => {
+  it("forma los grupos de desempate después de sumar sanciones y puntos concedidos", () => {
+    const tabla = calcularClasificacion(
+      ["a", "b", "c"],
+      [finalizado("b", "a", 1, 0), finalizado("a", "c", 5, 0), finalizado("a", "c", 4, 0)],
+      [
+        { equipoId: "a", puntos: -4 },
+        { equipoId: "a", puntos: 1 },
+      ],
+    );
+    expect(tabla.map((f) => [f.equipoId, f.puntos])).toEqual([
+      ["b", 3],
+      ["a", 3],
+      ["c", 0],
+    ]);
+  });
+
   it("incluye a todos los equipos aunque no hayan jugado", () => {
     const tabla = calcularClasificacion(["a", "b"], []);
     expect(tabla).toHaveLength(2);

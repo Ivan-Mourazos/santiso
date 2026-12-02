@@ -12,7 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const DIR =
   process.env.SANTISO_E2E_DIR ?? mkdtempSync(path.join(os.tmpdir(), "santiso-e2e-acceso-"));
-const PUERTO = 3112;
+const PUERTO = Number(new URL(process.env.STUDIO_E2E_URL ?? "http://127.0.0.1:3112").port);
 const URL_BASE = `http://127.0.0.1:${PUERTO}`;
 
 export default defineConfig({

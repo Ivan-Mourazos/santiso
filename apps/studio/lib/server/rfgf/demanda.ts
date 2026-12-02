@@ -489,7 +489,7 @@ export async function actualizarClasificacion(
         await db
           .update(schema.rfgfCompeticiones)
           .set({ clasificacion: comparacion })
-          .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+          .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, competicion.enlace)));
         return {
           cuadra: comparacion.diferencias.length === 0 && errores.length === 0,
           jornadaOficial: comparacion.jornada,

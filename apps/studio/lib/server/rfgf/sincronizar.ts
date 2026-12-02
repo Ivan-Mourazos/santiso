@@ -41,7 +41,7 @@ import {
   partidoDeActa,
   type PartidoLocal,
 } from "@/lib/rfgf/plan";
-import { compararClasificacion } from "@/lib/rfgf/clasificacion";
+import { actualizarTablaOficial, compararClasificacion } from "@/lib/rfgf/clasificacion";
 import { guardarActaCompleta } from "../guardar-acta";
 import {
   acreditarMarcador,
@@ -56,7 +56,7 @@ import {
 } from "@/lib/server/partidos";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import { listarCampos } from "@/lib/server/consultas/campos";
-import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
+import { leerClasificacion } from "@/lib/server/consultas/clasificacion";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
 import { obtenerDb } from "@/lib/server/db";
 import type { DescargadorRfgf } from "./descargador";
@@ -659,10 +659,12 @@ export async function compararConOficial(
     leidas?.set(url, oficial);
   }
   if (oficial.filas.length === 0) return null;
-  const propia = await clasificacionDeCompeticion(competicionId);
+  const { calculada: propia, anterior } = await leerClasificacion(competicionId);
+  const tabla = actualizarTablaOficial(anterior, oficial, propia, ahora.toISOString());
   return {
     jornada: oficial.jornada,
     comparadaEn: ahora.toISOString(),
+    ...(tabla ? { tabla } : {}),
     ...compararClasificacion(
       oficial.filas,
       propia.map((f) => ({
@@ -853,7 +855,7 @@ async function sincronizarCompeticionSinCandado(
       // Una pasada sin novedades no borra lo último que pasó.
       ...(partes.length > 0 ? { resumen: partes.join(" · ") } : {}),
     })
-    .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+    .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, fila.enlace)));
   return resumen;
 }
 

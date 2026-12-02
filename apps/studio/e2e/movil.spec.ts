@@ -172,7 +172,6 @@ for (const ancho of [360, 390]) {
       "Equipo",
       "PTS",
       "PJ",
-      "DG",
     ]);
     const detalle = conResultados.first().getByRole("button", { name: /^Ver estadísticas de / });
     // Tocar un equipo abre su ficha en una hoja: números, forma, lo que le queda y goleadores.

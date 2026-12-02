@@ -2,6 +2,7 @@ import { schema as s, type ConexionDb } from "@santiso/db";
 import { crearDbPrueba } from "@santiso/db/testing";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { leerClasificacion } from "./clasificacion";
 import { pantallaJornada } from "./jornada";
 import { fichaEquipo, partidosDeLiga } from "./partidos-liga";
 import { listarPartidos } from "./calendario";
@@ -297,6 +298,25 @@ describe("pantallaJornada", () => {
   it("da la posición del Santiso en la liga", async () => {
     const [p] = (await pantallaJornada("2026-09-23")).categorias[0]!.partidos;
     expect(p!.clasificacion).toEqual({ posicion: 1, puntos: 3, jugados: 1, equipos: 3 });
+  });
+
+  it("Inicio y la tabla muestran el mismo puesto cuando la federación resuelve el empate", async () => {
+    const { filas } = await leerClasificacion("liga");
+    const fecha = "2026-09-28T12:00:00Z";
+    const oficial = [...filas].sort((a, b) => Number(a.equipoId === "santiso") - Number(b.equipoId === "santiso"));
+    await conexion.db.insert(s.rfgfCompeticiones).values({ competicionId: "liga", enlace: "prueba",
+      clasificacion: { jornada: 2, comparadaEn: fecha, sanciones: [], diferencias: [],
+        tabla: { jornada: 2, leidaEn: fecha, filas: oficial.map((fila, i) => ({
+          ...fila, equipo: fila.nombre, posicion: i + 1, puntos: 3, sancion: 0,
+        })) },
+      },
+    });
+    const visible = await leerClasificacion("liga");
+    const puesto = visible.filas.findIndex(f => f.equipoId === "santiso") + 1;
+    const [partido] = (await pantallaJornada("2026-09-23")).categorias[0]!.partidos;
+    expect(visible.fuente.tipo).toBe("oficial");
+    expect(puesto).toBe(3);
+    expect(partido?.clasificacion?.posicion).toBe(puesto);
   });
 
   it("otra semana, otros partidos; una semana sin partido deja la categoría vacía", async () => {

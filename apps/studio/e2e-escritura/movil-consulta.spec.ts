@@ -142,7 +142,6 @@ test("clasificación móvil prioriza columnas, despliega detalle y guarda varias
     "Equipo",
     "PTS",
     "PJ",
-    "DG",
   ]);
   const detalle = tabla.getByRole("button", { name: `Ver estadísticas de ${LOCAL}`, exact: true });
   await detalle.click();

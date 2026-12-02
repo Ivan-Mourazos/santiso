@@ -86,7 +86,7 @@ export default function FichaEquipo({
               <img src={fila.escudoUrl} alt="" />
             )}
             <p>
-              <strong>{puesto}º</strong> · {fila.puntos} puntos
+              <strong>{puesto}º</strong> · {fila.puntos} {Math.abs(fila.puntos) === 1 ? "punto" : "puntos"}
             </p>
           </div>
           <section aria-label={`Estadísticas de ${fila.nombre}`}>

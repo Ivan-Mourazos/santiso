@@ -6,7 +6,15 @@ import { useStudio, useUnsavedChanges } from "@/components/studio/StudioContext"
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { guardarReglas } from "@/lib/server/acciones/competiciones";
-import { aFila, entero, validarZonas, type Fila } from "@/lib/clasificacion/zonas";
+import {
+  aFila,
+  avisoSolape,
+  entero,
+  puestosPrevios,
+  validarZonas,
+  zonaDePuesto,
+  type Fila,
+} from "@/lib/clasificacion/zonas";
 import styles from "./Clasificacion.module.css";
 
 interface Props {
@@ -95,10 +103,8 @@ export default function DialogoZonas({
     onCerrar();
   }
 
-  // Color de cada puesto para la vista previa (la última zona que lo nombre, como la tabla).
-  const total = Math.max(equipos, ...filas.map((f) => entero(f.hasta)).filter(Number.isFinite), 1);
-  const colorDe = (puesto: number) =>
-    filas.find((f) => puesto >= entero(f.desde) && puesto <= entero(f.hasta))?.color ?? null;
+  const previas = filas.map((f) => ({ ...f, puestos: puestosPrevios(f, equipos) }));
+  const solape = avisoSolape(previas);
 
   return (
     <Dialog
@@ -136,26 +142,37 @@ export default function DialogoZonas({
                   onChange={(e) => editar(f.id, { nombre: e.target.value })}
                   autoFocus={!f.nombre && i === filas.length - 1}
                 />
-                <label className={styles.tramo}>
-                  del
-                  <input
-                    type="number"
-                    min={1}
-                    max={equipos || undefined}
-                    aria-label={`Desde el puesto (zona ${i + 1})`}
-                    value={f.desde}
-                    onChange={(e) => editar(f.id, { desde: e.target.value })}
-                  />
-                  al
-                  <input
-                    type="number"
-                    min={1}
-                    max={equipos || undefined}
-                    aria-label={`Hasta el puesto (zona ${i + 1})`}
-                    value={f.hasta}
-                    onChange={(e) => editar(f.id, { hasta: e.target.value })}
-                  />
-                </label>
+                {f.lista !== undefined ? (
+                  <label className={styles.tramo}>
+                    Puestos
+                    <input
+                      aria-label={`Puestos de la zona ${i + 1}`}
+                      value={f.lista}
+                      onChange={(e) => editar(f.id, { lista: e.target.value })}
+                    />
+                  </label>
+                ) : (
+                  <label className={styles.tramo}>
+                    del
+                    <input
+                      type="number"
+                      min={1}
+                      max={equipos || undefined}
+                      aria-label={`Desde el puesto (zona ${i + 1})`}
+                      value={f.desde}
+                      onChange={(e) => editar(f.id, { desde: e.target.value })}
+                    />
+                    al
+                    <input
+                      type="number"
+                      min={1}
+                      max={equipos || undefined}
+                      aria-label={`Hasta el puesto (zona ${i + 1})`}
+                      value={f.hasta}
+                      onChange={(e) => editar(f.id, { hasta: e.target.value })}
+                    />
+                  </label>
+                )}
                 <select
                   className={styles.zonaColor}
                   aria-label={`Color de la zona ${i + 1}`}
@@ -191,10 +208,15 @@ export default function DialogoZonas({
         </div>
 
         <div>
+          {solape && (
+            <p className={styles.solape} role="alert">
+              {solape}
+            </p>
+          )}
           <p className={styles.nota}>Así queda la tabla:</p>
           <ol className={styles.tira} aria-label="Vista previa de los puestos">
-            {Array.from({ length: total }, (_, i) => {
-              const color = colorDe(i + 1);
+            {Array.from({ length: equipos }, (_, i) => {
+              const color = zonaDePuesto(previas, i + 1)?.color;
               return (
                 <li key={i} style={color ? conColor(color) : undefined} data-zona={Boolean(color)}>
                   {i + 1}

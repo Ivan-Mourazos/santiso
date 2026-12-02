@@ -34,6 +34,15 @@ describe("acciones de competiciones", () => {
     vi.restoreAllMocks();
   });
 
+  it("rechaza guardar zonas desde una sesión de técnico", async () => {
+    const { acciones } = await entorno();
+    const sesion = await import("@/lib/server/acceso/sesion");
+    const config = await import("@/lib/acceso/config");
+    vi.spyOn(config, "accesoActivo").mockReturnValue(true);
+    vi.spyOn(sesion, "usuarioActual").mockResolvedValue({ id: "usuario", nombre: "Míster", usuario: "mister", rol: "tecnico" });
+    expect(await acciones.guardarReglas("liga", [])).toMatchObject({ ok: false, error: "Solo el administrador puede hacer eso." });
+  });
+
   it("crea la competición en la temporada activa", async () => {
     const { acciones } = await entorno();
     expect(

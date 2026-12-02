@@ -43,7 +43,7 @@ export interface EquipoDto {
   color_2: string | null;
 }
 
-/** Fila de la clasificación calculada, ya con los datos de presentación del equipo. */
+/** Fila de la clasificación visible, ya con los datos de presentación del equipo. */
 export interface FilaClasificacion extends LineaClasificacion {
   nombre: string;
   escudoUrl: string | null;
@@ -53,13 +53,13 @@ export interface FilaClasificacion extends LineaClasificacion {
 export interface PantallaClasificacion {
   filas: FilaClasificacion[];
   reglas: ReglaClasificacion[];
-  /** Cómo queda frente a la oficial de la federación; `null` si no se ha comparado. */
-  oficial: {
-    jornada: number;
-    comparadaEn: string;
-    diferencias: string[];
-    sanciones: { equipo: string; puntos: number }[];
-  } | null;
+  fuente:
+    | { tipo: "oficial"; jornada: number; leidaEn: string }
+    | {
+        tipo: "calculada";
+        motivo: string;
+        ajustes: { equipo: string; puntos: number; motivo: string }[];
+      };
 }
 
 /** @deprecated Ver TemporadaDto. `foto_url` es ahora una ruta local `/media/<clave>`. */

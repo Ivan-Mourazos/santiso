@@ -38,10 +38,10 @@ test("sin sesión no se ve nada: ni pantallas, ni datos, ni imágenes", async ({
   expect((await request.post("/admin/multas", { data: "[]" })).status()).toBe(401);
 });
 
-test("una cookie inventada no abre nada", async ({ browser }) => {
+test("una cookie inventada no abre nada", async ({ browser, baseURL }) => {
   const contexto = await browser.newContext();
   await contexto.addCookies([
-    { name: "santiso_sesion", value: "inventada", url: "http://127.0.0.1:3112" },
+    { name: "santiso_sesion", value: "inventada", url: baseURL! },
   ]);
   const page = await contexto.newPage();
   await page.goto("/admin/multas");
@@ -120,6 +120,20 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await page.goto("/admin/multas");
   await expect(page.getByRole("heading", { name: "Multas", level: 1 })).toBeVisible();
   await contexto.close();
+});
+
+test("solo el administrador puede abrir el editor de zonas", async ({ browser }) => {
+  for (const quien of [ADMIN, MISTER]) {
+    const { contexto, page } = await sesionDe(browser, quien);
+    await page.goto("/admin/clasificacion?categoria=Senior");
+    await expect(page.getByRole("table", { name: /Clasificación/ })).toBeVisible();
+    const boton = page.getByRole("button", { name: "Zonas de la clasificación" });
+    if (quien === ADMIN) {
+      await boton.click();
+      await expect(page.getByRole("dialog", { name: "Zonas de la clasificación" })).toBeVisible();
+    } else await expect(boton).toHaveCount(0);
+    await contexto.close();
+  }
 });
 
 test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {

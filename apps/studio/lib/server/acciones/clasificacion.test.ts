@@ -149,11 +149,92 @@ describe("cargarPantallaClasificacion", () => {
     expect(pantalla.datos.reglas).toEqual(reglas);
   });
 
+  it("respeta el desempate y los puntos oficiales; con marcadores posteriores o JSON antiguo aplica los ajustes", async () => {
+    const { acciones, competicionId, jornadaId, porNombre } = await entorno();
+    const { schema } = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    const { eq } = await import("drizzle-orm");
+    const [primero, segundo, tercero] = ["Rival B", "Santiso", "Rival A"] as const;
+    const comparacion = {
+      jornada: 1,
+      comparadaEn: "2026-10-10T12:00:00Z",
+      diferencias: [],
+      sanciones: [{ equipo: segundo, puntos: 2 }],
+    };
+    const tabla = {
+      jornada: 1,
+      leidaEn: comparacion.comparadaEn,
+      filas: [primero, segundo, tercero].map((equipo, i) => ({
+        equipo,
+        equipoId: porNombre(equipo),
+        posicion: i + 1,
+        puntos: i === 2 ? 0 : 1,
+        jugados: 1,
+        ganados: i === 1 ? 1 : 0,
+        empatados: i === 0 ? 1 : 0,
+        perdidos: i === 2 ? 1 : 0,
+        golesFavor: i === 1 ? 2 : 0,
+        golesContra: i === 2 ? 2 : 0,
+        sancion: i === 1 ? 2 : 0,
+      })),
+    };
+    await db
+      .insert(schema.partidos)
+      .values({
+        jornadaId,
+        equipoLocalId: porNombre(segundo),
+        equipoVisitanteId: porNombre(tercero),
+        estado: "finalizado",
+        golesLocal: 2,
+        golesVisitante: 0,
+      });
+    await db
+      .insert(schema.rfgfCompeticiones)
+      .values({ competicionId, enlace: "grupo", clasificacion: comparacion });
+    await db
+      .insert(schema.clasificacionAjustes)
+      .values({
+        competicionId,
+        equipoId: porNombre(segundo),
+        puntos: -2,
+        motivo: "Acuerdo del comité",
+      });
+    async function visible() {
+      const r = await acciones.cargarPantallaClasificacion(competicionId);
+      if (!r.ok) throw new Error(r.error);
+      return r.datos;
+    }
+    expect((await visible()).fuente).toMatchObject({
+      tipo: "calculada",
+      motivo: expect.stringContaining("completa"),
+    });
+    await db.update(schema.rfgfCompeticiones).set({ clasificacion: { ...comparacion, tabla } });
+    const oficial = await visible();
+    expect(oficial.fuente.tipo).toBe("oficial");
+    expect(oficial.filas.map((f) => [f.nombre, f.puntos])).toEqual([
+      [primero, 1],
+      [segundo, 1],
+      [tercero, 0],
+    ]);
+    await db.update(schema.jornadas).set({ numero: 2 }).where(eq(schema.jornadas.id, jornadaId));
+    const local = await visible();
+    expect(local.fuente).toMatchObject({
+      tipo: "calculada",
+      motivo: expect.stringContaining("J2"),
+      ajustes: [{ puntos: -2, motivo: "Acuerdo del comité" }],
+    });
+    expect(local.filas[0]).toMatchObject({ nombre: segundo, puntos: 1 });
+  });
+
   it("devuelve una pantalla vacía si la competición no existe", async () => {
     const { acciones } = await entorno();
     expect(await acciones.cargarPantallaClasificacion("no-existe")).toEqual({
       ok: true,
-      datos: { filas: [], reglas: [], oficial: null },
+      datos: {
+        filas: [],
+        reglas: [],
+        fuente: { tipo: "calculada", motivo: "Competición sin enlace federativo.", ajustes: [] },
+      },
     });
   });
 });
