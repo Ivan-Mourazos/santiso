@@ -143,8 +143,7 @@ test("partidos: nuestro partido jugado sin acta a mano y se abre por enlace", as
   await expect(abierta).toHaveCount(0);
 });
 
-/** La barra de Liga lleva a Archivo y solo arrastra el contexto (categoría), no `j=` ni `id=`. */
-test("partidos: la barra de Liga incluye Archivo y no arrastra parámetros ajenos", async ({
+test("partidos: la barra de Liga conserva la competición y el Archivo solo la categoría", async ({
   page,
 }) => {
   await page.goto("/admin/partidos?categoria=Veteranos&j=2");
@@ -152,8 +151,9 @@ test("partidos: la barra de Liga incluye Archivo y no arrastra parámetros ajeno
   await expect(page).toHaveURL((url) => Boolean(url.searchParams.get("competicion")));
   const contexto = new URL(page.url()).searchParams;
   for (const [nombre, seccion] of [
-    ["Archivo", "archivo"],
     ["Clasificación", "clasificacion"],
+    ["Goleadores", "liga"],
+    ["Plantilla", "veteranos"],
   ] as const) {
     const href = await liga.getByRole("link", { name: nombre }).getAttribute("href");
     const destino = new URL(href!, page.url());
@@ -163,4 +163,7 @@ test("partidos: la barra de Liga incluye Archivo y no arrastra parámetros ajeno
     expect(destino.searchParams.has("j")).toBe(false);
     expect(destino.searchParams.has("partido")).toBe(false);
   }
+  await expect(liga.getByRole("link", { name: /Archivo/ })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Archivo de temporadas" }))
+    .toHaveAttribute("href", "/admin/archivo?categoria=Veteranos");
 });

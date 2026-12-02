@@ -248,7 +248,7 @@ export default function GeneradorCartel({
             tipo="cronoloxia"
             conEventos={false}
           />
-          {partido?.competicion_enlazada && (
+          {partido?.competicion_enlazada && partido.categoria !== "Veteranos" && (
             <TraerPartidoRfgf
               key={partido.id}
               partidoId={partido.id}

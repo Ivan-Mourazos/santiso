@@ -39,7 +39,7 @@ const conColor = (color: string) => ({ "--color-regla": color }) as CSSPropertie
  */
 export default function AdminClasificacion({ categoria }: Props) {
   const { acceso, setParams, showToast } = useStudio();
-  const admin = acceso?.rol !== "tecnico";
+  const puedeEditarZonas = categoria === "Senior" && acceso?.rol !== "tecnico";
   const [editandoZonas, setEditandoZonas] = useState(false);
   const {
     temporadas,
@@ -326,7 +326,7 @@ export default function AdminClasificacion({ categoria }: Props) {
             ))}
           </Select>
         )}
-        {admin && competicion && (
+        {puedeEditarZonas && competicion && (
           <div className={styles.accionZonas}>
             <Button
               size="sm"
@@ -353,7 +353,7 @@ export default function AdminClasificacion({ categoria }: Props) {
         />
       )}
 
-      {admin && editandoZonas && competicion && (
+      {puedeEditarZonas && editandoZonas && competicion && (
         <DialogoZonas
           competicionId={competicion.id}
           competicion={competicion.nombre}

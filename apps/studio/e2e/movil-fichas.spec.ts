@@ -40,7 +40,7 @@ test("fichas: de la plantilla a la ficha completa de un jugador", async ({ page 
   await sinDeslizar(page);
 });
 
-test("fichas: el archivo de temporadas pasadas está en la barra de Liga", async ({ page }) => {
+test("fichas: el archivo de temporadas pasadas está en Más → Club", async ({ page }) => {
   await page.goto("/admin/inicio");
   const liga = page
     .getByRole("navigation", { name: "Accesos rápidos" })
@@ -48,10 +48,14 @@ test("fichas: el archivo de temporadas pasadas está en la barra de Liga", async
   await liga.tap();
   await expect(page).toHaveURL(/\/admin\/partidos/);
   const subnav = page.getByRole("navigation", { name: "Liga", exact: true });
-  const archivo = subnav.getByRole("link", { name: "Archivo", exact: true });
-  await archivo.scrollIntoViewIfNeeded();
+  await expect(subnav.getByRole("link", { name: /Archivo/ })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Accesos rápidos" })
+    .getByRole("button", { name: "Más", exact: true }).tap();
+  const archivo = page.getByRole("dialog", { name: "Más" })
+    .getByRole("region", { name: "Club", exact: true })
+    .getByRole("link", { name: "Archivo de temporadas", exact: true });
   await archivo.tap();
   await expect(page).toHaveURL(/\/admin\/archivo/);
-  await expect(page.getByRole("heading", { level: 1, name: "Archivo" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Archivo de temporadas" })).toBeVisible();
   await sinDeslizar(page);
 });

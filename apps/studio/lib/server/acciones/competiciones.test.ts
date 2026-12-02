@@ -43,6 +43,19 @@ describe("acciones de competiciones", () => {
     expect(await acciones.guardarReglas("liga", [])).toMatchObject({ ok: false, error: "Solo el administrador puede hacer eso." });
   });
 
+  it("Veteranos no admite cambios de zonas ni de ciclo de amarillas", async () => {
+    const { acciones } = await entorno();
+    const creada = await acciones.crearCompeticion({
+      nombre: "Liga Veteranos",
+      categoria: "Veteranos",
+      formato: "liga",
+    });
+    if (!creada.ok) throw new Error(creada.error);
+    const { guardarCicloAmarillas } = await import("./liga");
+    expect(await acciones.guardarReglas(creada.datos.id, [])).toMatchObject({ ok: false });
+    expect(await guardarCicloAmarillas(creada.datos.id, 4)).toMatchObject({ ok: false });
+  });
+
   it("crea la competición en la temporada activa", async () => {
     const { acciones } = await entorno();
     expect(

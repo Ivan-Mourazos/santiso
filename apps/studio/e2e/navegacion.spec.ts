@@ -11,6 +11,19 @@ test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async
     .getByRole("link", { name: "Clasificación", exact: true })
     .click();
   await expect(page).toHaveURL(/\/admin\/clasificacion\?categoria=Veteranos/);
+  const principal = page.getByRole("navigation", { name: "Navegación principal" });
+  const veteranos = principal.getByRole("region", { name: "Consulta de Veteranos" });
+  await expect(veteranos.getByRole("link", { name: "Goleadores de Veteranos" })).toHaveAttribute(
+    "href",
+    "/admin/liga?categoria=Veteranos",
+  );
+  await expect(page.getByRole("main").getByRole("link", { name: "Archivo de temporadas" }))
+    .toHaveAttribute("href", "/admin/archivo?categoria=Veteranos");
+  await veteranos.getByRole("link", { name: "Plantilla de Veteranos" }).click();
+  await expect(page).toHaveURL(/\/admin\/veteranos/);
+  await page.getByRole("button", { name: "Senior", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/partidos(?:\?|$)/);
+  await expect(page.getByRole("button", { name: "Senior", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page
     .getByRole("navigation", { name: "Navegación principal" })
     .getByRole("link", { name: "Plantilla", exact: true })
@@ -18,6 +31,8 @@ test("Liga conserva Veteranos y Equipo o Directiva limpian la categoría", async
   await expect(page).toHaveURL(/\/admin\/jugadores$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);
   await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
+  await expect(principal.getByRole("region", { name: "Club", exact: true })
+    .getByRole("link", { name: "Archivo de temporadas" })).toHaveAttribute("href", "/admin/archivo");
   await page.getByRole("link", { name: "Directiva", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/directiva$/);
   await expect(page.getByRole("group", { name: "Categoría deportiva" })).toHaveCount(0);

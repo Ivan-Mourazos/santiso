@@ -76,6 +76,20 @@ test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazad
   await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
 });
 
+test("Veteranos consulta el partido federado y abre el cartel sin importar el acta", async ({ page }) => {
+  const id = "veteranos-federado-e2e";
+  await page.goto(`/admin/partidos?partido=${id}`);
+  await expect(page.getByRole("button", { name: "Veteranos", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const ficha = page.locator(`[data-detalle-partido="${id}"]`);
+  await expect(ficha).toBeVisible();
+  await expect(ficha.getByRole("button", { name: BOTON })).toHaveCount(0);
+  await expect(ficha.getByRole("link", { name: "Directo" })).toHaveCount(0);
+
+  await page.goto(`/admin/carteles?plantilla=despues&categoria=Veteranos&partido=${id}`);
+  await expect(page.getByRole("region", { name: "Partido del cartel" })).toContainText("Veteranos");
+  await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+});
+
 for (const [width, height] of [
   [360, 800],
   [1280, 720],

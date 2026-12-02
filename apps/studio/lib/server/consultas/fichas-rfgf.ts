@@ -935,18 +935,22 @@ export interface PartidoDeArchivo {
 
 export interface GrupoDeArchivo {
   codGrupo: string;
-  categoria: Categoria;
   competicion: string;
   grupo: string;
-  /** El repaso de cifras de jugadores: «pendiente», «listo» o «sin_acta». */
-  estado: (typeof schema.ESTADOS_GRUPO_HISTORICO)[number];
-  /** Jugadores del club apuntados en el grupo y cuántos con cifras ya leídas. */
-  jugadores: number;
-  conCifras: number;
+  clasificacion: (Pick<ClasificacionHistorica, "formato" | "ronda" | "estado"> & {
+    hayFilas: boolean;
+    propia: FilaHistorica | null;
+  }) | null;
+}
+
+type ClasificacionHistorica = typeof schema.rfgfHistoricoClasificaciones.$inferSelect;
+type FilaHistorica = NonNullable<ClasificacionHistorica["filas"]>[number];
+
+export interface DetalleGrupoDeArchivo {
   /** El archivo de partidos: si se pidió y cómo va. */
   archivo: ReturnType<typeof resumenPartidosHistoricos>;
   partidos: PartidoDeArchivo[];
-  clasificacion: typeof schema.rfgfHistoricoClasificaciones.$inferSelect | null;
+  clasificacion: ClasificacionHistorica | null;
 }
 
 export interface TemporadaDeArchivo {
@@ -957,41 +961,65 @@ export interface TemporadaDeArchivo {
 
 export type ArchivoHistorico = TemporadaDeArchivo[];
 
-/**
- * El archivo de temporadas pasadas: temporada → grupos del club → sus partidos guardados, con
- * el estado de cada cosa. Sin las filas de control internas. Solo lee.
- */
-export async function archivoHistorico(): Promise<ArchivoHistorico> {
+/** Índice de una categoría. Cada resumen incluye como máximo la fila del Santiso. */
+export async function archivoHistorico(categoria: Categoria): Promise<ArchivoHistorico> {
   const { db } = await obtenerDb();
+  const g = schema.rfgfGruposHistoricos;
+  const c = schema.rfgfHistoricoClasificaciones;
   const grupos = await db
-    .select()
-    .from(schema.rfgfGruposHistoricos)
-    .where(ne(schema.rfgfGruposHistoricos.temporada, ""))
-    .orderBy(
-      desc(schema.rfgfGruposHistoricos.temporada),
-      asc(schema.rfgfGruposHistoricos.categoria),
-      asc(schema.rfgfGruposHistoricos.competicion),
-      asc(schema.rfgfGruposHistoricos.codGrupo),
-    );
-  const cuentas = await db
     .select({
-      codGrupo: schema.rfgfHistorico.codGrupo,
-      jugadores: sql<number>`count(*)`,
-      conCifras: sql<number>`sum(case when ${schema.rfgfHistorico.cifras} is not null then 1 else 0 end)`,
+      codGrupo: g.codGrupo,
+      temporada: g.temporada,
+      competicion: g.competicion,
+      grupo: g.grupo,
+      estado: c.estado,
+      formato: c.formato,
+      ronda: c.ronda,
+      hayFilas: sql<number>`coalesce(json_array_length(${c.filas}), 0) > 0`,
+      candidatas: sql<string>`(
+        select json_group_array(json(value)) from json_each(${c.filas})
+        where json_extract(value, '$.equipo') like '%santiso%'
+      )`,
     })
-    .from(schema.rfgfHistorico)
-    .groupBy(schema.rfgfHistorico.codGrupo);
-  const partidos = await db
+    .from(g)
+    .leftJoin(c, eq(c.codGrupo, g.codGrupo))
+    .where(and(eq(g.categoria, categoria), ne(g.temporada, "")))
+    .orderBy(desc(g.temporada), asc(g.competicion), asc(g.codGrupo));
+
+  const porTemporada = new Map<string, GrupoDeArchivo[]>();
+  for (const { temporada, estado, formato, ronda, hayFilas, candidatas, ...grupo } of grupos) {
+    const propia = (JSON.parse(candidatas) as FilaHistorica[]).find((f) => esEquipoPropio(f.equipo));
+    const lista = porTemporada.get(temporada) ?? [];
+    lista.push({
+      ...grupo,
+      clasificacion: estado
+        ? { estado, formato, ronda, hayFilas: Boolean(hayFilas), propia: propia ?? null }
+        : null,
+    });
+    porTemporada.set(temporada, lista);
+  }
+  return [...porTemporada].map(([temporada, lista]) => ({ temporada, grupos: lista }));
+}
+
+/** Detalle de un grupo del índice. Las actas completas conservan el filtro de rol. */
+export async function grupoDeArchivo(
+  categoria: Categoria,
+  codGrupo: string,
+): Promise<DetalleGrupoDeArchivo | null> {
+  const { db } = await obtenerDb();
+  const g = schema.rfgfGruposHistoricos;
+  const p = schema.rfgfHistoricoPartidos;
+  const c = schema.rfgfHistoricoClasificaciones;
+  const [grupo] = await db
     .select()
-    .from(schema.rfgfHistoricoPartidos)
-    .orderBy(
-      asc(schema.rfgfHistoricoPartidos.jornada),
-      asc(schema.rfgfHistoricoPartidos.fechaNominal),
-    );
+    .from(g)
+    .where(and(eq(g.codGrupo, codGrupo), eq(g.categoria, categoria), ne(g.temporada, "")));
+  if (!grupo) return null;
 
   const tablaEventos = schema.rfgfHistoricoEventos;
-  const [clasificaciones, eventos] = await Promise.all([
-    db.select().from(schema.rfgfHistoricoClasificaciones),
+  const [partidos, [clasificacion], eventos] = await Promise.all([
+    db.select().from(p).where(eq(p.codGrupo, codGrupo)).orderBy(asc(p.jornada), asc(p.fechaNominal)),
+    db.select().from(c).where(eq(c.codGrupo, codGrupo)),
     (await soloAdmin())
       ? []
       : db
@@ -1002,7 +1030,9 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
             minuto: tablaEventos.minuto,
           })
           .from(tablaEventos)
-          .orderBy(sql`rowid`),
+          .innerJoin(p, eq(p.id, tablaEventos.partidoId))
+          .where(eq(p.codGrupo, codGrupo))
+          .orderBy(sql`${tablaEventos}.rowid`),
   ]);
   const eventosPorPartido = new Map<string, PartidoDeArchivo["eventos"]>();
   for (const { partidoId, ...evento } of eventos) {
@@ -1010,51 +1040,36 @@ export async function archivoHistorico(): Promise<ArchivoHistorico> {
     if (lista) lista.push(evento);
     else eventosPorPartido.set(partidoId, [evento]);
   }
-  const porTemporada = new Map<string, GrupoDeArchivo[]>();
-  for (const grupo of grupos) {
-    const suyos = partidos.filter((p) => p.codGrupo === grupo.codGrupo);
-    const cuenta = cuentas.find((c) => c.codGrupo === grupo.codGrupo);
-    const codTemporada = codigoDeTemporada(grupo.temporada);
-    const enlace = (codActa: string | null) =>
-      codActa && codTemporada
-        ? urlActaPdf(
-            {
-              codPrimaria: "1000120",
-              codTemporada,
-              codCompeticion: grupo.codCompeticion,
-              codGrupo: grupo.codGrupo,
-            },
-            codActa,
-          )
-        : null;
-    const fila: GrupoDeArchivo = {
-      codGrupo: grupo.codGrupo,
-      categoria: grupo.categoria as Categoria,
-      competicion: grupo.competicion,
-      grupo: grupo.grupo,
-      estado: grupo.estado,
-      jugadores: Number(cuenta?.jugadores ?? 0),
-      conCifras: Number(cuenta?.conCifras ?? 0),
-      archivo: resumenPartidosHistoricos(grupo, suyos),
-      clasificacion: clasificaciones.find((c) => c.codGrupo === grupo.codGrupo) ?? null,
-      partidos: suyos.map((p) => ({
-        id: p.id,
-        jornada: p.jornada,
-        fechaNominal: p.fechaNominal,
-        fecha: p.fecha,
-        local: p.local,
-        visitante: p.visitante,
-        santisoLocal: p.santisoLocal,
-        golesLocal: p.golesLocal,
-        golesVisitante: p.golesVisitante,
-        resultado: resultadoSantiso(p.santisoLocal, p.golesLocal, p.golesVisitante),
-        estado: p.estado,
-        aviso: p.aviso,
-        enlaceActa: enlace(p.codActa),
-        eventos: eventosPorPartido.get(p.id) ?? [],
-      })),
-    };
-    porTemporada.set(grupo.temporada, [...(porTemporada.get(grupo.temporada) ?? []), fila]);
-  }
-  return [...porTemporada].map(([temporada, lista]) => ({ temporada, grupos: lista }));
+  const codTemporada = codigoDeTemporada(grupo.temporada);
+  return {
+    archivo: resumenPartidosHistoricos(grupo, partidos),
+    clasificacion: clasificacion ?? null,
+    partidos: partidos.map((p) => ({
+      id: p.id,
+      jornada: p.jornada,
+      fechaNominal: p.fechaNominal,
+      fecha: p.fecha,
+      local: p.local,
+      visitante: p.visitante,
+      santisoLocal: p.santisoLocal,
+      golesLocal: p.golesLocal,
+      golesVisitante: p.golesVisitante,
+      resultado: resultadoSantiso(p.santisoLocal, p.golesLocal, p.golesVisitante),
+      estado: p.estado,
+      aviso: p.aviso,
+      enlaceActa:
+        p.codActa && codTemporada
+          ? urlActaPdf(
+              {
+                codPrimaria: "1000120",
+                codTemporada,
+                codCompeticion: grupo.codCompeticion,
+                codGrupo,
+              },
+              p.codActa,
+            )
+          : null,
+      eventos: eventosPorPartido.get(p.id) ?? [],
+    })),
+  };
 }

@@ -28,6 +28,11 @@ test("los enlaces antiguos abren Veteranos y conservan la temporada", async ({ p
   await expect(
     page.getByRole("navigation", { name: "Liga" }).getByRole("link", { name: "Clasificación" }),
   ).toHaveAttribute("href", "/admin/clasificacion?categoria=Veteranos");
+  await expect(page.getByRole("main").getByRole("link", { name: "Archivo de temporadas" }))
+    .toHaveAttribute("href", "/admin/archivo?categoria=Veteranos");
+  await page.getByRole("button", { name: "Senior", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/partidos(?:\?|$)/);
+  await expect(page.getByRole("button", { name: "Senior", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 /** Elige temporada y competición; donde van en la hoja de filtros, la abre y la cierra. */
@@ -126,7 +131,7 @@ test("calendario móvil guarda marcador, campo y fecha y mantiene tarjeta con co
   await comprobarControles(page, tarjeta.first());
 });
 
-test("clasificación móvil prioriza columnas, despliega detalle y guarda varias zonas", async ({
+test("clasificación móvil de Veteranos prioriza columnas y despliega detalle", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 844 });
@@ -152,6 +157,15 @@ test("clasificación móvil prioriza columnas, despliega detalle y guarda varias
   await comprobarControles(page, tabla);
   await ficha.getByRole("button", { name: "Cerrar ficha" }).click();
   await expect(ficha).toBeHidden();
+  await expect(page.getByRole("button", { name: "Zonas de la clasificación" })).toHaveCount(0);
+});
+
+test("clasificación móvil Senior guarda varias zonas", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto("/admin/clasificacion?categoria=Senior");
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Copa Convocatoria" });
+  const tabla = page.getByRole("table", { name: "Clasificación de Copa Convocatoria" });
+  await expect(tabla).toBeVisible();
   await page.getByRole("button", { name: "Zonas de la clasificación", exact: true }).click();
   const dialogo = page.getByRole("dialog", { name: "Zonas de la clasificación", exact: true });
   for (let i = 1; i <= 2; i++) {
@@ -166,9 +180,35 @@ test("clasificación móvil prioriza columnas, despliega detalle y guarda varias
   await expect(
     page.getByRole("list", { name: "Zonas de la clasificación", exact: true }),
   ).toContainText("Zona móvil 2");
-  await expect(
-    tabla.getByRole("cell", { name: `${LOCAL} · Zona móvil 1`, exact: true }),
-  ).toBeVisible();
+  await expect(tabla.getByRole("cell", { name: / · Zona móvil 1$/ })).toBeVisible();
+});
+
+test("Liga de Veteranos enlaza partidos, tabla, goleadores, tarjetas, plantilla y carteles", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrirConsulta(page, "clasificacion");
+  const liga = page.getByRole("navigation", { name: "Liga", exact: true });
+  await expect(page.getByRole("table", { name: "Clasificación de Copa Móvil Consulta" })).toBeVisible();
+  await liga.getByRole("link", { name: "Partidos", exact: true }).click();
+  await expect(page.getByText(VISITANTE, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /libreta|directo/i })).toHaveCount(0);
+  await liga.getByRole("link", { name: "Goleadores", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Goleadores" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("list", { name: "Goleadores de la liga" }).getByText("Rival con Acta de Veteranos")).toBeVisible();
+  await page.getByRole("tab", { name: "Tarjetas" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Tarjetas" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Tarjetas de la liga" }).getByText("Rival con Acta de Veteranos")).toBeVisible();
+  await page.getByText("Cómo se calculan los avisos", { exact: true }).click();
+  await expect(page.getByLabel("Amarillas por ciclo")).toHaveCount(0);
+  await liga.getByRole("link", { name: "Plantilla", exact: true }).click();
+  await expect(page.getByRole("table", { name: /Plantilla Veteranos/ }).getByText("Xoán Xogador")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Añadir jugador|Nuevo jugador/ })).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "Carteles", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/carteles\?categoria=Veteranos/);
+  await page.goBack();
+  await page.getByRole("link", { name: /^Ver ficha de Xoán Xogador/ }).click();
+  await page.getByRole("button", { name: "Carrera", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Toda su carrera en la federación" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Editar|Traer cifras|Traer lo que falte/ })).toHaveCount(0);
 });
 
 test("estadísticas móviles muestran métricas principales, detalle, orden y búsqueda", async ({

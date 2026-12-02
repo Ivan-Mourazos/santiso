@@ -50,7 +50,7 @@ export default function AdminMultas({ showToast, showConfirm }: FeedbackMultas) 
     return (
       <EmptyState
         title="No hay temporada activa."
-        detail="Créala en Ajustes › Temporadas para empezar a apuntar multas."
+        detail="Créala en Más › Club › Temporadas para empezar a apuntar multas."
       />
     );
   }

@@ -162,11 +162,15 @@ export async function guardarReglas(
 
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudieron guardar las reglas.", async () => {
-    await db
+    const [guardada] = await db
       .update(schema.competiciones)
       .set({ reglasClasificacion: analizado.data })
-      .where(eq(schema.competiciones.id, competicionId));
-    return null;
+      .where(
+        and(eq(schema.competiciones.id, competicionId), eq(schema.competiciones.categoria, "Senior")),
+      )
+      .returning({ id: schema.competiciones.id });
+    return guardada;
   });
-  return resultado.ok ? exito(null) : resultado;
+  if (!resultado.ok) return resultado;
+  return resultado.datos ? exito(null) : fallo("Elige una competición Senior para editar zonas.");
 }

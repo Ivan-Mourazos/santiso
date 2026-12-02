@@ -104,12 +104,6 @@ export const MENU: readonly PestanaMenu[] = [
             detalle: "Y tarjetas",
             icono: I.balon,
           },
-          {
-            seccion: "archivo",
-            label: "Archivo",
-            detalle: "Temporadas pasadas",
-            icono: I.reloj,
-          },
         ],
       },
     ],
@@ -215,6 +209,18 @@ export const MENU: readonly PestanaMenu[] = [
       {
         titulo: "Club",
         entradas: [
+          {
+            seccion: "archivo",
+            label: "Archivo de temporadas",
+            detalle: "Resultados y tablas de temporadas pasadas",
+            icono: I.reloj,
+          },
+          {
+            seccion: "temporadas",
+            label: "Temporadas",
+            detalle: "Temporada activa",
+            icono: I.calendario,
+          },
           { seccion: "directiva", label: "Directiva", detalle: "Del club", icono: I.directiva },
         ],
       },
@@ -224,7 +230,6 @@ export const MENU: readonly PestanaMenu[] = [
         entradas: [
           { seccion: "equipos", label: "Equipos", icono: I.escudo },
           { seccion: "patrocinadores", label: "Patrocinadores y logos", icono: I.estrella },
-          { seccion: "temporadas", label: "Temporadas", icono: I.calendario },
           { seccion: "ajustes-graficos", label: "Ajustes gráficos", icono: I.ajustes },
           { seccion: "usuarios", label: "Usuarios", icono: I.persona },
           { seccion: "cuenta", label: "Mi cuenta", icono: I.persona },

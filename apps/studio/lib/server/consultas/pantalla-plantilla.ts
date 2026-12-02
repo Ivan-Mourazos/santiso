@@ -30,7 +30,7 @@ export async function pantallaPlantilla(
   const [plantilla, competiciones, partidos] = await Promise.all([
     listarJugadores(categoria, temporada.id),
     listarCompeticionesDeTemporada(temporada.id, categoria),
-    partidosDelClub(temporada.id, "Senior", hoyLocal(), null),
+    categoria === "Senior" ? partidosDelClub(temporada.id, categoria, hoyLocal(), null) : [],
   ]);
   const seleccion = competiciones.filter((c) => !competicionId || c.id === competicionId);
   const [estadisticas, { disciplina, disciplinaPendiente }] = await conLecturaEstadisticas((tx) =>

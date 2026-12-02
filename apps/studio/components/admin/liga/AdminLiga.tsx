@@ -112,7 +112,7 @@ export default function AdminLiga({ categoria, showToast }: Props) {
     loadCompeticiones,
   } = useCompeticiones(categoria, true);
   const { acceso, params, setParams } = useStudio();
-  const admin = acceso?.rol !== "tecnico";
+  const puedeGestionar = categoria === "Senior" && acceso?.rol !== "tecnico";
   const [pantalla, setPantalla] = useState<PantallaLiga | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -243,7 +243,7 @@ export default function AdminLiga({ categoria, showToast }: Props) {
                 {pantalla.partidosSinLeer > 0 && ` Sin leer: ${pantalla.partidosSinLeer}.`}
                 {pantalla.jornadasPorTraer.length > 0 &&
                   ` Faltan actas de ${pantalla.jornadasPorTraer.map((j) => `J${j}`).join(", ")}.`}
-                {admin && (
+                {puedeGestionar && (
                   <>
                     {" "}
                     <Link href="/admin/federacion">Ir a Federación</Link>
@@ -308,7 +308,7 @@ export default function AdminLiga({ categoria, showToast }: Props) {
               partido de su equipo se pierde al menos el siguiente. Cuántos partidos caen por una
               roja lo decide el comité y no está en las actas: compruébalo.
             </p>
-            {admin && (
+            {puedeGestionar && (
               <div className={styles.ciclo}>
                 <Field
                   label="Amarillas por ciclo"

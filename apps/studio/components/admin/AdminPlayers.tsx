@@ -152,10 +152,15 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   useEffect(() => {
     const id = window.setTimeout(() => {
       void fetchJugadores();
-      void fetchCandidatos(false);
     }, 0);
     return () => window.clearTimeout(id);
-  }, [fetchJugadores, fetchCandidatos]);
+  }, [fetchJugadores]);
+
+  useEffect(() => {
+    if (!editable) return;
+    const id = window.setTimeout(() => void fetchCandidatos(false), 0);
+    return () => window.clearTimeout(id);
+  }, [editable, fetchCandidatos]);
 
   const linea = (j: JugadorDto) => lineaDe(j.posicion as Posicion | null) ?? "—";
   const visibles = filtrarJugadores(jugadores, filtro).sort((a, b) => {
@@ -267,7 +272,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     contenido = (
       <EmptyState
         title="Todavía no hay ninguna temporada."
-        detail="Crea la temporada en Ajustes › Temporadas y vuelve aquí para montar la plantilla."
+        detail="Crea la temporada en Más › Club › Temporadas."
       />
     );
   } else if (errorCarga) {

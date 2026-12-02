@@ -177,7 +177,9 @@ function FilaPartido({
   const panelId = useId();
   const propio = p.local.propio || p.visitante.propio;
   const rotulo = rotuloInterrupcion(p.estado, p.federacion);
-  const puedeTraer = competicion.enlazada && acceso?.rol !== "tecnico";
+  const senior = competicion.categoria === "Senior";
+  const puedeAbrirDirecto = propio && senior;
+  const puedeTraer = senior && competicion.enlazada && acceso?.rol !== "tecnico";
   const goles = p.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia");
   const tarjetas = p.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia");
 
@@ -265,9 +267,9 @@ function FilaPartido({
           {p.motivoProvisional && (
             <Toast kind="warning" message="Resultado provisional. Pendiente de acta completa." />
           )}
-          {(propio || puedeTraer) && (
+          {(puedeAbrirDirecto || puedeTraer) && (
             <div className={styles.acciones}>
-              {propio && categoria === "Senior" && (
+              {puedeAbrirDirecto && (
                 <Link
                   href={`/admin/directo?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`}
                   transitionTypes={["nav-forward"]}

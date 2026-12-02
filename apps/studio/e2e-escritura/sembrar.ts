@@ -439,6 +439,55 @@ async function sembrar() {
       minuto: 60,
     },
   ]);
+  // Otro partido de la misma jornada con acta leída. El partido propio lo edita Calendario.
+  const [actaConsulta] = await db.insert(schema.partidos).values({
+    jornadaId: consultaJornada!.id,
+    equipoLocalId: consultaEquipos[2]!.id,
+    equipoVisitanteId: consultaEquipos[3]!.id,
+    golesLocal: 1,
+    golesVisitante: 0,
+    estado: "finalizado",
+    fecha: "2025-10-05T16:00:00.000Z",
+  }).returning({ id: schema.partidos.id });
+  await db.insert(schema.ajustes).values({
+    id: `rfgf:marcador:${actaConsulta!.id}`,
+    valor: { local: 1, visitante: 0, cobertura: "leida" },
+  });
+  const personaConsulta = "Rival con Acta de Veteranos";
+  await db.insert(schema.ligaEventos).values(
+    (["gol", "amarilla"] as const).map((tipo) => ({
+      partidoId: actaConsulta!.id,
+      equipoId: consultaEquipos[2]!.id,
+      persona: personaConsulta,
+      personaClave: claveNombre(personaConsulta),
+      tipo,
+    })),
+  );
+
+  const [veteranaFederada] = await db.insert(schema.competiciones).values({
+    temporadaId: activa.id,
+    categoria: "Veteranos",
+    nombre: "Copa Federada Veteranos",
+    orden: 30,
+  }).returning({ id: schema.competiciones.id });
+  await db.insert(schema.rfgfCompeticiones).values({
+    competicionId: veteranaFederada!.id,
+    enlace: "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=21&codcompeticion=9300&codgrupo=9300",
+  });
+  const [jornadaVeteranaFederada] = await db.insert(schema.jornadas).values({
+    competicionId: veteranaFederada!.id,
+    numero: 1,
+  }).returning({ id: schema.jornadas.id });
+  await db.insert(schema.partidos).values({
+    id: "veteranos-federado-e2e",
+    jornadaId: jornadaVeteranaFederada!.id,
+    equipoLocalId: consultaEquipos[0]!.id,
+    equipoVisitanteId: consultaEquipos[1]!.id,
+    golesLocal: 2,
+    golesVisitante: 1,
+    estado: "finalizado",
+    fecha: "2025-11-08T16:00:00.000Z",
+  });
 
   // Partidos privados de convocatoria y alineación, en Senior con dos equipos propios de la copa.
   // Fecha pasada y sin finalizar: solo aparecen al pedirlos, sin cambiar el próximo partido de
@@ -734,6 +783,14 @@ async function sembrar() {
       tipo: "amarilla",
       minuto: "40",
     },
+    ...[["SIN MINUTO", ""], ["MINUTO CERO", "0"], ["MINUTO AÑADIDO", "45+1"]].map(([persona, minuto]) => ({
+      partidoId: historico!.id,
+      lado: "local" as const,
+      persona: persona!,
+      personaClave: claveNombre(persona!),
+      tipo: "amarilla" as const,
+      minuto,
+    })),
   ]);
 
   // Dos clubes de la federación que encajan con «Rival Ficticio»: hay que elegir a mano.
@@ -867,6 +924,17 @@ async function sembrar() {
     { codGrupo: "9010", formato: "copa", jornada: 2, ronda: "Octavos", estado: "leido" },
     { codGrupo: "9011", formato: "liga", jornada: 22, filas: filasClasificacion, estado: "leido" },
   ]);
+  await db.insert(schema.rfgfHistoricoPartidos).values({
+    codGrupo: "9012",
+    jornada: 1,
+    fechaNominal: "2024-02-11",
+    local: "U.D. Santiso",
+    visitante: "Rival de Segunda Fase",
+    santisoLocal: true,
+    golesLocal: 1,
+    golesVisitante: 0,
+    estado: "listo",
+  });
   cerrar();
   console.log(`Datos de prueba en ${DIR_ESCRITURA}`);
 }

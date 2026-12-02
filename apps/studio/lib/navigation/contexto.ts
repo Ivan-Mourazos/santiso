@@ -8,7 +8,7 @@ export const SECCIONES = [
   { id: "liga", label: "Goleadores" },
   { id: "federacion", label: "Federación", admin: true },
   { id: "escudos", label: "Escudos", admin: true },
-  { id: "archivo", label: "Archivo" },
+  { id: "archivo", label: "Archivo de temporadas" },
   // Fichas: se abren tocando un equipo o un jugador, no desde el menú.
   { id: "equipo", label: "Ficha de equipo", oculta: true },
   { id: "jugador", label: "Ficha de jugador", oculta: true },

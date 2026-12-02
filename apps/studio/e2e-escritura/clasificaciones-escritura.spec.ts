@@ -97,6 +97,50 @@ for (const ancho of [360, 1280]) {
   });
 }
 
+test("Archivo pide solo la categoría inicial y el grupo abierto", async ({ page }) => {
+  const lecturas: { parametros: unknown; datos: string }[] = [];
+  await page.route("**/admin/archivo**", async (ruta) => {
+    if (ruta.request().method() !== "POST") return ruta.continue();
+    const respuesta = await ruta.fetch();
+    lecturas.push({ parametros: ruta.request().postDataJSON(), datos: await respuesta.text() });
+    await ruta.fulfill({ response: respuesta });
+  });
+  await page.goto("/admin/archivo?categoria=Senior");
+  const primero = page.locator("summary").filter({ hasText: "Grupo ficticio 1" });
+  await expect(primero).toBeVisible();
+  expect(lecturas.map((lectura) => lectura.parametros)).toEqual([["Senior"]]);
+  expect(lecturas[0]!.datos).not.toMatch(/Antigo Rival Ficticio|Rival de Segunda Fase|Liga Veterana Ficticia|Rival Ficticio 1/);
+  await expect(page.getByRole("table")).toHaveCount(0);
+
+  await primero.click();
+  const partido = page.getByRole("listitem").filter({ hasText: "Antigo Rival Ficticio" });
+  await expect(partido).toBeVisible();
+  expect(lecturas[1]!.parametros).toEqual(["Senior", "9001"]);
+  expect(lecturas[1]!.datos).toContain("Antigo Rival Ficticio");
+  expect(lecturas[1]!.datos).not.toContain("Rival de Segunda Fase");
+  await expect(partido).toContainText(/SIN MINUTO ·/);
+  await expect(partido).toContainText("MINUTO CERO 0'");
+  await expect(partido).toContainText("MINUTO AÑADIDO 45+1'");
+
+  await page.locator("summary").filter({ hasText: "Fase de ascenso" }).click();
+  await expect(page.getByText("U.D. Santiso – Rival de Segunda Fase")).toBeVisible();
+  expect(lecturas[2]!.parametros).toEqual(["Senior", "9012"]);
+  expect(lecturas[2]!.datos).toContain("Rival de Segunda Fase");
+  expect(lecturas[2]!.datos).not.toContain("Antigo Rival Ficticio");
+  await expect(partido).toBeHidden();
+  await primero.click();
+  await expect(partido).toBeVisible();
+  expect(lecturas).toHaveLength(3);
+
+  await page.getByRole("button", { name: "Veteranos", exact: true }).click();
+  await expect(page.getByText("Liga Veterana Ficticia", { exact: true })).toBeVisible();
+  expect(lecturas.map((lectura) => lectura.parametros)).toEqual([
+    ["Senior"], ["Senior", "9001"], ["Senior", "9012"], ["Veteranos"],
+  ]);
+  expect(lecturas[3]!.datos).toContain("Liga Veterana Ficticia");
+  expect(lecturas[3]!.datos).not.toContain("Antigo Rival Ficticio");
+});
+
 test("la tabla, la ficha y las zonas siguen el puesto visible cuando llega un marcador nuevo", async ({
   page,
 }, testInfo) => {

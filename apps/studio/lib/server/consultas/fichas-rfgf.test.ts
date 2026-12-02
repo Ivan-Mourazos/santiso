@@ -372,17 +372,59 @@ describe("ficha completa de jugador", () => {
 
 describe("archivo de temporadas pasadas", () => {
   it("temporada → grupos → partidos, sin filas de control", async () => {
-    await sembrar();
-    const archivo = await consultas.archivoHistorico();
+    const { contraBandeira } = await sembrar();
+    const { db } = conexion;
+    await db.insert(s.rfgfGruposHistoricos).values({
+      codGrupo: "400",
+      categoria: "Veteranos",
+      temporada: "2024-2025",
+      competicion: "Liga Veterana",
+      grupo: "Grupo 1",
+      codCompeticion: "40",
+      codEquipo: "2860",
+    });
+    await db.insert(s.rfgfHistoricoEventos).values({
+      partidoId: contraBandeira.id,
+      lado: "local",
+      tipo: "gol",
+      persona: "Goleador de archivo",
+      personaClave: "goleador de archivo",
+    });
+    const ejecutar = vi.spyOn(conexion.cliente, "execute");
+    const archivo = await consultas.archivoHistorico("Senior");
+    expect(ejecutar).toHaveBeenCalledTimes(1);
+    expect(ejecutar.mock.calls[0]?.[0]).toMatchObject({
+      sql: expect.stringContaining('"rfgf_grupos_historicos"."categoria" = ?'),
+      args: ["Senior", ""],
+    });
     expect(archivo.map((t) => t.temporada)).toEqual(["2024-2025", "2023-2024"]);
-    const [grupo] = archivo[0]!.grupos;
-    expect(grupo).toMatchObject({ codGrupo: "300", estado: "listo", jugadores: 0 });
+    expect(archivo[0]!.grupos.map((g) => g.codGrupo)).toEqual(["300"]);
+    expect(archivo[0]!.grupos[0]).not.toHaveProperty("partidos");
+    expect((await consultas.archivoHistorico("Veteranos"))[0]!.grupos.map((g) => g.codGrupo)).toEqual([
+      "400",
+    ]);
+    ejecutar.mockClear();
+    const grupo = await consultas.grupoDeArchivo("Senior", "300");
+    expect(ejecutar).toHaveBeenCalledTimes(4);
+    for (const [sentencia] of ejecutar.mock.calls) {
+      expect(sentencia).toMatchObject({
+        sql: expect.stringMatching(/where .*"cod_grupo" = \?/i),
+        args: expect.arrayContaining(["300"]),
+      });
+    }
     expect(grupo!.partidos.map((p) => [p.jornada, p.resultado, p.estado])).toEqual([
       [3, "G", "listo"],
       [4, null, "pendiente"],
     ]);
     expect(grupo!.partidos[0]!.enlaceActa).toContain("CodActa=701");
+    expect(grupo!.partidos[0]!.eventos).toContainEqual({
+      minuto: "",
+      persona: "Goleador de archivo",
+      tipo: "gol",
+    });
     expect(grupo!.partidos[1]!.enlaceActa).toBeNull();
-    expect(archivo[1]!.grupos[0]!.archivo.texto).toBe("Sin pedir");
+    expect((await consultas.grupoDeArchivo("Senior", "200"))?.archivo.texto).toBe("Sin pedir");
+    expect(await consultas.grupoDeArchivo("Senior", "400")).toBeNull();
+    expect(await consultas.grupoDeArchivo("Senior", "sin-pasado-Senior")).toBeNull();
   });
 });

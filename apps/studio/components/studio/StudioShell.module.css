@@ -511,6 +511,12 @@
   .barraSeccion[data-con-categoria] .subnavMarco {
     border-bottom: 0;
   }
+  .barraSeccion[data-con-categoria] .subnav {
+    gap: 0;
+  }
+  .barraSeccion[data-con-categoria] .subnav a {
+    padding-inline: var(--ui-space-2);
+  }
   .categories {
     flex-shrink: 0;
   }
@@ -569,6 +575,19 @@
   flex-wrap: wrap;
   gap: var(--ui-space-2);
   margin-bottom: var(--ui-space-3);
+}
+.atajoArchivo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.atajoArchivo:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .atajoCarteles {
   display: inline-flex;

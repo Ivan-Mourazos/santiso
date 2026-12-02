@@ -1,8 +1,8 @@
 "use server";
 
 import { schema } from "@santiso/db";
-import { eq } from "drizzle-orm";
-import { capturar, fallo, type Resultado } from "@/lib/resultado";
+import { and, eq } from "drizzle-orm";
+import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { pantallaLiga, type PantallaLiga } from "@/lib/server/consultas/liga";
 import {
@@ -30,14 +30,19 @@ export async function guardarCicloAmarillas(
   if (!Number.isInteger(ciclo) || ciclo < 2 || ciclo > 20) {
     return fallo("El ciclo de amarillas debe ser un número entre 2 y 20.");
   }
-  return capturar("No se pudo guardar el ciclo de amarillas.", async () => {
+  const resultado = await capturar("No se pudo guardar el ciclo de amarillas.", async () => {
     const { db } = await obtenerDb();
-    await db
+    const [guardada] = await db
       .update(schema.competiciones)
       .set({ amarillasCiclo: ciclo })
-      .where(eq(schema.competiciones.id, competicionId));
-    return null;
+      .where(
+        and(eq(schema.competiciones.id, competicionId), eq(schema.competiciones.categoria, "Senior")),
+      )
+      .returning({ id: schema.competiciones.id });
+    return guardada;
   });
+  if (!resultado.ok) return resultado;
+  return resultado.datos ? exito(null) : fallo("Elige una competición Senior para editar el ciclo.");
 }
 
 /** Los partidos de una jornada de la competición; sin número, la que toca ahora. Solo lee. */
