@@ -311,3 +311,27 @@
 .columna li[data-propio="true"] .hecho {
   color: var(--amarillo);
 }
+
+.historia .cabecera {
+  top: 350px;
+}
+.historia .marcador {
+  top: 520px;
+}
+.historia .linea,
+.historia .columnas {
+  top: 740px;
+  bottom: 470px;
+}
+.historia .linea[data-resumen] {
+  bottom: 600px;
+}
+.historia .resumen {
+  bottom: 465px;
+}
+.historia .pie {
+  bottom: 400px;
+}
+.historia .vacia {
+  top: 950px;
+}

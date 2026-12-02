@@ -8,11 +8,13 @@ import { prepararFotoSubida } from "@/lib/cartel2/subida";
 import { useState, useRef, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import {
-  cargarEventosDePartido,
+  cargarResultadoDePartido,
   cargarPantallaActa,
   cargarPartidoParaActa,
-  cargarJugadoresDePartido,
 } from "@/lib/server/acciones/actas";
+import { cambiosDelDirecto } from "@/lib/cartel2/despues";
+import { cargarDirecto } from "@/lib/server/acciones/directo";
+import { sinConexion } from "@/lib/resultado";
 import { cargarEquiposDeCategoria } from "@/lib/server/acciones/equipos";
 import { TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
 import type { SelectorMatch } from "./Common";
@@ -51,34 +53,6 @@ interface CartelField {
   poblacion: string;
 }
 
-function normalizePlayerRelation(player: CartelPlayer | CartelPlayer[] | null) {
-  return Array.isArray(player) ? (player[0] ?? null) : player;
-}
-
-function getPlayerDisplayName(player: CartelPlayer | CartelPlayer[] | null) {
-  const normalized = normalizePlayerRelation(player);
-  if (!normalized) return "";
-  if (normalized.apodo) return normalized.apodo;
-  if (!normalized.nombre) return "";
-  const parts = normalized.nombre.trim().split(/\s+/);
-  return parts.length > 1 ? `${parts[0]} ${parts[1]}` : normalized.nombre;
-}
-
-/** Nombre corto para el cartel: el apodo si lo hay, si no nombre y primer apellido. */
-function nombreVisible(nombre: string | null, apodo: string | null) {
-  if (apodo?.trim()) return apodo.trim();
-  if (!nombre) return "";
-  const partes = nombre.trim().split(/\s+/);
-  return partes.length > 1 ? `${partes[0]} ${partes[1]}` : nombre;
-}
-
-function mapDbEventType(tipo: string): CronEvent["tipo"] {
-  if (tipo === "tarjeta_amarilla") return "amarela";
-  if (tipo === "tarjeta_roja") return "vermella";
-  if (tipo === "cambio") return "cambio";
-  return "gol";
-}
-
 function mkPlayer(): Player {
   return { id: uuidv4(), dorsal: "", nome: "", eCapitan: false };
 }
@@ -86,22 +60,11 @@ function mkEvent(): CronEvent {
   return {
     id: uuidv4(),
     minuto: "",
-    tipo: "gol",
+    tipo: "cambio",
     equipo: "local",
     jugador: "",
   };
 }
-function toCartelPlayer(player: CartelPlayer): Player {
-  return {
-    id: uuidv4(),
-    dorsal: player.dorsal?.toString() || "",
-    nome: getPlayerDisplayName(player),
-    eCapitan: Boolean(player.capitan),
-    jugadorId: player.id,
-    posicion: player.posicion ?? null,
-  };
-}
-
 const DEFAULT_FORM: FormState = {
   categoria: "Senior",
   partido_id: "",
@@ -192,7 +155,7 @@ export function useCartelForm(
   const [equipos, setEquipos] = useState<CartelTeam[]>([]);
   const [jugadores, setJugadores] = useState<CartelPlayer[]>([]);
   const cargaPartido = useRef<{ id: string } | null>(null);
-  const [eventosPartidoId, setEventosPartidoId] = useState<string | null>(null);
+  const [errorPartido, setErrorPartido] = useState<string | null>(null);
   const [jugadoresPartidoId, setJugadoresPartidoId] = useState<string | null>(null);
   const [dbMatches, setDbMatches] = useState<SelectorMatch[]>([]);
   const [errorDatos, setErrorDatos] = useState<string | null>(null);
@@ -372,6 +335,25 @@ export function useCartelForm(
     });
   }
 
+  /**
+   * «Cargar apuntes del Directo»: copia los cambios propios de la libreta del delegado en el
+   * borrador del cartel. Solo lee: nunca escribe en el acta ni en los datos de la federación.
+   */
+  async function cargarApuntes(): Promise<{ mensaje: string; error: boolean } | null> {
+    const carga = cargaPartido.current;
+    if (!carga) return null;
+    const r = await cargarDirecto(carga.id).catch(sinConexion);
+    if (carga !== cargaPartido.current) return null;
+    if (!r.ok) return { mensaje: r.error, error: true };
+    const cambios = cambiosDelDirecto(r.datos);
+    if (!cambios.length) return { mensaje: "No hay cambios propios en el Directo.", error: false };
+    setForm((p) => {
+      const existentes = new Set(p.events.map((e) => e.id));
+      return { ...p, events: [...p.events, ...cambios.filter((e) => !existentes.has(e.id))] };
+    });
+    return { mensaje: "Cambios del Directo cargados en el cartel", error: false };
+  }
+
   function addEvent() {
     setForm((p) => ({ ...p, events: [...p.events, mkEvent()] }));
   }
@@ -411,7 +393,7 @@ export function useCartelForm(
   function loadMatchFromDb(match: SelectorMatch) {
     const carga = { id: match.id };
     cargaPartido.current = carga;
-    setEventosPartidoId(null);
+    setErrorPartido(null);
     setJugadoresPartidoId(null);
     const isSantisoLocal = match.equipo_local?.nombre?.toLowerCase().includes("santiso");
     const rival = isSantisoLocal ? match.equipo_visitante : match.equipo_local;
@@ -442,57 +424,24 @@ export function useCartelForm(
       suplentes: [],
     }));
 
-    // `propia` ya es una columna: no hay que deducirla del nombre mostrado como antes.
-    cargarEventosDePartido(match.id).then((filas) => {
-      if (carga !== cargaPartido.current) return;
-      const events: CronEvent[] = filas.map((fila) => {
-        let tipo = mapDbEventType(fila.tipo);
-        if (tipo === "gol" && fila.propia) tipo = "propia";
-        const esRival = fila.lado === "rival";
-        const nombreJugador = nombreVisible(fila.jugadorNombre, fila.jugadorApodo);
-        const nombreSale = nombreVisible(fila.saleNombre, fila.saleApodo);
-
-        return {
-          id: fila.id || uuidv4(),
-          minuto: fila.minuto !== null ? String(fila.minuto) : "",
-          tipo,
-          equipo: esRival ? "rival" : "local",
-          jugador: tipo === "cambio" ? nombreSale : nombreJugador || fila.nombreRival?.trim() || "",
-          jugadorEntra: tipo === "cambio" ? nombreJugador : undefined,
-        };
+    void cargarResultadoDePartido(match.id)
+      .then(({ leida, deActa, eventos, jugadores, santisoLocal }) => {
+        if (carga !== cargaPartido.current) return;
+        setForm((p) => ({
+          ...p,
+          actaPendiente: !leida,
+          oncePrevisto: !deActa,
+          events: eventos,
+          santisoSide: santisoLocal ? "left" : "right",
+          titulares: jugadores.filter((j) => j.titular),
+          suplentes: jugadores.filter((j) => !j.titular),
+        }));
+        setJugadoresPartidoId(match.id);
+      })
+      .catch(() => {
+        if (carga === cargaPartido.current)
+          setErrorPartido("No se pudo leer el acta. Vuelve a cargar el partido.");
       });
-
-      setForm((p) => (p.partido_id === match.id ? { ...p, events } : p));
-      setEventosPartidoId(match.id);
-    });
-
-    // Los del acta y, mientras no llega, el once y la convocatoria guardados. Titulares primero.
-    cargarJugadoresDePartido(match.id).then((filas) => {
-      if (carga !== cargaPartido.current) return;
-
-      const aJugador = (fila: (typeof filas)[number]) =>
-        toCartelPlayer({
-          id: fila.id,
-          nombre: fila.nombre,
-          apodo: fila.apodo,
-          dorsal: fila.dorsal,
-          categoria: fila.categoria,
-          capitan: fila.capitan,
-          posicion: fila.posicion,
-        });
-
-      const titulares = filas
-        .filter((f) => f.titular)
-        .map(aJugador)
-        .slice(0, 11);
-      const suplentes = filas.filter((f) => !f.titular).map(aJugador);
-
-      while (titulares.length < 11) titulares.push(mkPlayer());
-      while (suplentes.length < 5) suplentes.push(mkPlayer());
-
-      setForm((p) => (p.partido_id === match.id ? { ...p, titulares, suplentes } : p));
-      setJugadoresPartidoId(match.id);
-    });
   }
 
   async function refrescarPartido(partidoId: string) {
@@ -563,6 +512,7 @@ export function useCartelForm(
     handleMultiusosFile,
     updatePlayer,
     swapPlayers,
+    cargarApuntes,
     addEvent,
     updateEvent,
     removeEvent,
@@ -574,7 +524,8 @@ export function useCartelForm(
       setCargandoDatos(true);
       setIntentoDatos((n) => n + 1);
     },
-    jugadoresPartidoId: eventosPartidoId === jugadoresPartidoId ? jugadoresPartidoId : null,
+    jugadoresPartidoId,
+    errorPartido,
     campos,
     loadMatchFromDb,
     refrescarPartido,

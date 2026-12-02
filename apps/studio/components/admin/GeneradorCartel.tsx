@@ -61,6 +61,7 @@ export default function GeneradorCartel({
     handleJugadorFile,
     handleMultiusosFile,
     handleLoteriaFile,
+    cargarApuntes,
     addEvent,
     updateEvent,
     removeEvent,
@@ -68,6 +69,7 @@ export default function GeneradorCartel({
     handleMatchRivalFile,
     dbMatches,
     jugadoresPartidoId,
+    errorPartido,
     loadMatchFromDb,
     refrescarPartido,
     resetForm,
@@ -108,6 +110,7 @@ export default function GeneradorCartel({
     tipo === "despues" ? dbMatches.find((m) => m.id === form.partido_id) : undefined;
   const despues = useDespues({
     partido: partidoDelCartel,
+    formato,
     form,
     jugadoresPartidoId,
     plantilla: jugadores
@@ -132,15 +135,15 @@ export default function GeneradorCartel({
   const instagramText = edicion && edicion.base === textoGenerado ? edicion.texto : textoGenerado;
   const retocado = instagramText !== textoGenerado;
 
-  function handleCopyInstagram() {
+  async function handleCopyInstagram() {
     if (!instagramText) return;
-    navigator.clipboard
-      .writeText(instagramText)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => showToast("No se pudo copiar el texto", "error"));
+    try {
+      await navigator.clipboard.writeText(instagramText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast("No se pudo copiar. Selecciona el texto y cópialo.", "error");
+    }
   }
 
   const instagram = (
@@ -157,7 +160,7 @@ export default function GeneradorCartel({
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={handleCopyInstagram}>
-            {copied ? "Copiado" : "Copiar"}
+            {copied ? "Copiado" : "Copiar texto"}
           </Button>
         </div>
       </div>
@@ -214,7 +217,18 @@ export default function GeneradorCartel({
               onNovedades={() => refrescarPartido(partido.id)}
             />
           )}
-          {conPartido && (
+          {errorPartido && (
+            <ErrorState
+              title={errorPartido}
+              action={
+                <Button onClick={() => partido && loadMatchFromDb(partido)}>Reintentar</Button>
+              }
+            />
+          )}
+          {conPartido && despues.sinMarcador && (
+            <p role="status">Sin marcador. Podrás generar el resultado cuando se publique.</p>
+          )}
+          {conPartido && !despues.sinMarcador && !errorPartido && (
             <>
               <details className={styles.seccion} name="despues">
                 <summary>
@@ -222,6 +236,7 @@ export default function GeneradorCartel({
                   <Flecha />
                 </summary>
                 <div className={styles.seccionContenido}>
+                  <SelectorFormato formato={formato} onChange={setFormato} />
                   {despues.guardados ? (
                     <PaqueteDespues
                       key={despues.partidoId}
@@ -230,7 +245,8 @@ export default function GeneradorCartel({
                       preparar={despues.preparar}
                       firma={despues.firma}
                       antesDeGuardar={despues.guardarFinal}
-                      motivo={despues.motivo}
+                      formato={formato}
+                      soloResultado={Boolean(form.actaPendiente)}
                       showToast={showToast}
                       previa={(paso) => (
                         <PilotoCartel
@@ -239,6 +255,7 @@ export default function GeneradorCartel({
                           recursos={assetUrls}
                           equipos={equipos}
                           showToast={showToast}
+                          formato={formato}
                           soloVista
                           colocacion={paso === "noso11" ? despues.colocacion : null}
                         />
@@ -247,54 +264,68 @@ export default function GeneradorCartel({
                   ) : (
                     <LoadingState title="Cargando carteles del partido…" />
                   )}
-                  {despues.jugadores.length > 0 && (
-                    <details className={styles.seccionInterior}>
-                      <summary>
-                        <span>Cambiar el once</span>
-                        <Flecha />
-                      </summary>
-                      {despues.sinActa && (
-                        <p>
-                          Sin acta ni alineación: elige el once desde la plantilla tocando los
-                          huecos del campo.
+                  {despues.guardados && !form.actaPendiente && (
+                    <>
+                      {despues.faltan > 0 && (
+                        <p role="status">
+                          {despues.faltan === 1
+                            ? "Falta 1 titular"
+                            : `Faltan ${despues.faltan} titulares`}
                         </p>
                       )}
-                      <EditorTactico
-                        jugadores={despues.jugadores}
-                        colocacion={despues.colocacion}
-                        onCambio={despues.cambiarColocacion}
-                      />
-                    </details>
+                      <details className={styles.seccionInterior}>
+                        <summary>
+                          <span>Cambiar el once</span>
+                          <Flecha />
+                        </summary>
+                        <p>
+                          {despues.formulario.oncePrevisto
+                            ? "Once propuesto para el cartel."
+                            : "Titulares del acta."}
+                        </p>
+                        <EditorTactico
+                          modoOnce
+                          jugadores={despues.jugadores}
+                          colocacion={despues.colocacion}
+                          onCambio={despues.cambiarColocacion}
+                        />
+                      </details>
+                    </>
                   )}
-                  {textoGenerado && (
-                    <details className={styles.seccionInterior}>
-                      <summary>
-                        <span>Texto para Instagram</span>
-                        <Flecha />
-                      </summary>
-                      {instagram}
-                    </details>
-                  )}
+                  {despues.guardados && textoGenerado && instagram}
                 </div>
               </details>
-              <details className={styles.seccion} name="despues">
-                <summary>
-                  <span>
-                    Eventos <small>{form.events.length}</small>
-                  </span>
-                  <Flecha />
-                </summary>
-                <div className={styles.seccionContenido}>
-                  <EventosPartido
-                    eventos={form.events}
-                    jugadores={jugadores.filter((j) => j.categoria === form.categoria)}
-                    addEvent={addEvent}
-                    updateEvent={updateEvent}
-                    removeEvent={removeEvent}
-                    titulo={false}
-                  />
-                </div>
-              </details>
+              {despues.guardados && !form.actaPendiente && (
+                <details className={styles.seccion} name="despues">
+                  <summary>
+                    <span>
+                      Eventos <small>{form.events.length}</small>
+                    </span>
+                    <Flecha />
+                  </summary>
+                  <div className={styles.seccionContenido}>
+                    {partido?.categoria === "Senior" && (
+                      <Button
+                        variant="secondary"
+                        onClick={async () => {
+                          const aviso = await cargarApuntes();
+                          if (aviso) showToast(aviso.mensaje, aviso.error ? "error" : "success");
+                        }}
+                      >
+                        Cargar apuntes del Directo
+                      </Button>
+                    )}
+                    <EventosPartido
+                      eventos={form.events}
+                      jugadores={jugadores.filter((j) => j.categoria === form.categoria)}
+                      addEvent={addEvent}
+                      updateEvent={updateEvent}
+                      removeEvent={removeEvent}
+                      titulo={false}
+                    />
+                  </div>
+                </details>
+              )}
             </>
           )}
         </div>
@@ -368,9 +399,7 @@ export default function GeneradorCartel({
             </div>
           </Collapsible>
 
-          {textoGenerado && (
-            <Collapsible titulo="Texto para Instagram">{instagram}</Collapsible>
-          )}
+          {textoGenerado && <Collapsible titulo="Texto para Instagram">{instagram}</Collapsible>}
         </section>
 
         <div className={styles.previsualizacion}>

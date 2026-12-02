@@ -124,11 +124,13 @@ describe("huellas de datos visibles", () => {
   it("mantiene formatos del paso acordes con las medidas del motor", async () => {
     const { medidasDe, MEDIDAS, MEDIDAS_HISTORIA } = await import("@/lib/cartel2/modelo");
     expect(api.formatosDe("partido")).toEqual(["publicacion", "historia"]);
+    expect(api.formatosDe("resultado")).toEqual(["publicacion", "historia"]);
+    expect(api.formatosDe("noso11")).toEqual(["publicacion", "historia"]);
     expect(api.formatosDe("once")).toEqual(["historia"]);
     expect(medidasDe("alineacion")).toEqual(MEDIDAS_HISTORIA);
-    for (const paso of ["convocatoria", "resultado", "cronoloxia", "noso11"] as const) {
+    for (const paso of ["convocatoria", "cronoloxia"] as const) {
       expect(api.formatosDe(paso)).toEqual(["publicacion"]);
-      expect(medidasDe(paso === "noso11" ? "once" : paso)).toEqual(MEDIDAS);
+      expect(medidasDe(paso)).toEqual(MEDIDAS);
     }
   });
   it("fecha y campo cambian partido; marcador y árbitro no", async () => {
@@ -182,18 +184,19 @@ describe("huellas de datos visibles", () => {
     expect(await api.huellaPaso(partidoId, "partido")).toBe(partido);
   });
 
-  it("once usa previa y noso11 usa acta, sin confundir ambas", async () => {
+  it("la previsión y la llegada del acta actualizan O Noso 11", async () => {
     const once = await api.huellaPaso(partidoId, "once");
     const noso11 = await api.huellaPaso(partidoId, "noso11");
     await conexion.db
       .insert(s.partidoAlineaciones)
       .values({ partidoId, jugadorId, titular: true, capitan: true });
     expect(await api.huellaPaso(partidoId, "once")).not.toBe(once);
-    expect(await api.huellaPaso(partidoId, "noso11")).toBe(noso11);
+    const previsto = await api.huellaPaso(partidoId, "noso11");
+    expect(previsto).not.toBe(noso11);
     await conexion.db
       .insert(s.partidoParticipaciones)
       .values({ partidoId, jugadorId, titular: true, jugo: true });
-    expect(await api.huellaPaso(partidoId, "noso11")).not.toBe(noso11);
+    expect(await api.huellaPaso(partidoId, "noso11")).not.toBe(previsto);
   });
 
   it("la colocación previa cambia el once y la final O Noso 11, cada una la suya", async () => {
@@ -326,7 +329,7 @@ describe("PNG persistidos", () => {
       api.guardarCartelesPaso({
         partidoId,
         paso: "resultado",
-        peticiones: [{ ...resultado, formato: "historia" }],
+        peticiones: [{ ...resultado, formato: "cuadrado" }],
         origen: "http://127.0.0.1:3000",
       }),
     ).rejects.toThrow();
@@ -370,7 +373,7 @@ describe("PNG persistidos", () => {
     expect(api.leerPeticionesPaso("noso11", [{ ...campo, formato: "publicacion" }])).toHaveLength(
       1,
     );
-    expect(() => api.leerPeticionesPaso("noso11", [campo])).toThrow();
+    expect(api.leerPeticionesPaso("noso11", [campo])).toHaveLength(1);
     expect(() => api.leerPeticionesPaso("cronoloxia", [resultado])).toThrow();
     expect(api.leerPeticionesPaso("resultado", [resultado])).toHaveLength(1);
   });

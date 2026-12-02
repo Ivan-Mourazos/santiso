@@ -1,5 +1,26 @@
-import type { Player } from "@/lib/cartel/types";
+import type { PantallaDirecto } from "@/lib/directo/tipos";
+import type { CronEvent, Player } from "@/lib/cartel/types";
 import { completar, depurar, type Colocacion } from "./tactica";
+
+/** Del borrador del delegado solo se añaden cambios propios. Goles y tarjetas ya vienen del acta. */
+export function cambiosDelDirecto({
+  jugadores,
+  eventos,
+}: Pick<PantallaDirecto, "jugadores" | "eventos">): CronEvent[] {
+  const nombres = new Map(jugadores.map((j) => [j.id, j.nombre]));
+  const nombre = (id: string | null, dorsal: number | null) =>
+    (id && nombres.get(id)) || (dorsal === null ? "" : `#${dorsal}`);
+  return eventos
+    .filter((e) => e.tipo === "cambio" && e.lado === "propio")
+    .map((e) => ({
+      id: `directo-${e.id}`,
+      tipo: "cambio",
+      equipo: "local",
+      minuto: String(e.minuto ?? ""),
+      jugador: nombre(e.jugadorSaleId, e.dorsalSale),
+      jugadorEntra: nombre(e.jugadorId, e.dorsal),
+    }));
+}
 
 export const claveJugador = (j: Player) => j.jugadorId ?? j.id;
 
@@ -33,15 +54,9 @@ export function onceDespues(
   };
 }
 
-export function estadoCarrusel(
-  estados: readonly ("pendiente" | "desactualizado" | "hecho")[],
-  firmaActual: string,
-  firmaGenerada: string,
-) {
+export function estadoCarrusel(estados: readonly ("pendiente" | "desactualizado" | "hecho")[]) {
   if (estados.includes("pendiente")) return "pendiente";
-  return estados.includes("desactualizado") || firmaActual !== firmaGenerada
-    ? "desactualizado"
-    : "hecho";
+  return estados.includes("desactualizado") ? "desactualizado" : "hecho";
 }
 
 export function archivosActuales<T>(

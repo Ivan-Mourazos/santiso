@@ -101,7 +101,9 @@ const resultado = z.object({
 
 const cronoloxia = z.object({
   plantilla: z.literal("cronoloxia"),
+  formato,
   datos: z.object({
+    actaPendiente: z.boolean().optional(),
     ...logos,
     ...cabecera,
     local: equipo,
@@ -191,6 +193,7 @@ const campo = z.object({
     ...logos,
     ...cabecera,
     momento: z.enum(["previa", "final"]),
+    oncePrevisto: z.boolean().optional(),
     club: equipo,
     rival: equipo,
     local: z.boolean(),
@@ -200,9 +203,7 @@ const campo = z.object({
     golesClub: entero.nullable(),
     golesRival: entero.nullable(),
     sistema: z.enum(SISTEMAS),
-    huecos: z
-      .array(jugador.extend({ portero: z.boolean() }).nullable())
-      .length(11),
+    huecos: z.array(jugador.extend({ portero: z.boolean() }).nullable()).length(11),
     suplentes: z.array(jugador).max(12),
   }),
 });

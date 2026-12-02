@@ -58,9 +58,7 @@ export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: Fo
   const kicker = [categoriaCartel(datos.categoria), datos.jornada ? `Xornada ${datos.jornada}` : ""]
     .filter(Boolean)
     .join(" · ");
-  const cuando = [fechaCorta(datos.fecha), datos.hora, datos.campo]
-    .filter(Boolean)
-    .join(" · ");
+  const cuando = [fechaCorta(datos.fecha), datos.hora, datos.campo].filter(Boolean).join(" · ");
   const [local, visitante] = datos.local ? [datos.club, datos.rival] : [datos.rival, datos.club];
   const [golesLocal, golesVisitante] = datos.local
     ? [datos.golesClub, datos.golesRival]
@@ -85,13 +83,17 @@ export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: Fo
       className={`${s.cartel} ${historia ? s.historia : s.publicacion}`}
     >
       <header className={s.cabecera} data-lectura-bloque>
-        <div className={s.kicker}>{kicker}</div>
+        <div className={s.kicker}>
+          {[kicker, datos.oncePrevisto && "Once proposto"].filter(Boolean).join(" · ")}
+        </div>
         <div className={s.titulo}>{titulo}</div>
         {historia ? (
           <>
             <div className={s.cruce}>
               <Lado equipo={local} />
-              <span className={s.vs}>{conMarcador ? `${golesLocal} - ${golesVisitante}` : "VS"}</span>
+              <span className={s.vs}>
+                {conMarcador ? `${golesLocal} - ${golesVisitante}` : "VS"}
+              </span>
               <Lado equipo={visitante} />
             </div>
             {cuando && <div className={s.cuando}>{cuando}</div>}

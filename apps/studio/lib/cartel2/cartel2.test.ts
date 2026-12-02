@@ -12,6 +12,7 @@ import {
   medidasDe,
   MEDIDAS,
   MEDIDAS_HISTORIA,
+  nombreCompletoCorto,
   nombreDeCartel,
   PLANTILLAS,
   urlFoto,
@@ -225,6 +226,14 @@ describe("modelo", () => {
     ]);
   });
 
+  it("acorta los nombres completos del acta sin coma", () => {
+    expect(nombreCompletoCorto("Brahiam Daniel Gonzalez Benitez")).toBe("Brahiam Gonzalez");
+    expect(nombreCompletoCorto("Xoel Amboage Rial")).toBe("Xoel Amboage");
+    expect(nombreCompletoCorto("Oscar de La Iglesia Bascoy")).toBe("Oscar Iglesia");
+    expect(nombreCompletoCorto("Juan de Dios")).toBe("Juan Dios");
+    expect(nombreCompletoCorto(" Iago  M. ")).toBe("Iago M.");
+  });
+
   it("acorta los nombres del acta a nombre y primer apellido", () => {
     expect(nombreDeCartel("MENDEZ CASTRO, FRANCISCO")).toBe("FRANCISCO MENDEZ");
     expect(nombreDeCartel("VIEITES PENA, CESAR")).toBe("CESAR VIEITES");
@@ -335,6 +344,35 @@ describe("peticionDeFormulario", () => {
       "cambio",
     ]);
     expect(p.datos.eventos[4]).toMatchObject({ jugador: "Pío", entra: "Tato", lado: "visitante" });
+  });
+
+  it("resultado del acta: descuento intacto, doble amarilla sin roja y Santiso visitante", () => {
+    const f = formulario({
+      events: [
+        { id: "a", minuto: "45+2", tipo: "gol", equipo: "local", jugador: "Bareto" },
+        { id: "b", minuto: "81", tipo: "doble_amarela", equipo: "rival", jugador: "Rival Dous" },
+      ],
+    });
+    const p = peticionDeFormulario("despues", f, recursos, { ...opciones, formato: "historia" });
+    if (p.plantilla !== "cronoloxia") throw new Error("plantilla");
+    expect(p.formato).toBe("historia");
+    expect(p.datos.visitante.nombre).toContain("Santiso");
+    expect(p.datos.eventos).toEqual([
+      expect.objectContaining({ minuto: "45+2", tipo: "gol", lado: "visitante" }),
+      expect.objectContaining({ minuto: "81", tipo: "doble_amarilla", lado: "local" }),
+    ]);
+    expect(leerPeticion(p)).toMatchObject({ formato: "historia" });
+  });
+
+  it("resultado con solo marcador: acta pendiente y sin incidencias inventadas", () => {
+    const p = peticionDeFormulario(
+      "despues",
+      formulario({ actaPendiente: true, events: [] }),
+      recursos,
+      opciones,
+    );
+    if (p.plantilla !== "cronoloxia") throw new Error("plantilla");
+    expect(p.datos).toMatchObject({ actaPendiente: true, eventos: [], golesLocal: 1 });
   });
 
   it("próximos: solo los partidos con rival, con el Santiso de su categoría", () => {
@@ -868,18 +906,16 @@ describe("texto de Instagram", () => {
     expect(texto).toContain("#UDSantiso #Senior");
   });
 
-  it("resultado: vitoria fóra, goles agrupados con penalti y tarxetas nosas", () => {
-    const texto = textoInstagram("despues", formulario());
-    expect(texto.split("\n")[0]).toBe("✅ VITORIA | Sénior · Xornada 2 · Tercera Futgal - Grupo 3");
-    expect(texto).toContain("⚽ C.D. Berres 1-3 UD Santiso FC");
-    expect(texto).toContain("💛 Bareto (20', 30' pen.)");
-    expect(texto).toContain("C.D. Berres: Rival Uno (10')");
-    expect(texto).toContain("🟨 Moncho (40')");
-    expect(texto).toContain("Desliza");
-    // El carrusel de después lleva también O Noso 11.
-    expect(texto).toContain("📋 O Noso 11: 1. Miguel Pampín, 4. Iago SR (C)");
-    // Cronoloxía: mismo texto sin la invitación a deslizar.
-    expect(textoInstagram("cronoloxia", formulario())).not.toContain("Desliza");
+  it("resultado visitante compacto, pendiente y sin marcador", () => {
+    expect(textoInstagram("despues", formulario()).split("\n")).toEqual([
+      "C.D. Berres 1–3 UD Santiso FC",
+      "Xornada 2 · Tercera Futgal - Grupo 3",
+      "#UDSantiso",
+    ]);
+    expect(textoInstagram("despues", formulario({ actaPendiente: true }))).toContain(
+      "Acta pendente",
+    );
+    expect(textoInstagram("despues", formulario({ golesLocal: "" }))).toBe("");
   });
 
   it("próximos: solo partidos con rival, máximo dos", () => {
@@ -889,10 +925,12 @@ describe("texto de Instagram", () => {
     expect(texto).toContain("#Veteranos");
   });
 
-  it("once: dorsal, capitán y suplentes", () => {
-    const texto = textoInstagram("noso11", formulario());
-    expect(texto).toContain("📋 O NOSO 11 | Sénior vs C.D. Berres");
-    expect(texto).toContain("4. Iago SR (C)");
+  it("pie del once identifica la previsión", () => {
+    expect(textoInstagram("noso11", formulario({ oncePrevisto: true })).split("\n")).toEqual([
+      "O Noso 11 · Once proposto",
+      "C.D. Berres – UD Santiso FC",
+      "#UDSantiso",
+    ]);
   });
 
   it("clasificación: posto e puntos do Santiso", () => {

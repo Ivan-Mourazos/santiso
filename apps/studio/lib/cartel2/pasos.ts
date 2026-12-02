@@ -30,14 +30,18 @@ export const PASOS: Record<
   },
   convocatoria: { plantilla: "convocatoria", formatos: ["publicacion"], nombre: "Convocatoria" },
   once: { plantilla: "campo", formatos: ["historia"], nombre: "Once inicial" },
-  resultado: { plantilla: "cronoloxia", formatos: ["publicacion"], nombre: "Resultado" },
+  resultado: {
+    plantilla: "cronoloxia",
+    formatos: ["publicacion", "historia"],
+    nombre: "Resultado",
+  },
   cronoloxia: {
     plantilla: "cronoloxia",
     formatos: ["publicacion"],
     nombre: "Cronoloxía",
     retirado: true,
   },
-  noso11: { plantilla: "campo", formatos: ["publicacion"], nombre: "O Noso 11" },
+  noso11: { plantilla: "campo", formatos: ["publicacion", "historia"], nombre: "O Noso 11" },
 };
 
 /** Los pasos que se hacen hoy, sin los retirados. */
@@ -64,4 +68,3 @@ export function estadoPaso(guardados: readonly CartelGuardado[] | undefined) {
   if (!guardados?.length) return "pendiente" as const;
   return guardados.some((g) => g.desactualizado) ? ("desactualizado" as const) : ("hecho" as const);
 }
-

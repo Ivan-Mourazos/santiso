@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { archivosActuales, estadoCarrusel } from "@/lib/cartel2/despues";
-import type { PeticionCartel } from "@/lib/cartel2/modelo";
+import type { FormatoCartel, PeticionCartel } from "@/lib/cartel2/modelo";
 import { estadoPaso, PASOS, PASOS_DESPUES, type CartelGuardado } from "@/lib/cartel2/pasos";
 import { SalidaCartel } from "./SalidaCartel";
 import s from "./CartelesDelPaso.module.css";
@@ -33,7 +33,8 @@ export function PaqueteDespues({
   preparar,
   firma,
   antesDeGuardar,
-  motivo,
+  formato,
+  soloResultado,
   showToast,
   onCambio,
   previa,
@@ -45,7 +46,8 @@ export function PaqueteDespues({
   /** Guarda la colocación de O Noso 11. Devuelve el mensaje si falla. */
   antesDeGuardar: () => Promise<string | null>;
   firma: Record<PasoDespues, string>;
-  motivo?: string | null;
+  formato: FormatoCartel;
+  soloResultado: boolean;
   showToast: (msg: string, type?: "success" | "error") => void;
   onCambio?: (guardados: GuardadosDespues) => void;
   previa: (paso: PasoDespues) => ReactNode;
@@ -55,16 +57,19 @@ export function PaqueteDespues({
   const [viendo, setViendo] = useState<{ paso: PasoDespues; url: string } | null>(null);
   // Los PNG ya bajados: compartir en iOS solo funciona justo tras el toque, sin esperar a la red.
   const [descargados, setDescargados] = useState<{ clave: string; archivos: File[] } | null>(null);
-  const [firmaGenerada, setFirmaGenerada] = useState(firma);
+  const [firmas, setFirmas] = useState({ publicacion: firma, historia: firma });
+  const firmaGenerada = firmas[formato];
+  const pasos = soloResultado ? (["resultado"] as const) : PASOS_DESPUES;
   const [error, setError] = useState<{ paso: PasoDespues; mensaje: string } | null>(null);
   const bloqueo = useRef(false);
 
-  const estados = PASOS_DESPUES.map((paso) => {
-    const estado = estadoPaso(guardados[paso]);
+  const estados = pasos.map((paso) => {
+    const estado = estadoPaso(guardados[paso].filter((g) => g.formato === formato));
     return estado === "hecho" && firma[paso] !== firmaGenerada[paso] ? "desactualizado" : estado;
   });
-  const estado = estadoCarrusel(estados, JSON.stringify(firma), JSON.stringify(firmaGenerada));
-  const urls = PASOS_DESPUES.map((p) => guardados[p][0]?.url ?? null);
+  const estado = estadoCarrusel(estados);
+  const accion = estado === "pendiente" ? "Generar" : "Actualizar";
+  const urls = pasos.map((p) => guardados[p].find((g) => g.formato === formato)?.url ?? null);
   const claveUrls = urls.join("|");
   const ficheros = archivosActuales(descargados, claveUrls);
 
@@ -72,8 +77,8 @@ export function PaqueteDespues({
     if (estado === "pendiente") return;
     let vigente = true;
     void Promise.all(
-      PASOS_DESPUES.map(async (paso) => {
-        const url = guardados[paso][0]!.url;
+      pasos.map(async (paso, i) => {
+        const url = urls[i]!;
         const respuesta = await fetch(url, { cache: "no-store" });
         if (!respuesta.ok) throw new Error(String(respuesta.status));
         return new File([await respuesta.blob()], FICHERO[paso], { type: "image/png" });
@@ -104,13 +109,13 @@ export function PaqueteDespues({
       const peticiones = await preparar();
       if (!peticiones) return;
       pasoEnCurso = "noso11";
-      const errorColocacion = await antesDeGuardar();
+      const errorColocacion = soloResultado ? null : await antesDeGuardar();
       if (errorColocacion) {
         setError({ paso: pasoEnCurso, mensaje: errorColocacion });
         return;
       }
       const nuevos = { ...guardados };
-      for (const paso of PASOS_DESPUES) {
+      for (const paso of pasos) {
         pasoEnCurso = paso;
         const respuesta = await fetch("/api/carteles/guardar", {
           method: "POST",
@@ -124,10 +129,13 @@ export function PaqueteDespues({
         }
         nuevos[paso] = (await respuesta.json()) as CartelGuardado[];
         setGuardados({ ...nuevos });
-        setFirmaGenerada((anterior) => ({ ...anterior, [paso]: firmaEnviada[paso] }));
+        setFirmas((anterior) => ({
+          ...anterior,
+          [formato]: { ...anterior[formato], [paso]: firmaEnviada[paso] },
+        }));
       }
       onCambio?.(nuevos);
-      showToast(estado === "pendiente" ? "Carrusel generado y guardado" : "Carrusel actualizado");
+      showToast(soloResultado ? "Resultado guardado" : "Carrusel guardado");
     } catch {
       if (pasoEnCurso) setError({ paso: pasoEnCurso, mensaje: mensajeGeneracion });
       else showToast("No se pudo generar el carrusel. Vuelve a intentarlo.", "error");
@@ -140,18 +148,23 @@ export function PaqueteDespues({
   return (
     <section className={s.carrusel} aria-label="Después del partido: carrusel" data-estado={estado}>
       <ol className={s.piezas} aria-label="Imágenes del carrusel">
-        {PASOS_DESPUES.map((paso, i) => {
+        {pasos.map((paso, i) => {
           const nombre = PASOS[paso].nombre;
           const url = urls[i];
           const estadoPieza = estados[i]!;
           return (
             <li key={paso} className={s.pieza}>
-              <h3>{i + 1} · {nombre}</h3>
+              <h3>
+                {i + 1} · {nombre}
+              </h3>
               <p className={s.piezaEstado} role="status" data-estado={estadoPieza}>
                 {ESTADO[estadoPieza]}
               </p>
-              {paso === "noso11" && motivo && <p className={s.motivo}>{motivo}</p>}
-              {error?.paso === paso && <p className={s.errorPieza} role="alert">{error.mensaje}</p>}
+              {error?.paso === paso && (
+                <p className={s.errorPieza} role="alert">
+                  {error.mensaje}
+                </p>
+              )}
               {previa(paso)}
               {url && (
                 <div className={s.accionesPieza}>
@@ -170,21 +183,23 @@ export function PaqueteDespues({
         })}
       </ol>
       {estado === "desactualizado" && (
-        <p className={s.motivo}>Los archivos anteriores siguen disponibles hasta que actualices el carrusel.</p>
+        <p className={s.motivo}>
+          Los archivos anteriores siguen disponibles hasta que actualices el carrusel.
+        </p>
       )}
       <div className={s.acciones}>
         <Button
           variant={estado === "hecho" ? "secondary" : "primary"}
           onClick={() => void generar()}
-          disabled={generando || Boolean(motivo)}
+          disabled={generando}
         >
-          {generando
-            ? "Generando…"
-            : estado === "pendiente"
-              ? "Generar carrusel"
-              : "Actualizar carrusel"}
+          {generando ? "Generando…" : `${accion} ${soloResultado ? "resultado" : "carrusel"}`}
         </Button>
-        <SalidaCartel archivos={ficheros} disabled={generando || estado !== "hecho"} showToast={showToast} />
+        <SalidaCartel
+          archivos={ficheros}
+          disabled={generando || estado !== "hecho"}
+          showToast={showToast}
+        />
       </div>
       <Dialog
         open={viendo !== null}
@@ -195,7 +210,7 @@ export function PaqueteDespues({
           <img
             className={s.grande}
             src={viendo.url}
-            alt={`${PASOS[viendo.paso].nombre} · Publicación`}
+            alt={`${PASOS[viendo.paso].nombre} · ${formato === "historia" ? "Historia" : "Publicación"}`}
           />
         )}
       </Dialog>

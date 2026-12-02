@@ -87,14 +87,16 @@ export const FormCronoloxia: React.FC<Props & { tipo: string }> = ({
 
         <div className={styles.pareja}>
           <Field
-            label="Goles del Santiso"
+            label={form.santisoSide === "left" ? "Goles del Santiso" : "Goles del rival"}
+            readOnly={Boolean(form.partido_id)}
             inputMode="numeric"
             pattern="[0-9]*"
             value={form.golesLocal}
             onChange={(e) => set("golesLocal", e.target.value)}
           />
           <Field
-            label="Goles del rival"
+            label={form.santisoSide === "left" ? "Goles del rival" : "Goles del Santiso"}
+            readOnly={Boolean(form.partido_id)}
             inputMode="numeric"
             pattern="[0-9]*"
             value={form.golesRival}

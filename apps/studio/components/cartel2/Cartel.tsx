@@ -27,7 +27,7 @@ export function Cartel({ peticion }: { peticion: PeticionCartel }) {
     case "resultado":
       return <CartelResultado datos={peticion.datos} />;
     case "cronoloxia":
-      return <CartelCronoloxia datos={peticion.datos} />;
+      return <CartelCronoloxia datos={peticion.datos} historia={peticion.formato === "historia"} />;
     case "proximos":
       return <CartelProximos datos={peticion.datos} formato={peticion.formato} />;
     case "once":

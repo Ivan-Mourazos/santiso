@@ -35,7 +35,8 @@ export const PLANTILLAS_RETIRADAS: Readonly<Record<string, TemplateId>> = {
   partido: "proximos",
 };
 export function plantillaDeDireccion(valor: string | null) {
-  const id = valor && Object.hasOwn(PLANTILLAS_RETIRADAS, valor) ? PLANTILLAS_RETIRADAS[valor] : valor;
+  const id =
+    valor && Object.hasOwn(PLANTILLAS_RETIRADAS, valor) ? PLANTILLAS_RETIRADAS[valor] : valor;
   return TEMPLATES.find((t) => t.id === id) ?? null;
 }
 
@@ -49,6 +50,8 @@ export const TEMAS_MULTIUSOS: readonly string[] = [
 ] satisfies readonly MultiusosTema[];
 
 export interface FormState {
+  actaPendiente?: boolean;
+  oncePrevisto?: boolean;
   // Shared
   categoria: string;
   jugadorXOffset: number;

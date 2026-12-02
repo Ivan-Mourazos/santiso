@@ -9,8 +9,7 @@ import { capturar, type Resultado } from "@/lib/resultado";
 import { guardarActaCompleta } from "../guardar-acta";
 import {
   alineacionPrevistaDePartido,
-  eventosDePartido,
-  jugadoresDePartido,
+  resultadoDePartido,
   participacionesDePartido,
   partidosParaActa,
 } from "@/lib/server/consultas/actas";
@@ -42,14 +41,8 @@ export async function cargarPartidoParaActa(partidoId: string): Promise<PartidoA
   return partido ?? null;
 }
 
-/** Envoltorios de servidor: `consultas/` lleva `server-only` y el cliente no puede importarlo. */
-export async function cargarEventosDePartido(partidoId: string) {
-  return partidoId ? eventosDePartido(partidoId) : [];
-}
-
-/** Los del acta o, si aún no la hay, el once y la convocatoria guardados. */
-export async function cargarJugadoresDePartido(partidoId: string) {
-  return partidoId ? jugadoresDePartido(partidoId) : [];
+export async function cargarResultadoDePartido(partidoId: string) {
+  return resultadoDePartido(partidoId);
 }
 
 /**

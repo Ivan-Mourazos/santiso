@@ -111,7 +111,7 @@ export function EventosPartido({
             addEvent();
           }}
         >
-          + Evento
+          + Cambio del Santiso
         </Button>
       </div>
       {eventos.length === 0 ? (
@@ -126,12 +126,13 @@ export function EventosPartido({
                 <button
                   type="button"
                   className={s.fila}
+                  disabled={ev.tipo !== "cambio"}
                   data-equipo={ev.equipo}
                   onClick={() => {
                     setNuevoDesde(null);
                     setElegido(ev.id);
                   }}
-                  aria-label={`Editar: ${ev.minuto || "sin minuto"}' ${tipo.nombre} ${texto || "sin jugador"}, ${ev.equipo === "local" ? "Santiso" : "rival"}`}
+                  aria-label={`${ev.tipo === "cambio" ? "Editar" : "Acta"}: ${ev.minuto || "sin minuto"}' ${tipo.nombre} ${texto || "sin jugador"}, ${ev.equipo === "local" ? "Santiso" : "rival"}`}
                 >
                   <span className={s.minuto}>{ev.minuto ? `${ev.minuto}'` : "–"}</span>
                   <span className={s.icono} aria-hidden="true">
@@ -240,38 +241,6 @@ function EditorEvento({
             onChange={(e) => cambiar({ minuto: e.target.value })}
           />
         </label>
-        <div className={s.campo}>
-          <span>Equipo</span>
-          <div role="group" aria-label="Equipo del evento" className={s.lados}>
-            {(["local", "rival"] as const).map((equipo) => (
-              <Button
-                key={equipo}
-                variant={ev.equipo === equipo ? "primary" : "secondary"}
-                aria-pressed={ev.equipo === equipo}
-                onClick={() =>
-                  ev.equipo !== equipo && cambiar({ equipo, jugador: "", jugadorEntra: "" })
-                }
-              >
-                {equipo === "local" ? "Santiso" : "Rival"}
-              </Button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div role="group" aria-label="Tipo de evento" className={s.tipos}>
-        {TIPOS.map((t) => (
-          <button
-            key={t.tipo}
-            type="button"
-            className={s.tipo}
-            aria-pressed={ev.tipo === t.tipo}
-            onClick={() => cambiar({ tipo: t.tipo, jugadorEntra: "" })}
-          >
-            <span aria-hidden="true">{t.icono}</span>
-            {t.nombre}
-          </button>
-        ))}
       </div>
 
       {ev.tipo === "cambio" ? (

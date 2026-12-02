@@ -8,6 +8,7 @@ import sharp from "sharp";
 import { leerPeticion } from "@/lib/cartel2/esquema";
 import type { FormatoCartel, PeticionCartel } from "@/lib/cartel2/modelo";
 import { PASOS, type CartelGuardado } from "@/lib/cartel2/pasos";
+import { coberturaActa } from "@/lib/server/rfgf/estado-partido";
 import { renderizarCartel } from "@/lib/server/cartel2/render";
 import { exigirSesion, obtenerDb } from "@/lib/server/db";
 import { resolverRutaMedia } from "@/lib/server/media";
@@ -106,6 +107,7 @@ async function huellasDe(ids: string[]): Promise<Map<string, Record<PasoCartelPa
       categoria: schema.competiciones.categoria,
       temporadaId: schema.competiciones.temporadaId,
       jornada: schema.jornadas.numero,
+      cobertura: coberturaActa,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
     })
@@ -149,6 +151,31 @@ async function huellasDe(ids: string[]): Promise<Map<string, Record<PasoCartelPa
     })
     .from(schema.partidoColocaciones)
     .where(inArray(schema.partidoColocaciones.partidoId, ids));
+  const federativos = agrupar(
+    await db
+      .select({
+        partidoId: schema.ligaEventos.partidoId,
+        equipoId: schema.ligaEventos.equipoId,
+        tipo: schema.ligaEventos.tipo,
+        minuto: schema.ligaEventos.minuto,
+        persona: schema.ligaEventos.persona,
+        tecnico: schema.ligaEventos.tecnico,
+      })
+      .from(schema.ligaEventos)
+      .where(inArray(schema.ligaEventos.partidoId, ids)),
+  );
+  const oficiales = agrupar(
+    await db
+      .select({
+        partidoId: schema.ligaAlineaciones.partidoId,
+        equipoId: schema.ligaAlineaciones.equipoId,
+        titular: schema.ligaAlineaciones.titular,
+        dorsal: schema.ligaAlineaciones.dorsal,
+        persona: schema.ligaAlineaciones.persona,
+      })
+      .from(schema.ligaAlineaciones)
+      .where(inArray(schema.ligaAlineaciones.partidoId, ids)),
+  );
   const eventos = await db
     .select({
       partidoId: schema.partidoEventos.partidoId,
@@ -278,7 +305,13 @@ async function huellasDe(ids: string[]): Promise<Map<string, Record<PasoCartelPa
           : {};
       };
       // El Resultado es la línea de tiempo: marcador, goles, tarjetas y cambios con su minuto.
-      const linea = hash({ base, marcador, eventos: listaEstable(eventos) });
+      const linea = hash({
+        base,
+        marcador,
+        cobertura: p.cobertura,
+        eventos: listaEstable(federativos.get(p.id) ?? []),
+        propios: listaEstable(eventos),
+      });
       return [
         p.id,
         {
@@ -287,7 +320,17 @@ async function huellasDe(ids: string[]): Promise<Map<string, Record<PasoCartelPa
           once: hash({ base, alineacion, ...colocacion("previa") }),
           resultado: linea,
           cronoloxia: linea,
-          noso11: hash({ base, marcador, jugadores: onceActa, ...colocacion("final") }),
+          noso11: hash({
+            base,
+            marcador,
+            cobertura: p.cobertura,
+            jugadores: onceActa,
+            oficiales: listaEstable(oficiales.get(p.id) ?? []),
+            alineacion,
+            ...(colocacionesPorPartido.get(p.id)?.some((c) => c.momento === "final")
+              ? colocacion("final")
+              : colocacion("previa")),
+          }),
         },
       ];
     }),

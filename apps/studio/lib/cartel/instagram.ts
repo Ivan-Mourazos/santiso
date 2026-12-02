@@ -4,7 +4,7 @@
  * minuto, tarjetas, campo) y pocos hashtags: los que de verdad usa el club.
  */
 import type { FormState, TemplateId } from "@/components/admin/cartel/types";
-import type { CronEvent, FilaCartelClasificacion, Player } from "./types";
+import type { FilaCartelClasificacion } from "./types";
 import { importeLoteria, numerosLoteria } from "@/lib/cartel2/formulario";
 
 const DIAS = ["domingo", "luns", "martes", "mércores", "xoves", "venres", "sábado"];
@@ -72,30 +72,6 @@ function cruce(categoria: string, rival: string, santisoLocal: boolean, sep = " 
   return santisoLocal ? `${club}${sep}${otro}` : `${otro}${sep}${club}`;
 }
 
-/** «Fulano (12', 81'), Mengano (54' pen.)»: agrupado por jugador, en orden de minuto. */
-function listaGoles(eventos: CronEvent[]): string {
-  const porJugador = new Map<string, string[]>();
-  const ordenados = [...eventos].sort((x, y) => Number(x.minuto) - Number(y.minuto));
-  for (const e of ordenados) {
-    const nome = (e.jugador || "").trim() || "Gol";
-    const clave = e.tipo === "propia" ? `${nome} (p.p.)` : nome;
-    const minuto = e.minuto.trim()
-      ? `${e.minuto.trim()}'${e.tipo === "penalti" ? " pen." : ""}`
-      : "";
-    const lista = porJugador.get(clave) ?? [];
-    if (minuto) lista.push(minuto);
-    porJugador.set(clave, lista);
-  }
-  return [...porJugador.entries()]
-    .map(([nome, minutos]) => (minutos.length ? `${nome} (${minutos.join(", ")})` : nome))
-    .join(", ");
-}
-
-const GOLES: CronEvent["tipo"][] = ["gol", "penalti", "propia"];
-const TARXETAS: CronEvent["tipo"][] = ["amarela", "doble_amarela", "vermella"];
-const iconoTarxeta = (tipo: CronEvent["tipo"]) =>
-  tipo === "amarela" ? "🟨" : tipo === "doble_amarela" ? "🟨🟥" : "🟥";
-
 // ─── Por plantilla ──────────────────────────────────────────────────────────────────────
 
 function textoPrevia(f: FormState): string {
@@ -147,85 +123,27 @@ function textoProximos(f: FormState): string {
   return linhas.join("\n");
 }
 
-function textoResultado(f: FormState, conCarrusel: boolean): string {
-  const santisoLocal = f.santisoSide === "left";
-  const golesLocal = Number.parseInt(f.golesLocal || "0", 10) || 0;
-  const golesVisitante = Number.parseInt(f.golesRival || "0", 10) || 0;
-  const nosos = santisoLocal ? golesLocal : golesVisitante;
-  const deles = santisoLocal ? golesVisitante : golesLocal;
-  const titular = nosos > deles ? "✅ VITORIA" : nosos < deles ? "❌ DERROTA" : "🤝 EMPATE";
-
-  const club = nomeClub(f.categoria);
-  const rival = f.rivalNombre.trim() || "Rival";
-  const marcador = santisoLocal
-    ? `${club} ${golesLocal}-${golesVisitante} ${rival}`
-    : `${rival} ${golesLocal}-${golesVisitante} ${club}`;
-
-  const cabeceira = [etiquetaCategoria(f.categoria), cabeceraCompeticion(f.jornada, f.competicion)]
-    .filter(Boolean)
-    .join(" · ");
-  const linhas = [`${titular} | ${cabeceira}`, "", `⚽ ${marcador}`];
-  const data = dataLonga(f.fecha);
-  const campo = (f.estadio || f.lugar).trim();
-  if (data || campo) linhas.push(`📍 ${[data, campo].filter(Boolean).join(" · ")}`);
-
-  const goles = f.events.filter((e) => GOLES.includes(e.tipo));
-  const nososGoles = goles.filter((e) => e.equipo === "local");
-  const rivalGoles = goles.filter((e) => e.equipo === "rival");
-  if (goles.length) {
-    linhas.push("", "Goles:");
-    if (nososGoles.length) linhas.push(`💛 ${listaGoles(nososGoles)}`);
-    if (rivalGoles.length) linhas.push(`${rival}: ${listaGoles(rivalGoles)}`);
-  }
-
-  const tarxetas = f.events.filter((e) => TARXETAS.includes(e.tipo) && e.equipo === "local");
-  if (tarxetas.length) {
-    linhas.push(
-      "",
-      "Tarxetas:",
-      tarxetas
-        .sort((x, y) => Number(x.minuto) - Number(y.minuto))
-        .map(
-          (e) =>
-            `${iconoTarxeta(e.tipo)} ${e.jugador.trim() || "—"}${e.minuto ? ` (${e.minuto}')` : ""}`,
-        )
-        .join(", "),
-    );
-  }
-
-  const peche =
-    nosos > deles
-      ? "Tres puntos para casa! 💪"
-      : nosos < deles
-        ? "Á seguinte! 💪"
-        : "Seguimos sumando 💪";
-  linhas.push("", peche);
-  if (conCarrusel) {
-    // El carrusel de después del partido: el Resultado y, al deslizar, O Noso 11.
-    linhas.push("👉 Desliza para ver o noso once.");
-    const titulares = f.titulares.filter((p) => p.nome.trim());
-    if (titulares.length) linhas.push("", `📋 O Noso 11: ${titulares.map(nomeOnce).join(", ")}`);
-  }
-  linhas.push("", hashtags(f.categoria, esCopa(f.competicion) ? "#Copa" : "", "#Resultado"));
-  return linhas.join("\n");
+function textoResultado(f: FormState): string {
+  if (!f.golesLocal.trim() || !f.golesRival.trim()) return "";
+  const marcador = cruce(
+    f.categoria,
+    f.rivalNombre,
+    f.santisoSide === "left",
+    ` ${f.golesLocal}–${f.golesRival} `,
+  );
+  const contexto = f.actaPendiente
+    ? "Acta pendente"
+    : cabeceraCompeticion(f.jornada, f.competicion);
+  return [marcador, contexto, "#UDSantiso"].filter(Boolean).join("\n");
 }
 
-const nomeOnce = (p: Player) =>
-  `${p.dorsal ? `${p.dorsal}. ` : ""}${p.nome.trim()}${p.eCapitan ? " (C)" : ""}`;
-
 function textoOnce(f: FormState): string {
-  const nome = nomeOnce;
-  const titulares = f.titulares.filter((p) => p.nome.trim());
-  if (titulares.length === 0) return "";
-  const suplentes = f.suplentes.filter((p) => p.nome.trim());
-  const linhas = [
-    `📋 O NOSO 11 | ${etiquetaCategoria(f.categoria)}${f.rivalNombre.trim() ? ` vs ${f.rivalNombre.trim()}` : ""}`,
-    "",
-    ...titulares.map(nome),
-  ];
-  if (suplentes.length) linhas.push("", `Suplentes: ${suplentes.map(nome).join(", ")}`);
-  linhas.push("", hashtags(f.categoria, "#ONoso11"));
-  return linhas.join("\n");
+  if (!f.titulares.some((j) => j.nome.trim())) return "";
+  return [
+    f.oncePrevisto ? "O Noso 11 · Once proposto" : "O Noso 11",
+    cruce(f.categoria, f.rivalNombre, f.santisoSide === "left"),
+    "#UDSantiso",
+  ].join("\n");
 }
 
 const TEMAS: Record<string, { cabeza: string; tag: string }> = {
@@ -279,7 +197,9 @@ function textoLoteria(f: FormState): string {
   const nadal = f.loteriaSorteo === "nadal";
   const prezo = importeLoteria(f.loteriaPrezo);
   const xoga = importeLoteria(f.loteriaXoga);
-  const sorteo = nadal ? `LOTARÍA DE NADAL ${f.loteriaAnio}` : `SORTEO DO NENO ${f.loteriaAnio + 1}`;
+  const sorteo = nadal
+    ? `LOTARÍA DE NADAL ${f.loteriaAnio}`
+    : `SORTEO DO NENO ${f.loteriaAnio + 1}`;
   const linhas = [
     `🍀 ${sorteo}`,
     "",
@@ -317,11 +237,11 @@ export function textoInstagram(tipo: TemplateId, f: FormState): string {
     case "proximos":
       return textoProximos(f);
     case "resumo":
-      return textoResultado(f, false);
+      return textoResultado(f);
     case "despues":
-      return textoResultado(f, true);
+      return textoResultado(f);
     case "cronoloxia":
-      return textoResultado(f, false);
+      return textoResultado(f);
     case "noso11":
       return textoOnce(f);
     case "multiusos":
@@ -329,9 +249,17 @@ export function textoInstagram(tipo: TemplateId, f: FormState): string {
     case "clasificacion":
       return textoClasificacion(f);
     case "fichaxe": {
-      const etiqueta = { fichaxe: "NOVA INCORPORACIÓN", renovacion: "RENOVACIÓN", volta: "VOLVE A CASA" };
+      const etiqueta = {
+        fichaxe: "NOVA INCORPORACIÓN",
+        renovacion: "RENOVACIÓN",
+        volta: "VOLVE A CASA",
+      };
       const quen = [f.fichaxeNombre.trim(), f.fichaxeApellido.trim()].filter(Boolean).join(" ");
-      const cuerpo = [quen, f.fichaxeDetalle.trim(), f.fichaxeFrase.trim() && `«${f.fichaxeFrase.trim()}»`]
+      const cuerpo = [
+        quen,
+        f.fichaxeDetalle.trim(),
+        f.fichaxeFrase.trim() && `«${f.fichaxeFrase.trim()}»`,
+      ]
         .filter(Boolean)
         .join("\n");
       return [`✍️ ${etiqueta[f.fichaxeTipo]}`, cuerpo, "#UDSantiso"].filter(Boolean).join("\n\n");

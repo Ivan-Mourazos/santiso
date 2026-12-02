@@ -247,7 +247,9 @@ export function peticionDeFormulario(
     case "cronoloxia":
       return {
         plantilla: "cronoloxia",
+        formato: opciones.formato,
         datos: {
+          actaPendiente: form.actaPendiente,
           ...logos,
           ...cabecera,
           local: partido.local,
@@ -318,8 +320,9 @@ export function peticionDeFormulario(
       const conMarcador = form.golesLocal.trim() !== "" && form.golesRival.trim() !== "";
       return {
         plantilla: "campo",
-        formato: "publicacion",
+        formato: opciones.formato ?? "publicacion",
         datos: {
+          oncePrevisto: form.oncePrevisto,
           ...logos,
           ...cabecera,
           momento: "final",

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
 import { peticionDeFormulario } from "@/lib/cartel2/formulario";
 import { recursosDeCartel } from "@/lib/cartel2/recursos";
+import type { FormatoCartel } from "@/lib/cartel2/modelo";
 import type { Colocacion } from "@/lib/cartel2/tactica";
 import { claveJugador as clave, onceDespues } from "@/lib/cartel2/despues";
 import type { Player } from "@/lib/cartel/types";
@@ -29,6 +30,7 @@ export function useDespues({
   form,
   plantilla,
   jugadoresPartidoId,
+  formato,
   equipos,
   recursos,
   partido,
@@ -38,6 +40,7 @@ export function useDespues({
   form: FormState;
   plantilla: Player[];
   jugadoresPartidoId: string | null;
+  formato: FormatoCartel;
   equipos: CartelTeam[];
   recursos: AssetUrls;
 }) {
@@ -88,7 +91,12 @@ export function useDespues({
     datos?.previa ?? null,
   );
   // Sin acta no se conocen suplentes: la plantilla completa solo sirve para elegir el once.
-  const formulario = { ...form, titulares, suplentes: sinActa ? [] : suplentes };
+  const idsActa = new Set(titularesActa.map(clave));
+  const oncePrevisto =
+    form.oncePrevisto ||
+    titulares.length !== idsActa.size ||
+    titulares.some((j) => !idsActa.has(clave(j)));
+  const formulario = { ...form, oncePrevisto, titulares, suplentes: sinActa ? [] : suplentes };
   const jugadores: JugadorTactico[] = disponibles.map((j) => ({
     id: clave(j),
     nombre: j.nome.trim(),
@@ -103,6 +111,7 @@ export function useDespues({
   const colores = useColoresEscudos(form);
   const opciones = {
     color: (url: string | null) => (url && colores[url]) || aHex(COLOR_RIVAL_RESERVA),
+    formato,
     composicion: "diagonal" as const,
   };
 
@@ -112,8 +121,8 @@ export function useDespues({
     noso11: peticionDeFormulario("noso11", formulario, r, { ...opciones, colocacion }),
   };
   const firma = {
-    resultado: JSON.stringify(peticiones.resultado),
-    noso11: JSON.stringify(peticiones.noso11),
+    resultado: JSON.stringify(peticiones.resultado.datos),
+    noso11: JSON.stringify(peticiones.noso11.datos),
   };
   const listo =
     jugadoresPartidoId === partidoId &&
@@ -134,6 +143,7 @@ export function useDespues({
   /** Guarda la colocación de O Noso 11 (solo los jugadores de la base: los escritos a mano no). */
   async function guardarFinal(): Promise<string | null> {
     if (!partidoId) return "Elige el partido.";
+    if (form.categoria !== "Senior" || titulares.some((j) => !j.jugadorId)) return null;
     const deLaBase = new Set(titulares.flatMap((j) => (j.jugadorId ? [j.jugadorId] : [])));
     const r = await guardarColocacion(partidoId, "final", {
       sistema: colocacion.sistema,
@@ -153,12 +163,7 @@ export function useDespues({
     cambiarColocacion,
     preparar,
     guardarFinal,
-    motivo: !partidoId
-      ? "Elige el partido."
-      : !listo
-        ? "Cargando jugadores y colocación…"
-        : titulares.length === 0
-          ? "Elige al menos un jugador en el campo para O Noso 11."
-          : null,
+    faltan: Math.max(0, 11 - titulares.length),
+    sinMarcador: partido?.goles_local == null || partido.goles_visitante == null,
   };
 }

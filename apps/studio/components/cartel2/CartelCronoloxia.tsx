@@ -41,9 +41,9 @@ function Icono({ tipo }: { tipo: EventoCartel["tipo"] }) {
   if (tipo === "roja") return <Tarjeta color="#ef4444" />;
   if (tipo === "doble_amarilla") {
     return (
-      <span className={s.doble}>
+      <span className={s.doble} aria-label="Dobre amarela">
         <Tarjeta color="#f5c518" />
-        <Tarjeta color="#ef4444" />
+        <Tarjeta color="#f5c518" />
       </span>
     );
   }
@@ -123,7 +123,13 @@ function Resumen({
  * tiempo: cada incidencia en el lado de su equipo (la de casa a la izquierda) con el minuto en
  * medio, y el descanso marcado. Con muchas, las amarillas van a un resumen abajo.
  */
-export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
+export function CartelCronoloxia({
+  datos,
+  historia = false,
+}: {
+  datos: DatosCronoloxia;
+  historia?: boolean;
+}) {
   const eventos = [...datos.eventos].sort((a, c) => ordenMinuto(a.minuto) - ordenMinuto(c.minuto));
   const { enLinea, amarillasLocal, amarillasVisitante } = filasLinea(eventos);
   const resumen = amarillasLocal.length + amarillasVisitante.length > 0;
@@ -145,6 +151,8 @@ export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
 
   return (
     <Base
+      historia={historia}
+      className={historia ? s.historia : undefined}
       compacto
       variante="centro"
       izquierda={datos.local}
@@ -185,7 +193,11 @@ export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
         </div>
       </div>
 
-      {eventos.length === 0 && <div className={s.vacia}>SEN INCIDENCIAS REXISTRADAS</div>}
+      {eventos.length === 0 && (
+        <div className={s.vacia}>
+          {datos.actaPendiente ? "Acta pendente" : "SEN INCIDENCIAS REXISTRADAS"}
+        </div>
+      )}
       {enColumnas && (
         <div
           className={s.columnas}

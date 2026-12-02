@@ -44,7 +44,7 @@ export type Plantilla = (typeof PLANTILLAS)[number];
 export type FormatoCartel = "publicacion" | "historia";
 export function medidasDe(plantilla: Plantilla, formato?: FormatoCartel) {
   return plantilla === "alineacion" ||
-    (["partido", "proximos", "campo"].includes(plantilla) && formato === "historia")
+    (["partido", "proximos", "campo", "cronoloxia"].includes(plantilla) && formato === "historia")
     ? MEDIDAS_HISTORIA
     : MEDIDAS;
 }
@@ -135,6 +135,7 @@ export interface EventoCartel {
 }
 
 export interface DatosCronoloxia extends Logos, Competicion {
+  actaPendiente?: boolean;
   local: EquipoCartel;
   visitante: EquipoCartel;
   golesLocal: number;
@@ -211,6 +212,7 @@ export interface JugadorCampo {
  * `huecosDe(sistema)`; un hueco vacío no se dibuja.
  */
 export interface DatosCampo extends Logos, Competicion {
+  oncePrevisto?: boolean;
   momento: "previa" | "final";
   club: EquipoCartel;
   rival: EquipoCartel;
@@ -361,7 +363,7 @@ export type DatosClasificacion = Logos & {
 export type PeticionCartel =
   | { plantilla: "partido"; composicion: Composicion; formato?: FormatoCartel; datos: DatosPartido }
   | { plantilla: "resultado"; datos: DatosResultado }
-  | { plantilla: "cronoloxia"; datos: DatosCronoloxia }
+  | { plantilla: "cronoloxia"; formato?: FormatoCartel; datos: DatosCronoloxia }
   | { plantilla: "proximos"; formato?: FormatoCartel; datos: DatosProximos }
   | { plantilla: "once"; datos: DatosOnce }
   | { plantilla: "anuncio"; datos: DatosAnuncio }
@@ -438,6 +440,21 @@ export function nombreDeCartel(nombre: string) {
   const [apellido] = m[1]!.trim().split(/\s+/);
   const [pila] = m[2]!.trim().split(/\s+/);
   return `${pila} ${apellido}`;
+}
+
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "da", "das", "do", "dos", "y", "e"]);
+
+/**
+ * Nombre completo de un acta sin coma («Brahiam Daniel Gonzalez Benitez»): nombre y primer
+ * apellido («Brahiam Gonzalez»), contando el primer apellido como el penúltimo término. Con
+ * dos palabras o menos se deja tal cual. Es para quien no está en la plantilla del club.
+ */
+export function nombreCompletoCorto(nombre: string) {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  if (partes.length < 3) return partes.join(" ");
+  const penultimo = partes[partes.length - 2]!;
+  const apellido = PARTICULAS.has(penultimo.toLowerCase()) ? partes.at(-1)! : penultimo;
+  return `${partes[0]} ${apellido}`;
 }
 
 export function goleadores(goles: GolCartel[], lado: "local" | "visitante") {
