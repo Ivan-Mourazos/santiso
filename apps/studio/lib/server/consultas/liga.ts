@@ -1,10 +1,12 @@
 import "server-only";
+import { cuentaEnAgregados, estadoFederativoPartido, coberturaActa } from "../rfgf/estado-partido";
 import { schema, type Db, type TransaccionDb } from "@santiso/db";
-import { aliasedTable, and, eq, isNotNull } from "drizzle-orm";
+import { aliasedTable, and, eq, inArray, isNotNull, notInArray, or } from "drizzle-orm";
 import type { JugadorPlantilla } from "@/lib/actas/enlazar";
 import { nombreDelClub } from "@/lib/liga/apodos";
 import { avisosDePlantilla, type AvisoJugador } from "@/lib/liga/avisos";
 import {
+  contextoDisciplina,
   disciplina,
   goleadores,
   type Disciplina,
@@ -27,6 +29,8 @@ export interface PantallaLiga {
   jornadasPorTraer: number[];
   /** Equipos del club en la competición, para destacarlos. */
   propios: string[];
+  equipos: { id: string; nombre: string }[];
+  equiposPendientes: string[];
 }
 
 /**
@@ -36,88 +40,109 @@ export interface PantallaLiga {
  */
 export async function pantallaLiga(
   competicionId: string,
-  { apodos = true }: { apodos?: boolean } = {},
+  { apodos = true, equipoIds }: { apodos?: boolean; equipoIds?: string[] } = {},
   lectura?: Db | TransaccionDb,
 ): Promise<PantallaLiga> {
   const db = lectura ?? (await obtenerDb()).db;
-  const [competicion] = await db
-    .select({ ciclo: schema.competiciones.amarillasCiclo })
-    .from(schema.competiciones)
-    .where(eq(schema.competiciones.id, competicionId));
-  const ciclo = competicion?.ciclo ?? 5;
-
-  const filas = await db
-    .select({
-      equipoId: schema.ligaEventos.equipoId,
-      equipo: schema.equipos.nombre,
-      propio: schema.equipos.esPropio,
-      persona: schema.ligaEventos.persona,
-      personaClave: schema.ligaEventos.personaClave,
-      tipo: schema.ligaEventos.tipo,
-      tecnico: schema.ligaEventos.tecnico,
-      jornada: schema.jornadas.numero,
-    })
-    .from(schema.ligaEventos)
-    .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
-    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
-    .innerJoin(schema.equipos, eq(schema.equipos.id, schema.ligaEventos.equipoId))
-    .where(eq(schema.jornadas.competicionId, competicionId));
-  const eventos: EventoLiga[] = filas;
-
-  // La última jornada jugada por cada equipo sale de los partidos, no de los eventos.
-  const jugados = await db
-    .select({
-      jornada: schema.jornadas.numero,
-      local: schema.partidos.equipoLocalId,
-      visitante: schema.partidos.equipoVisitanteId,
-      id: schema.partidos.id,
-      golesLocal: schema.partidos.golesLocal,
-      golesVisitante: schema.partidos.golesVisitante,
-    })
+  const inscritos = db
+    .select({ id: schema.competicionEquipos.equipoId })
+    .from(schema.competicionEquipos)
+    .where(eq(schema.competicionEquipos.competicionId, competicionId));
+  const locales = db
+    .select({ id: schema.partidos.equipoLocalId })
     .from(schema.partidos)
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
-    .where(
-      and(eq(schema.jornadas.competicionId, competicionId), isNotNull(schema.partidos.golesLocal)),
-    );
-  const ultimaJornada = new Map<string, number>();
-  for (const p of jugados) {
-    for (const equipo of [p.local, p.visitante]) {
-      ultimaJornada.set(equipo, Math.max(ultimaJornada.get(equipo) ?? 0, p.jornada));
-    }
-  }
-  // Un acta «cargada» de un partido con goles pero sin ningún evento es un acta que no se leyó.
-  const conEventos = new Set(
-    (
-      await db
-        .selectDistinct({ id: schema.ligaEventos.partidoId })
-        .from(schema.ligaEventos)
-        .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
-        .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
-        .where(eq(schema.jornadas.competicionId, competicionId))
-    ).map((f) => f.id),
-  );
-  // Partidos cuya acta ya se bajó (se supiera leer o no).
-  const bajados = new Set(
-    (
-      await db
-        .selectDistinct({ id: schema.rfgfActas.partidoId })
-        .from(schema.rfgfActas)
-        .where(
-          and(eq(schema.rfgfActas.competicionId, competicionId), eq(schema.rfgfActas.eventos, true)),
-        )
-    ).map((f) => f.id),
-  );
+    .where(eq(schema.jornadas.competicionId, competicionId));
+  const visitantes = db
+    .select({ id: schema.partidos.equipoVisitanteId })
+    .from(schema.partidos)
+    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+    .where(eq(schema.jornadas.competicionId, competicionId));
+  const [[competicion], filas, jugados, equiposCompeticion] = await Promise.all([
+    db
+      .select({
+        ciclo: schema.competiciones.amarillasCiclo,
+        temporada: schema.competiciones.temporadaId,
+        categoria: schema.competiciones.categoria,
+      })
+      .from(schema.competiciones)
+      .where(eq(schema.competiciones.id, competicionId)),
+    db
+      .select({
+        equipoId: schema.ligaEventos.equipoId,
+        equipo: schema.equipos.nombre,
+        partidoId: schema.partidos.id,
+        persona: schema.ligaEventos.persona,
+        personaClave: schema.ligaEventos.personaClave,
+        tipo: schema.ligaEventos.tipo,
+        tecnico: schema.ligaEventos.tecnico,
+        jornada: schema.jornadas.numero,
+      })
+      .from(schema.ligaEventos)
+      .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
+      .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+      .innerJoin(schema.equipos, eq(schema.equipos.id, schema.ligaEventos.equipoId))
+      .where(
+        and(
+          eq(schema.jornadas.competicionId, competicionId),
+          equipoIds ? inArray(schema.ligaEventos.equipoId, equipoIds) : undefined,
+          cuentaEnAgregados,
+        ),
+      ),
+    db
+      .select({
+        jornada: schema.jornadas.numero,
+        local: schema.partidos.equipoLocalId,
+        visitante: schema.partidos.equipoVisitanteId,
+        id: schema.partidos.id,
+        fecha: schema.partidos.fecha,
+        estado: estadoFederativoPartido.estado,
+        cobertura: coberturaActa,
+      })
+      .from(schema.partidos)
+      .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+      .where(
+        and(
+          eq(schema.jornadas.competicionId, competicionId),
+          or(isNotNull(schema.partidos.golesLocal), eq(coberturaActa, "revisar")),
+          notInArray(schema.partidos.estado, ["aplazado", "cancelado"]),
+          cuentaEnAgregados,
+          equipoIds
+            ? or(
+                inArray(schema.partidos.equipoLocalId, equipoIds),
+                inArray(schema.partidos.equipoVisitanteId, equipoIds),
+              )
+            : undefined,
+        ),
+      ),
+    db
+      .select({
+        id: schema.equipos.id,
+        nombre: schema.equipos.nombre,
+        propio: schema.equipos.esPropio,
+      })
+      .from(schema.equipos)
+      .where(
+        equipoIds
+          ? inArray(schema.equipos.id, equipoIds)
+          : or(
+              inArray(schema.equipos.id, inscritos),
+              inArray(schema.equipos.id, locales),
+              inArray(schema.equipos.id, visitantes),
+            ),
+      )
+      .orderBy(schema.equipos.nombre),
+  ]);
+  const ciclo = competicion?.ciclo ?? 5;
+  const eventos: EventoLiga[] = filas;
+  const contexto = contextoDisciplina(jugados);
   const sinLeer = jugados.filter(
-    (p) =>
-      bajados.has(p.id) &&
-      (p.golesLocal ?? 0) + (p.golesVisitante ?? 0) > 0 &&
-      !conEventos.has(p.id),
+    (p) => p.cobertura === "revisar" || p.cobertura === "solo_marcador",
   ).length;
-  const cargados = jugados.filter((p) => bajados.has(p.id)).length - sinLeer;
-
-  const propios = new Set(filas.filter((f) => f.propio).map((f) => f.equipoId));
+  const propios = new Set(equiposCompeticion.filter((e) => e.propio).map((e) => e.id));
+  const equipos = equiposCompeticion.map(({ id, nombre }) => ({ id, nombre }));
   const plantilla =
-    apodos && propios.size
+    apodos && propios.size && competicion
       ? await db
           .select({
             id: schema.jugadores.id,
@@ -125,6 +150,16 @@ export async function pantallaLiga(
             apodo: schema.jugadores.apodo,
           })
           .from(schema.jugadores)
+          .innerJoin(
+            schema.jugadoresTemporada,
+            eq(schema.jugadoresTemporada.jugadorId, schema.jugadores.id),
+          )
+          .where(
+            and(
+              eq(schema.jugadoresTemporada.temporadaId, competicion.temporada),
+              eq(schema.jugadoresTemporada.categoria, competicion.categoria),
+            ),
+          )
       : [];
   const verNombre = <T extends { persona: string; equipoId: string }>(fila: T): T =>
     plantilla.length && propios.has(fila.equipoId)
@@ -134,20 +169,24 @@ export async function pantallaLiga(
   return {
     ciclo,
     goleadores: goleadores(eventos).map(verNombre),
-    disciplina: disciplina(eventos, ciclo, ultimaJornada).map(verNombre),
+    disciplina: disciplina(eventos, ciclo, contexto).map(verNombre),
     partidosJugados: jugados.length,
-    partidosCargados: cargados,
+    partidosCargados: contexto.leidos.size,
     partidosSinLeer: sinLeer,
     jornadasPorTraer: [
-      ...new Set(jugados.filter((p) => !bajados.has(p.id)).map((p) => p.jornada)),
+      ...new Set(jugados.filter((p) => !contexto.leidos.has(p.id)).map((p) => p.jornada)),
     ].sort((a, b) => b - a),
     propios: [...propios],
+    equipos,
+    equiposPendientes: [...contexto.pendientes],
   };
 }
 
 /** Solo quien tiene algo que contar (apercibido, sancionado o expulsado) en una competición. */
 export async function avisosDeLiga(competicionId: string): Promise<Disciplina[]> {
-  return (await pantallaLiga(competicionId, { apodos: false })).disciplina.filter((d) => d.situacion !== null);
+  return (await pantallaLiga(competicionId, { apodos: false })).disciplina.filter(
+    (d) => d.situacion !== null,
+  );
 }
 
 /**
@@ -157,7 +196,7 @@ export async function avisosDeLiga(competicionId: string): Promise<Disciplina[]>
 export async function avisosDelPartido(
   partidoId: string,
   plantilla: readonly JugadorPlantilla[],
-): Promise<AvisoJugador[]> {
+): Promise<{ avisos: AvisoJugador[]; pendiente: boolean }> {
   const { db } = await obtenerDb();
   const local = aliasedTable(schema.equipos, "local");
   const [partido] = await db
@@ -172,7 +211,11 @@ export async function avisosDelPartido(
     .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
     .where(eq(schema.partidos.id, partidoId));
-  if (!partido || partido.golesLocal !== null) return [];
+  if (!partido || partido.golesLocal !== null) return { avisos: [], pendiente: false };
   const propio = partido.localPropio ? partido.localId : partido.visitanteId;
-  return avisosDePlantilla(await avisosDeLiga(partido.competicionId), propio, plantilla);
+  const liga = await pantallaLiga(partido.competicionId, { apodos: false });
+  return {
+    avisos: avisosDePlantilla(liga.disciplina, propio, plantilla),
+    pendiente: liga.equiposPendientes.includes(propio),
+  };
 }

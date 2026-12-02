@@ -2,81 +2,106 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useStudio } from "@/components/studio/StudioContext";
-import { iniciales } from "@/lib/iniciales";
-import { fechaPartido } from "@/lib/jornada/fecha";
-import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
-import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { Button } from "@/components/ui/foundation/Button";
 import { EmptyState, ErrorState, StateLink } from "@/components/ui/foundation/States";
 import { TITULARES } from "@/lib/alineacion/modelo";
+import { iniciales } from "@/lib/iniciales";
+import { fechaPartido } from "@/lib/jornada/fecha";
+import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { hoyLocal } from "@/lib/jornada/semana";
-import { reservada } from "@/lib/navigation/contexto";
-import { marcador, partidoEnMesa, preparaConvocatoria, trasPartido } from "@/lib/jornada/vestiario";
+import {
+  accionInicioSenior,
+  directoEnCurso,
+  estadoVisiblePartido,
+  marcador,
+  momentoLocal,
+  partidoEnMesa,
+  preparaConvocatoria,
+  trasPartido,
+  urlPartidoLiga,
+} from "@/lib/jornada/vestiario";
 import { cargarPantallaJornada } from "@/lib/server/acciones/jornada";
-import type { PantallaJornada, PartidoDeLaSemana } from "@/lib/server/consultas/jornada";
+import type {
+  DescansoDeLaSemana,
+  PantallaJornada,
+  PartidoDeLaSemana,
+} from "@/lib/server/consultas/jornada";
+import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import styles from "./Inicio.module.css";
+
+interface TarjetaCategoria {
+  categoria: string;
+  partido: PartidoDeLaSemana | null;
+  descanso: DescansoDeLaSemana | null;
+  secundarios: PartidoDeLaSemana[];
+  interrumpidos: PartidoDeLaSemana[];
+}
 
 interface Datos {
   momento: string;
-  partidos: { categoria: string; partido: PartidoDeLaSemana }[];
+  tarjetas: TarjetaCategoria[];
 }
 
 function datosDe(pantalla: PantallaJornada): Datos {
-  return {
-    momento: pantalla.momento,
-    // Primero el Senior; dentro de cada categoría, por fecha.
-    partidos: pantalla.categorias
-      .flatMap((c) => {
-        const partido = partidoEnMesa(c.proximo, c.ultimo, pantalla.momento);
-        const interrumpidos = c.partidos.filter(
-          (p) => p.id !== partido?.id && rotuloInterrupcion(p.estado, p.federacion),
-        );
-        return [...(partido ? [partido] : []), ...interrumpidos].map((p) => ({
-          categoria: c.categoria,
-          partido: p,
-        }));
-      })
-      .sort((a, b) => {
-        if (a.categoria !== b.categoria) return a.categoria === "Senior" ? -1 : 1;
-        const fa = a.partido.fecha ?? "~";
-        const fb = b.partido.fecha ?? "~";
-        return fa < fb ? -1 : fa > fb ? 1 : 0;
-      }),
-  };
+  const tarjetas: TarjetaCategoria[] = [];
+  const ordenadas = [...pantalla.categorias].sort((a, b) =>
+    a.categoria === b.categoria ? 0 : a.categoria === "Senior" ? -1 : 1,
+  );
+  for (const c of ordenadas) {
+    // Si descansa esta semana y no quedan próximos partidos, la tarjeta principal es el descanso y
+    // el último jugado pasa a resultado secundario.
+    const soloDescanso = Boolean(c.descanso && !c.proximo);
+    const elegido = soloDescanso
+      ? null
+      : (partidoEnMesa(c.proximo, c.ultimo, pantalla.momento) ??
+        c.partidos.find((p) => Boolean(rotuloInterrupcion(p.estado, p.federacion))) ??
+        null);
+    if (!elegido && !c.descanso) continue;
+
+    const secundarios = soloDescanso
+      ? c.ultimo
+        ? [c.ultimo]
+        : []
+      : c.partidos
+          .filter(
+            (p) =>
+              p.id !== elegido?.id &&
+              !rotuloInterrupcion(p.estado, p.federacion) &&
+              trasPartido(p, pantalla.momento),
+          )
+          .sort(
+            (a, b) =>
+              (b.fecha ?? "").localeCompare(a.fecha ?? "") || b.jornadaNumero - a.jornadaNumero,
+          );
+
+    const interrumpidos = c.partidos.filter(
+      (p) => p.id !== elegido?.id && Boolean(rotuloInterrupcion(p.estado, p.federacion)),
+    );
+
+    tarjetas.push({
+      categoria: c.categoria,
+      partido: elegido,
+      descanso: c.descanso,
+      secundarios,
+      interrumpidos,
+    });
+  }
+  return { momento: pantalla.momento, tarjetas };
 }
 
-function tarea(p: PartidoDeLaSemana, categoria: string, despues: boolean) {
-  if (despues) return p.cierreHecho ? "Carrusel listo" : null;
-  if (!preparaConvocatoria(categoria)) return null;
+function preparacionSenior(p: PartidoDeLaSemana, categoria: string, despues: boolean) {
+  if (despues || !preparaConvocatoria(categoria)) return null;
   const { titulares, convocatoria } = p.preparacion;
+  if (titulares > 0 && convocatoria)
+    return `${convocatoria} convocados · Once ${titulares}/${TITULARES}`;
   if (titulares > 0) return `Once inicial · ${titulares}/${TITULARES}`;
-  return convocatoria ? `${convocatoria} convocados` : null;
-}
-
-function accionDelDia(
-  p: PartidoDeLaSemana,
-  categoria: string,
-  despues: boolean,
-  puedeHacerCarteles: boolean,
-) {
-  const contexto = `categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`;
-  if (p.estado === "en_juego" && categoria === "Senior")
-    return { href: `/admin/directo?${contexto}`, texto: "Abrir directo" };
-  if (despues && marcador(p) && !p.cierreHecho && puedeHacerCarteles)
-    return { href: `/admin/carteles?plantilla=despues&${contexto}`, texto: "Preparar resultado" };
-  if (despues || p.estado === "aplazado" || p.estado === "cancelado" || !preparaConvocatoria(categoria))
-    return null;
-  if (!p.preparacion.convocatoria)
-    return { href: `/admin/convocatoria?${contexto}`, texto: "Preparar convocatoria" };
-  if (p.preparacion.titulares < TITULARES)
-    return { href: `/admin/alineacion?${contexto}`, texto: "Preparar once inicial" };
+  if (convocatoria !== null) return convocatoria > 0 ? `${convocatoria} convocados` : null;
   return null;
 }
 
 /**
- * La portada: el partido que toca de cada equipo, nada más. Tocarlo abre su detalle en
- * Liga → Partidos, donde están el acta, los carteles y el directo.
+ * Portada del Studio: Senior primero y Veteranos después. Cada tarjeta abre su partido exacto con
+ * el contexto completo en la dirección; en Senior ofrece abrir o seguir la libreta el día de juego.
  */
 export default function NuestrosPartidos() {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -85,7 +110,7 @@ export default function NuestrosPartidos() {
   useEffect(() => {
     let vigente = true;
     void (async () => {
-      const pantalla = await cargarPantallaJornada(hoyLocal());
+      const pantalla = await cargarPantallaJornada(hoyLocal(), momentoLocal());
       if (!vigente) return;
       if (!pantalla.ok) return setFallo(true);
       setDatos(datosDe(pantalla.datos));
@@ -119,7 +144,7 @@ export default function NuestrosPartidos() {
           <span className={styles.esqueleto} aria-hidden="true" />
           <span className={styles.esqueleto} aria-hidden="true" />
         </div>
-      ) : datos.partidos.length === 0 ? (
+      ) : datos.tarjetas.length === 0 ? (
         <EmptyState
           title="Sin partidos del Santiso"
           detail="Consulta las próximas jornadas o revisa las anteriores en Liga."
@@ -133,27 +158,67 @@ export default function NuestrosPartidos() {
 }
 
 function TarjetasPartidos({ datos }: { datos: Datos }) {
-  const { acceso } = useStudio();
-  const puedeHacerCarteles = !reservada("carteles", acceso);
-  const partidos = datos.partidos.map(({ categoria, partido }) => {
-    const despues = trasPartido(partido, datos.momento);
-    return {
-      categoria,
-      partido,
-      despues,
-      accion: accionDelDia(partido, categoria, despues, puedeHacerCarteles),
-    };
-  });
-  const destacada = partidos.findIndex(({ categoria }) => categoria === "Senior");
+  const indiceDestacada = datos.tarjetas.findIndex(({ categoria }) => categoria === "Senior");
+  const destacada = indiceDestacada >= 0 ? indiceDestacada : 0;
+
   return (
     <div className={styles.partidos}>
-      {partidos.map(({ categoria, partido: p, despues, accion }, indice) => {
+      {datos.tarjetas.map((tarjeta, indice) => {
+        const { categoria, partido: p, descanso, secundarios, interrumpidos } = tarjeta;
         const destacadaEsta = indice === destacada;
-        const principal = destacadaEsta ? accion : null;
-        const abrir = `/admin/partidos?categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`;
-        const cuando = fechaPartido(p.fecha);
         const cat = encodeURIComponent(categoria);
-        // Local arriba, como en el acta.
+
+        if (!p && descanso) {
+          const urlJornada = `/admin/partidos?categoria=${cat}&competicion=${encodeURIComponent(descanso.competicionId)}&j=${descanso.jornadaNumero}`;
+          return (
+            <section
+              key={`${categoria}-descanso`}
+              className={styles.tarjeta}
+              data-destacada={destacadaEsta || undefined}
+              aria-label={`${categoria}: Descanso`}
+            >
+              <article className={styles.partido} data-partido-inicio data-descanso-inicio>
+                <p className={styles.partidoContexto}>
+                  <span className={styles.categoria}>{categoria} · Descanso</span>
+                  <span className={styles.jornada}>J{descanso.jornadaNumero}</span>
+                </p>
+                <div className={styles.cruce}>
+                  <p className={styles.descansoTitulo}>
+                    Esta semana descansa en {descanso.competicion}.
+                  </p>
+                </div>
+                <p className={styles.partidoCuando} data-con-accion>
+                  <Link
+                    href={urlJornada}
+                    transitionTypes={["nav-forward"]}
+                    aria-label={`Ver jornada ${descanso.jornadaNumero} de ${categoria}`}
+                    data-abrir-partido
+                  >
+                    <span className={styles.cuandoMeta}>
+                      <span>Jornada {descanso.jornadaNumero}</span>
+                    </span>
+                    <span className={styles.accion}>
+                      Ver jornada <span aria-hidden="true">→</span>
+                    </span>
+                  </Link>
+                </p>
+              </article>
+              <EnlacesSecundarios
+                categoria={categoria}
+                momento={datos.momento}
+                secundarios={secundarios}
+                interrumpidos={interrumpidos}
+              />
+            </section>
+          );
+        }
+
+        if (!p) return null;
+        const despues = trasPartido(p, datos.momento);
+        const enCurso = directoEnCurso(p, datos.momento);
+        const principal = destacadaEsta ? accionInicioSenior(p, categoria, datos.momento) : null;
+        const abrir = urlPartidoLiga(categoria, p);
+        const cuando = fechaPartido(p.fecha);
         const equipos = [
           {
             nombre: p.santiso,
@@ -165,35 +230,50 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
         ];
         if (!p.santisoLocal) equipos.reverse();
         const rotulo = rotuloInterrupcion(p.estado, p.federacion);
-        const tipo =
-          despues || (rotulo && p.fecha && p.fecha.slice(0, 10) < datos.momento.slice(0, 10))
+        const tipo = enCurso
+          ? "En directo"
+          : despues || (rotulo && p.fecha && p.fecha.slice(0, 10) < datos.momento.slice(0, 10))
             ? "Último partido"
             : "Próximo partido";
-        const resultado = rotulo ? null : marcador(p);
-        const estadoTarea = rotulo ? null : tarea(p, categoria, despues);
+        const resultado = marcador(p);
+        const estadoJornada = rotulo ? null : estadoVisiblePartido(p, datos.momento);
+        const estadoTarea = rotulo ? null : preparacionSenior(p, categoria, despues);
+        const urlDescanso = descanso
+          ? `/admin/partidos?categoria=${cat}&competicion=${encodeURIComponent(descanso.competicionId)}&j=${descanso.jornadaNumero}`
+          : null;
+
         return (
           <section
-            key={p.id}
+            key={`${categoria}-${p.id}`}
             className={styles.tarjeta}
             data-destacada={destacadaEsta || undefined}
             aria-label={`${categoria}: ${tipo}`}
           >
+            {descanso && urlDescanso && (
+              <Link
+                href={urlDescanso}
+                className={styles.avisoDescanso}
+                data-descanso-inicio
+                transitionTypes={["nav-forward"]}
+              >
+                <span>
+                  <strong>Descanso esta semana</strong> · Jornada {descanso.jornadaNumero}
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
             <article className={styles.partido} data-partido-inicio>
               <p className={styles.partidoContexto}>
-                <span className={styles.categoria}>{categoria} · {tipo}</span>
+                <span className={styles.categoria}>
+                  {categoria} · {tipo}
+                </span>
                 <span className={styles.jornada}>
-                  J{p.jornadaNumero} ·{" "}
-                  {p.motivoProvisional
-                    ? "Provisional"
-                    : despues
-                      ? "Final"
-                      : p.santisoLocal
-                        ? "Casa"
-                        : "Fuera"}
+                  J{p.jornadaNumero}
+                  {estadoJornada ? ` · ${estadoJornada}` : ""}
                 </span>
                 {p.clasificacion ? (
                   <Link
-                    href={`/admin/clasificacion?categoria=${cat}`}
+                    href={`/admin/clasificacion?categoria=${cat}&competicion=${encodeURIComponent(p.competicionId)}`}
                     className={styles.puesto}
                     transitionTypes={["nav-forward"]}
                     aria-label={`Clasificación: ${p.clasificacion.posicion}º con ${p.clasificacion.puntos} puntos`}
@@ -223,10 +303,15 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                 {rotulo ? (
                   <EstadoInterrupcion rotulo={rotulo} fecha={p.fecha} />
                 ) : (
-                  !resultado && <p className={styles.hora}>{cuando.hora || "—"}</p>
+                  !resultado && <p className={styles.hora}>{despues ? "—" : cuando.hora || "—"}</p>
                 )}
               </div>
               {estadoTarea && <p className={styles.tarea}>{estadoTarea}</p>}
+              {p.cambioFederacion && (
+                <p className={styles.cambioFederacion}>
+                  Cambio federación: {p.cambioFederacion.texto}
+                </p>
+              )}
               <p className={styles.partidoCuando} data-con-accion={!principal || undefined}>
                 <Link
                   href={abrir}
@@ -256,7 +341,68 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
                 {principal.texto} <span aria-hidden="true">→</span>
               </Link>
             )}
+            <EnlacesSecundarios
+              categoria={categoria}
+              momento={datos.momento}
+              secundarios={secundarios}
+              interrumpidos={interrumpidos}
+            />
           </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function EnlacesSecundarios({
+  categoria,
+  momento,
+  secundarios,
+  interrumpidos,
+}: {
+  categoria: string;
+  momento: string;
+  secundarios: PartidoDeLaSemana[];
+  interrumpidos: PartidoDeLaSemana[];
+}) {
+  if (secundarios.length === 0 && interrumpidos.length === 0) return null;
+  return (
+    <div className={styles.secundarios}>
+      {secundarios.map((s) => {
+        const res = marcador(s);
+        const estado = res ? res.cifras : estadoVisiblePartido(s, momento);
+        return (
+          <Link
+            key={s.id}
+            href={urlPartidoLiga(categoria, s)}
+            className={styles.resultadoSecundario}
+            data-secundario-inicio
+            transitionTypes={["nav-forward"]}
+          >
+            <span className={styles.secundarioTexto}>
+              Recién jugado · J{s.jornadaNumero} ·{" "}
+              {s.santisoLocal ? `vs ${s.rival.nombre}` : `en ${s.rival.nombre}`}
+            </span>
+            <strong className={styles.secundarioMarcador}>{estado}</strong>
+          </Link>
+        );
+      })}
+      {interrumpidos.map((s) => {
+        const rotulo = rotuloInterrupcion(s.estado, s.federacion);
+        return (
+          <Link
+            key={s.id}
+            href={urlPartidoLiga(categoria, s)}
+            className={styles.resultadoSecundario}
+            data-interrumpido-inicio
+            transitionTypes={["nav-forward"]}
+          >
+            <span className={styles.secundarioTexto}>
+              J{s.jornadaNumero} ·{" "}
+              {s.santisoLocal ? `vs ${s.rival.nombre}` : `en ${s.rival.nombre}`}
+            </span>
+            <strong className={styles.secundarioAviso}>{rotulo}</strong>
+          </Link>
         );
       })}
     </div>

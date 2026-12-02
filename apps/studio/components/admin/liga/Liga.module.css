@@ -24,11 +24,23 @@
   padding: 1rem 0;
   color: var(--text-muted);
 }
+.vistaTarjetas {
+  display: grid;
+  justify-items: start;
+  gap: var(--ui-space-3);
+  min-width: 0;
+}
+.vistaTarjetas > p {
+  margin-bottom: 0;
+  width: 100%;
+  max-width: 44rem;
+}
 .lista {
   list-style: none;
   margin: 0;
   padding: var(--ui-space-1) var(--ui-space-4);
   display: grid;
+  width: 100%;
   max-width: 44rem;
   background: var(--surface);
   border-radius: var(--ui-radius-lg);

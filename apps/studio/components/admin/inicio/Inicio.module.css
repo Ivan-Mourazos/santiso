@@ -59,8 +59,9 @@
 }
 .partidoContexto {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-space-2);
+  gap: 2px var(--ui-space-2);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--ui-text-xs);
@@ -211,6 +212,76 @@
   font-size: var(--ui-text-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.cambioFederacion {
+  margin: 0;
+  color: var(--pendiente);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+.descansoTitulo {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-body);
+}
+.avisoDescanso {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  margin-bottom: calc(-1 * var(--ui-space-1));
+  padding-bottom: var(--ui-space-2);
+  border-bottom: 1px solid var(--linea);
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+  text-decoration: none;
+}
+.avisoDescanso strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.secundarios {
+  display: grid;
+  border-top: 1px solid var(--linea);
+  padding-top: var(--ui-space-1);
+}
+.resultadoSecundario {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+  text-decoration: none;
+}
+.secundarioTexto {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.secundarioMarcador {
+  flex: none;
+  color: var(--text);
+  font-family: var(--ui-font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.secundarioAviso {
+  flex: none;
+  color: var(--pendiente);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+.avisoDescanso:focus-visible,
+.resultadoSecundario:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-sm);
 }
 .accion {
   display: flex;

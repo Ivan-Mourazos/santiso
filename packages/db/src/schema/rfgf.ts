@@ -1,4 +1,4 @@
-import { CATEGORIAS } from "@santiso/domain";
+import { CATEGORIAS, type TablaOficialClasificacion } from "@santiso/domain";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { partidos } from "./calendario";
 import { checkEnum, marcasTiempo } from "./comunes";
@@ -29,6 +29,7 @@ export const rfgfCompeticiones = sqliteTable("rfgf_competiciones", {
   clasificacion: text("clasificacion", { mode: "json" }).$type<{
     jornada: number;
     comparadaEn: string;
+    tabla?: TablaOficialClasificacion;
     diferencias: string[];
     sanciones: { equipo: string; puntos: number }[];
   }>(),

@@ -8,11 +8,13 @@ export interface EventoLiga {
   personaClave: string;
   tipo: TipoEventoLiga;
   tecnico: boolean;
+  partidoId: string;
   /** Número de la jornada del partido. */
   jornada: number;
 }
 
 export interface Goleador {
+  personaClave: string;
   persona: string;
   equipoId: string;
   equipo: string;
@@ -25,10 +27,12 @@ export interface Goleador {
 export type Situacion = "sancionado" | "expulsado" | "apercibido" | null;
 
 export interface Disciplina {
+  personaClave: string;
   persona: string;
   equipoId: string;
   equipo: string;
   amarillas: number;
+  enCiclo: number;
   /** Rojas directas y dobles amarillas. */
   expulsiones: number;
   situacion: Situacion;
@@ -46,7 +50,14 @@ export function goleadores(eventos: readonly EventoLiga[]): Goleador[] {
     if (e.tipo !== "gol") continue;
     const fila = suma.get(clave(e));
     if (fila) fila.goles += 1;
-    else suma.set(clave(e), { persona: e.persona, equipoId: e.equipoId, equipo: e.equipo, goles: 1 });
+    else
+      suma.set(clave(e), {
+        persona: e.persona,
+        personaClave: e.personaClave,
+        equipoId: e.equipoId,
+        equipo: e.equipo,
+        goles: 1,
+      });
   }
   const orden = [...suma.values()].sort(
     (a, b) => b.goles - a.goles || a.persona.localeCompare(b.persona, "es"),
@@ -58,34 +69,62 @@ export function goleadores(eventos: readonly EventoLiga[]): Goleador[] {
   });
 }
 
-/**
- * Tarjetas de cada jugador y qué supone para el siguiente partido de su equipo.
- *
- * `ciclo` son las amarillas que suman un partido de sanción (5 en estas ligas). Solo se puede
- * saber lo que sale de las actas: quien completa un ciclo o es expulsado en el último partido
- * de su equipo se pierde, como mínimo, el siguiente. Cuántos partidos le caen por una roja lo
- * decide el comité y no está en ningún acta. Las tarjetas a técnicos no entran en los ciclos.
- */
+export interface PartidoDisciplina {
+  id: string;
+  local: string;
+  visitante: string;
+  fecha: string | null;
+  jornada: number;
+  estado: string;
+  cobertura: string;
+}
+
+/** Partidos con resultado, ya excluidas las interrupciones. Un hueco afecta al ciclo de toda la temporada. */
+export function contextoDisciplina(partidos: readonly PartidoDisciplina[]) {
+  const ultimosLeidos = new Map<string, PartidoDisciplina>();
+  const leidos = new Set<string>();
+  const pendientes = new Set<string>();
+  const conFecha = new Set<string>();
+  const sinFecha = new Set<string>();
+  for (const p of partidos) {
+    for (const equipo of [p.local, p.visitante]) {
+      if (p.fecha?.trim()) conFecha.add(equipo);
+      else sinFecha.add(equipo);
+    }
+  }
+  const orden = [...partidos].sort(
+    (a, b) =>
+      (a.fecha ?? "").localeCompare(b.fecha ?? "") ||
+      a.jornada - b.jornada ||
+      a.id.localeCompare(b.id),
+  );
+  for (const p of orden) {
+    const firme = p.estado === "finalizado" && p.cobertura === "leida";
+    if (firme) leidos.add(p.id);
+    for (const equipo of [p.local, p.visitante]) {
+      if (firme) ultimosLeidos.set(equipo, p);
+      else pendientes.add(equipo);
+      if (conFecha.has(equipo) && sinFecha.has(equipo)) pendientes.add(equipo);
+    }
+  }
+  return { ultimosLeidos, leidos, pendientes };
+}
+
+/** La doble amarilla empareja exclusivamente tarjetas del mismo jugador, equipo y partido. */
 export function disciplina(
   eventos: readonly EventoLiga[],
   ciclo: number,
-  /**
-   * La última jornada que jugó cada equipo (por id). Si no se da, se deduce de los eventos, que
-   * solo vale si están cargadas todas las actas: un equipo sin goles ni tarjetas en su último
-   * partido, o con ese acta sin leer, parecería no haberlo jugado.
-   */
-  ultimaJornada?: ReadonlyMap<string, number>,
+  contexto: ReturnType<typeof contextoDisciplina>,
 ): Disciplina[] {
-  const ultima = new Map<string, number>(ultimaJornada);
-  if (!ultimaJornada) {
-    for (const e of eventos) {
-      ultima.set(e.equipoId, Math.max(ultima.get(e.equipoId) ?? 0, e.jornada));
-    }
-  }
-
   const personas = new Map<string, EventoLiga[]>();
   for (const e of eventos) {
-    if (e.tecnico || e.tipo === "gol" || e.tipo === "gol_propia") continue;
+    if (
+      !contexto.leidos.has(e.partidoId) ||
+      e.tecnico ||
+      e.tipo === "gol" ||
+      e.tipo === "gol_propia"
+    )
+      continue;
     const lista = personas.get(clave(e));
     if (lista) lista.push(e);
     else personas.set(clave(e), [e]);
@@ -93,35 +132,51 @@ export function disciplina(
 
   const filas: Disciplina[] = [];
   for (const lista of personas.values()) {
-    const primero = lista[0]!;
-    const jornadaEquipo = ultima.get(primero.equipoId) ?? 0;
-    const amarillas = lista.filter((e) => e.tipo === "amarilla");
-    const expulsiones = lista.filter((e) => e.tipo !== "amarilla");
-    const expulsadoAhora = expulsiones.some((e) => e.jornada === jornadaEquipo);
-    const completaCiclo =
-      ciclo > 0 &&
-      amarillas.length > 0 &&
-      amarillas.length % ciclo === 0 &&
-      Math.max(...amarillas.map((e) => e.jornada)) === jornadaEquipo;
-
+    const { equipoId, equipo, personaClave, persona } = lista[0]!;
+    const ultimo = contexto.ultimosLeidos.get(equipoId);
+    const dobles = new Map<string, number>();
+    for (const e of lista) {
+      if (e.tipo === "doble_amarilla") dobles.set(e.partidoId, (dobles.get(e.partidoId) ?? 0) + 1);
+    }
+    const simples = lista.filter((e) => {
+      if (e.tipo !== "amarilla") return false;
+      const restantes = dobles.get(e.partidoId) ?? 0;
+      if (!restantes) return true;
+      dobles.set(e.partidoId, restantes - 1);
+      return false;
+    });
+    const resto = ciclo > 0 ? simples.length % ciclo : 0;
+    const completa = ciclo > 0 && simples.length > 0 && resto === 0;
+    const expulsion = ultimo
+      ? lista.find((e) => e.partidoId === ultimo.id && e.tipo !== "amarilla")
+      : undefined;
+    const cumple = Boolean(ultimo && completa && simples.some((e) => e.partidoId === ultimo.id));
+    const enCiclo = cumple ? ciclo : resto;
     let situacion: Situacion = null;
     let motivo = "";
-    if (expulsadoAhora) {
+    if (expulsion && ultimo) {
       situacion = "expulsado";
-      motivo = `Expulsado en la jornada ${jornadaEquipo}: al menos 1 partido. El comité decide cuántos.`;
-    } else if (completaCiclo) {
+      motivo =
+        expulsion.tipo === "doble_amarilla"
+          ? `Doble amarilla en la jornada ${ultimo.jornada}. Un partido de suspensión.`
+          : `Roja directa en la jornada ${ultimo.jornada}. Al menos un partido de suspensión.`;
+      if (cumple) motivo += " También completa el ciclo de amarillas.";
+    } else if (cumple) {
       situacion = "sancionado";
-      motivo = `${amarillas.length} amarillas: cumple ciclo y se pierde el siguiente partido.`;
-    } else if (ciclo > 1 && amarillas.length % ciclo === ciclo - 1) {
+      motivo = `${ciclo} amarillas. Se pierde el siguiente partido.`;
+    } else if (ciclo > 1 && enCiclo === ciclo - 1) {
       situacion = "apercibido";
-      motivo = `${amarillas.length} amarillas: con la siguiente, un partido de sanción.`;
+      motivo = "Con la siguiente amarilla, un partido de sanción.";
     }
+    const amarillas = lista.filter((e) => e.tipo === "amarilla").length;
     filas.push({
-      persona: primero.persona,
-      equipoId: primero.equipoId,
-      equipo: primero.equipo,
-      amarillas: amarillas.length,
-      expulsiones: expulsiones.length,
+      persona,
+      personaClave,
+      equipoId,
+      equipo,
+      amarillas,
+      enCiclo,
+      expulsiones: lista.length - amarillas,
       situacion,
       motivo,
     });
@@ -130,7 +185,8 @@ export function disciplina(
   return filas.sort(
     (a, b) =>
       (a.situacion ? peso[a.situacion] : 3) - (b.situacion ? peso[b.situacion] : 3) ||
-      b.amarillas + b.expulsiones * 2 - (a.amarillas + a.expulsiones * 2) ||
+      b.enCiclo + b.expulsiones * 2 - (a.enCiclo + a.expulsiones * 2) ||
+      b.amarillas - a.amarillas ||
       a.persona.localeCompare(b.persona, "es"),
   );
 }

@@ -35,13 +35,56 @@
   justify-items: center;
   text-align: center;
 }
-.jornada strong {
-  font: 600 var(--ui-text-lg) / 1.15 var(--ui-font-body);
-  font-variant-numeric: tabular-nums;
+.selectorJornada {
+  max-width: 100%;
+  min-height: 44px;
+  padding-inline: var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text);
+  font: 600 var(--ui-text-body) var(--ui-font-body);
+  cursor: pointer;
+}
+.selectorJornada:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
 }
 .jornada span {
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
+}
+.opcionesJornada {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.opcionesJornada button {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--ui-space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.opcionesJornada small {
+  color: var(--text-muted);
+}
+.opcionesJornada button[aria-current],
+.opcionesJornada button:hover {
+  background: var(--relleno);
+}
+.opcionesJornada button:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
 }
 .volver {
   position: relative;
@@ -218,6 +261,8 @@
   gap: var(--ui-space-2);
 }
 .enlaceFicha {
+  border: 0;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
@@ -227,10 +272,23 @@
   border-radius: var(--ui-radius-pill);
   background: var(--relleno);
   color: var(--text);
+  font: inherit;
   font-size: var(--ui-text-sm);
   font-weight: 500;
+  text-align: left;
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.enlaceFicha:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .enlaceFicha {
+    transition: none;
+  }
 }
 .enlaceFicha[data-propio] {
   font-weight: 600;
@@ -367,103 +425,21 @@
   outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
-.carteles {
-  display: grid;
-  gap: var(--ui-space-2);
-  padding-top: var(--ui-space-3);
-  border-top: 1px solid var(--linea);
-}
 .etiqueta {
   margin: 0;
   color: var(--text-muted);
   font: 600 var(--ui-text-xs) / 1.2 var(--ui-font-body);
 }
-.carteles ul {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* Reserva las filas que ya se conocen para que el marcador no cambie de sitio al cargar. */
-.cartelesCarga,
-.cartelEsqueleto {
-  display: grid;
-  align-items: center;
-  min-height: calc(44px + 2 * var(--ui-space-2));
-}
-.cartelEsqueleto {
-  box-sizing: content-box;
-  border-top: 1px solid var(--linea);
-}
-.cartelEsqueleto::before {
-  content: "";
-  width: 40%;
-  height: 0.75rem;
-  border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
-}
-/* Una línea por cartel: nombre a la izquierda; compartir y rehacer, en píldora, a la derecha. */
-.carteles li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-2) 0;
-  border-bottom: 1px solid var(--linea);
-}
-.carteles li:last-child {
-  border-bottom: 0;
-}
-.carteles li > div:first-child {
-  display: grid;
-  min-width: 0;
-}
-.carteles li strong {
-  font-size: var(--ui-text-body);
-  font-weight: 600;
-}
-.carteles li span {
-  color: var(--text-muted);
-  font-size: var(--ui-text-xs);
-}
-.carteles li[data-estado="hecho"] span {
-  color: var(--marca-texto);
-}
-.accionesCartel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ui-space-2);
-}
-.accionesCartel button {
+.alineaciones summary {
+  display: list-item;
+  align-content: center;
   min-height: 44px;
-}
-.accionesCartel a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
-  color: var(--text);
-  font-weight: 600;
+  cursor: pointer;
   font-size: var(--ui-text-sm);
-  white-space: nowrap;
-  text-decoration: none;
+  font-weight: 600;
 }
-.accionesCartel a[data-rehacer] {
-  font-size: var(--ui-text-base);
-}
-@media (hover: hover) {
-  .accionesCartel a:hover {
-    background: var(--relleno-encima);
-  }
-}
-.accionesCartel a:focus-visible {
-  outline: 2px solid var(--marca);
-  outline-offset: 2px;
+.alineaciones h4,
+.alineaciones ul {
+  margin-block: var(--ui-space-2);
+  font-size: var(--ui-text-sm);
 }

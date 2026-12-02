@@ -27,14 +27,14 @@ test("«Partidos del Santiso» junta los del club de toda la temporada con su ho
   await page.goto("/admin/calendario?categoria=Senior&vista=santiso");
   const lista = page.getByRole("region", { name: "Partidos del Santiso" });
   const federacion = page.getByRole("link", { name: "Abrir Federación" });
-  await expect(federacion.or(lista)).toBeVisible({ timeout: 30000 });
+  // La región aparece mientras se carga la competición. Esperar al contenido definitivo.
+  const fecha = lista.getByLabel("Fecha y hora", { exact: true }).first();
+  await expect(federacion.or(fecha)).toBeVisible({ timeout: 30000 });
   if (await federacion.isVisible()) {
     await expect(page.getByLabel("Fecha y hora", { exact: true })).toHaveCount(0);
     return;
   }
-  await expect(lista.getByLabel("Fecha y hora", { exact: true }).first()).toBeVisible({
-    timeout: 30000,
-  });
+  await expect(fecha).toBeVisible();
   // Cada fila dice su jornada y todas son del Santiso.
   const filas = lista.getByRole("region");
   const n = await filas.count();

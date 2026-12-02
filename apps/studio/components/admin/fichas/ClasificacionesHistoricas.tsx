@@ -1,10 +1,15 @@
 "use client";
 import { esEquipoPropio } from "@santiso/domain";
-import type { GrupoDeArchivo } from "@/lib/server/consultas/fichas-rfgf";
+import type { DetalleGrupoDeArchivo } from "@/lib/server/consultas/fichas-rfgf";
 import styles from "./Fichas.module.css";
 
-export function TablaFinal({ grupo: g, nombre }: { grupo: GrupoDeArchivo; nombre: string }) {
-  const c = g.clasificacion;
+export function TablaFinal({
+  clasificacion: c,
+  nombre,
+}: {
+  clasificacion: NonNullable<DetalleGrupoDeArchivo["clasificacion"]>;
+  nombre: string;
+}) {
   return (
     <div
       className={styles.tablaCaja}

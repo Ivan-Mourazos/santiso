@@ -60,9 +60,28 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
       }
     });
 
-    await page.goto(`/admin/partidos?partido=${partidoId}`);
-    const ficha = page.getByRole("region", { name: "Carteles del partido" });
-    const compartir = ficha.getByRole("button", { name: "Compartir Cartel de partido" });
+    const pngPartidos: string[] = [];
+    const registrarPng = (request: import("@playwright/test").Request) => {
+      if (/\.png(?:\?|$)/i.test(request.url())) pngPartidos.push(request.url());
+    };
+    await page.goto("/admin/partidos?categoria=Senior&competicion=vestiario-copa&j=1");
+    const fila = page.locator(`button[data-id-partido="${partidoId}"]`);
+    await expect(fila).toBeVisible();
+    page.on("request", registrarPng);
+    await fila.tap();
+    const detalle = page.locator(`[data-detalle-partido="${partidoId}"]`);
+    await expect(detalle).toBeVisible();
+    await expect(detalle.getByRole("region", { name: "Carteles del partido" })).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    expect(pngPartidos).toEqual([]);
+    expect(descargas).toBe(0);
+    page.off("request", registrarPng);
+
+    await page.goto(`/admin/carteles?plantilla=partido&categoria=Senior&partido=${partidoId}`);
+    const ficha = page.getByRole("region", { name: "Cartel de partido: carteles guardados" });
+    const compartir = ficha.getByRole("button", {
+      name: /Preparando|Compartir todos los formatos/,
+    });
     await expect(compartir).toBeDisabled();
     await expect(compartir).toHaveText("Preparando…");
     fallar();

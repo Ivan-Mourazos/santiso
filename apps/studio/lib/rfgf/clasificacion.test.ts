@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compararClasificacion } from "./clasificacion";
+import { actualizarTablaOficial, compararClasificacion } from "./clasificacion";
 
 const fila = (equipo: string, puntos: number, jugados = 2, golesFavor = 4, golesContra = 3) => ({
   equipo,
@@ -35,7 +35,10 @@ describe("comparación con la clasificación oficial", () => {
   });
 
   it("una resta de puntos igual a la sanción publicada se explica como sanción", () => {
-    const resultado = compararClasificacion([oficial("CLUB ARENAL", 0, 3)], [fila("Club Arenal", 3)]);
+    const resultado = compararClasificacion(
+      [oficial("CLUB ARENAL", 0, 3)],
+      [fila("Club Arenal", 3)],
+    );
     expect(resultado.diferencias).toEqual([
       "Club Arenal: la federación le quita 3 puntos de sanción (0 oficiales, 3 aquí).",
     ]);
@@ -52,4 +55,28 @@ describe("comparación con la clasificación oficial", () => {
       "Vilatuxe F.C.: está en el Studio y no en la oficial.",
     ]);
   });
+});
+
+it("una publicación parcial, ambigua o anterior conserva las filas y la fecha de la última completa", () => {
+  const equipos = [
+    { nombre: "Santiso", equipoId: "s" },
+    { nombre: "Cruces", equipoId: "c" },
+  ];
+  const filas = equipos.map((e, i) => ({
+    ...oficial(e.nombre, 1),
+    posicion: i + 1,
+    ganados: 0,
+    empatados: 1,
+    perdidos: 0,
+  }));
+  const pdf = { competicion: "Liga", jornada: 12, filas };
+  const tabla = actualizarTablaOficial(undefined, pdf, equipos, "2026-12-01");
+  expect(tabla?.filas.map((f) => f.equipoId)).toEqual(["s", "c"]);
+  for (const incompleta of [
+    { ...pdf, jornada: 13, filas: filas.slice(1) },
+    { ...pdf, jornada: 11 },
+    { ...pdf, filas: filas.map((f) => ({ ...f, equipo: "Santiso" })) },
+  ]) {
+    expect(actualizarTablaOficial(tabla, incompleta, equipos, "2026-12-02")).toBe(tabla);
+  }
 });

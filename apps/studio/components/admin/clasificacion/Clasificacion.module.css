@@ -11,6 +11,10 @@
   margin: 0;
   font: 600 var(--ui-text-lg) var(--ui-font-body);
 }
+.cabecera ul {
+  padding-inline-start: var(--ui-space-4);
+  font-size: var(--ui-text-sm);
+}
 .cabecera p {
   margin: 0.25rem 0 var(--ui-space-4);
   color: var(--text-muted);
@@ -58,6 +62,7 @@
 .envoltorio {
   overflow-x: auto;
   /* La tabla se desplaza dentro de su caja; la página no. */
+  min-width: 0;
   max-width: 100%;
 }
 .tabla {
@@ -184,7 +189,7 @@
     box-shadow: var(--sombra-panel);
     padding: var(--ui-space-1) var(--ui-space-2);
   }
-  .cabecera {
+  .cabecera h3 {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -208,8 +213,7 @@
   .posicion {
     width: 1.5rem;
   }
-  .tabla th[data-prioridad="true"],
-  .tabla th:last-child {
+  .tabla th[data-prioridad="true"] {
     width: 2.35rem;
   }
   .tabla [data-prioridad="false"] {
@@ -366,8 +370,7 @@
   }
 }
 
-/* Contraste con la clasificación oficial de la federación. */
-.oficial {
+.solape {
   margin-bottom: var(--ui-space-3);
   padding: 0.75rem 1rem;
   border: 0;
@@ -376,14 +379,6 @@
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
-.oficial p {
-  margin: 0;
-}
-.oficial ul {
-  margin: 0.4rem 0 0;
-  padding-left: 1.1rem;
-}
-
 /* ── Ficha del equipo (hoja) ─────────────────────────────────────── */
 .ficha {
   display: grid;
@@ -486,14 +481,15 @@
 .fichaPartidos li:last-child {
   border-bottom: 0;
 }
-.fichaPartidos li > :first-child {
+.fichaPartidos li > :first-child:not(:nth-last-child(2)) {
   flex: none;
   color: var(--text-muted);
   font-family: var(--ui-font-mono);
   font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }
-.fichaPartidos li > :nth-child(2) {
+.fichaPartidos li > :first-child:nth-last-child(2),
+.fichaPartidos li > :nth-child(2):not(:last-child) {
   flex: 1;
   min-width: 0;
   overflow: hidden;

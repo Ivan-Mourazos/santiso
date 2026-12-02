@@ -1,4 +1,8 @@
 import path from "node:path";
+import { createClient } from "@libsql/client";
+import { equipos, partidos } from "@santiso/db/schema";
+import { drizzle } from "drizzle-orm/libsql";
+import { DIR_ESCRITURA } from "./datos";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 360, height: 800 } });
@@ -70,4 +74,76 @@ test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazad
   await page.goto("/admin/carteles?plantilla=despues&partido=convocatoria-e2e");
   await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible();
   await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+});
+
+test("Veteranos consulta el partido federado y abre el cartel sin importar el acta", async ({ page }) => {
+  const id = "veteranos-federado-e2e";
+  await page.goto(`/admin/partidos?partido=${id}`);
+  await expect(page.getByRole("button", { name: "Veteranos", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const ficha = page.locator(`[data-detalle-partido="${id}"]`);
+  await expect(ficha).toBeVisible();
+  await expect(ficha.getByRole("button", { name: BOTON })).toHaveCount(0);
+  await expect(ficha.getByRole("link", { name: "Directo" })).toHaveCount(0);
+
+  await page.goto(`/admin/carteles?plantilla=despues&categoria=Veteranos&partido=${id}`);
+  await expect(page.getByRole("region", { name: "Partido del cartel" })).toContainText("Veteranos");
+  await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [360, 800],
+  [1280, 720],
+] as const) {
+  for (const tema of ["claro", "oscuro"]) {
+    test(`Cobertura y mensaje de federación a ${width} en ${tema}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((valor) => localStorage.setItem("santiso-tema", valor), tema);
+      for (const [partido, texto, nombre] of [
+        ["vestiario-resultado", "Sin goles ni tarjetas", "leida"],
+        ["vestiario-acta", "Faltan datos del acta", "incompleta"],
+        ["federacion-ajeno-e2e", "Aún no publicada", "traer"],
+      ] as const) {
+        await page.goto("/admin/partidos?partido=" + partido);
+        const detalle = page.locator(`[data-detalle-partido="${partido}"]`);
+        if (nombre === "traer") await detalle.getByRole("button", { name: BOTON }).click();
+        const mensaje = detalle.getByText(texto, { exact: false }).first();
+        await expect(mensaje).toBeVisible();
+        await mensaje.scrollIntoViewIfNeeded();
+        await comprobarAncho(page);
+        if (process.env.SANTISO_CAPTURAS_PARTIDOS)
+          await page.screenshot({
+            path: path.join(
+              process.env.SANTISO_CAPTURAS_PARTIDOS,
+              `${nombre}-${width}x${height}-${tema}.png`,
+            ),
+            animations: "disabled",
+          });
+      }
+    });
+  }
+}
+
+test("Traer acta corrige el marcador y conserva abierta la fila", async ({page}) => {
+  const cliente = createClient({url: `file:${path.join(DIR_ESCRITURA, "santiso.db")}`});
+  const db = drizzle(cliente);
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(equipos).values([
+        {id:"l1-local", nombre:"Equipo Local", clave:"l1-local", categoria:"Senior"},
+        {id:"l1-visitante", nombre:"Equipo Visitante", clave:"l1-visitante", categoria:"Senior"},
+      ]);
+      await tx.insert(partidos).values({id:"l1-correccion", jornadaId:"vestiario-j1",
+        equipoLocalId:"l1-local", equipoVisitanteId:"l1-visitante", golesLocal:1, golesVisitante:0,
+        fecha:"2001-06-07T17:00", estado:"finalizado"});
+    });
+    await page.goto("/admin/partidos?partido=l1-correccion");
+    const detalle = page.locator('[data-detalle-partido="l1-correccion"]');
+    await detalle.getByRole("button", {name: BOTON}).click();
+    await expect(detalle.getByText(/Marcador corregido de 1–0 a 8–2/)).toBeVisible();
+    const fila = page.locator('button[data-id-partido="l1-correccion"]');
+    await expect(fila).toHaveAttribute("aria-expanded", "true");
+    await expect(fila).toHaveAccessibleName(/Equipo Local 8–2 Equipo Visitante/);
+  } finally {
+    cliente.close();
+  }
 });

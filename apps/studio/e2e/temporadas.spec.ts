@@ -24,6 +24,8 @@ for (const width of [390, 1280])
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/admin/temporadas");
     await expect(page.getByText("Activa", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "Archivo de temporadas" }))
+      .toHaveAttribute("href", "/admin/archivo?categoria=Senior");
     await page.screenshot({
       path: test.info().outputPath(`temporadas-${width}.png`),
       fullPage: true,

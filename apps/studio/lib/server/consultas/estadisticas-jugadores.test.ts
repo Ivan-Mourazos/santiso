@@ -1,6 +1,7 @@
 import { schema as s, type ConexionDb } from "@santiso/db";
 import { crearDbPrueba } from "@santiso/db/testing";
 import { CATEGORIAS, type Categoria } from "@santiso/domain";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leerEstadisticasJugadores, listarEstadisticasJugadores } from "./estadisticas-jugadores";
 
@@ -119,6 +120,19 @@ describe("estadísticas por ámbito", () => {
     expect(sinParticipaciones.filas.every(f=>f.cifras?.partidosJugados == null)).toBe(true);
     expect(sinParticipaciones.filas.find(f=>f.jugador.id==="autor")?.cifras?.goles).toBe(4);
     await conexion.db.insert(s.ligaEventos).values({partidoId:"actual-Senior-liga",equipoId:"actual-Senior-liga-local",persona:"Zoe",personaClave:"zoe",tipo:"amarilla"});
+    await conexion.db
+      .update(s.partidos)
+      .set({ estado: "finalizado", golesLocal: 2, golesVisitante: 0 })
+      .where(eq(s.partidos.id, "actual-Senior-liga"));
+    expect((await pantallaPlantilla("Senior", "actual-Senior-liga")).disciplinaPendiente).toBe(
+      true,
+    );
+    await conexion.db
+      .insert(s.ajustes)
+      .values({
+        id: "rfgf:marcador:actual-Senior-liga",
+        valor: { local: 2, visitante: 0, cobertura: "leida" },
+      });
     const conTarjeta = await pantallaPlantilla("Senior","actual-Senior-liga");
     expect(conTarjeta.filas.find(f=>f.jugador.id==="autor")?.disciplina).toMatchObject([{amarillas:1,situacion:null,ciclo:5}]);
   });

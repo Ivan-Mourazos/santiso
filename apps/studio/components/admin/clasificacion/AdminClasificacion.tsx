@@ -1,18 +1,12 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { esEquipoPropio, type ReglaClasificacion } from "@santiso/domain";
 import { Button } from "@/components/ui/foundation/Button";
 import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import type { FilaClasificacion, PantallaClasificacion } from "@/lib/dto";
+import { avisoSolape, zonaDePuesto } from "@/lib/clasificacion/zonas";
 import { cargarPantallaClasificacion } from "@/lib/server/acciones/clasificacion";
 import { useStudio } from "@/components/studio/StudioContext";
 import { useCompeticiones } from "@/lib/useCompeticiones";
@@ -40,11 +34,12 @@ const esPrioritaria = (clave: keyof FilaClasificacion) => clave === "puntos" || 
 const conColor = (color: string) => ({ "--color-regla": color }) as CSSProperties;
 
 /**
- * Clasificación de una competición, calculada en el servidor desde los partidos finalizados.
+ * La consulta compartida devuelve los puestos en el orden de la tabla vigente.
  * La pantalla no calcula nada: pinta la tabla y marca las zonas que define la competición.
  */
 export default function AdminClasificacion({ categoria }: Props) {
-  const { setParams, showToast } = useStudio();
+  const { acceso, setParams, showToast } = useStudio();
+  const puedeEditarZonas = categoria === "Senior" && acceso?.rol !== "tecnico";
   const [editandoZonas, setEditandoZonas] = useState(false);
   const {
     temporadas,
@@ -58,7 +53,7 @@ export default function AdminClasificacion({ categoria }: Props) {
   } = useCompeticiones(categoria, true);
   const [filas, setFilas] = useState<FilaClasificacion[]>([]);
   const [reglas, setReglas] = useState<ReglaClasificacion[]>([]);
-  const [oficial, setOficial] = useState<PantallaClasificacion["oficial"]>(null);
+  const [fuente, setFuente] = useState<PantallaClasificacion["fuente"] | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // El equipo cuya ficha está abierta.
@@ -80,7 +75,7 @@ export default function AdminClasificacion({ categoria }: Props) {
       }
       setFilas(pantalla.datos.filas);
       setReglas(pantalla.datos.reglas);
-      setOficial(pantalla.datos.oficial);
+      setFuente(pantalla.datos.fuente);
       setCompeticionCargada(competicionId);
       setError(null);
     } catch (e) {
@@ -106,13 +101,7 @@ export default function AdminClasificacion({ categoria }: Props) {
     };
   }, [selectedCompetitionId, cargar]);
 
-  // Qué regla toca a cada puesto. Se ordena una copia: el estado no se toca en el render.
-  const reglaDe = useMemo(() => {
-    const porPuesto = new Map<number, ReglaClasificacion>();
-    for (const regla of reglas) for (const puesto of regla.puestos) porPuesto.set(puesto, regla);
-    return (puesto: number) => porPuesto.get(puesto) ?? null;
-  }, [reglas]);
-
+  const solape = avisoSolape(reglas);
   const competicion = competicionesEnCategoria.find((c) => c.id === selectedCompetitionId);
 
   let contenido: React.ReactNode;
@@ -139,7 +128,10 @@ export default function AdminClasificacion({ categoria }: Props) {
         action={<Button onClick={() => void cargar(selectedCompetitionId)}>Reintentar</Button>}
       />
     );
-  } else if ((cargando || loadingCompeticiones) && filas.length === 0) {
+  } else if (
+    competicionCargada !== selectedCompetitionId ||
+    ((cargando || loadingCompeticiones) && filas.length === 0)
+  ) {
     contenido = <LoadingState title="Cargando clasificación…" />;
   } else if (filas.length === 0) {
     contenido = (
@@ -151,6 +143,11 @@ export default function AdminClasificacion({ categoria }: Props) {
   } else {
     contenido = (
       <>
+        {solape && (
+          <p className={styles.solape} role="status">
+            {solape} Se muestra la primera zona.
+          </p>
+        )}
         {reglas.length > 0 && (
           <ul className={styles.leyenda} aria-label="Zonas de la clasificación">
             {reglas.map((regla) => (
@@ -187,7 +184,7 @@ export default function AdminClasificacion({ categoria }: Props) {
                     <abbr title={c.nombre}>{c.corta}</abbr>
                   </th>
                 ))}
-                <th scope="col" aria-label="Diferencia de goles">
+                <th scope="col" data-prioridad={false} aria-label="Diferencia de goles">
                   <abbr title="Diferencia de goles">DG</abbr>
                 </th>
               </tr>
@@ -195,63 +192,63 @@ export default function AdminClasificacion({ categoria }: Props) {
             <tbody>
               {filas.map((fila, indice) => {
                 const puesto = indice + 1;
-                const regla = reglaDe(puesto);
+                const regla = zonaDePuesto(reglas, puesto);
                 return (
                   <tr
-                      key={fila.equipoId}
-                      className={
-                        [regla && styles.enZona, esEquipoPropio(fila.nombre) && styles.propio]
-                          .filter(Boolean)
-                          .join(" ") || undefined
-                      }
-                      style={regla ? conColor(regla.color) : undefined}
+                    key={fila.equipoId}
+                    className={
+                      [regla && styles.enZona, esEquipoPropio(fila.nombre) && styles.propio]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
+                    style={regla ? conColor(regla.color) : undefined}
+                  >
+                    <td className={styles.posicion}>{puesto}</td>
+                    <td className={styles.escudo}>
+                      {fila.escudoUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
+                        <img src={fila.escudoUrl} alt="" />
+                      )}
+                    </td>
+                    <td
+                      className={styles.equipo}
+                      aria-label={regla ? `${fila.nombre} · ${regla.nombre}` : fila.nombre}
                     >
-                      <td className={styles.posicion}>{puesto}</td>
-                      <td className={styles.escudo}>
-                        {fila.escudoUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element -- media local servida por el route handler
-                          <img src={fila.escudoUrl} alt="" />
-                        )}
-                      </td>
-                      <td
-                        className={styles.equipo}
-                        aria-label={regla ? `${fila.nombre} · ${regla.nombre}` : fila.nombre}
+                      <button
+                        type="button"
+                        className={styles.verDetalle}
+                        aria-label={`Ver estadísticas de ${fila.nombre}`}
+                        aria-haspopup="dialog"
+                        disabled={cargando || competicionCargada !== selectedCompetitionId}
+                        onClick={() => setEnFicha(fila.equipoId)}
                       >
-                        <button
-                          type="button"
-                          className={styles.verDetalle}
-                          aria-label={`Ver estadísticas de ${fila.nombre}`}
-                          aria-haspopup="dialog"
-                          disabled={cargando || competicionCargada !== selectedCompetitionId}
-                          onClick={() => setEnFicha(fila.equipoId)}
-                        >
-                          {fila.nombre}
-                          <span aria-hidden="true">›</span>
-                        </button>
-                        {regla && <span className={styles.oculto}> · {regla.nombre}</span>}
-                      </td>
-                      {COLUMNAS.map((c) => (
-                        <td
-                          key={c.clave}
-                          data-prioridad={esPrioritaria(c.clave)}
-                          className={c.clave === "puntos" ? styles.puntos : undefined}
-                        >
-                          {fila[c.clave]}
-                        </td>
-                      ))}
+                        {fila.nombre}
+                        <span aria-hidden="true">›</span>
+                      </button>
+                      {regla && <span className={styles.oculto}> · {regla.nombre}</span>}
+                    </td>
+                    {COLUMNAS.map((c) => (
                       <td
-                        className={
-                          fila.diferencia > 0
-                            ? styles.positiva
-                            : fila.diferencia < 0
-                              ? styles.negativa
-                              : undefined
-                        }
+                        key={c.clave}
+                        data-prioridad={esPrioritaria(c.clave)}
+                        className={c.clave === "puntos" ? styles.puntos : undefined}
                       >
-                        {fila.diferencia > 0 ? `+${fila.diferencia}` : fila.diferencia}
+                        {fila[c.clave]}
                       </td>
-                    </tr>
-
+                    ))}
+                    <td
+                      data-prioridad={false}
+                      className={
+                        fila.diferencia > 0
+                          ? styles.positiva
+                          : fila.diferencia < 0
+                            ? styles.negativa
+                            : undefined
+                      }
+                    >
+                      {fila.diferencia > 0 ? `+${fila.diferencia}` : fila.diferencia}
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
@@ -261,33 +258,38 @@ export default function AdminClasificacion({ categoria }: Props) {
     );
   }
 
+  const fichaAbierta = filas.find((f) => f.equipoId === enFicha);
   return (
     <div className={styles.panel}>
       <div className={styles.cabecera}>
         <h3>Clasificación</h3>
-        <p>
-          Se calcula con los partidos finalizados. Las sanciones y los puntos concedidos a mano
-          todavía no se pueden editar.
-        </p>
-      </div>
-
-      {/* Coincidir con la federación es lo normal: solo se avisa cuando no cuadra. */}
-      {oficial &&
-        competicionCargada === selectedCompetitionId &&
-        oficial.diferencias.length > 0 && (
-          <div className={styles.oficial} role="status" data-cuadra="false">
+        {fuente &&
+          competicionCargada === selectedCompetitionId &&
+          (fuente.tipo === "oficial" ? (
             <p>
-              <strong>
-                No cuadra con la clasificación oficial de la federación (jornada {oficial.jornada}):
-              </strong>
+              Oficial · J{fuente.jornada} ·{" "}
+              {new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid" }).format(
+                new Date(fuente.leidaEn),
+              )}
             </p>
-            <ul>
-              {oficial.diferencias.map((diferencia) => (
-                <li key={diferencia}>{diferencia}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+          ) : (
+            <>
+              <p>
+                <strong>Calculada por Studio</strong> · {fuente.motivo}
+              </p>
+              {fuente.ajustes.length > 0 && (
+                <ul aria-label="Ajustes de puntos">
+                  {fuente.ajustes.map((a, i) => (
+                    <li key={i}>
+                      {a.equipo} · {a.puntos > 0 ? "+" : ""}
+                      {a.puntos} {Math.abs(a.puntos) === 1 ? "punto" : "puntos"} · {a.motivo}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ))}
+      </div>
 
       <div className={styles.selectores}>
         {/* La temporada vive en la URL, como en el resto del panel: la de una temporada pasada
@@ -324,7 +326,7 @@ export default function AdminClasificacion({ categoria }: Props) {
             ))}
           </Select>
         )}
-        {competicion && (
+        {puedeEditarZonas && competicion && (
           <div className={styles.accionZonas}>
             <Button
               size="sm"
@@ -342,16 +344,16 @@ export default function AdminClasificacion({ categoria }: Props) {
 
       {contenido}
 
-      {competicion && (
+      {competicion && fichaAbierta && (
         <FichaEquipo
+          key={competicion.id + fichaAbierta.equipoId}
           competicionId={competicion.id}
-          fila={filas.find((f) => f.equipoId === enFicha) ?? null}
-          puesto={filas.findIndex((f) => f.equipoId === enFicha) + 1}
+          equipo={{ id: fichaAbierta.equipoId, nombre: fichaAbierta.nombre }}
           onClose={() => setEnFicha(null)}
         />
       )}
 
-      {editandoZonas && competicion && (
+      {puedeEditarZonas && editandoZonas && competicion && (
         <DialogoZonas
           competicionId={competicion.id}
           competicion={competicion.nombre}

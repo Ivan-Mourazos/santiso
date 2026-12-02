@@ -108,8 +108,8 @@ const tic = (d: DescargadorRfgf, n = 0, maximo = 2) =>
   historico.avanzarHistorico(d, new Date(AHORA.getTime() + n * 600_000), maximo);
 
 async function leerGrupo(codGrupo: string) {
-  const { archivoHistorico } = await import("../consultas/fichas-rfgf");
-  const grupo = (await archivoHistorico()).flatMap((t) => t.grupos).find((g) => g.codGrupo === codGrupo);
+  const { grupoDeArchivo } = await import("../consultas/fichas-rfgf");
+  const grupo = await grupoDeArchivo("Senior", codGrupo);
   if (!grupo) throw new Error("Falta el grupo de prueba");
   return { partidos: grupo.partidos, resumen: grupo.archivo };
 }

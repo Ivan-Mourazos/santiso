@@ -21,6 +21,8 @@ export interface PartidoLocal {
   conArbitro?: boolean;
   /** Sus goles y tarjetas ya están en las tablas de la liga. */
   conEventos?: boolean;
+  /** Ya se intentó leer el acta. Evita repetir descargas de actas antiguas o por revisar. */
+  actaTratada?: boolean;
 }
 
 /** Como mucho, estas jornadas por pasada: sin prisa y sin cargar la web de la federación. */
@@ -105,7 +107,7 @@ export const JORNADAS_ATRASADAS = 2;
 export function jornadasSinEventos(partidos: readonly PartidoLocal[], ahora: string): number[] {
   const jornadas = new Set(
     partidos
-      .filter((p) => p.conMarcador && !p.conEventos && p.fecha && p.fecha <= ahora)
+      .filter((p) => p.conMarcador && !p.actaTratada && !p.conEventos && p.fecha && p.fecha <= ahora)
       .map((p) => p.jornada),
   );
   return [...jornadas].sort((a, b) => b - a).slice(0, JORNADAS_ATRASADAS);

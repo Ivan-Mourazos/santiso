@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aFila, validarZonas } from "./zonas";
+import { aFila, avisoSolape, puestosPrevios, validarZonas, zonaDePuesto } from "./zonas";
 
 const fila = (nombre: string, desde: string, hasta: string) => ({
   id: nombre,
@@ -26,6 +26,17 @@ describe("zonas de la clasificación", () => {
     expect(validarZonas([fila("A", "1", "3"), fila("B", "3", "4")], 14)).toEqual({
       error: "El puesto 3 está en «A» y en «B».",
     });
+  });
+
+  it("conserva los puestos discontinuos al guardar y en la vista previa", () => {
+    const regla = { id: "c", nombre: "Copa", puestos: [1, 3], color: "#3b82f6" };
+    const f = aFila(regla);
+    expect(puestosPrevios(f, 4)).toEqual([1, 3]);
+    expect(validarZonas([f], 4)).toEqual({ zonas: [regla] });
+    const segunda = { ...regla, nombre: "Ascenso", puestos: [3] };
+    expect(avisoSolape([regla, segunda])).toBe("El puesto 3 está en «Copa» y en «Ascenso».");
+    expect(zonaDePuesto([regla, segunda], 3)).toBe(regla);
+    expect(zonaDePuesto([regla, segunda], 2)).toBeUndefined();
   });
 
   it("una zona guardada se edita como tramo de su primer a su último puesto", () => {

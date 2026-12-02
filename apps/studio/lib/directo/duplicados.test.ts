@@ -30,15 +30,16 @@ describe("posibles repetidos", () => {
   it("otro tipo, otro equipo, otra parte u otro jugador → no", () => {
     expect(posibleDuplicado(ev("b", { tipo: "tarjeta_amarilla" }), [ev("a")])).toBeNull();
     expect(posibleDuplicado(ev("b", { lado: "rival", jugadorId: null }), [ev("a")])).toBeNull();
+    expect(posibleDuplicado(ev("b", { propia:true }), [ev("a")])).toBeNull();
     expect(posibleDuplicado(ev("b", { parte: 2 }), [ev("a")])).toBeNull();
     expect(posibleDuplicado(ev("b", { jugadorId: "iago", dorsal: 6 }), [ev("a")])).toBeNull();
   });
 
-  it("rival por dorsal; sin dorsal o sin minuto cuenta como posible", () => {
+  it("rival por dorsal; sin dorsal no hay identidad", () => {
     const rival = ev("a", { lado: "rival", jugadorId: null, dorsal: 7 });
     expect(posibleDuplicado(ev("b", { lado: "rival", jugadorId: null, dorsal: 7 }), [rival])?.id).toBe("a");
     expect(posibleDuplicado(ev("b", { lado: "rival", jugadorId: null, dorsal: 8 }), [rival])).toBeNull();
-    expect(posibleDuplicado(ev("b", { lado: "rival", jugadorId: null, dorsal: null }), [rival])?.id).toBe("a");
+    expect(posibleDuplicado(ev("b", { lado: "rival", jugadorId: null, dorsal: null }), [rival])).toBeNull();
     expect(posibleDuplicado(ev("b", { minuto: null }), [ev("a")])?.id).toBe("a");
   });
 

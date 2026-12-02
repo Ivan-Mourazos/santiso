@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/foundation/Button";
 import { etiquetaMinuto } from "@/lib/directo/reloj";
 import type { EventoDirecto, PantallaDirecto } from "@/lib/directo/tipos";
 import { ICONO_DIRECTO, NOMBRE_DIRECTO, agruparCierre, descripcion, marcador } from "./modelo";
@@ -14,11 +16,42 @@ export function CierreActa({
 }) {
   const { partido, reloj, jugadores } = pantalla;
   const m = marcador(partido, eventos);
+  const [aviso, setAviso] = useState("");
+  async function copiar() {
+    const lineas = [partido.local + " " + m.local + " – " + m.visitante + " " + partido.visitante];
+    for (const { titulo, eventos: grupo } of agruparCierre(eventos)) {
+      lineas.push(titulo);
+      for (const e of grupo)
+        lineas.push(
+          [
+            e.parte + "ª parte",
+            etiquetaMinuto(e.parte, e.minuto, reloj.duracionParte),
+            NOMBRE_DIRECTO[e.tipo],
+            e.tipo === "nota" ? "" : e.lado,
+            descripcion(e, jugadores),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+    }
+    try {
+      await navigator.clipboard.writeText(lineas.join("\n"));
+      setAviso("Resumen copiado");
+    } catch {
+      setAviso(lineas.join("\n"));
+    }
+  }
   return (
     <section className={s.cierre} aria-label="Para cerrar el acta">
       <h3>
         {partido.local} {m.local} – {m.visitante} {partido.visitante}
       </h3>
+      <Button onClick={copiar}>Copiar resumen</Button>
+      {aviso && (
+        <p role="status" style={{ whiteSpace: "pre-line" }}>
+          {aviso}
+        </p>
+      )}
       {eventos.length === 0 && <p className={s.nota}>Todavía no hay nada apuntado.</p>}
       {agruparCierre(eventos).map(({ titulo, eventos: delBloque }) => (
         <section key={titulo}>

@@ -5,6 +5,7 @@
 import { MINUTO_MAXIMO, type EstadoReloj } from "@santiso/domain";
 
 export interface RelojDirecto {
+  revision?: string;
   duracionParte: number;
   estado: EstadoReloj;
   /** Cuándo empezó la parte en curso. */
@@ -125,4 +126,51 @@ export function parteDeMinuto(minuto: number | null, parte: 1 | 2, duracion: num
   if (minuto <= duracion) return 1;
   if (minuto > duracion + DESCUENTO_MAXIMO) return 2;
   return parte;
+}
+
+export interface PasoReloj {
+  accion: AccionReloj | "ajustar";
+  instante: number;
+  minutos?: number;
+}
+export type ComandoReloj =
+  | PasoReloj
+  | {
+      accion: "deshacer";
+      anterior: RelojDirecto;
+      paso: PasoReloj;
+      firma: string;
+      instante: number;
+    };
+
+export function ejecutarPaso(base: RelojDirecto, paso: PasoReloj): RelojDirecto | null {
+  const revision = revisionSiguiente(base, paso.instante);
+  if (paso.accion === "ajustar") {
+    const inicio = base.estado === "segunda" ? base.duracionParte : 0;
+    if (
+      !enJuego(base) ||
+      paso.minutos === undefined ||
+      paso.minutos <= inicio ||
+      paso.minutos > MINUTO_MAXIMO
+    )
+      return null;
+    return {
+      ...base,
+      revision,
+      inicioParte: (base.pausaDesde ?? paso.instante) - (paso.minutos - inicio - 1) * 60000,
+      pausadoMs: 0,
+    };
+  }
+  const r =
+    paso.accion === "empezar"
+      ? { ...base, duracionParte: paso.minutos ?? base.duracionParte }
+      : base;
+  const siguiente = avanzarReloj(r, paso.accion, paso.instante);
+  return siguiente === r ? null : { ...siguiente, revision };
+}
+
+export function revisionSiguiente(base: RelojDirecto, instante: number) {
+  return new Date(
+    Math.max(instante, (base.revision ? Date.parse(base.revision) : 0) + 1),
+  ).toISOString();
 }

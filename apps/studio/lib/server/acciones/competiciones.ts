@@ -12,6 +12,7 @@ import {
 import { and, eq, max } from "drizzle-orm";
 import type { CompeticionDto } from "@/lib/dto";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
+import { avisoSolape } from "@/lib/clasificacion/zonas";
 import { grupoDeEnlace } from "@/lib/rfgf/enlace";
 import { listarCompeticiones, reglasDeCompeticion } from "@/lib/server/consultas/competiciones";
 import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
@@ -156,14 +157,20 @@ export async function guardarReglas(
   if (sinPermiso) return sinPermiso;
   const analizado = reglasClasificacionSchema.safeParse(reglas);
   if (!analizado.success) return fallo("Las reglas de clasificación no son válidas.");
+  const solape = avisoSolape(analizado.data);
+  if (solape) return fallo(solape);
 
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudieron guardar las reglas.", async () => {
-    await db
+    const [guardada] = await db
       .update(schema.competiciones)
       .set({ reglasClasificacion: analizado.data })
-      .where(eq(schema.competiciones.id, competicionId));
-    return null;
+      .where(
+        and(eq(schema.competiciones.id, competicionId), eq(schema.competiciones.categoria, "Senior")),
+      )
+      .returning({ id: schema.competiciones.id });
+    return guardada;
   });
-  return resultado.ok ? exito(null) : resultado;
+  if (!resultado.ok) return resultado;
+  return resultado.datos ? exito(null) : fallo("Elige una competición Senior para editar zonas.");
 }

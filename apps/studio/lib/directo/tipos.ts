@@ -1,6 +1,6 @@
 /** Tipos de la libreta en directo, compartidos por servidor y pantalla. */
 import type { LadoEvento, TipoDirecto } from "@santiso/domain";
-import type { RelojDirecto } from "./reloj";
+import type { ComandoReloj, RelojDirecto } from "./reloj";
 
 export interface EventoDirecto {
   /** Lo genera el móvil: reenviar tras un corte no duplica. */
@@ -21,9 +21,9 @@ export interface EventoDirecto {
 }
 
 export type OperacionDirecto =
-  | { op: "guardar"; evento: EventoDirecto }
-  | { op: "borrar"; id: string }
-  | { op: "reloj"; reloj: RelojDirecto };
+  | { op: "guardar"; evento: EventoDirecto; base?: EventoDirecto | null }
+  | { op: "borrar"; id: string; base?: EventoDirecto }
+  | { op: "reloj"; reloj: RelojDirecto; base?: RelojDirecto; comando?: ComandoReloj };
 
 export interface JugadorDirecto {
   id: string;

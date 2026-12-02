@@ -1,3 +1,5 @@
+import type { ClasificacionOficial } from "@santiso/actas";
+import type { TablaOficialClasificacion } from "@santiso/domain";
 import { parecido } from "@/lib/importar/emparejar";
 
 /** Lo que hace falta de una fila para comparar: de la oficial o de la del Studio. */
@@ -15,6 +17,7 @@ export interface ComparacionClasificacion {
   jornada: number;
   /** ISO de cuándo se comparó. */
   comparadaEn: string;
+  tabla?: TablaOficialClasificacion;
   /** Lo que no coincide, una frase por equipo. Vacío si todo cuadra. */
   diferencias: string[];
   /** Equipos a los que el comité ha quitado puntos, según la federación. */
@@ -22,6 +25,46 @@ export interface ComparacionClasificacion {
 }
 
 const MINIMO_PARECIDO = 0.5;
+
+/** Una publicación solo sustituye a la anterior si identifica todo el grupo y todos sus puestos. */
+export function actualizarTablaOficial(
+  anterior: TablaOficialClasificacion | undefined,
+  pdf: ClasificacionOficial,
+  equipos: readonly { equipoId: string; nombre: string }[],
+  leidaEn: string,
+): TablaOficialClasificacion | undefined {
+  if (
+    !equipos.length ||
+    pdf.filas.length !== equipos.length ||
+    pdf.jornada < (anterior?.jornada ?? 0)
+  )
+    return anterior;
+  const filas: TablaOficialClasificacion["filas"] = [];
+  const identificados = new Set<string>();
+  for (const fila of [...pdf.filas].sort((a, b) => a.posicion - b.posicion)) {
+    if (fila.posicion !== filas.length + 1) return anterior;
+    const candidatos = equipos
+      .map((e) => ({
+        equipoId: e.equipoId,
+        peso:
+          e.nombre.localeCompare(fila.equipo, "es", { sensitivity: "base" }) === 0
+            ? 2
+            : parecido(e.nombre, fila.equipo),
+      }))
+      .sort((a, b) => b.peso - a.peso);
+    const mejor = candidatos[0];
+    if (
+      !mejor ||
+      mejor.peso < MINIMO_PARECIDO ||
+      mejor.peso === candidatos[1]?.peso ||
+      identificados.has(mejor.equipoId)
+    )
+      return anterior;
+    identificados.add(mejor.equipoId);
+    filas.push({ ...fila, equipoId: mejor.equipoId });
+  }
+  return { jornada: pdf.jornada, leidaEn, filas };
+}
 
 /**
  * Compara, equipo a equipo, la tabla oficial con la que calcula el Studio. Los equipos se casan

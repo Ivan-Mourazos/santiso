@@ -38,12 +38,17 @@ import {
   estaInterrumpido,
   jornadasSinEventos,
   jornadasPendientes,
-  leFaltaAlgo,
   partidoDeActa,
   type PartidoLocal,
 } from "@/lib/rfgf/plan";
-import { compararClasificacion } from "@/lib/rfgf/clasificacion";
-import { guardarActa } from "@/lib/server/acciones/actas";
+import { actualizarTablaOficial, compararClasificacion } from "@/lib/rfgf/clasificacion";
+import { guardarActaCompleta } from "../guardar-acta";
+import {
+  acreditarMarcador,
+  estadoFederativoPartido,
+  correccionPendiente,
+  esperarCorreccion,
+} from "./estado-partido";
 import {
   cambiarCampoPartido,
   cambiarFechaPartido,
@@ -51,7 +56,7 @@ import {
 } from "@/lib/server/partidos";
 import { asegurarCampo } from "@/lib/server/acciones/campos";
 import { listarCampos } from "@/lib/server/consultas/campos";
-import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
+import { leerClasificacion } from "@/lib/server/consultas/clasificacion";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
 import { obtenerDb } from "@/lib/server/db";
 import type { DescargadorRfgf } from "./descargador";
@@ -80,6 +85,7 @@ export interface ResumenRfgf {
 
 /** Un acta suele cerrarse el mismo día; pasado este plazo ya solo se mira una vez al día. */
 const DIAS_RECIENTES = 10;
+const AVISO_CORRECCION = "Marcador corregido por la federación. Pendiente de validar el acta.";
 
 /** Jornadas con algún partido con marcador jugado en los últimos `dias` días. */
 export function jornadasJugadasRecientes(
@@ -120,6 +126,8 @@ export function puedeHaberTerminado(fecha: string | null, ahora: Date): boolean 
 
 /** Un partido con los equipos de cada lado, para apuntar a quién pertenece cada evento. */
 export type PartidoConEquipos = PartidoLocal & {
+  marcadorOficial?: boolean;
+  pendiente?: string | null;
   equipos: { local: string; visitante: string };
   golesLocal: number | null;
   golesVisitante: number | null;
@@ -140,12 +148,13 @@ export async function partidosDeCompeticion(competicionId: string): Promise<Part
       visitantePropio: visitante.esPropio,
       fecha: schema.partidos.fecha,
       campoId: schema.partidos.campoId,
+      ...estadoFederativoPartido,
+      pendiente: correccionPendiente,
       arbitro: schema.partidos.arbitro,
-      estado: schema.partidos.estado,
       golesLocal: schema.partidos.golesLocal,
       golesVisitante: schema.partidos.golesVisitante,
       participaciones: sql<number>`(select count(*) from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.partidos.id})`,
-      eventos: sql<number>`(select count(*) from ${schema.rfgfActas} where ${schema.rfgfActas.partidoId} = ${schema.partidos.id} and ${schema.rfgfActas.eventos} = 1)`,
+      tratada: sql<number>`exists (select 1 from ${schema.rfgfActas} where ${schema.rfgfActas.partidoId} = ${schema.partidos.id} and ${schema.rfgfActas.estado} <> 'error')`,
       equipoLocalId: schema.partidos.equipoLocalId,
       equipoVisitanteId: schema.partidos.equipoVisitanteId,
     })
@@ -165,11 +174,14 @@ export async function partidosDeCompeticion(competicionId: string): Promise<Part
     arbitro: f.arbitro,
     estado: f.estado,
     conMarcador: f.golesLocal !== null,
+    pendiente: f.pendiente,
+    marcadorOficial: f.origen === "federacion",
     golesLocal: f.golesLocal,
     golesVisitante: f.golesVisitante,
     propio: f.localPropio || f.visitantePropio,
     conActa: Number(f.participaciones) > 0,
-    conEventos: Number(f.eventos) > 0,
+    conEventos: f.cobertura === "leida",
+    actaTratada: Boolean(f.tratada),
     equipos: { local: f.equipoLocalId, visitante: f.equipoVisitanteId },
   }));
 }
@@ -216,6 +228,11 @@ export async function registrarInterrupcion(
       (propia.participaciones || propia.eventos || actas.some((a) => a.estado === "guardada")),
     );
     if (fila) {
+      const valor = { interrumpido: true };
+      await tx
+        .insert(schema.ajustes)
+        .values({ id: "rfgf:marcador:" + partido.id, valor })
+        .onConflictDoUpdate({ target: schema.ajustes.id, set: { valor } });
       await tx.delete(schema.ligaEventos).where(eq(schema.ligaEventos.partidoId, partido.id));
       await tx
         .delete(schema.ligaAlineaciones)
@@ -241,12 +258,13 @@ export async function anotar(
   partidoId: string | null,
   estado: EstadoActa,
   detalle: string,
-  /** Ya se miraron sus goles y tarjetas (se pudieran leer o no): no hay que volver a por ella. */
-  eventos = true,
+  /** Solo una lectura completa acredita los eventos. */
+  eventos = false,
+  transaccion?: Transaccion,
 ) {
-  const { db } = await obtenerDb();
+  const conexion = transaccion ?? (await obtenerDb()).db;
   const valores = { competicionId, partidoId, estado, detalle: detalle.slice(0, 500), eventos };
-  await db
+  await conexion
     .insert(schema.rfgfActas)
     .values({ codActa, ...valores })
     .onConflictDoUpdate({ target: schema.rfgfActas.codActa, set: valores });
@@ -275,6 +293,7 @@ export async function tratarJornada(
   /** A mano la publicación oficial también corrige un resultado anterior. */
   actualizarResultados = false,
   ahora = new Date(),
+  peticion?: { partidoId: string; pagina: PartidoRfgf[] },
 ): Promise<number> {
   const leida = await parsearJornadaPdf(await descargador.pdf(urlJornadaPdf(grupo, jornada)));
   // Una ronda de copa no va numerada: ahí responde el cruce, que debe ser de esta jornada.
@@ -283,11 +302,19 @@ export async function tratarJornada(
   }
   const candidatos = partidos.filter((p) => p.jornada === jornada);
   const { db } = await obtenerDb();
+  let pagina = peticion?.pagina;
   let cambios = 0;
-  for (const enPdf of leida.partidos) {
+  const crucesPdf = leida.partidos.map((enPdf) => ({
+    enPdf,
+    partido: partidoDeActa(enPdf.local, enPdf.visitante, candidatos),
+  }));
+  for (const { enPdf, partido } of crucesPdf) {
     // Si el cruce no se reconoce no se toca nada: de eso ya avisa la lectura de actas.
-    const partido = partidoDeActa(enPdf.local, enPdf.visitante, candidatos);
-    if (!partido) continue;
+    if (!partido || (peticion && partido.id !== peticion.partidoId)) continue;
+    if (crucesPdf.filter((c) => c.partido?.id === partido.id).length !== 1) {
+      resumen.revisar.push("Cruce ambiguo en el PDF de jornada.");
+      continue;
+    }
     // El árbitro sale en cuanto la jornada se cierra, tenga o no marcador ya el partido. Si la
     // federación lo corrige después, manda lo suyo: ya se tiene el PDF y no cuesta nada.
     const arbitro = enPdf.arbitro ? nombreDeArbitro(enPdf.arbitro) : null;
@@ -301,20 +328,30 @@ export async function tratarJornada(
       if (estaInterrumpido(partido)) continue;
       if (!puedeHaberTerminado(partido.fecha, ahora)) continue;
       const [local, visitante] = enPdf.marcador;
-      if (partido.golesLocal === local && partido.golesVisitante === visitante) continue;
-      const guardado = await guardarMarcador(partido.id, String(local), String(visitante));
-      if (!guardado.ok) throw new Error(guardado.error);
+      const distinto = partido.golesLocal !== local || partido.golesVisitante !== visitante;
+      if (partido.pendiente === `${local}–${visitante}`) continue;
+      if (partido.pendiente || (distinto && (partido.conActa || partido.actaTratada))) {
+        await db.transaction(async (tx) => {
+          await esperarCorreccion(tx, partido.id, local, visitante);
+          await tx
+            .update(schema.rfgfActas)
+            .set({ estado: "revisar", eventos: false, aviso: AVISO_CORRECCION })
+            .where(eq(schema.rfgfActas.partidoId, partido.id));
+        });
+        cambios += 1;
+        continue;
+      }
+      if (!distinto && partido.marcadorOficial && !partido.pendiente) continue;
+      await db.transaction(async (tx) => {
+        if (distinto) {
+          const guardado = await guardarMarcador(partido.id, String(local), String(visitante), tx);
+          if (!guardado.ok) throw new Error(guardado.error);
+        }
+        await acreditarMarcador(tx, partido.id, local, visitante);
+      });
+      if (!distinto) continue;
       resumen.resultados += 1;
       cambios += 1;
-      if (partido.conMarcador) {
-        // La federación corrigió un resultado ya guardado (se apuntó con el acta aún abierta):
-        // sus goles y tarjetas se vuelven a traer en esta misma pasada. El acta del Santiso, si
-        // ya estaba guardada, no se toca.
-        await db.delete(schema.rfgfActas).where(eq(schema.rfgfActas.partidoId, partido.id));
-        resumen.horarios.unshift(
-          `J${jornada} ${partido.local} – ${partido.visitante}: resultado corregido a ${local}–${visitante}`,
-        );
-      }
       // Recién importado, un partido ya jugado no tiene ni día ni campo: sin ellos no se buscaría
       // su acta. Solo se rellena; lo que ya tuviera lo pone al día la pasada de horarios.
       if (!partido.fecha) {
@@ -339,6 +376,23 @@ export async function tratarJornada(
       campo: enPdf.campo ?? "",
     };
     const cambio = cambioDeHorario(federacion, partido);
+    if (estaInterrumpido(partido)) {
+      if (!cambio.fecha || federacion.fecha <= horaLocal(ahora)) continue;
+      const [anterior] = await db
+        .select({ fecha: schema.rfgfPartidos.fecha })
+        .from(schema.rfgfPartidos)
+        .where(eq(schema.rfgfPartidos.partidoId, partido.id));
+      if (anterior?.fecha === federacion.fecha) continue;
+      pagina ??= partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+      const cruces = pagina.filter(
+        (c) => partidoDeActa(c.local, c.visitante, candidatos)?.id === partido.id,
+      );
+      if (cruces.length !== 1 || cruces[0]!.estado || cruces[0]!.codActa) continue;
+      await db
+        .update(schema.partidos)
+        .set({ estado: "programado", fecha: federacion.fecha })
+        .where(eq(schema.partidos.id, partido.id));
+    }
     let aviso: { cambio: string; cambioEn: string } | null = null;
     // Solo es un cambio del que avisar si pisa algo que ya había; poner fecha a un partido
     // que no la tenía es rellenar.
@@ -384,18 +438,15 @@ export async function tratarJornada(
  * Apunta los goles, las tarjetas y las alineaciones de un acta en las tablas de la liga,
  * sustituyendo lo que hubiera.
  */
-async function guardarEventosDeLiga(partido: PartidoConEquipos, ficha: Ficha) {
-  const { db } = await obtenerDb();
+async function guardarEventosDeLiga(partido: PartidoConEquipos, ficha: Ficha, tx: Transaccion) {
   const filas = eventosDeFicha(ficha).map(({ lado, ...evento }) => ({
     partidoId: partido.id,
     equipoId: partido.equipos[lado],
     ...evento,
   }));
-  await db.transaction(async (tx) => {
-    await tx.delete(schema.ligaEventos).where(eq(schema.ligaEventos.partidoId, partido.id));
-    if (filas.length) await tx.insert(schema.ligaEventos).values(filas);
-    await guardarAlineacionesDeLiga(partido, ficha, tx);
-  });
+  await tx.delete(schema.ligaEventos).where(eq(schema.ligaEventos.partidoId, partido.id));
+  if (filas.length) await tx.insert(schema.ligaEventos).values(filas);
+  await guardarAlineacionesDeLiga(partido, ficha, tx);
 }
 
 type Transaccion = Parameters<
@@ -450,17 +501,6 @@ export async function tratarActa(
     return anotar(codActa, competicion.id, null, "revisar", "No se encontró el partido.");
   }
   if (!puedeHaberTerminado(partido.fecha, ahora)) return;
-  // Nada que traer: no se descarga el PDF.
-  if (!forzar && !leFaltaAlgo(partido) && partido.conEventos) {
-    return anotar(
-      codActa,
-      competicion.id,
-      partido.id,
-      partido.propio ? "guardada" : "resultado",
-      "Ya estaba.",
-    );
-  }
-
   // Un fallo de red sale de aquí como excepción y se reintenta en la siguiente pasada. Lo que
   // venga después (no saber leer el PDF) no mejora reintentando: queda para revisar.
   const pdf = leida?.pdf ?? (await descargador.pdf(urlActaPdf(grupo, codActa)));
@@ -473,16 +513,16 @@ export async function tratarActa(
   } catch (error) {
     if (error instanceof Error) tropiezo = error.message;
   }
-  if (ficha) await guardarEventosDeLiga(partido, ficha);
-  else if (!partido.conEventos || forzar) {
-    resumen.revisar.push(`${cruce}: no pude leer sus goles y tarjetas (${tropiezo}).`);
-    salida.aviso = `No pude leer sus goles y tarjetas (${tropiezo}). Faltan en las tablas de la liga.`;
+  if (
+    ficha &&
+    (ficha.jornada !== partido.jornada ||
+      partidoDeActa(ficha.local.nombre, ficha.visitante.nombre, candidatos)?.id !== partido.id)
+  ) {
+    const motivo = "El cruce o la jornada del PDF no corresponde al partido.";
+    resumen.revisar.push(motivo);
+    return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
   }
-  // Solo faltaban los goles y las tarjetas: lo demás del partido no se toca.
-  if (!forzar && !leFaltaAlgo(partido)) {
-    const estado = partido.propio ? "guardada" : "resultado";
-    return anotar(codActa, competicion.id, partido.id, estado, "Goles y tarjetas apuntados.");
-  }
+  if (!ficha) salida.aviso = `No pude leer sus goles y tarjetas (${tropiezo}).`;
   const leido = ficha?.marcador ?? (await marcadorDeFichaPdf(pdf).catch(() => null));
   const dejarPdf = async () => {
     await mkdir(DIR_RFGF, { recursive: true });
@@ -494,34 +534,61 @@ export async function tratarActa(
     return anotar(codActa, competicion.id, partido.id, "revisar", "no supe leer el PDF");
   }
   const [golesLocal, golesVisitante] = leido;
-  const ponerMarcador = async () => {
-    const marcador = await guardarMarcador(partido.id, String(golesLocal), String(golesVisitante));
-    if (!marcador.ok) throw new Error(marcador.error);
-    resumen.resultados += 1;
+  const { db } = await obtenerDb();
+  const cambiado = partido.golesLocal !== golesLocal || partido.golesVisitante !== golesVisitante;
+  const novedad = () => {
+    if (cambiado && partido.conMarcador)
+      resumen.horarios.unshift(
+        `Marcador corregido de ${partido.golesLocal}–${partido.golesVisitante} a ${golesLocal}–${golesVisitante}.`,
+      );
   };
-
-  // Partido ajeno: solo interesa el resultado, y para eso basta el marcador.
-  if (!partido.propio) {
-    if (forzar || !partido.conMarcador) await ponerMarcador();
-    return anotar(
+  const guardarPublicacion = async (tx: Transaccion, completa: boolean) => {
+    const marcador = await guardarMarcador(
+      partido.id,
+      String(golesLocal),
+      String(golesVisitante),
+      tx,
+    );
+    if (!marcador.ok) throw new Error(marcador.error);
+    await acreditarMarcador(
+      tx,
+      partido.id,
+      golesLocal,
+      golesVisitante,
+      completa ? "leida" : "solo_marcador",
+    );
+    if (completa && ficha) await guardarEventosDeLiga(partido, ficha, tx);
+    await anotar(
       codActa,
       competicion.id,
       partido.id,
       "resultado",
-      `${golesLocal}–${golesVisitante}`,
+      (completa ? "Acta leída. " : "Solo marcador. ") + `${golesLocal}–${golesVisitante}`,
+      completa,
+      tx,
     );
-  }
-
-  if (!ficha) {
-    if (forzar || !partido.conMarcador) await ponerMarcador();
-    await dejarPdf();
-    const motivo = `no supe leer el acta (${tropiezo})`;
-    resumen.revisar.push(`${cruce}: ${motivo}.`);
+  };
+  if (
+    (partido.pendiente && partido.pendiente !== `${golesLocal}–${golesVisitante}`) ||
+    (!forzar && !partido.pendiente && partido.marcadorOficial && cambiado)
+  ) {
+    const motivo = "El marcador del acta no coincide con la corrección de jornada.";
+    resumen.revisar.push(motivo);
     return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
   }
+  if (!ficha && (partido.conActa || partido.conEventos || partido.pendiente || (partido.conMarcador && cambiado))) {
+    await dejarPdf();
+    resumen.revisar.push(salida.aviso);
+    return anotar(codActa, competicion.id, partido.id, "revisar", salida.aviso);
+  }
+  if (!partido.propio || !ficha) {
+    await db.transaction((tx) => guardarPublicacion(tx, ficha !== null));
+    if (cambiado || forzar) resumen.resultados += 1;
+    novedad();
+    return;
+  }
 
-  // Partido del Santiso: el acta entera, pero solo si todos los jugadores se reconocen.
-  const { db } = await obtenerDb();
+  // Partido del Santiso: validar la plantilla antes de sustituir ninguna representación.
   const [equipos] = await db
     .select({ localPropio: schema.equipos.esPropio })
     .from(schema.partidos)
@@ -532,7 +599,10 @@ export async function tratarActa(
 
   if (dudas.length > 0) {
     // El marcador sí se guarda: no depende de reconocer a nadie.
-    if (forzar || !partido.conMarcador) await ponerMarcador();
+    if (!partido.conMarcador && !partido.conActa) {
+      await db.transaction((tx) => guardarPublicacion(tx, false));
+      resumen.resultados += 1;
+    }
     await dejarPdf();
     const motivo = `no reconozco a ${dudas.join(", ")}`;
     resumen.revisar.push(`${cruce}: ${motivo}.`);
@@ -542,20 +612,25 @@ export async function tratarActa(
   // Si el campo ya está en el catálogo se usa ese; si no, `guardarActa` lo da de alta.
   const campoId = mejorCampo(acta.campoNombre, acta.campoPoblacion, await listarCampos());
   const lista = campoId ? { ...acta, campoId, campoNombre: "", campoPoblacion: "" } : acta;
-  const guardado = await guardarActa(partido.id, lista);
+  const guardado = await guardarActaCompleta(partido.id, lista, async (tx) => {
+    await guardarEventosDeLiga(partido, ficha, tx);
+    await acreditarMarcador(tx, partido.id, golesLocal, golesVisitante, "leida");
+    await anotar(
+      codActa,
+      competicion.id,
+      partido.id,
+      "guardada",
+      `Acta leída. ${golesLocal}–${golesVisitante}, ${lista.titulares.length + lista.suplentes.length} convocados, ${lista.eventos.length} eventos`,
+      true,
+      tx,
+    );
+  });
   if (!guardado.ok) {
     resumen.revisar.push(`${cruce}: ${guardado.error}`);
     return anotar(codActa, competicion.id, partido.id, "revisar", guardado.error);
   }
   resumen.actas += 1;
-  const convocados = lista.titulares.length + lista.suplentes.length;
-  return anotar(
-    codActa,
-    competicion.id,
-    partido.id,
-    "guardada",
-    `${golesLocal}–${golesVisitante}, ${convocados} convocados, ${lista.eventos.length} eventos`,
-  );
+  novedad();
 }
 
 /**
@@ -584,10 +659,12 @@ export async function compararConOficial(
     leidas?.set(url, oficial);
   }
   if (oficial.filas.length === 0) return null;
-  const propia = await clasificacionDeCompeticion(competicionId);
+  const { calculada: propia, anterior } = await leerClasificacion(competicionId);
+  const tabla = actualizarTablaOficial(anterior, oficial, propia, ahora.toISOString());
   return {
     jornada: oficial.jornada,
     comparadaEn: ahora.toISOString(),
+    ...(tabla ? { tabla } : {}),
     ...compararClasificacion(
       oficial.filas,
       propia.map((f) => ({
@@ -677,6 +754,11 @@ async function sincronizarCompeticionSinCandado(
         )
       : []),
   ]);
+  // Una jornada interrumpida por pasada de horarios, aunque haya quedado atrás en el calendario.
+  if (mirarHorarios) {
+    const interrumpidas = [...new Set(partidos.filter(estaInterrumpido).map((p) => p.jornada))].sort((a,b) => a-b);
+    if (interrumpidas.length) jornadasPdf.add(interrumpidas[Math.floor(ahora.getTime() / 86_400_000) % interrumpidas.length]!);
+  }
   // Con la misma cadencia, lo jugado en los últimos días se contrasta con la publicación
   // oficial: un resultado guardado con el acta aún abierta se corrige solo.
   const corregir = new Set(
@@ -706,8 +788,11 @@ async function sincronizarCompeticionSinCandado(
   // Además de lo pendiente, con la cadencia de los horarios se van completando las jornadas
   // ya jugadas cuyos goles y tarjetas aún no estén en las tablas de la liga.
   const jornadasActas = new Set([
+    ...partidos.filter((p) => p.pendiente && jornadasPdf.has(p.jornada)).map((p) => p.jornada),
     ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora), desde),
-    ...(mirarHorarios ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora)) : []),
+    ...(mirarHorarios
+      ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora))
+      : []),
   ]);
   for (const jornada of jornadasActas) {
     await tratarActasJornada(
@@ -770,7 +855,7 @@ async function sincronizarCompeticionSinCandado(
       // Una pasada sin novedades no borra lo último que pasó.
       ...(partes.length > 0 ? { resumen: partes.join(" · ") } : {}),
     })
-    .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+    .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, fila.enlace)));
   return resumen;
 }
 
@@ -831,12 +916,25 @@ export async function tratarActasJornada(
     const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
     const candidatos = partidos.filter((p) => p.jornada === jornada);
     await registrarEscudosJornada(pagina, candidatos, jornada, resumen);
-    for (const cruce of pagina) {
+    const identificados = pagina.map(
+      (cruce) => partidoDeActa(cruce.local, cruce.visitante, candidatos)?.id,
+    );
+    const codigos = pagina.map((cruce) => cruce.codActa);
+    const unicos = pagina.filter((cruce, indice) => {
+      if (cruce.codActa && codigos.indexOf(cruce.codActa) !== codigos.lastIndexOf(cruce.codActa)) return false;
+      const id = identificados[indice];
+      return !id || identificados.indexOf(id) === identificados.lastIndexOf(id);
+    });
+    if (unicos.length !== pagina.length)
+      resumen.revisar.push("Cruce ambiguo en la jornada publicada.");
+    for (const cruce of unicos) {
       if (!cruce.estado) continue;
       const partido = partidoDeActa(cruce.local, cruce.visitante, candidatos);
       if (partido) await registrarInterrupcion(partido, cruce.estado, resumen);
     }
-    const enLaWeb = pagina.filter((p): p is typeof p & { codActa: string } => p.codActa !== null);
+    const enLaWeb = unicos.filter(
+      (p): p is typeof p & { codActa: string } => !p.estado && p.codActa !== null,
+    );
     if (enLaWeb.length === 0) return 0;
     // Las que ya se trataron no se vuelven a descargar; las que fallaron, sí.
     const tratadas = await db
@@ -853,7 +951,9 @@ export async function tratarActasJornada(
             reintentarProblemas ? ["resultado", "guardada"] : ["resultado", "guardada", "revisar"],
           ),
           reintentarProblemas ? eq(schema.rfgfActas.aviso, "") : undefined,
-          eq(schema.rfgfActas.eventos, true),
+          reintentarProblemas
+            ? eq(schema.rfgfActas.eventos, true)
+            : ne(schema.rfgfActas.aviso, AVISO_CORRECCION),
         ),
       );
     const hechas = new Set(tratadas.map((t) => t.codActa));
@@ -890,14 +990,14 @@ export async function tratarActasJornada(
         const detalle = error instanceof Error ? error.message : "fallo desconocido";
         const cruce = `${acta.local} – ${acta.visitante}`;
         resumen.errores.push(`${cruce}: ${detalle}`);
-        // El cruce va en el detalle: aquí aún no se sabe a qué partido nuestro corresponde.
+        // El detalle conserva los nombres incluso si falta la correspondencia local.
         await anotar(
           acta.codActa,
           competicionId,
-          reintentarProblemas ? (partido?.id ?? null) : null,
+          partido?.id ?? null,
           "error",
           `${cruce}: ${detalle}`,
-          !reintentarProblemas,
+          false,
         );
       }
     }

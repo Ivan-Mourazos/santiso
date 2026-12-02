@@ -21,6 +21,7 @@ vi.mock("@/lib/server/consultas/fichas-rfgf", () => ({
   fichaDeEquipo: simulacion.ficha,
   fichaCompletaDeJugador: simulacion.ficha,
   archivoHistorico: async () => [],
+  grupoDeArchivo: async () => null,
 }));
 
 afterEach(() => {
@@ -35,7 +36,8 @@ it("traer temporadas de un jugador exige administrador; leer fichas no", async (
   expect(simulacion.traer).not.toHaveBeenCalled();
   expect(await acciones.cargarFichaDeEquipo("e1")).toEqual({ ok: true, datos: null });
   expect(await acciones.cargarFichaCompletaDeJugador("j1")).toEqual({ ok: true, datos: null });
-  expect(await acciones.cargarArchivoHistorico()).toEqual({ ok: true, datos: [] });
+  expect(await acciones.cargarArchivoHistorico("Senior")).toEqual({ ok: true, datos: [] });
+  expect(await acciones.cargarGrupoDeArchivo("Senior", "1")).toEqual({ ok: true, datos: null });
 });
 
 it("delega en el repaso del jugador y captura sus fallos", async () => {

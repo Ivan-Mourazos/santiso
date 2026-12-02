@@ -1,5 +1,6 @@
 "use client";
 
+import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -151,10 +152,15 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   useEffect(() => {
     const id = window.setTimeout(() => {
       void fetchJugadores();
-      void fetchCandidatos(false);
     }, 0);
     return () => window.clearTimeout(id);
-  }, [fetchJugadores, fetchCandidatos]);
+  }, [fetchJugadores]);
+
+  useEffect(() => {
+    if (!editable) return;
+    const id = window.setTimeout(() => void fetchCandidatos(false), 0);
+    return () => window.clearTimeout(id);
+  }, [editable, fetchCandidatos]);
 
   const linea = (j: JugadorDto) => lineaDe(j.posicion as Posicion | null) ?? "—";
   const visibles = filtrarJugadores(jugadores, filtro).sort((a, b) => {
@@ -266,7 +272,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     contenido = (
       <EmptyState
         title="Todavía no hay ninguna temporada."
-        detail="Crea la temporada en Ajustes › Temporadas y vuelve aquí para montar la plantilla."
+        detail="Crea la temporada en Más › Club › Temporadas."
       />
     );
   } else if (errorCarga) {
@@ -487,7 +493,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                               <small data-estado={estado.situacion} title={estado.motivo}>
                                 ⚑ {estado.situacion}
                                 {estado.situacion === "apercibido" &&
-                                  ` ${estado.amarillas % estado.ciclo}/${estado.ciclo}`}
+                                  ` ${estado.enCiclo}/${estado.ciclo}`}
                               </small>
                             )}
                           </span>
@@ -519,7 +525,11 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   }
 
   return (
-    <div className={styles.panel} data-mas={masFiltros} data-con-jugadores={jugadores.length > 0 || undefined}>
+    <div
+      className={styles.panel}
+      data-mas={masFiltros}
+      data-con-jugadores={jugadores.length > 0 || undefined}
+    >
       <div className={styles.cabecera}>
         <div>
           <h3>Plantilla {categoria}</h3>
@@ -588,7 +598,11 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                       onClick={async () => {
                         const r = await incorporarAlSeniorActual(j.id);
                         if (!r.ok) return showToast(r.error, "error");
-                        await Promise.all([cargarAnterior(), fetchJugadores(), fetchCandidatos(false)]);
+                        await Promise.all([
+                          cargarAnterior(),
+                          fetchJugadores(),
+                          fetchCandidatos(false),
+                        ]);
                       }}
                     >
                       Incorporar al Senior actual
@@ -605,6 +619,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
       {listo && editable && (
         <PlantillaFrenteActas categoria={categoria} onAnadido={() => void fetchJugadores()} />
       )}
+      {listo && datos?.disciplinaPendiente && <DisciplinaPendiente enPanel />}
       {contenido}
 
       {listo && !!datos?.sinInscripcion.length && (
@@ -621,8 +636,12 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                 <th scope="col">G</th>
                 <th scope="col">TA</th>
                 <th scope="col">TR</th>
-                <th scope="col" className={styles.amplia}>Conv.</th>
-                <th scope="col" className={styles.amplia}>G. propia</th>
+                <th scope="col" className={styles.amplia}>
+                  Conv.
+                </th>
+                <th scope="col" className={styles.amplia}>
+                  G. propia
+                </th>
               </tr>
             </thead>
             <tbody>

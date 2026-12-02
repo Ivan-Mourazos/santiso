@@ -38,10 +38,10 @@ test("sin sesión no se ve nada: ni pantallas, ni datos, ni imágenes", async ({
   expect((await request.post("/admin/multas", { data: "[]" })).status()).toBe(401);
 });
 
-test("una cookie inventada no abre nada", async ({ browser }) => {
+test("una cookie inventada no abre nada", async ({ browser, baseURL }) => {
   const contexto = await browser.newContext();
   await contexto.addCookies([
-    { name: "santiso_sesion", value: "inventada", url: "http://127.0.0.1:3112" },
+    { name: "santiso_sesion", value: "inventada", url: baseURL! },
   ]);
   const page = await contexto.newPage();
   await page.goto("/admin/multas");
@@ -109,7 +109,7 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await menu.getByText("Más", { exact: true }).click();
   await expect(menu.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
   for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios"]) {
-    await expect(menu.getByRole("link", { name: reservada })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: reservada, exact: true })).toHaveCount(0);
   }
   await page.goto("/admin/usuarios");
   await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
@@ -120,6 +120,63 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await page.goto("/admin/multas");
   await expect(page.getByRole("heading", { name: "Multas", level: 1 })).toBeVisible();
   await contexto.close();
+});
+
+test("solo el administrador puede abrir el editor de zonas", async ({ browser }) => {
+  for (const quien of [ADMIN, MISTER]) {
+    const { contexto, page } = await sesionDe(browser, quien);
+    await page.goto("/admin/clasificacion?categoria=Senior");
+    await expect(page.getByRole("table", { name: /Clasificación/ })).toBeVisible();
+    const boton = page.getByRole("button", { name: "Zonas de la clasificación" });
+    if (quien === ADMIN) {
+      await boton.click();
+      await expect(page.getByRole("dialog", { name: "Zonas de la clasificación" })).toBeVisible();
+    } else await expect(boton).toHaveCount(0);
+    await contexto.close();
+  }
+});
+
+test("Archivo y Veteranos conservan los permisos de ambos roles", async ({ browser }) => {
+  for (const quien of [ADMIN, MISTER]) {
+    const { contexto, page } = await sesionDe(browser, quien);
+    try {
+      await page.goto("/admin/archivo?categoria=Senior");
+      const partido = page.getByRole("listitem").filter({ hasText: "Antigo Rival Ficticio" });
+      const grupo = page.locator("summary").filter({ hasText: /grupo ficticio 1/i });
+      await expect(grupo).toBeVisible();
+      let datos = "";
+      await page.route("**/admin/archivo**", async (ruta) => {
+        if (ruta.request().method() !== "POST") return ruta.continue();
+        const respuesta = await ruta.fetch();
+        datos = await respuesta.text();
+        await ruta.fulfill({ response: respuesta });
+      });
+      await grupo.click();
+      await expect(partido).toBeVisible();
+      expect(datos).toContain("Antigo Rival Ficticio");
+      if (quien === ADMIN) {
+        expect(datos).toContain("VELLO GOLEADOR, XAN");
+        await expect(partido).toContainText("VELLO GOLEADOR, XAN 23'");
+      } else {
+        expect(datos).not.toContain("VELLO GOLEADOR, XAN");
+        await expect(partido).not.toContainText("VELLO GOLEADOR, XAN");
+      }
+
+      const menu = page.getByRole("navigation", { name: "Navegación principal" });
+      await expect(menu.getByRole("region", { name: "Club", exact: true })
+        .getByRole("link", { name: "Archivo de temporadas" })).toHaveAttribute("aria-current", "page");
+      await menu.getByRole("link", { name: "Clasificación de Veteranos" }).click();
+      await expect(page.getByLabel("Temporada", { exact: true }).locator("option:checked"))
+        .toHaveText("2026/27 (activa)");
+      await expect(page.getByRole("table", { name: /Clasificación de Liga Veteranos/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Zonas de la clasificación" })).toHaveCount(0);
+      const carteles = page.getByRole("main").getByRole("link", { name: "Carteles", exact: true });
+      if (quien === ADMIN) await expect(carteles).toHaveAttribute("href", "/admin/carteles?categoria=Veteranos");
+      else await expect(carteles).toHaveCount(0);
+    } finally {
+      await contexto.close();
+    }
+  }
 });
 
 test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {

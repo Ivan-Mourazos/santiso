@@ -1,12 +1,15 @@
 "use server";
 
 import { capturar, type Resultado } from "@/lib/resultado";
+import { normalizarCategoria } from "@santiso/domain";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import {
   archivoHistorico,
   fichaCompletaDeJugador,
   fichaDeEquipo,
+  grupoDeArchivo,
   type ArchivoHistorico,
+  type DetalleGrupoDeArchivo,
   type FichaCompletaDeJugador,
   type FichaDeEquipo,
 } from "@/lib/server/consultas/fichas-rfgf";
@@ -33,8 +36,21 @@ export async function cargarFichaCompletaDeJugador(
 }
 
 /** Lectura local del archivo de temporadas pasadas. */
-export async function cargarArchivoHistorico(): Promise<Resultado<ArchivoHistorico>> {
-  return capturar("No se pudo cargar el archivo de temporadas pasadas.", () => archivoHistorico());
+export async function cargarArchivoHistorico(
+  categoria: string,
+): Promise<Resultado<ArchivoHistorico>> {
+  return capturar("No se pudo cargar el archivo de temporadas pasadas.", () =>
+    archivoHistorico(normalizarCategoria(categoria)),
+  );
+}
+
+export async function cargarGrupoDeArchivo(
+  categoria: string,
+  codGrupo: string,
+): Promise<Resultado<DetalleGrupoDeArchivo | null>> {
+  return capturar("No se pudo cargar la competición del archivo.", () =>
+    grupoDeArchivo(normalizarCategoria(categoria), codGrupo),
+  );
 }
 
 /**

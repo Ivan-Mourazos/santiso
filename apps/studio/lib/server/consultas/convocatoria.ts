@@ -92,6 +92,7 @@ export async function pantallaConvocatoria(
       guardada: false,
       migracionPendiente: !disponible,
       avisos: [],
+      disciplinaPendiente: false,
     };
   const [partidos, jugadores] = await Promise.all([
     partidosDelClub(temporada, categoria, hoy, pedido),
@@ -100,7 +101,9 @@ export async function pantallaConvocatoria(
   const elegido = partidos.find((p) => p.id === pedido) ?? partidos.find((p) => !p.finalizado);
   const guardada = elegido && disponible ? await convocatoriaDePartido(elegido.id) : null;
   const inscritos = new Set(jugadores.map((j) => j.id));
-  const avisos = elegido ? await avisosDelPartido(elegido.id, jugadores) : [];
+  const { avisos, pendiente } = elegido
+    ? await avisosDelPartido(elegido.id, jugadores)
+    : { avisos: [], pendiente: false };
   // Sin guardar: se proponen los 16 primeros sin sancionados y la quedada de la anterior. En un
   // partido ya jugado no se propone nada: lo que se ve es lo que se guardó, o nada.
   const convocatoria = guardada
@@ -120,5 +123,6 @@ export async function pantallaConvocatoria(
     guardada: Boolean(guardada && guardada.jugadores.length === convocatoria.jugadores.length),
     migracionPendiente: !disponible,
     avisos,
+    disciplinaPendiente: pendiente,
   };
 }

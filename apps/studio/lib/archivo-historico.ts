@@ -1,4 +1,4 @@
-import { esEquipoPropio, normalizarNombreCompeticion } from "@santiso/domain";
+import { normalizarNombreCompeticion } from "@santiso/domain";
 import type { GrupoDeArchivo } from "./server/consultas/fichas-rfgf";
 
 export function esCopa(g: GrupoDeArchivo) {
@@ -22,7 +22,7 @@ function fase(g: GrupoDeArchivo) {
 
 function disponibilidad(g: GrupoDeArchivo) {
   const c = g.clasificacion;
-  if (c?.estado === "leido" && (c.filas?.length || c.ronda)) return 0;
+  if (c?.estado === "leido" && (c.hayFilas || c.ronda)) return 0;
   return c?.estado === "sin_datos" || c?.estado === "leido" ? 2 : 1;
 }
 
@@ -52,12 +52,6 @@ export function elegirLigaPrincipal(grupos: GrupoDeArchivo[]): GrupoDeArchivo | 
       .sort((a, b) => compararFases(a, b, grupos))
       .at(-1) ?? null
   );
-}
-
-export function filaSantiso(g: GrupoDeArchivo) {
-  return g.clasificacion?.estado === "leido"
-    ? g.clasificacion.filas?.find((f) => esEquipoPropio(f.equipo))
-    : undefined;
 }
 
 export function estadoClasificacion(g: GrupoDeArchivo) {

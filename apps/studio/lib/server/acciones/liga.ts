@@ -1,17 +1,17 @@
 "use server";
 
 import { schema } from "@santiso/db";
-import { eq } from "drizzle-orm";
-import { capturar, fallo, type Resultado } from "@/lib/resultado";
+import { and, eq } from "drizzle-orm";
+import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { pantallaLiga, type PantallaLiga } from "@/lib/server/consultas/liga";
 import {
   fichaEquipo,
   partidosDeLiga,
   ubicacionDePartido,
-  type FichaEquipo,
   type PartidosDeLiga,
 } from "@/lib/server/consultas/partidos-liga";
+import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 
 export async function cargarLiga(competicionId: string): Promise<Resultado<PantallaLiga>> {
@@ -30,14 +30,19 @@ export async function guardarCicloAmarillas(
   if (!Number.isInteger(ciclo) || ciclo < 2 || ciclo > 20) {
     return fallo("El ciclo de amarillas debe ser un número entre 2 y 20.");
   }
-  return capturar("No se pudo guardar el ciclo de amarillas.", async () => {
+  const resultado = await capturar("No se pudo guardar el ciclo de amarillas.", async () => {
     const { db } = await obtenerDb();
-    await db
+    const [guardada] = await db
       .update(schema.competiciones)
       .set({ amarillasCiclo: ciclo })
-      .where(eq(schema.competiciones.id, competicionId));
-    return null;
+      .where(
+        and(eq(schema.competiciones.id, competicionId), eq(schema.competiciones.categoria, "Senior")),
+      )
+      .returning({ id: schema.competiciones.id });
+    return guardada;
   });
+  if (!resultado.ok) return resultado;
+  return resultado.datos ? exito(null) : fallo("Elige una competición Senior para editar el ciclo.");
 }
 
 /** Los partidos de una jornada de la competición; sin número, la que toca ahora. Solo lee. */
@@ -56,11 +61,13 @@ export async function ubicarPartido(partidoId: string) {
 }
 
 /** Resultados, lo que le queda y goleadores de un equipo en la competición. Solo lee. */
-export async function cargarFichaEquipo(
-  competicionId: string,
-  equipoId: string,
-): Promise<Resultado<FichaEquipo | null>> {
-  return capturar("No se pudo cargar la ficha del equipo.", () =>
-    fichaEquipo(competicionId, equipoId),
-  );
+export async function cargarFichaEquipo(competicionId: string, equipoId: string) {
+  return capturar("No se pudo cargar la ficha del equipo.", async () => {
+    const [detalle, filas] = await Promise.all([
+      fichaEquipo(competicionId, equipoId),
+      clasificacionDeCompeticion(competicionId),
+    ]);
+    const indice = filas.findIndex((f) => f.equipoId === equipoId);
+    return { detalle, fila: filas[indice] ?? null, puesto: indice + 1 };
+  });
 }

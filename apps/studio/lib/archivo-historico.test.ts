@@ -12,22 +12,6 @@ function grupo(codGrupo: string, competicion: string, fase = ""): GrupoDeArchivo
     codGrupo,
     competicion,
     grupo: fase,
-    categoria: "Senior",
-    estado: "listo",
-    jugadores: 0,
-    conCifras: 0,
-    archivo: {
-      estado: "no_pedido",
-      texto: "",
-      total: 0,
-      listos: 0,
-      sinActa: 0,
-      pendientes: 0,
-      errores: 0,
-      pedidoEn: null,
-      aviso: "",
-    },
-    partidos: [],
     clasificacion: null,
   };
 }
@@ -56,7 +40,7 @@ describe("archivo: trayectoria y orden", () => {
     previa.clasificacion = {
       estado: "leido",
       ronda: "",
-      filas: [{ equipo: "U.D. Santiso" }],
+      hayFilas: true,
     } as NonNullable<GrupoDeArchivo["clasificacion"]>;
     const final = grupo("2", "Liga", "Fase de ascenso");
     final.clasificacion = { estado: "sin_datos" } as NonNullable<GrupoDeArchivo["clasificacion"]>;

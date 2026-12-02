@@ -102,7 +102,8 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
   const senior = f.actual.find((x) => x.categoria === "Senior")?.temporadaId;
   const plantilla = editor?.jugadorId === j.id ? editor.plantilla : null;
   const activa = plantilla?.filas.find((fila) => fila.jugador.id === j.id);
-  const admin = acceso?.rol !== "tecnico";
+  const consultaVeteranos = params.get("origen") === "veteranos";
+  const admin = acceso?.rol !== "tecnico" && !consultaVeteranos;
   const datosPersonales = [
     j.apodo ? j.nombre : null,
     edad(j.fechaNacimiento),
@@ -185,7 +186,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             </p>
           );
         })}
-        {senior && params.get("origen") !== "veteranos" && (
+        {senior && !consultaVeteranos && (
           <div className={styles.acciones}>
             <Button
               variant="secondary"
@@ -199,7 +200,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           </div>
         )}
       </header>
-      {activa && plantilla?.temporada && (
+      {!consultaVeteranos && activa && plantilla?.temporada && (
         <EditorJugador
           jugador={activa.jugador}
           destino={{
@@ -372,7 +373,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             aria-label={`Esta temporada · ${categoria}`}
           >
             <h3>Esta temporada · {categoria}</h3>
-            {categoria === "Senior" && f.vestuario && params.get("origen") !== "veteranos" && (
+            {categoria === "Senior" && f.vestuario && !consultaVeteranos && (
               <Vestuario jugadorId={j.id} datos={f.vestuario} />
             )}
             {ficha.partidos.length > 0 && (

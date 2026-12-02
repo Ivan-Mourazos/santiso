@@ -51,3 +51,29 @@
 .marca[data-situacion="expulsado"] {
   background: var(--problema);
 }
+
+.pendiente {
+  margin: 0 0 0.75rem;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  font-size: var(--ui-text-sm);
+  color: var(--text-muted);
+}
+.pendiente strong {
+  color: var(--pendiente);
+  font-weight: 600;
+}
+@media (min-width: 641px) {
+  /* Dentro del panel de Plantilla no se mete otra tarjeta con sombra: solo línea fina. */
+  .pendienteEnPanel {
+    margin: 0 0 var(--ui-space-3);
+    padding: 0 0 var(--ui-space-3);
+    border-radius: 0;
+    border-bottom: 1px solid var(--linea);
+    background: none;
+    box-shadow: none;
+  }
+}

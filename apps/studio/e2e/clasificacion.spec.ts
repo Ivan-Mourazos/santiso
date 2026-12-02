@@ -32,6 +32,7 @@ for (const ancho of [360, 1280]) {
     await expect(page.getByRole("table", { name: /Clasificación/ })).toBeVisible({
       timeout: 30000,
     });
+    if (ancho === 360) await expect(page.getByRole("columnheader", { name: "Diferencia de goles" })).toHaveCount(0);
     const desborda = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );

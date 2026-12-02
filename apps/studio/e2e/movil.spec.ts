@@ -172,7 +172,6 @@ for (const ancho of [360, 390]) {
       "Equipo",
       "PTS",
       "PJ",
-      "DG",
     ]);
     const detalle = conResultados.first().getByRole("button", { name: /^Ver estadísticas de / });
     // Tocar un equipo abre su ficha en una hoja: números, forma, lo que le queda y goleadores.
@@ -222,11 +221,18 @@ test("categoría conserva contexto y diálogo de edición cabe en móvil", async
   await page.getByRole("button", { name: "Crear equipo", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Crear equipo", exact: true });
   await expect(dialog).toBeVisible();
+  const { height } = page.viewportSize()!;
+  // La hoja ya es visible mientras se desliza desde abajo.
+  await expect
+    .poll(async () => {
+      const box = await dialog.boundingBox();
+      return box ? box.y + box.height : Infinity;
+    })
+    .toBeLessThanOrEqual(height);
   const box = (await dialog.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(370);
-  expect(box.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 24);
+  expect(box.height).toBeGreaterThanOrEqual(height - 24);
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(844);
   const campo = dialog.getByRole("textbox").first();
   expect(
     await campo.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),

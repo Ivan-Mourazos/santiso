@@ -24,6 +24,7 @@ export interface PantallaConvocatoria {
   convocatoria: Convocatoria;
   guardada: boolean;
   migracionPendiente: boolean;
+  disciplinaPendiente: boolean;
   /** Sanciones y apercibidos de la liga para el partido elegido. */
   avisos: AvisoJugador[];
 }

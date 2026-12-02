@@ -15,7 +15,7 @@ test("los partidos se despliegan en su fila y el foco vuelve al cerrar", async (
   await expect(segunda).toHaveAttribute("aria-expanded", "true");
   await expect(detalle).toHaveCount(1);
   await expect(detalle).toHaveAttribute("id", (await segunda.getAttribute("aria-controls"))!);
-  const enlace = detalle.getByRole("link", { name: /^Ficha de / }).first();
+  const enlace = detalle.getByRole("button", { name: /^Ficha de / }).first();
   await enlace.focus();
   await enlace.press("Escape");
   await expect(detalle).toHaveCount(0);
