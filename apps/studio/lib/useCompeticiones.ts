@@ -103,7 +103,14 @@ export function useCompeticiones(
     if (!loaded || loadingCompeticiones || errorCompeticiones || !categoria) return;
     if (setParams) {
       const patch: Record<string, string | null> = {};
-      if ((requestedSeason ?? "") !== selectedSeasonId) patch.temporada = selectedSeasonId || null;
+      if ((requestedSeason ?? "") !== selectedSeasonId) {
+        patch.temporada = selectedSeasonId || null;
+        // Fijar la temporada implícita conserva el destino de un enlace a una competición válida.
+        if (requestedCompetition && requestedCompetition === selectedCompetitionId) {
+          patch.competicion = selectedCompetitionId;
+          patch.jornada = requestedJornada ?? null;
+        }
+      }
       if ((requestedCompetition ?? "") !== selectedCompetitionId) {
         patch.competicion = selectedCompetitionId || null;
         patch.jornada = null;

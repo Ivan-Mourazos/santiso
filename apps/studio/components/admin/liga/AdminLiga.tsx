@@ -12,6 +12,7 @@ import { cargarLiga, guardarCicloAmarillas } from "@/lib/server/acciones/liga";
 import { useStudio } from "@/components/studio/StudioContext";
 import type { PantallaLiga } from "@/lib/server/consultas/liga";
 import { useCompeticiones } from "@/lib/useCompeticiones";
+import { DisciplinaPendiente } from "./AvisosPartido";
 import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
 import styles from "./Liga.module.css";
 
@@ -32,7 +33,7 @@ function Goleadores({ filas, propios }: { filas: Goleador[]; propios: Set<string
     <ol className={styles.lista} aria-label="Goleadores de la liga">
       {filas.map((g) => (
         <li
-          key={`${g.equipoId}-${g.persona}`}
+          key={`${g.equipoId}-${g.personaClave}`}
           className={styles.fila}
           data-propio={propios.has(g.equipoId)}
         >
@@ -51,13 +52,21 @@ function Goleadores({ filas, propios }: { filas: Goleador[]; propios: Set<string
   );
 }
 
-function Tarjetas({ filas, propios }: { filas: Disciplina[]; propios: Set<string> }) {
+function Tarjetas({
+  filas,
+  propios,
+  ciclo,
+}: {
+  ciclo: number;
+  filas: Disciplina[];
+  propios: Set<string>;
+}) {
   if (filas.length === 0) return <p className={styles.vacio}>Todavía no hay tarjetas cargadas.</p>;
   return (
     <ul className={styles.lista} aria-label="Tarjetas de la liga">
       {filas.map((d) => (
         <li
-          key={`${d.equipoId}-${d.persona}`}
+          key={`${d.equipoId}-${d.personaClave}`}
           className={styles.fila}
           data-propio={propios.has(d.equipoId)}
           data-situacion={d.situacion ?? undefined}
@@ -72,12 +81,10 @@ function Tarjetas({ filas, propios }: { filas: Disciplina[]; propios: Set<string
             )}
           </span>
           <span className={styles.tarjetas}>
-            {d.amarillas > 0 && (
-              <span aria-label={`${NOMBRE_TIPO.tarjeta_amarilla}: ${d.amarillas}`}>
-                <span aria-hidden="true">{ICONO.tarjeta_amarilla}</span>
-                {d.amarillas}
-              </span>
-            )}
+            <span aria-label={`${NOMBRE_TIPO.tarjeta_amarilla}: ${d.enCiclo} de ${ciclo}`}>
+              <span aria-hidden="true">{ICONO.tarjeta_amarilla}</span>
+              {d.enCiclo}/{ciclo}
+            </span>
             {d.expulsiones > 0 && (
               <span aria-label={`${d.expulsiones} expulsiones`}>
                 <span aria-hidden="true">{ICONO.tarjeta_roja}</span>
@@ -99,19 +106,18 @@ function Tarjetas({ filas, propios }: { filas: Disciplina[]; propios: Set<string
 export default function AdminLiga({ categoria, showToast }: Props) {
   const {
     selectedCompetitionId,
-    setSelectedCompetitionId,
     competicionesEnCategoria,
     loadingCompeticiones,
     errorCompeticiones,
     loadCompeticiones,
   } = useCompeticiones(categoria, true);
-  const { acceso } = useStudio();
+  const { acceso, params, setParams } = useStudio();
   const admin = acceso?.rol !== "tecnico";
   const [pantalla, setPantalla] = useState<PantallaLiga | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
-  const [pestana, setPestana] = useState("goleadores");
-  const [soloRival, setSoloRival] = useState("");
+  const pestana = params.get("vista") === "tarjetas" ? "tarjetas" : "goleadores";
+  const soloAvisos = params.get("avisos") === "1";
   const [ciclo, setCiclo] = useState("");
   const [guardando, setGuardando] = useState(false);
   const generacion = useRef(0);
@@ -167,10 +173,12 @@ export default function AdminLiga({ categoria, showToast }: Props) {
     return <EmptyState title={`${categoria} no tiene competiciones esta temporada.`} />;
 
   const propios = new Set(pantalla?.propios ?? []);
-  const equipos = [...new Set((pantalla?.disciplina ?? []).map((d) => d.equipo))].sort((a, b) =>
-    a.localeCompare(b, "es"),
+  const equipos = pantalla?.equipos ?? [];
+  const equipoElegido = equipos.find((e) => e.id === params.get("equipo"));
+  const soloRival = equipoElegido?.id ?? "";
+  const tarjetas = (pantalla?.disciplina ?? []).filter(
+    (d) => !soloRival || d.equipoId === soloRival,
   );
-  const tarjetas = (pantalla?.disciplina ?? []).filter((d) => !soloRival || d.equipo === soloRival);
   const avisos = tarjetas.filter((d) => d.situacion);
 
   return (
@@ -180,7 +188,7 @@ export default function AdminLiga({ categoria, showToast }: Props) {
         <FiltrosMovil
           ajustarResumen
           resumen={
-            soloRival ||
+            equipoElegido?.nombre ||
             (competicionesEnCategoria.find((c) => c.id === selectedCompetitionId)?.nombre ??
               "Competición")
           }
@@ -188,7 +196,9 @@ export default function AdminLiga({ categoria, showToast }: Props) {
           <Select
             label="Competición"
             value={selectedCompetitionId}
-            onChange={(e) => setSelectedCompetitionId(e.target.value)}
+            onChange={(e) =>
+              setParams({ competicion: e.target.value, equipo: null, jornada: null })
+            }
           >
             {competicionesEnCategoria.map((c) => (
               <option key={c.id} value={c.id}>
@@ -196,11 +206,15 @@ export default function AdminLiga({ categoria, showToast }: Props) {
               </option>
             ))}
           </Select>
-          <Select label="Equipo" value={soloRival} onChange={(e) => setSoloRival(e.target.value)}>
+          <Select
+            label="Equipo"
+            value={soloRival}
+            onChange={(e) => setParams({ equipo: e.target.value || null })}
+          >
             <option value="">Todos los equipos</option>
             {equipos.map((equipo) => (
-              <option key={equipo} value={equipo}>
-                {equipo}
+              <option key={equipo.id} value={equipo.id}>
+                {equipo.nombre}
               </option>
             ))}
           </Select>
@@ -224,9 +238,11 @@ export default function AdminLiga({ categoria, showToast }: Props) {
               "Todavía no se ha jugado ningún partido."
             ) : pantalla.partidosCargados < pantalla.partidosJugados ? (
               <>
-                {pantalla.jornadasPorTraer.length
-                  ? `Faltan las actas de ${pantalla.jornadasPorTraer.map((j) => `J${j}`).join(", ")}: lo de esas jornadas todavía no sale aquí. Se traen solas.`
-                  : `Actas de ${pantalla.partidosCargados} de ${pantalla.partidosJugados} partidos jugados.`}
+                Actas leídas de {pantalla.partidosCargados} de {pantalla.partidosJugados}{" "}
+                {pantalla.partidosJugados === 1 ? "partido" : "partidos"}.
+                {pantalla.partidosSinLeer > 0 && ` Sin leer: ${pantalla.partidosSinLeer}.`}
+                {pantalla.jornadasPorTraer.length > 0 &&
+                  ` Faltan actas de ${pantalla.jornadasPorTraer.map((j) => `J${j}`).join(", ")}.`}
                 {admin && (
                   <>
                     {" "}
@@ -235,42 +251,53 @@ export default function AdminLiga({ categoria, showToast }: Props) {
                 )}
               </>
             ) : (
-              `Al día: ${pantalla.partidosJugados} partidos jugados.`
+              `Al día: ${pantalla.partidosJugados} ${pantalla.partidosJugados === 1 ? "partido jugado" : "partidos jugados"}.`
             )}
           </p>
           <Tabs
             variant="segmentado"
             label="Datos de la liga"
             value={pestana}
-            onValueChange={setPestana}
+            onValueChange={(vista) => setParams({ vista: vista === "tarjetas" ? "tarjetas" : null })}
             items={[
               {
                 value: "goleadores",
                 label: "Goleadores",
                 content: (
                   <Goleadores
-                    filas={pantalla.goleadores.filter((g) => !soloRival || g.equipo === soloRival)}
+                    filas={pantalla.goleadores.filter(
+                      (g) => !soloRival || g.equipoId === soloRival,
+                    )}
                     propios={propios}
                   />
                 ),
               },
               {
-                value: "avisos",
-                label: `Avisos${avisos.length ? ` (${avisos.length})` : ""}`,
-                content:
-                  avisos.length === 0 ? (
-                    <p className={styles.vacio}>
-                      Nadie apercibido, sancionado ni expulsado
-                      {soloRival ? ` en ${soloRival}` : ""}.
-                    </p>
-                  ) : (
-                    <Tarjetas filas={avisos} propios={propios} />
-                  ),
-              },
-              {
                 value: "tarjetas",
                 label: "Tarjetas",
-                content: <Tarjetas filas={tarjetas} propios={propios} />,
+                content: (
+                  <div className={styles.vistaTarjetas}>
+                    <Button
+                      variant="secondary"
+                      aria-pressed={soloAvisos}
+                      onClick={() => setParams({ avisos: soloAvisos ? null : "1" })}
+                    >
+                      Solo avisos ({avisos.length})
+                    </Button>
+                    {pantalla.equiposPendientes.some((id) => !soloRival || soloRival === id) && (
+                      <DisciplinaPendiente />
+                    )}
+                    {soloAvisos && !avisos.length ? (
+                      <p className={styles.vacio}>Sin avisos confirmados.</p>
+                    ) : (
+                      <Tarjetas
+                        filas={soloAvisos ? avisos : tarjetas}
+                        propios={propios}
+                        ciclo={pantalla.ciclo}
+                      />
+                    )}
+                  </div>
+                ),
               },
             ]}
           />

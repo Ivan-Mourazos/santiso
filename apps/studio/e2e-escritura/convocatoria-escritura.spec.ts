@@ -1,3 +1,9 @@
+import { createClient } from "@libsql/client";
+import { ajustes, competiciones, equipos } from "@santiso/db/schema";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/libsql";
+import { join } from "node:path";
+import { DIR_ESCRITURA } from "./datos";
 import { expect, test } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
@@ -13,7 +19,10 @@ test("guardar convocatoria, generar y guardar su cartel, y pasar convocados al o
   // «Uno» viene de una expulsión: la propuesta lo deja fuera, pero se le puede convocar a mano.
   await expect(page.getByText("2 convocados / 3")).toBeVisible({ timeout: 30000 });
   const plantilla = page.getByRole("list", { name: "Plantilla Senior" });
-  await page.getByRole("list",{name:"No disponibles"}).getByRole("button", { name: "Convocar: Uno Aliñación Ficticio" }).click();
+  await page
+    .getByRole("list", { name: "No disponibles" })
+    .getByRole("button", { name: "Convocar: Uno Aliñación Ficticio" })
+    .click();
   await plantilla.getByRole("button", { name: "Convocar: Tres Aliñación Ficticio" }).click();
   await page.getByLabel("Hora de quedada", { exact: true }).fill("16:00");
   await page.getByLabel("Lugar de quedada", { exact: true }).fill("Campo Calendario");
@@ -61,11 +70,15 @@ test("guardar convocatoria, generar y guardar su cartel, y pasar convocados al o
   await expect(page).toHaveURL(/\/admin\/alineacion\?.*partido=convocatoria-e2e/);
   // En el once, los convocados esperan en el banquillo; el no convocado no sale.
   const banco = page.getByRole("region", { name: "Banquillo" });
-  await expect(banco.getByRole("button", { name: /^Suplente: Uno Aliñación Ficticio/ })).toBeVisible({
+  await expect(
+    banco.getByRole("button", { name: /^Suplente: Uno Aliñación Ficticio/ }),
+  ).toBeVisible({
     timeout: 30000,
   });
   await expect(banco.getByRole("button", { name: /^Suplente: Dous/ })).toBeVisible();
-  await expect(banco.getByRole("button", { name: /^Suplente: Tres Aliñación Ficticio/ })).toHaveCount(0);
+  await expect(
+    banco.getByRole("button", { name: /^Suplente: Tres Aliñación Ficticio/ }),
+  ).toHaveCount(0);
   expect(errores).toEqual([]);
 });
 
@@ -115,13 +128,61 @@ test("avisa de expulsados y apercibidos al convocar", async ({ page }) => {
   await expect(avisos).toHaveCount(0);
   // Los nombres de la federación se reconocen en la plantilla: la marca sale junto al jugador.
   const plantilla = page.getByRole("list", { name: "Plantilla Senior" });
-  const uno = page.getByRole("list",{name:"No disponibles"}).getByRole("button", { name: "Convocar: Uno Aliñación Ficticio, expulsado" });
+  const uno = page
+    .getByRole("list", { name: "No disponibles" })
+    .getByRole("button", { name: "Convocar: Uno Aliñación Ficticio, expulsado" });
   await expect(uno).toContainText("Expulsado");
   await expect(
     plantilla.getByRole("button", { name: "Convocar: Tres Aliñación Ficticio, apercibido" }),
   ).toContainText("Apercibido");
-  await expect(plantilla.getByRole("button", { name: "Convocar: Dous", exact: true })).toBeVisible();
+  await expect(
+    plantilla.getByRole("button", { name: "Convocar: Dous", exact: true }),
+  ).toBeVisible();
 
   // Desde el 16/11/2026 el once ya no repite las sanciones: se avisan aquí, al convocar.
   expect(errores).toEqual([]);
+});
+
+test("el aviso de un acta pendiente se comparte con Liga y Plantilla", async ({ page }) => {
+  const cliente = createClient({ url: `file:${join(DIR_ESCRITURA, "santiso.db")}` });
+  const db = drizzle(cliente);
+  const marca = eq(ajustes.id, "rfgf:marcador:convocatoria-avisos");
+  const [original] = await db.select().from(ajustes).where(marca);
+  try {
+    await db
+      .update(ajustes)
+      .set({ valor: { local: 1, visitante: 1, cobertura: "solo_marcador" } })
+      .where(marca);
+    await page.goto("/admin/convocatoria?partido=convocatoria-e2e");
+    const aviso = page.getByText("Pendiente de confirmar", { exact: true });
+    await expect(aviso).toBeVisible();
+    await expect(page.getByText("Expulsado", { exact: true })).toHaveCount(0);
+    await page.goto("/admin/jugadores");
+    await expect(aviso).toBeVisible();
+    const [copa] = await db
+      .select()
+      .from(competiciones)
+      .where(eq(competiciones.nombre, "Copa Convocatoria"));
+    const [equipo] = await db
+      .select()
+      .from(equipos)
+      .where(eq(equipos.nombre, "Norte Convocatoria"));
+    await page.goto(
+      `/admin/liga?vista=tarjetas&avisos=1&competicion=${copa!.id}&equipo=${equipo!.id}`,
+    );
+    await expect(page.getByLabel("Equipo", { exact: true })).toHaveValue(equipo!.id);
+    await expect(page.getByRole("tab", { name: "Tarjetas" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: /Solo avisos/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(aviso).toBeVisible();
+    await expect(page.getByText(/Sin leer: 1/)).toBeVisible();
+  } finally {
+    await db.update(ajustes).set({ valor: original!.valor }).where(marca);
+    cliente.close();
+  }
 });

@@ -45,3 +45,15 @@ export function AvisosPartido({ avisos }: { avisos: readonly AvisoJugador[] }) {
     </section>
   );
 }
+
+export function DisciplinaPendiente({ enPanel = false }: { enPanel?: boolean }) {
+  return (
+    <p
+      className={enPanel ? `${styles.pendiente} ${styles.pendienteEnPanel}` : styles.pendiente}
+      role="status"
+    >
+      <strong>Pendiente de confirmar</strong> · Faltan actas para confirmar las sanciones y los
+      ciclos de amarillas.
+    </p>
+  );
+}

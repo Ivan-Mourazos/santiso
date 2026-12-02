@@ -533,6 +533,10 @@ async function sembrar() {
     golesLocal: 1,
     golesVisitante: 1,
   });
+  await db.insert(schema.ajustes).values({
+    id: "rfgf:marcador:convocatoria-avisos",
+    valor: { local: 1, visitante: 1, cobertura: "leida" },
+  });
   await db.insert(schema.ligaEventos).values([
     ...Array.from({ length: 4 }, () => ({
       partidoId: "convocatoria-avisos",

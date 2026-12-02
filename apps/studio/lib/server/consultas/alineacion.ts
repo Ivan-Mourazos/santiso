@@ -225,9 +225,17 @@ export async function pantallaAlineacion(
   const hayOnce = colocacion || alineacion.titulares.length || alineacion.suplentes.length;
   const suplentes = convocados && !hayOnce ? ids.filter(id=>!titulares.includes(id)) : alineacion.suplentes.filter(id=>ids.includes(id));
   return {
-    partidos, partidoId:elegido?.id ?? null, jugadores:disponibles, convocados, colocacion,
-    alineacion: {titulares,suplentes,capitanId:titulares.includes(alineacion.capitanId ?? "") ? alineacion.capitanId : null},
-    version:versionOnce(alineacion,colocacion,convocados),
-    avisos:elegido ? await avisosDelPartido(elegido.id,jugadores) : [],
+    partidos,
+    partidoId: elegido?.id ?? null,
+    jugadores: disponibles,
+    convocados,
+    colocacion,
+    alineacion: {
+      titulares,
+      suplentes,
+      capitanId: titulares.includes(alineacion.capitanId ?? "") ? alineacion.capitanId : null,
+    },
+    version: versionOnce(alineacion, colocacion, convocados),
+    avisos: elegido ? (await avisosDelPartido(elegido.id, jugadores)).avisos : [],
   };
 }

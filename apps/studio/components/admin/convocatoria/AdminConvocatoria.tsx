@@ -1,4 +1,5 @@
 "use client";
+import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CartelesDelPaso } from "@/components/admin/cartel/CartelesDelPaso";
@@ -207,6 +208,7 @@ export default function AdminConvocatoria({
             : "Partido ya jugado: no se guardó convocatoria."}
         </p>
       )}
+      {pantalla.disciplinaPendiente && <DisciplinaPendiente />}
       <AvisosPartido avisos={pantalla.avisos.filter((a) => a.jugadorId === null)} />
       <strong>
         {persistida && !sucio ? "Guardada" : sucio ? "Cambios sin guardar" : "Propuesta"}

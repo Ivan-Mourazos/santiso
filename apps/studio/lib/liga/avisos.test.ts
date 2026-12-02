@@ -4,6 +4,8 @@ import type { Disciplina } from "./tablas";
 
 const aviso = (persona: string, situacion: Disciplina["situacion"], equipoId = "santiso") => ({
   persona,
+  personaClave: persona.toLowerCase(),
+  enCiclo: 4,
   equipoId,
   equipo: equipoId,
   amarillas: 4,

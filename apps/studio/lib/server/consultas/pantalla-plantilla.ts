@@ -18,14 +18,22 @@ export async function pantallaPlantilla(
 ) {
   const temporada = await resolverTemporada(temporadaId);
   if (!temporada)
-    return { temporada, filas: [], sinInscripcion: [], competiciones: [], proximo: null, disciplina: [] };
+    return {
+      temporada,
+      filas: [],
+      sinInscripcion: [],
+      competiciones: [],
+      proximo: null,
+      disciplina: [],
+      disciplinaPendiente: false,
+    };
   const [plantilla, competiciones, partidos] = await Promise.all([
     listarJugadores(categoria, temporada.id),
     listarCompeticionesDeTemporada(temporada.id, categoria),
     partidosDelClub(temporada.id, "Senior", hoyLocal(), null),
   ]);
   const seleccion = competiciones.filter((c) => !competicionId || c.id === competicionId);
-  const [estadisticas, disciplina] = await conLecturaEstadisticas((tx) =>
+  const [estadisticas, { disciplina, disciplinaPendiente }] = await conLecturaEstadisticas((tx) =>
     Promise.all([
       leerEstadisticasJugadores(tx, { categoria, temporadaId: temporada.id, competicionId }),
       disciplinaDeCompeticiones(seleccion, plantilla, tx),
@@ -75,6 +83,7 @@ export async function pantallaPlantilla(
     competiciones,
     proximo: partidos[0] ?? null,
     disciplina,
+    disciplinaPendiente,
   };
 }
 
@@ -89,7 +98,7 @@ async function disciplinaDeCompeticiones(
       liga: await pantallaLiga(competicionId, { apodos: false }, lectura),
     })),
   );
-  return ligas.flatMap(({ competicionId, liga }) =>
+  const disciplina = ligas.flatMap(({ competicionId, liga }) =>
     liga.disciplina
       .filter((d) => liga.propios.includes(d.equipoId))
       .map((d) => ({
@@ -99,6 +108,12 @@ async function disciplinaDeCompeticiones(
         jugadorId: jugadorSeguro(d.persona, plantilla)?.id ?? null,
       })),
   );
+  return {
+    disciplina,
+    disciplinaPendiente: ligas.some(({ liga }) =>
+      liga.propios.some((id) => liga.equiposPendientes.includes(id)),
+    ),
+  };
 }
 
 export async function avisosDisciplinaJugador(temporadaId: string, jugadorId: string) {
@@ -106,7 +121,7 @@ export async function avisosDisciplinaJugador(temporadaId: string, jugadorId: st
     listarJugadores("Senior", temporadaId),
     listarCompeticionesDeTemporada(temporadaId, "Senior"),
   ]);
-  const disciplina = await disciplinaDeCompeticiones(competiciones, plantilla);
+  const { disciplina } = await disciplinaDeCompeticiones(competiciones, plantilla);
   return disciplina
     .filter((d) => d.jugadorId === jugadorId && d.situacion)
     .map(({ competicionId, situacion, motivo }) => ({ competicionId, situacion, motivo }));
