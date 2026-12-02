@@ -11,6 +11,7 @@ import {
   type CartelGuardado,
   type PasoCartel,
 } from "@/lib/cartel2/pasos";
+import { compartirArchivos } from "./compartirArchivos";
 import s from "./CartelesDelPaso.module.css";
 
 function cuando(iso: string) {
@@ -61,6 +62,8 @@ export function CartelesDelPaso({
   // Los PNG ya descargados como fichero: compartir en iOS solo funciona justo tras el toque,
   // sin esperar a la red, así que se bajan antes.
   const [ficheros, setFicheros] = useState<Record<string, File>>({});
+  const [falloDescargas, setFalloDescargas] = useState(false);
+  const [intento, setIntento] = useState(0);
   const compartiendo = useRef(false);
   const estado =
     cambios && estadoPaso(guardados) === "hecho" ? "desactualizado" : estadoPaso(guardados);
@@ -73,19 +76,22 @@ export function CartelesDelPaso({
         const respuesta = await fetch(g.url, { cache: "no-store" });
         if (!respuesta.ok) throw new Error(String(respuesta.status));
         const nombreFichero = `${paso}-${g.formato}.png`;
-        return [g.url, new File([await respuesta.blob()], nombreFichero, { type: "image/png" })] as const;
+        return [
+          g.url,
+          new File([await respuesta.blob()], nombreFichero, { type: "image/png" }),
+        ] as const;
       }),
     )
       .then((pares) => {
         if (vigente) setFicheros(Object.fromEntries(pares));
       })
       .catch(() => {
-        // Sin fichero, «Compartir» descarga desde la URL: sigue funcionando.
+        if (vigente) setFalloDescargas(true);
       });
     return () => {
       vigente = false;
     };
-  }, [guardados, paso]);
+  }, [guardados, paso, intento]);
 
   async function generar() {
     setGenerando(true);
@@ -105,6 +111,7 @@ export function CartelesDelPaso({
         return;
       }
       const nuevos = (await respuesta.json()) as CartelGuardado[];
+      setFalloDescargas(false);
       setGuardados(nuevos);
       onCambio?.(nuevos);
       showToast(estado === "pendiente" ? "Cartel generado y guardado" : "Cartel actualizado");
@@ -142,13 +149,29 @@ export function CartelesDelPaso({
     }
   }
 
+  const archivos = guardados.map((g) => ficheros[g.url]).filter(Boolean);
+  const listos = archivos.length === guardados.length;
+
+  async function compartirTodos() {
+    if (!listos || compartiendo.current) return;
+    compartiendo.current = true;
+    try {
+      await compartirArchivos(archivos, nombre, "");
+    } catch {
+      showToast("No se pudo compartir el cartel.", "error");
+    } finally {
+      compartiendo.current = false;
+    }
+  }
+
   return (
     <section className={s.panel} aria-label={`${nombre}: carteles guardados`} data-estado={estado}>
       <p className={s.estado} role="status">
         {generando && "Generando el cartel. Puedes seguir consultando la vista previa."}
         {!generando && estado === "pendiente" && "Todavía sin generar."}
         {!generando && estado === "hecho" && `✓ Generado ${cuando(guardados[0]!.generadoEn)}.`}
-        {!generando && estado === "desactualizado" &&
+        {!generando &&
+          estado === "desactualizado" &&
           (cambios
             ? `⚠ ${cambios} Sigue guardado el anterior hasta que lo actualices.`
             : "⚠ Han cambiado los datos desde que se generó. Sigue guardado el anterior hasta que lo actualices.")}
@@ -184,15 +207,39 @@ export function CartelesDelPaso({
           ))}
         </ul>
       )}
+      {guardados.length > 1 && (
+        <div className={s.acciones}>
+          <Button
+            pending={!listos && !falloDescargas}
+            pendingLabel="Preparando…"
+            disabled={!listos}
+            onClick={() => void compartirTodos()}
+          >
+            Compartir todos los formatos
+          </Button>
+        </div>
+      )}
+      {guardados.length > 1 && falloDescargas && !listos && (
+        <>
+          <p className={s.motivo} role="alert">
+            No se pudo preparar el cartel para compartir.
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setFalloDescargas(false);
+              setIntento((i) => i + 1);
+            }}
+          >
+            Reintentar
+          </Button>
+        </>
+      )}
       <Dialog
         open={viendo !== null}
         onClose={() => setViendo(null)}
         title={viendo ? `${nombre} · ${NOMBRE_FORMATO[viendo.formato]}` : nombre}
-        footer={
-          viendo && (
-            <Button onClick={() => void compartir(viendo)}>Compartir</Button>
-          )
-        }
+        footer={viendo && <Button onClick={() => void compartir(viendo)}>Compartir</Button>}
       >
         {viendo && (
           <img
@@ -203,7 +250,11 @@ export function CartelesDelPaso({
         )}
       </Dialog>
       {motivo && <p className={s.motivo}>{motivo}</p>}
-      {fallo && <p className={s.motivo} role="alert">{fallo}</p>}
+      {fallo && (
+        <p className={s.motivo} role="alert">
+          {fallo}
+        </p>
+      )}
       <Button
         className={s.generar}
         variant={generarSecundario || estado === "hecho" ? "secondary" : "primary"}
@@ -212,11 +263,15 @@ export function CartelesDelPaso({
         disabled={Boolean(motivo)}
         onClick={() => void generar()}
       >
-        {fallo ? "Reintentar generación" : estado === "pendiente"
-          ? (paso === "once" ? "Guardar y generar historia 9:16" : "Generar cartel")
-          : estado === "desactualizado"
-            ? "Actualizar cartel"
-            : "Volver a generar"}
+        {fallo
+          ? "Reintentar generación"
+          : estado === "pendiente"
+            ? paso === "once"
+              ? "Guardar y generar historia 9:16"
+              : "Generar cartel"
+            : estado === "desactualizado"
+              ? "Actualizar cartel"
+              : "Volver a generar"}
       </Button>
     </section>
   );

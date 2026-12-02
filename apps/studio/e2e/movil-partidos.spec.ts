@@ -14,17 +14,17 @@ for (const ancho of [360, 390]) {
       "page",
     );
     const jornada = page.getByRole("navigation", { name: "Jornada" });
-    await expect(jornada.getByText(/^Jornada \d+$/)).toBeVisible();
+    await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).toBeVisible();
     for (const flecha of ["Jornada anterior", "Jornada siguiente"]) {
       const caja = (await jornada.getByRole("button", { name: flecha }).boundingBox())!;
       expect(caja.height).toBeGreaterThanOrEqual(44);
       expect(caja.width).toBeGreaterThanOrEqual(44);
     }
-    const antes = await jornada.getByText(/^Jornada \d+$/).textContent();
+    const antes = await jornada.getByRole("button", { name: /^Jornada \d+$/ }).textContent();
     const anterior = jornada.getByRole("button", { name: "Jornada anterior" });
     if (await anterior.isEnabled()) {
       await anterior.click();
-      await expect(jornada.getByText(/^Jornada \d+$/)).not.toHaveText(antes!);
+      await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).not.toHaveText(antes!);
       await expect(jornada.getByRole("button", { name: "Ir a la actual" })).toBeVisible();
     }
     const filas = page.getByRole("button", { name: /\S+ (\d+–\d+|contra) \S+/ });
@@ -57,33 +57,28 @@ for (const ancho of [360, 390]) {
 }
 
 /** Un partido nuestro ya pasado (no el de la mesa) también deja descargar y rehacer sus carteles. */
-test("partidos: nuestro partido de otra jornada lleva sus carteles", async ({ page }) => {
+test("carteles: abre Resultado para un partido de otra jornada de Veteranos", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/admin/partidos?categoria=Veteranos");
   const jornada = page.getByRole("navigation", { name: "Jornada" });
-  await expect(jornada.getByText(/^Jornada \d+$/)).toBeVisible();
+  await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).toBeVisible();
   const anterior = jornada.getByRole("button", { name: "Jornada anterior" });
   test.skip(!(await anterior.isEnabled()), "Sin jornadas anteriores en los datos reales");
-  const antes = await jornada.getByText(/^Jornada \d+$/).textContent();
+  const antes = await jornada.getByRole("button", { name: /^Jornada \d+$/ }).textContent();
   await anterior.click();
-  await expect(jornada.getByText(/^Jornada \d+$/)).not.toHaveText(antes!);
+  await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).not.toHaveText(antes!);
   const nuestro = page.locator("button[data-propio]").first();
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
-  await nuestro.click();
-  const carteles = page
-    .locator("[data-detalle-partido]")
-    .getByRole("region", { name: "Carteles del partido" });
-  await expect(carteles).toBeVisible();
-  const resultado = carteles.getByRole("link", { name: /^(Hacer|Rehacer) Resultado$/ });
-  // Lo de después se hace junto, en el carrusel.
-  await expect(resultado).toHaveAttribute("href", /plantilla=despues&partido=[^&]+/);
-  // Veteranos no convoca ni alinea: no salen esos pasos.
-  await expect(carteles.getByText("Convocatoria", { exact: true })).toHaveCount(0);
-  for (const caja of await carteles
-    .getByRole("link")
-    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
-    expect(caja.height).toBeGreaterThanOrEqual(44);
-  await resultado.click();
+  const id = await nuestro.getAttribute("data-id-partido");
+  const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
+  await pestanas.getByRole("button", { name: "Carteles", exact: true }).tap();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Resultado e O Noso 11/ })
+    .tap();
+  await expect(page).toHaveURL(/plantilla=despues/);
+  // El generador admite el enlace exacto y conserva un solo selector editable.
+  await page.goto(`/admin/carteles?plantilla=despues&categoria=Veteranos&partido=${id}`);
   await expect(
     page.getByRole("banner").getByRole("heading", { level: 1, name: "Resultado e O Noso 11" }),
   ).toBeVisible();
@@ -112,26 +107,38 @@ test("partidos: nuestro partido jugado sin acta a mano y se abre por enlace", as
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/admin/partidos?categoria=Senior");
   const jornada = page.getByRole("navigation", { name: "Jornada" });
-  await expect(jornada.getByText(/^Jornada \d+$/)).toBeVisible();
+  await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).toBeVisible();
   const anterior = jornada.getByRole("button", { name: "Jornada anterior" });
   test.skip(!(await anterior.isEnabled()), "Sin jornadas anteriores en los datos reales");
-  const antes = await jornada.getByText(/^Jornada \d+$/).textContent();
+  const antes = await jornada.getByRole("button", { name: /^Jornada \d+$/ }).textContent();
   await anterior.click();
-  await expect(jornada.getByText(/^Jornada \d+$/)).not.toHaveText(antes!);
+  await expect(jornada.getByRole("button", { name: /^Jornada \d+$/ })).not.toHaveText(antes!);
   const nuestro = page.locator("button[data-propio]").first();
   test.skip((await nuestro.count()) === 0, "El Santiso descansó esa jornada");
   await nuestro.click();
   const hoja = page.locator("[data-detalle-partido]");
-  await expect(hoja.getByRole("link", { name: /^(Corregir acta|Meter acta a mano)$/ })).toHaveCount(0);
+  await expect(hoja.getByRole("link", { name: /^(Corregir acta|Meter acta a mano)$/ })).toHaveCount(
+    0,
+  );
   const directo = hoja.getByRole("link", { name: "Directo", exact: true });
   await expect(directo).toHaveAttribute("href", /\/admin\/directo\?.*partido=[^&]+/);
   await expect(hoja.getByRole("link", { name: /^Hacer (Convocatoria|Once)/ })).toHaveCount(0);
-  const id = new URL((await directo.getAttribute("href"))!, page.url()).searchParams.get("partido")!;
+  const id = new URL((await directo.getAttribute("href"))!, page.url()).searchParams.get(
+    "partido",
+  )!;
 
   await page.goto(`/admin/partidos?partido=${encodeURIComponent(id)}`);
   const abierta = page.locator(`[data-detalle-partido="${id}"]`);
   await expect(abierta).toBeVisible();
-  await expect(page).not.toHaveURL(/partido=/);
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("partido") === id &&
+      url.searchParams.get("categoria") === "Senior" &&
+      Boolean(url.searchParams.get("competicion") && url.searchParams.get("j")),
+  );
+  await page.reload();
+  await expect(abierta).toBeVisible();
+  await expect(page.locator(`button[data-id-partido="${id}"]`)).toBeFocused();
   await page.locator(`button[data-id-partido="${id}"]`).click();
   await expect(abierta).toHaveCount(0);
 });
@@ -142,12 +149,18 @@ test("partidos: la barra de Liga incluye Archivo y no arrastra parámetros ajeno
 }) => {
   await page.goto("/admin/partidos?categoria=Veteranos&j=2");
   const liga = page.getByRole("navigation", { name: "Liga" });
-  await expect(liga.getByRole("link", { name: "Archivo" })).toHaveAttribute(
-    "href",
-    "/admin/archivo?categoria=Veteranos",
-  );
-  await expect(liga.getByRole("link", { name: "Clasificación" })).toHaveAttribute(
-    "href",
-    "/admin/clasificacion?categoria=Veteranos",
-  );
+  await expect(page).toHaveURL((url) => Boolean(url.searchParams.get("competicion")));
+  const contexto = new URL(page.url()).searchParams;
+  for (const [nombre, seccion] of [
+    ["Archivo", "archivo"],
+    ["Clasificación", "clasificacion"],
+  ] as const) {
+    const href = await liga.getByRole("link", { name: nombre }).getAttribute("href");
+    const destino = new URL(href!, page.url());
+    expect(destino.pathname).toBe(`/admin/${seccion}`);
+    expect(destino.searchParams.get("categoria")).toBe("Veteranos");
+    expect(destino.searchParams.get("competicion")).toBe(contexto.get("competicion"));
+    expect(destino.searchParams.has("j")).toBe(false);
+    expect(destino.searchParams.has("partido")).toBe(false);
+  }
 });

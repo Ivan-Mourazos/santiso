@@ -12,12 +12,14 @@ for (const [ancho, alto] of [
   [360, 640],
   [390, 844],
 ] as const) {
-  test(`Inicio abre el partido y da acceso a Carteles, Liga y Más a ${ancho}px`, async ({ page }) => {
+  test(`Inicio abre el partido y da acceso a Carteles, Liga y Más a ${ancho}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/inicio/);
     // La portada destaca como máximo una tarea y conserva el acceso por tarjeta.
-    const partido = page.locator("[data-partido-inicio]").first();
+    const partido = page.locator("[data-partido-inicio]:not([data-descanso-inicio])").first();
     await expect(partido).toBeVisible();
     await expect(page.locator("[data-destacada]")).toHaveCount(1);
     expect(await page.locator("[data-accion-principal]").count()).toBeLessThanOrEqual(1);
@@ -34,7 +36,10 @@ for (const [ancho, alto] of [
     // Tocar la tarjeta abre ese partido en Liga → Partidos, con su detalle.
     const enlace = partido.locator("[data-abrir-partido]");
     const destino = await enlace.getAttribute("href");
-    const id = new URL(destino!, page.url()).searchParams.get("partido");
+    const contexto = new URL(destino!, page.url()).searchParams;
+    const id = contexto.get("partido");
+    for (const parametro of ["categoria", "competicion", "j"])
+      expect(contexto.get(parametro)).toBeTruthy();
     expect(id).toBeTruthy();
     await enlace.tap();
     await expect(page).toHaveURL(/\/admin\/partidos/);

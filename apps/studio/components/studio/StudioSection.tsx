@@ -63,15 +63,34 @@ const serverReady = () => false;
 export function StudioSection({ section }: { section: Seccion }) {
   const { params, setParams, showToast, showConfirm, acceso } = useStudio();
   const hydrated = useSyncExternalStore(subscribeHydration, clientReady, serverReady);
-  const equipoSenior = ["convocatoria", "alineacion", "adestramentos", "multas", "jugadores", "tecnicos"].includes(section);
+  const equipoSenior = [
+    "convocatoria",
+    "alineacion",
+    "adestramentos",
+    "multas",
+    "jugadores",
+    "tecnicos",
+  ].includes(section);
   const category = equipoSenior ? "Senior" : categoriaDe(params);
   const adestramentos = section === "adestramentos";
   useEffect(() => {
     if (
       equipoSenior &&
-      (params.has("categoria") || params.has("competicion") || params.has("jornada"))
+      (params.has("categoria") ||
+        params.has("competicion") ||
+        params.has("jornada") ||
+        params.has("j"))
     ) {
-      setParams({ categoria: null, competicion: null, jornada: null }, true);
+      setParams(
+        {
+          categoria: null,
+          competicion: null,
+          jornada: null,
+          j: null,
+          partido: params.get("partido"),
+        },
+        true,
+      );
     }
   }, [equipoSenior, params, setParams]);
   const feedback = { showToast, showConfirm };

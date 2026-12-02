@@ -1,26 +1,31 @@
 import "server-only";
 import { schema } from "@santiso/db";
-import { CATEGORIAS, type Categoria } from "@santiso/domain";
-import { aliasedTable, and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { cierreHecho, momentoLocal, trasPartido } from "@/lib/jornada/vestiario";
-import { cartelesDePartidos } from "@/lib/server/carteles/guardados";
-import { semanaDe, type Semana } from "@/lib/jornada/semana";
+import { CATEGORIAS, type Categoria, type EstadoReloj } from "@santiso/domain";
+import {
+  aliasedTable,
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  gt,
+  isNotNull,
+  lte,
+  lt,
+  gte,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import { enSemana, semanaDe, semanaVecina, type Semana } from "@/lib/jornada/semana";
+import { corteDeJuego, momentoLocal } from "@/lib/jornada/vestiario";
 import { urlMedia } from "@/lib/media";
 import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
-import { nombreDelClub } from "@/lib/liga/apodos";
-import { avisosDeLiga } from "@/lib/server/consultas/liga";
 import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
 import { obtenerDb } from "@/lib/server/db";
+import { coberturaActa, type CoberturaActa } from "../rfgf/estado-partido";
 import { motivoProvisional } from "./resultado-provisional";
-
-export interface ActaDeLaSemana {
-  convocados: number;
-  goleadores: { nombre: string; goles: number }[];
-  /** Goles en propia del rival: cuentan para el Santiso pero no tienen goleador propio. */
-  golesPropiaRival: number;
-  amarillas: number;
-  rojas: number;
-}
 
 export interface PartidoDeLaSemana {
   id: string;
@@ -30,6 +35,8 @@ export interface PartidoDeLaSemana {
   jornadaNumero: number;
   fecha: string | null;
   estado: string;
+  cobertura: CoberturaActa;
+  directoEstado: EstadoReloj | null;
   santisoLocal: boolean;
   santiso: string;
   santisoEscudoUrl: string | null;
@@ -38,21 +45,19 @@ export interface PartidoDeLaSemana {
   golesRival: number | null;
   motivoProvisional: "sin_acta_oficial" | null;
   campo: string | null;
-  /** Quién arbitró; `null` hasta que la federación lo publica. */
-  arbitro: string | null;
   /** Su competición está enlazada con la federación: el marcador y el acta llegan solos. */
   federacion: boolean;
   /** El último cambio de la federación sobre este partido, si es reciente. */
   cambioFederacion: { texto: string; cuando: string } | null;
-  /** Apercibidos, sancionados y expulsados de los dos equipos; solo en partidos por jugar. */
-  avisos: { persona: string; propio: boolean; situacion: string; motivo: string }[];
   preparacion: { convocatoria: number | null; titulares: number; capitan: boolean };
-  /** Ya jugado y con sus carteles de después guardados: deja la mesa al próximo. */
-  cierreHecho?: boolean;
-  /** `null` = todavía sin acta guardada. */
-  acta: ActaDeLaSemana | null;
   /** Solo en competiciones de liga y si el Santiso está en la tabla. */
   clasificacion: { posicion: number; puntos: number; jugados: number; equipos: number } | null;
+}
+
+export interface DescansoDeLaSemana {
+  competicionId: string;
+  competicion: string;
+  jornadaNumero: number;
 }
 
 export interface PantallaJornada {
@@ -63,267 +68,276 @@ export interface PantallaJornada {
     partidos: PartidoDeLaSemana[];
     proximo: PartidoDeLaSemana | null;
     ultimo: PartidoDeLaSemana | null;
+    descanso: DescansoDeLaSemana | null;
   }[];
 }
 
-/** Nombre corto: el apodo si lo hay; si no, nombre y primer apellido. */
-function nombreCorto(nombre: string | null, apodo: string | null) {
-  if (apodo?.trim()) return apodo.trim();
-  const partes = (nombre ?? "").trim().split(/\s+/);
-  return partes.length > 1 ? `${partes[0]} ${partes[1]}` : (nombre ?? "");
-}
-
 /**
- * Los partidos del club en la semana del día pedido, por categoría, con el estado de su acta y
- * la posición del Santiso en la clasificación. Solo la temporada activa. No escribe nada.
+ * Los cruces visibles del club en Inicio por categoría (partidos de la semana pedida, próximo y
+ * último jugado, más eventual descanso), enriqueciendo únicamente las cabeceras visibles.
  */
 export async function pantallaJornada(
   dia: string,
   momento = momentoLocal(),
 ): Promise<PantallaJornada> {
   const semana = semanaDe(dia);
+  const hoy = momento.slice(0, 10);
   const temporadaId = await temporadaActivaId();
   if (!temporadaId) return { semana, momento, categorias: [] };
   const { db } = await obtenerDb();
 
-  const categoriasConCompeticion = await db
-    .selectDistinct({ categoria: schema.competiciones.categoria })
+  const comps = await db
+    .select({
+      id: schema.competiciones.id,
+      categoria: schema.competiciones.categoria,
+      nombre: schema.competiciones.nombre,
+      formato: schema.competiciones.formato,
+      orden: schema.competiciones.orden,
+      enlace: schema.rfgfCompeticiones.enlace,
+    })
     .from(schema.competiciones)
-    .where(eq(schema.competiciones.temporadaId, temporadaId));
-  const orden = new Map(CATEGORIAS.map((c, i) => [c, i]));
-  const categorias = categoriasConCompeticion
-    .map((c) => c.categoria)
-    .sort((a, b) => (orden.get(a) ?? 9) - (orden.get(b) ?? 9));
+    .leftJoin(
+      schema.rfgfCompeticiones,
+      eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id),
+    )
+    .where(eq(schema.competiciones.temporadaId, temporadaId))
+    .orderBy(asc(schema.competiciones.orden), asc(schema.competiciones.nombre));
+  if (comps.length === 0) return { semana, momento, categorias: [] };
+
+  const ordenCategoria = new Map(CATEGORIAS.map((c, i) => [c, i]));
+  const categorias = [...new Set(comps.map((c) => c.categoria))].sort(
+    (a, b) => (ordenCategoria.get(a) ?? 9) - (ordenCategoria.get(b) ?? 9),
+  );
+  const compPorId = new Map(comps.map((c) => [c.id, c]));
+  const compIds = comps.map((c) => c.id);
 
   const local = aliasedTable(schema.equipos, "local");
   const visitante = aliasedTable(schema.equipos, "visitante");
-  const filas = await db
-    .select({
-      id: schema.partidos.id,
-      categoria: schema.competiciones.categoria,
-      competicionId: schema.competiciones.id,
-      competicion: schema.competiciones.nombre,
-      formato: schema.competiciones.formato,
-      jornadaId: schema.jornadas.id,
-      jornadaNumero: schema.jornadas.numero,
-      fecha: schema.partidos.fecha,
-      estado: schema.partidos.estado,
-      golesLocal: schema.partidos.golesLocal,
-      golesVisitante: schema.partidos.golesVisitante,
-      motivoProvisional,
-      localId: local.id,
-      localNombre: local.nombre,
-      localEscudo: local.escudo,
-      localPropio: local.esPropio,
-      visitanteId: visitante.id,
-      visitanteNombre: visitante.nombre,
-      visitanteEscudo: visitante.escudo,
-      visitantePropio: visitante.esPropio,
-      campo: schema.campos.nombre,
-      arbitro: schema.partidos.arbitro,
-    })
-    .from(schema.partidos)
-    .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
-    .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.jornadas.competicionId))
-    .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
-    .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
-    .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
-    .where(
-      and(
-        eq(schema.competiciones.temporadaId, temporadaId),
-        or(eq(local.esPropio, true), eq(visitante.esPropio, true)),
-      ),
-    )
-    .orderBy(asc(schema.partidos.fecha));
+  const propio = or(eq(local.esPropio, true), eq(visitante.esPropio, true));
+  const { fecha, estado, golesLocal, golesVisitante } = schema.partidos;
+  const buscarIds = () =>
+    db
+      .select({ id: schema.partidos.id })
+      .from(schema.partidos)
+      .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+      .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
+      .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
+      .leftJoin(schema.partidoDirecto, eq(schema.partidoDirecto.partidoId, schema.partidos.id));
 
-  const ids = filas.map((f) => f.id);
-  const [previas, seleccionados, alineaciones] = ids.length
-    ? await Promise.all([
-        db
-          .select({ partidoId: schema.partidoConvocatorias.partidoId })
-          .from(schema.partidoConvocatorias)
-          .where(inArray(schema.partidoConvocatorias.partidoId, ids)),
-        db
-          .select({ partidoId: schema.partidoConvocados.partidoId, n: sql<number>`count(*)` })
-          .from(schema.partidoConvocados)
-          .where(inArray(schema.partidoConvocados.partidoId, ids))
-          .groupBy(schema.partidoConvocados.partidoId),
-        db
-          .select({
-            partidoId: schema.partidoAlineaciones.partidoId,
-            titular: schema.partidoAlineaciones.titular,
-            capitan: schema.partidoAlineaciones.capitan,
-          })
-          .from(schema.partidoAlineaciones)
-          .where(inArray(schema.partidoAlineaciones.partidoId, ids)),
-      ])
-    : [[], [], []];
+  const jugable = notInArray(estado, ["aplazado", "cancelado"]);
+  const conMarcador = and(isNotNull(golesLocal), isNotNull(golesVisitante));
+  const sinMarcador = or(isNull(golesLocal), isNull(golesVisitante));
+  const relojActivo = sql<boolean>`coalesce(${schema.partidoDirecto.estado} in ('primera', 'descanso', 'segunda'), 0)`;
+  const corte = corteDeJuego(momento);
+  const directo = and(
+    or(isNull(fecha), and(lte(fecha, `${hoy}T99`), or(gte(fecha, hoy), gte(fecha, corte)))),
+    or(eq(estado, "en_juego"), and(sinMarcador, notInArray(estado, ["finalizado"]), relojActivo)),
+  );
+  const sinDirecto = sql<boolean>`not (${directo})`;
+  const conHora = sql<boolean>`instr(${fecha}, 'T') > 0`;
+  const pasoLaHora = or(
+    and(conHora, lte(fecha, corte)),
+    and(sql`not (${conHora})`, lt(fecha, hoy)),
+  );
+  const enRangoSemana = (s: Semana) => and(gte(fecha, s.desde), lte(fecha, `${s.hasta}T99`));
+
+  const [idsSemana, ...porCategoria] = await Promise.all([
+    buscarIds().where(
+      and(propio, inArray(schema.jornadas.competicionId, compIds), enRangoSemana(semana)),
+    ),
+    ...categorias.flatMap((cat) => {
+      const compIdsCat = comps.filter((c) => c.categoria === cat).map((c) => c.id);
+      const propioCat = and(propio, inArray(schema.jornadas.competicionId, compIdsCat), jugable);
+      const porJugar = and(
+        sinMarcador,
+        notInArray(estado, ["finalizado"]),
+        or(isNull(fecha), and(gte(fecha, hoy), or(sql`not (${conHora})`, gt(fecha, corte)))),
+      );
+      return [
+        buscarIds()
+          .where(and(propioCat, or(directo, porJugar)))
+          .orderBy(
+            sql`case when ${directo} then 0 else 1 end`,
+            sql`${fecha} is null`,
+            asc(fecha),
+            asc(schema.jornadas.numero),
+          )
+          .limit(1),
+        buscarIds()
+          .where(and(propioCat, sinDirecto, or(eq(estado, "finalizado"), conMarcador, pasoLaHora)))
+          .orderBy(desc(fecha), desc(schema.jornadas.numero))
+          .limit(1),
+      ];
+    }),
+  ]);
+
+  const idsCandidatos = [...new Set([...idsSemana, ...porCategoria.flat()].map((r) => r.id))];
+
+  const filas = idsCandidatos.length
+    ? await db
+        .select({
+          id: schema.partidos.id,
+          competicionId: schema.jornadas.competicionId,
+          jornadaId: schema.jornadas.id,
+          jornadaNumero: schema.jornadas.numero,
+          fecha: schema.partidos.fecha,
+          estado: schema.partidos.estado,
+          cobertura: coberturaActa,
+          golesLocal: schema.partidos.golesLocal,
+          golesVisitante: schema.partidos.golesVisitante,
+          motivoProvisional,
+          localId: local.id,
+          localNombre: local.nombre,
+          localEscudo: local.escudo,
+          localPropio: local.esPropio,
+          visitanteId: visitante.id,
+          visitanteNombre: visitante.nombre,
+          visitanteEscudo: visitante.escudo,
+          visitantePropio: visitante.esPropio,
+          campo: schema.campos.nombre,
+          directoEstado: schema.partidoDirecto.estado,
+        })
+        .from(schema.partidos)
+        .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+        .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
+        .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
+        .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
+        .leftJoin(schema.partidoDirecto, eq(schema.partidoDirecto.partidoId, schema.partidos.id))
+        .where(inArray(schema.partidos.id, idsCandidatos))
+        .orderBy(asc(schema.partidos.fecha), asc(schema.jornadas.numero))
+    : [];
+
+  const filaPorId = new Map(filas.map((f) => [f.id, f]));
+  const preliminar = categorias.map((categoria, i) => {
+    const proximo = filaPorId.get(porCategoria[i * 2]?.[0]?.id ?? "") ?? null;
+    const ultimo = filaPorId.get(porCategoria[i * 2 + 1]?.[0]?.id ?? "") ?? null;
+    return {
+      categoria,
+      partidosSemana: filas.filter(
+        (f) => compPorId.get(f.competicionId)?.categoria === categoria && enSemana(f.fecha, semana),
+      ),
+      proximo,
+      ultimo,
+    };
+  });
+
+  // Solo los cruces realmente expuestos en la salida se enriquecen con preparación, cambios y tabla.
+  const filasVisibles = new Map<string, (typeof filas)[number]>();
+  for (const cat of preliminar) {
+    for (const f of cat.partidosSemana) filasVisibles.set(f.id, f);
+    if (cat.proximo) filasVisibles.set(cat.proximo.id, cat.proximo);
+    if (cat.ultimo) filasVisibles.set(cat.ultimo.id, cat.ultimo);
+  }
+  const idsSenior = [...filasVisibles.values()]
+    .filter((f) => compPorId.get(f.competicionId)?.categoria === "Senior")
+    .map((f) => f.id);
+  const idsPorJugar = [...filasVisibles.values()]
+    .filter((f) => f.golesLocal === null)
+    .map((f) => f.id);
+  const ligasVisibles = [
+    ...new Set(
+      [...filasVisibles.values()]
+        .map((f) => f.competicionId)
+        .filter((id) => compPorId.get(id)?.formato === "liga"),
+    ),
+  ];
+
+  const categoriasSinPartidoEnSemana = preliminar
+    .filter((c) => !c.partidosSemana.some((p) => p.estado !== "cancelado"))
+    .map((c) => c.categoria);
+
+  const [previas, seleccionados, alineaciones, cambios, entradasTablas, descansosPorCat] =
+    await Promise.all([
+      idsSenior.length
+        ? db
+            .select({ partidoId: schema.partidoConvocatorias.partidoId })
+            .from(schema.partidoConvocatorias)
+            .where(inArray(schema.partidoConvocatorias.partidoId, idsSenior))
+        : Promise.resolve([]),
+      idsSenior.length
+        ? db
+            .select({
+              partidoId: schema.partidoConvocados.partidoId,
+              n: sql<number>`count(*)`,
+            })
+            .from(schema.partidoConvocados)
+            .where(inArray(schema.partidoConvocados.partidoId, idsSenior))
+            .groupBy(schema.partidoConvocados.partidoId)
+        : Promise.resolve([]),
+      idsSenior.length
+        ? db
+            .select({
+              partidoId: schema.partidoAlineaciones.partidoId,
+              titular: schema.partidoAlineaciones.titular,
+              capitan: schema.partidoAlineaciones.capitan,
+            })
+            .from(schema.partidoAlineaciones)
+            .where(inArray(schema.partidoAlineaciones.partidoId, idsSenior))
+        : Promise.resolve([]),
+      idsPorJugar.length
+        ? db
+            .select({
+              partidoId: schema.rfgfPartidos.partidoId,
+              cambio: schema.rfgfPartidos.cambio,
+              cambioEn: schema.rfgfPartidos.cambioEn,
+            })
+            .from(schema.rfgfPartidos)
+            .where(inArray(schema.rfgfPartidos.partidoId, idsPorJugar))
+        : Promise.resolve([]),
+      Promise.all(
+        ligasVisibles.map(async (id) => [id, await clasificacionDeCompeticion(id)] as const),
+      ),
+      buscarDescansosDeSemana(db, comps, categoriasSinPartidoEnSemana, semana, preliminar),
+    ]);
+
   const previasPor = new Set(previas.map((p) => p.partidoId));
   const seleccionadosPor = new Map(seleccionados.map((p) => [p.partidoId, Number(p.n)]));
-  const convocatorias = ids.length
-    ? await db
-        .select({
-          partidoId: schema.partidoParticipaciones.partidoId,
-          n: sql<number>`count(*)`,
-        })
-        .from(schema.partidoParticipaciones)
-        .where(inArray(schema.partidoParticipaciones.partidoId, ids))
-        .groupBy(schema.partidoParticipaciones.partidoId)
-    : [];
-  const eventos = ids.length
-    ? await db
-        .select({
-          partidoId: schema.partidoEventos.partidoId,
-          tipo: schema.partidoEventos.tipo,
-          lado: schema.partidoEventos.lado,
-          propia: schema.partidoEventos.propia,
-          nombre: schema.jugadores.nombre,
-          apodo: schema.jugadores.apodo,
-        })
-        .from(schema.partidoEventos)
-        .leftJoin(schema.jugadores, eq(schema.jugadores.id, schema.partidoEventos.jugadorId))
-        .where(inArray(schema.partidoEventos.partidoId, ids))
-        .orderBy(asc(schema.partidoEventos.minuto))
-    : [];
-  const convocadosPor = new Map(convocatorias.map((c) => [c.partidoId, Number(c.n)]));
-
-  // Mismas reglas que las estadísticas (7A): gol propio = lado propio sin «propia»; gol en
-  // propia del rival = lado propio con «propia»; tarjetas, solo las del lado propio.
-  const actaDe = (partidoId: string): ActaDeLaSemana | null => {
-    const convocados = convocadosPor.get(partidoId) ?? 0;
-    if (convocados === 0) return null;
-    const goles = new Map<string, number>();
-    let golesPropiaRival = 0;
-    let amarillas = 0;
-    let rojas = 0;
-    for (const e of eventos) {
-      if (e.partidoId !== partidoId || e.lado !== "propio") continue;
-      if (e.tipo === "gol") {
-        if (e.propia) golesPropiaRival++;
-        else if (e.nombre) {
-          const nombre = nombreCorto(e.nombre, e.apodo);
-          goles.set(nombre, (goles.get(nombre) ?? 0) + 1);
-        }
-      } else if (e.tipo === "tarjeta_amarilla") amarillas++;
-      else if (e.tipo === "tarjeta_roja") rojas++;
-    }
-    return {
-      convocados,
-      goleadores: [...goles.entries()]
-        .map(([nombre, n]) => ({ nombre, goles: n }))
-        .sort((a, b) => b.goles - a.goles || a.nombre.localeCompare(b.nombre, "es")),
-      golesPropiaRival,
-      amarillas,
-      rojas,
-    };
-  };
-
-  // Una clasificación por competición de liga, aunque tenga dos partidos esa semana.
-  const tablas = new Map<string, Awaited<ReturnType<typeof clasificacionDeCompeticion>>>();
-  for (const f of filas) {
-    if (f.formato === "liga" && !tablas.has(f.competicionId)) {
-      tablas.set(f.competicionId, await clasificacionDeCompeticion(f.competicionId));
-    }
-  }
-
-  // Avisos de sanción: una consulta por competición, y solo si le queda algún partido por jugar.
-  const avisosPor = new Map<string, Awaited<ReturnType<typeof avisosDeLiga>>>();
-  for (const f of filas) {
-    if (f.golesLocal === null && !avisosPor.has(f.competicionId)) {
-      avisosPor.set(f.competicionId, await avisosDeLiga(f.competicionId));
-    }
-  }
-  // Los avisos de los nuestros salen por su apodo.
-  const plantillaClub = [...avisosPor.values()].some((l) => l.length)
-    ? await db
-        .select({
-          id: schema.jugadores.id,
-          nombre: schema.jugadores.nombre,
-          apodo: schema.jugadores.apodo,
-        })
-        .from(schema.jugadores)
-    : [];
-  const cambios = ids.length
-    ? await db
-        .select({
-          partidoId: schema.rfgfPartidos.partidoId,
-          cambio: schema.rfgfPartidos.cambio,
-          cambioEn: schema.rfgfPartidos.cambioEn,
-        })
-        .from(schema.rfgfPartidos)
-        .where(inArray(schema.rfgfPartidos.partidoId, ids))
-    : [];
-  const competicionIds = [...new Set(filas.map((f) => f.competicionId))];
-  const federadas = new Set(
-    (competicionIds.length
-      ? await db
-          .select({ id: schema.rfgfCompeticiones.competicionId })
-          .from(schema.rfgfCompeticiones)
-          .where(inArray(schema.rfgfCompeticiones.competicionId, competicionIds))
-      : []
-    ).map((f) => f.id),
-  );
-  // Un cambio deja de ser noticia a los cinco días.
+  const tablas = new Map(entradasTablas);
   const haceCincoDias = new Date(Date.now() - 5 * 86_400_000).toISOString();
 
-  const partidos = filas.map((f) => {
+  const construirPartido = (f: (typeof filas)[number]): PartidoDeLaSemana => {
+    const comp = compPorId.get(f.competicionId)!;
     const santisoLocal = Boolean(f.localPropio);
+    const idSantiso = santisoLocal ? f.localId : f.visitanteId;
+    const tabla = tablas.get(f.competicionId);
+    const indice = tabla ? tabla.findIndex((fila) => fila.equipoId === idSantiso) : -1;
+    const filaSantiso = tabla && indice >= 0 ? tabla[indice] : undefined;
     const cambio = cambios.find(
       (c) => c.partidoId === f.id && c.cambio && c.cambioEn && c.cambioEn >= haceCincoDias,
     );
-    const tabla = tablas.get(f.competicionId);
-    const idSantiso = santisoLocal ? f.localId : f.visitanteId;
-    const indice = tabla ? tabla.findIndex((fila) => fila.equipoId === idSantiso) : -1;
-    const filaSantiso = tabla && indice >= 0 ? tabla[indice] : undefined;
-    const partido: PartidoDeLaSemana = {
+    const clavePropio = santisoLocal ? f.localEscudo : f.visitanteEscudo;
+    const claveRival = santisoLocal ? f.visitanteEscudo : f.localEscudo;
+    return {
       id: f.id,
       competicionId: f.competicionId,
-      competicion: f.competicion,
+      competicion: comp.nombre,
       jornadaId: f.jornadaId,
       jornadaNumero: f.jornadaNumero,
       fecha: f.fecha,
       estado: f.estado,
+      cobertura: f.cobertura,
+      directoEstado: f.directoEstado ?? null,
       santisoLocal,
       santiso: santisoLocal ? f.localNombre : f.visitanteNombre,
-      santisoEscudoUrl: (() => {
-        const clave = santisoLocal ? f.localEscudo : f.visitanteEscudo;
-        return clave ? urlMedia(clave) : null;
-      })(),
+      santisoEscudoUrl: clavePropio ? urlMedia(clavePropio) : null,
       rival: {
         nombre: santisoLocal ? f.visitanteNombre : f.localNombre,
-        escudoUrl: (() => {
-          const clave = santisoLocal ? f.visitanteEscudo : f.localEscudo;
-          return clave ? urlMedia(clave) : null;
-        })(),
+        escudoUrl: claveRival ? urlMedia(claveRival) : null,
       },
       golesSantiso: santisoLocal ? f.golesLocal : f.golesVisitante,
       golesRival: santisoLocal ? f.golesVisitante : f.golesLocal,
       motivoProvisional: f.motivoProvisional,
       campo: f.campo,
-      arbitro: f.arbitro,
-      federacion: federadas.has(f.competicionId),
+      federacion: Boolean(comp.enlace),
       cambioFederacion:
         cambio?.cambioEn && f.golesLocal === null
           ? { texto: cambio.cambio, cuando: cambio.cambioEn }
           : null,
-      avisos:
-        f.golesLocal === null
-          ? (avisosPor.get(f.competicionId) ?? [])
-              .filter((a) => a.equipoId === f.localId || a.equipoId === f.visitanteId)
-              .map((a) => ({
-                persona:
-                  a.equipoId === idSantiso ? nombreDelClub(a.persona, plantillaClub) : a.persona,
-                propio: a.equipoId === idSantiso,
-                situacion: a.situacion ?? "",
-                motivo: a.motivo,
-              }))
-          : [],
       preparacion: {
         convocatoria: previasPor.has(f.id) ? (seleccionadosPor.get(f.id) ?? 0) : null,
         titulares: alineaciones.filter((a) => a.partidoId === f.id && a.titular).length,
         capitan: alineaciones.some((a) => a.partidoId === f.id && a.titular && a.capitan),
       },
-      acta: actaDe(f.id),
       clasificacion:
         tabla && filaSantiso
           ? {
@@ -334,52 +348,176 @@ export async function pantallaJornada(
             }
           : null,
     };
-    return { categoria: f.categoria, partido };
-  });
+  };
 
-  const salida = {
+  const cacheConstruidos = new Map<string, PartidoDeLaSemana>();
+  const deFila = (f: (typeof filas)[number] | null) => {
+    if (!f) return null;
+    let construido = cacheConstruidos.get(f.id);
+    if (!construido) {
+      construido = construirPartido(f);
+      cacheConstruidos.set(f.id, construido);
+    }
+    return construido;
+  };
+
+  return {
     semana,
     momento,
-    categorias: categorias.map((categoria) => {
-      const propios = partidos.filter((p) => p.categoria === categoria).map((p) => p.partido);
-      const futuros = propios.filter(
-        (p) =>
-          p.estado !== "cancelado" &&
-          !trasPartido(p, momento) &&
-          (!p.fecha ||
-            p.fecha >= momento.slice(0, 10) ||
-            p.estado === "en_juego" ||
-            p.estado === "aplazado"),
-      );
-      // Los que tienen fecha van primero; sin fecha, orden deportivo y no orden SQLite.
-      futuros.sort((a, b) =>
-        a.fecha && b.fecha
-          ? a.fecha.localeCompare(b.fecha)
-          : a.fecha
-            ? -1
-            : b.fecha
-              ? 1
-              : a.jornadaNumero - b.jornadaNumero,
-      );
-      const jugados = propios.filter((p) => trasPartido(p, momento));
-      jugados.sort(
-        (a, b) => (b.fecha ?? "").localeCompare(a.fecha ?? "") || b.jornadaNumero - a.jornadaNumero,
-      );
-      return {
-        categoria,
-        partidos: propios.filter(
-          (p) => p.fecha && p.fecha >= semana.desde && p.fecha <= `${semana.hasta}T99`,
-        ),
-        proximo: futuros[0] ?? null,
-        ultimo: jugados[0] ?? null,
-      };
-    }),
+    categorias: preliminar.map((c) => ({
+      categoria: c.categoria,
+      partidos: c.partidosSemana.map((f) => deFila(f)!),
+      proximo: deFila(c.proximo),
+      ultimo: deFila(c.ultimo),
+      descanso: descansosPorCat.get(c.categoria) ?? null,
+    })),
   };
-  // Del último jugado de cada categoría importa si ya tiene sus carteles: decide la mesa.
-  const ultimos = salida.categorias.flatMap((c) => (c.ultimo ? [c.ultimo] : []));
-  if (ultimos.length) {
-    const carteles = await cartelesDePartidos(ultimos.map((p) => p.id));
-    for (const p of ultimos) p.cierreHecho = cierreHecho(carteles[p.id] ?? {});
+}
+
+async function buscarDescansosDeSemana(
+  db: Awaited<ReturnType<typeof obtenerDb>>["db"],
+  comps: { id: string; categoria: Categoria; nombre: string; formato: string }[],
+  categoriasSinPartido: Categoria[],
+  semana: Semana,
+  preliminar: {
+    categoria: Categoria;
+    proximo: { competicionId: string; jornadaNumero: number; fecha: string | null } | null;
+    ultimo: { competicionId: string; jornadaNumero: number } | null;
+  }[],
+): Promise<Map<Categoria, DescansoDeLaSemana>> {
+  const resultado = new Map<Categoria, DescansoDeLaSemana>();
+  if (categoriasSinPartido.length === 0) return resultado;
+
+  const compIds = comps.filter((c) => categoriasSinPartido.includes(c.categoria)).map((c) => c.id);
+  if (compIds.length === 0) return resultado;
+
+  const inscritosPropios = await db
+    .select({
+      competicionId: schema.competicionEquipos.competicionId,
+      equipoId: schema.equipos.id,
+    })
+    .from(schema.competicionEquipos)
+    .innerJoin(schema.equipos, eq(schema.equipos.id, schema.competicionEquipos.equipoId))
+    .where(
+      and(
+        inArray(schema.competicionEquipos.competicionId, compIds),
+        eq(schema.equipos.esPropio, true),
+      ),
+    );
+  if (inscritosPropios.length === 0) return resultado;
+
+  const equipoIds = [...new Set(inscritosPropios.map((i) => i.equipoId))];
+  const [explicitos, jornadasEnSemana] = await Promise.all([
+    db
+      .select({
+        competicionId: schema.jornadas.competicionId,
+        jornadaId: schema.jornadas.id,
+        numero: schema.jornadas.numero,
+        fechaInicio: schema.jornadas.fechaInicio,
+        fechaFin: schema.jornadas.fechaFin,
+        minFechaPartido: sql<
+          string | null
+        >`(select min(${schema.partidos.fecha}) from ${schema.partidos} where ${schema.partidos.jornadaId} = ${schema.jornadas.id})`,
+        maxFechaPartido: sql<
+          string | null
+        >`(select max(${schema.partidos.fecha}) from ${schema.partidos} where ${schema.partidos.jornadaId} = ${schema.jornadas.id})`,
+      })
+      .from(schema.jornadaDescansos)
+      .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.jornadaDescansos.jornadaId))
+      .where(
+        and(
+          inArray(schema.jornadas.competicionId, compIds),
+          inArray(schema.jornadaDescansos.equipoId, equipoIds),
+        ),
+      )
+      .orderBy(asc(schema.jornadas.numero)),
+    db
+      .selectDistinct({
+        competicionId: schema.jornadas.competicionId,
+        jornadaId: schema.jornadas.id,
+        numero: schema.jornadas.numero,
+      })
+      .from(schema.partidos)
+      .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+      .where(
+        and(
+          inArray(schema.jornadas.competicionId, compIds),
+          isNotNull(schema.partidos.fecha),
+          sql`${schema.partidos.fecha} >= ${semana.desde} and ${schema.partidos.fecha} <= ${`${semana.hasta}T99`}`,
+        ),
+      )
+      .orderBy(asc(schema.jornadas.numero)),
+  ]);
+
+  const compPorId = new Map(comps.map((c) => [c.id, c]));
+
+  for (const cat of categoriasSinPartido) {
+    const infoCat = preliminar.find((p) => p.categoria === cat);
+    // 1. Descanso explícito en `jornada_descansos`.
+    const explicito = explicitos.find((d) => {
+      const comp = compPorId.get(d.competicionId);
+      if (!comp || comp.categoria !== cat) return false;
+      const desde = d.fechaInicio ?? d.minFechaPartido?.slice(0, 10) ?? null;
+      const hasta = d.fechaFin ?? d.maxFechaPartido?.slice(0, 10) ?? desde;
+      if (desde && hasta) return desde <= semana.hasta && hasta >= semana.desde;
+      // Sin fechas en la jornada: encaja si está situada entre el último jugado y el próximo.
+      return (
+        infoCat?.ultimo?.competicionId === d.competicionId &&
+        infoCat.proximo?.competicionId === d.competicionId &&
+        d.numero === infoCat.ultimo.jornadaNumero + 1 &&
+        d.numero === infoCat.proximo.jornadaNumero - 1 &&
+        enSemana(infoCat.proximo.fecha, semanaDe(semanaVecina(semana.desde, 1)))
+      );
+    });
+    if (explicito) {
+      const comp = compPorId.get(explicito.competicionId)!;
+      resultado.set(cat, {
+        competicionId: comp.id,
+        competicion: comp.nombre,
+        jornadaNumero: explicito.numero,
+      });
+      continue;
+    }
+
+    // 2. Liga con jornada en juego esta semana donde el equipo propio inscrito no tiene cruce.
+    const candidatas = jornadasEnSemana.filter((j) => {
+      const comp = compPorId.get(j.competicionId);
+      return comp?.categoria === cat && comp.formato === "liga";
+    });
+    if (candidatas.length > 0) {
+      const propiosCat = inscritosPropios
+        .filter((i) => compPorId.get(i.competicionId)?.categoria === cat)
+        .map((i) => i.equipoId);
+      const conCrucePropio = new Set(
+        (
+          await db
+            .select({ jornadaId: schema.partidos.jornadaId })
+            .from(schema.partidos)
+            .where(
+              and(
+                inArray(
+                  schema.partidos.jornadaId,
+                  candidatas.map((c) => c.jornadaId),
+                ),
+                or(
+                  inArray(schema.partidos.equipoLocalId, propiosCat),
+                  inArray(schema.partidos.equipoVisitanteId, propiosCat),
+                ),
+              ),
+            )
+        ).map((r) => r.jornadaId),
+      );
+      const libre = candidatas.find((c) => !conCrucePropio.has(c.jornadaId));
+      if (libre) {
+        const comp = compPorId.get(libre.competicionId)!;
+        resultado.set(cat, {
+          competicionId: comp.id,
+          competicion: comp.nombre,
+          jornadaNumero: libre.numero,
+        });
+      }
+    }
   }
-  return salida;
+
+  return resultado;
 }

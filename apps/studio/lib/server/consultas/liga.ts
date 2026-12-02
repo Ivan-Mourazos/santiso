@@ -40,7 +40,7 @@ export interface PantallaLiga {
  */
 export async function pantallaLiga(
   competicionId: string,
-  { apodos = true }: { apodos?: boolean } = {},
+  { apodos = true, equipoIds }: { apodos?: boolean; equipoIds?: string[] } = {},
   lectura?: Db | TransaccionDb,
 ): Promise<PantallaLiga> {
   const db = lectura ?? (await obtenerDb()).db;
@@ -82,7 +82,13 @@ export async function pantallaLiga(
       .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
       .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
       .innerJoin(schema.equipos, eq(schema.equipos.id, schema.ligaEventos.equipoId))
-      .where(and(eq(schema.jornadas.competicionId, competicionId), cuentaEnAgregados)),
+      .where(
+        and(
+          eq(schema.jornadas.competicionId, competicionId),
+          equipoIds ? inArray(schema.ligaEventos.equipoId, equipoIds) : undefined,
+          cuentaEnAgregados,
+        ),
+      ),
     db
       .select({
         jornada: schema.jornadas.numero,
@@ -101,6 +107,12 @@ export async function pantallaLiga(
           or(isNotNull(schema.partidos.golesLocal), eq(coberturaActa, "revisar")),
           notInArray(schema.partidos.estado, ["aplazado", "cancelado"]),
           cuentaEnAgregados,
+          equipoIds
+            ? or(
+                inArray(schema.partidos.equipoLocalId, equipoIds),
+                inArray(schema.partidos.equipoVisitanteId, equipoIds),
+              )
+            : undefined,
         ),
       ),
     db
@@ -111,11 +123,13 @@ export async function pantallaLiga(
       })
       .from(schema.equipos)
       .where(
-        or(
-          inArray(schema.equipos.id, inscritos),
-          inArray(schema.equipos.id, locales),
-          inArray(schema.equipos.id, visitantes),
-        ),
+        equipoIds
+          ? inArray(schema.equipos.id, equipoIds)
+          : or(
+              inArray(schema.equipos.id, inscritos),
+              inArray(schema.equipos.id, locales),
+              inArray(schema.equipos.id, visitantes),
+            ),
       )
       .orderBy(schema.equipos.nombre),
   ]);

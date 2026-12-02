@@ -64,13 +64,20 @@ export function cambiarParametros(
   if (patch.categoria && patch.categoria !== categoriaDe(params)) {
     next.delete("competicion");
     next.delete("jornada");
+    next.delete("j");
+    next.delete("partido");
   }
   if (patch.temporada !== undefined && patch.temporada !== params.get("temporada")) {
     next.delete("competicion");
     next.delete("jornada");
+    next.delete("j");
+    next.delete("partido");
   }
-  if (patch.competicion !== undefined && patch.competicion !== params.get("competicion"))
+  if (patch.competicion !== undefined && patch.competicion !== params.get("competicion")) {
     next.delete("jornada");
+    next.delete("j");
+    next.delete("partido");
+  }
   for (const [key, value] of Object.entries(patch)) {
     if (value) next.set(key, value);
     else next.delete(key);
@@ -100,6 +107,8 @@ export function rutaSeccion(section: Seccion, params: URLSearchParams): string {
         categoria: null,
         competicion: null,
         jornada: null,
+        j: null,
+        partido: null,
         ...(SIN_TEMPORADA.has(section) ? { temporada: null } : {}),
       })
     : params;

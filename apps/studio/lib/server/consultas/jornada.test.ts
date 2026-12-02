@@ -151,7 +151,8 @@ afterEach(() => {
 describe("pantallaJornada", () => {
   it("muestra el mismo motivo provisional en las consultas y lo retira al confirmar el acta", async () => {
     const { db } = conexion;
-    const enlace = "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=1&codcompeticion=1&codgrupo=1";
+    const enlace =
+      "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1&codtemporada=1&codcompeticion=1&codgrupo=1";
     const motivos = async () => {
       const liga = await partidosDeLiga("ligav", 3);
       const equipo = await fichaEquipo("ligav", "rvet");
@@ -189,23 +190,19 @@ describe("pantallaJornada", () => {
       personaClave: "jugador ficticio",
     });
     expect(await motivos()).toEqual(Array(4).fill("sin_acta_oficial"));
-    await db
-      .insert(s.ajustes)
-      .values({
-        id: "rfgf:marcador:sin-acta",
-        valor: { local: 0, visitante: 0, cobertura: "leida" },
-      });
+    await db.insert(s.ajustes).values({
+      id: "rfgf:marcador:sin-acta",
+      valor: { local: 0, visitante: 0, cobertura: "leida" },
+    });
     expect(await motivos()).toEqual([null, null, null, null]);
   });
 
   it("muestra tarjetas sin goleadores y separa los técnicos de los jugadores", async () => {
     const { db } = conexion;
-    await db
-      .insert(s.ajustes)
-      .values({
-        id: "rfgf:marcador:sin-acta",
-        valor: { local: 0, visitante: 0, cobertura: "leida" },
-      });
+    await db.insert(s.ajustes).values({
+      id: "rfgf:marcador:sin-acta",
+      valor: { local: 0, visitante: 0, cobertura: "leida" },
+    });
     await db.insert(s.ligaEventos).values([
       {
         partidoId: "sin-acta",
@@ -260,15 +257,13 @@ describe("pantallaJornada", () => {
           fecha: `2026-12-${dia}`,
         },
       ]);
-      await db
-        .insert(s.ligaEventos)
-        .values({
-          partidoId: `jugado${j}`,
-          equipoId: "rival",
-          persona: j === 4 ? "Álex" : "Alex",
-          personaClave: "alex",
-          tipo: "gol",
-        });
+      await db.insert(s.ligaEventos).values({
+        partidoId: `jugado${j}`,
+        equipoId: "rival",
+        persona: j === 4 ? "Álex" : "Alex",
+        personaClave: "alex",
+        tipo: "gol",
+      });
     }
     const ficha = await fichaEquipo("liga", "rival", "2026-11-01");
     expect(ficha?.jugados.map((p) => p.jornada)).toEqual([4, 8, 1]);
@@ -280,7 +275,12 @@ describe("pantallaJornada", () => {
     const { db } = conexion;
     await db
       .insert(s.equipos)
-      .values({ id: "nuevo", nombre: "Inscrito Sin Partidos", clave: "nuevo", categoria: "Senior" });
+      .values({
+        id: "nuevo",
+        nombre: "Inscrito Sin Partidos",
+        clave: "nuevo",
+        categoria: "Senior",
+      });
     await db.insert(s.competicionEquipos).values({ competicionId: "liga", equipoId: "nuevo" });
     await db.insert(s.jugadores).values([
       { id: "j-alex-1", nombre: "Alejandro Pérez", apodo: "Álex" },
@@ -320,19 +320,44 @@ describe("pantallaJornada", () => {
     ]);
   });
   it("separa el tanteo de la libreta del marcador guardado y del oficial", async () => {
-    const {db} = conexion;
+    const { db } = conexion;
     const id = "sin-acta";
     const leer = async () => (await partidosDeLiga("ligav", 3))!.partidos.find((p) => p.id === id);
     expect(await leer()).toMatchObject({ origen: "manual", cobertura: "desconocida" });
-    await db.update(s.partidos).set({ estado: "programado", golesLocal: null, golesVisitante: null }).where(eq(s.partidos.id, id));
+    await db
+      .update(s.partidos)
+      .set({ estado: "programado", golesLocal: null, golesVisitante: null })
+      .where(eq(s.partidos.id, id));
     await db.insert(s.partidoDirectoEventos).values({
-      id: "gol-libreta", partidoId: id, tipo: "gol", lado: "propio", propia: true, parte: 1,
+      id: "gol-libreta",
+      partidoId: id,
+      tipo: "gol",
+      lado: "propio",
+      propia: true,
+      parte: 1,
     });
-    expect(await leer()).toMatchObject({ estado: "programado", origen: "libreta",
-      marcadorLibreta: [0,1], golesLocal: null, cobertura: "desconocida" });
-    await db.update(s.partidos).set({estado:"finalizado", golesLocal:0,golesVisitante:0}).where(eq(s.partidos.id,id));
-    await db.insert(s.ajustes).values({id: "rfgf:marcador:" + id, valor:{local:0, visitante:0, cobertura:"solo_marcador"}});
-    expect(await leer()).toMatchObject({origen:"federacion",cobertura:"solo_marcador",marcadorLibreta:null});
+    expect(await leer()).toMatchObject({
+      estado: "programado",
+      origen: "libreta",
+      marcadorLibreta: [0, 1],
+      golesLocal: null,
+      cobertura: "desconocida",
+    });
+    await db
+      .update(s.partidos)
+      .set({ estado: "finalizado", golesLocal: 0, golesVisitante: 0 })
+      .where(eq(s.partidos.id, id));
+    await db
+      .insert(s.ajustes)
+      .values({
+        id: "rfgf:marcador:" + id,
+        valor: { local: 0, visitante: 0, cobertura: "solo_marcador" },
+      });
+    expect(await leer()).toMatchObject({
+      origen: "federacion",
+      cobertura: "solo_marcador",
+      marcadorLibreta: null,
+    });
   });
 
   it.each(["aplazado", "cancelado", "programado"] as const)(
@@ -340,8 +365,12 @@ describe("pantallaJornada", () => {
     async (estado) => {
       const { db } = conexion;
       await db.insert(s.rfgfCompeticiones).values({ competicionId: "ligav", enlace: "prueba" });
-      await db.update(s.partidos)
-        .set({ estado, ...(estado === "programado" ? { golesLocal: null, golesVisitante: null } : {}) })
+      await db
+        .update(s.partidos)
+        .set({
+          estado,
+          ...(estado === "programado" ? { golesLocal: null, golesVisitante: null } : {}),
+        })
         .where(eq(s.partidos.id, "sin-acta"));
       expect((await listarPartidos("jv"))[0]?.motivo_provisional).toBeNull();
     },
@@ -365,7 +394,6 @@ describe("pantallaJornada", () => {
     ]);
     const c = (await pantallaJornada("2026-09-30", "2026-09-30T12:00")).categorias[0]!;
     expect(c.proximo?.preparacion).toEqual({ convocatoria: 1, titulares: 1, capitan: true });
-    expect(c.proximo?.acta).toBeNull();
   });
 
   it("conserva un partido sin fecha y no elige cancelados como próximos", async () => {
@@ -401,20 +429,9 @@ describe("pantallaJornada", () => {
     });
   });
 
-  it("resume el acta con las mismas reglas que las estadísticas", async () => {
-    const [p] = (await pantallaJornada("2026-09-23")).categorias[0]!.partidos;
-    expect(p!.acta).toEqual({
-      convocados: 2,
-      goleadores: [{ nombre: "Anita", goles: 2 }],
-      golesPropiaRival: 1,
-      amarillas: 1,
-      rojas: 0,
-    });
-  });
-
-  it("sin convocatoria el acta está pendiente", async () => {
+  it("expone la cobertura del acta sin contar participaciones como evidencia", async () => {
     const [p] = (await pantallaJornada("2026-09-23")).categorias[1]!.partidos;
-    expect(p!.acta).toBeNull();
+    expect(p?.cobertura).toBe("desconocida");
   });
 
   it("da la posición del Santiso en la liga", async () => {
@@ -425,16 +442,32 @@ describe("pantallaJornada", () => {
   it("Inicio y la tabla muestran el mismo puesto cuando la federación resuelve el empate", async () => {
     const { filas } = await leerClasificacion("liga");
     const fecha = "2026-09-28T12:00:00Z";
-    const oficial = [...filas].sort((a, b) => Number(a.equipoId === "santiso") - Number(b.equipoId === "santiso"));
-    await conexion.db.insert(s.rfgfCompeticiones).values({ competicionId: "liga", enlace: "prueba",
-      clasificacion: { jornada: 2, comparadaEn: fecha, sanciones: [], diferencias: [],
-        tabla: { jornada: 2, leidaEn: fecha, filas: oficial.map((fila, i) => ({
-          ...fila, equipo: fila.nombre, posicion: i + 1, puntos: 3, sancion: 0,
-        })) },
+    const oficial = [...filas].sort(
+      (a, b) => Number(a.equipoId === "santiso") - Number(b.equipoId === "santiso"),
+    );
+    await conexion.db.insert(s.rfgfCompeticiones).values({
+      competicionId: "liga",
+      enlace: "prueba",
+      clasificacion: {
+        jornada: 2,
+        comparadaEn: fecha,
+        sanciones: [],
+        diferencias: [],
+        tabla: {
+          jornada: 2,
+          leidaEn: fecha,
+          filas: oficial.map((fila, i) => ({
+            ...fila,
+            equipo: fila.nombre,
+            posicion: i + 1,
+            puntos: 3,
+            sancion: 0,
+          })),
+        },
       },
     });
     const visible = await leerClasificacion("liga");
-    const puesto = visible.filas.findIndex(f => f.equipoId === "santiso") + 1;
+    const puesto = visible.filas.findIndex((f) => f.equipoId === "santiso") + 1;
     const [partido] = (await pantallaJornada("2026-09-23")).categorias[0]!.partidos;
     expect(visible.fuente.tipo).toBe("oficial");
     expect(puesto).toBe(3);
