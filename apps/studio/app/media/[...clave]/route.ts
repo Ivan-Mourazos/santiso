@@ -1,7 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { CacheImagenes } from "@/lib/server/cache-imagenes";
+import { readFile, stat } from "node:fs/promises";
 import sharp from "sharp";
 import { respuestaSinSesion } from "@/lib/server/acceso/sesion";
 import { resolverRutaMedia, tipoMedia, varianteDeImagen } from "@/lib/server/media";
+
+const cache = new CacheImagenes(32 * 1024 * 1024);
 
 const noEncontrado = () => new Response("No encontrado", { status: 404 });
 
@@ -26,22 +29,27 @@ export async function GET(
   const tipo = ruta ? tipoMedia(ruta) : null;
   if (!ruta || !tipo) return noEncontrado();
   try {
-    const contenido = await readFile(ruta);
     const parametros = new URL(solicitud.url).searchParams;
     const ancho = Number(parametros.get("ancho"));
     if (ancho > 0) {
-      const variante = await varianteDeImagen(contenido, ancho);
+      const variante = await varianteDeImagen(await readFile(ruta), ancho);
       return new Response(new Uint8Array(variante), {
         headers: { "Content-Type": "image/webp", "Cache-Control": "no-cache" },
       });
     }
     if (parametros.has("recorte")) {
-      const recortada = await sharp(contenido).trim().png().toBuffer();
+      const { mtimeMs, size } = await stat(ruta);
+      const claveCache = JSON.stringify([ruta, mtimeMs, size]);
+      let recortada = cache.leer(claveCache);
+      if (!recortada) {
+        recortada = await sharp(await readFile(ruta)).trim().png().toBuffer();
+        cache.guardar(claveCache, recortada);
+      }
       return new Response(new Uint8Array(recortada), {
         headers: { "Content-Type": "image/png", "Cache-Control": "no-cache" },
       });
     }
-    return new Response(new Uint8Array(contenido), {
+    return new Response(new Uint8Array(await readFile(ruta)), {
       headers: {
         "Content-Type": tipo,
         "Cache-Control": "no-cache",
