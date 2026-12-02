@@ -124,7 +124,9 @@
   color: var(--text-muted);
   font: 600 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .vistas button[aria-selected="true"],
@@ -168,7 +170,9 @@
   font-size: var(--ui-text-base);
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 140ms ease, transform 120ms ease;
+  transition:
+    background-color 140ms ease,
+    transform 120ms ease;
 }
 
 .botonEvento:hover {
@@ -305,7 +309,9 @@
   background: var(--relleno);
   color: var(--text);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .rejilla button[aria-pressed="true"] {
@@ -424,4 +430,30 @@
 
 .cierreArriba .minuto {
   min-width: 3.5rem;
+}
+
+.conflicto {
+  display: grid;
+  gap: 8px;
+  max-height: 45dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.conflicto h3,
+.conflicto p {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+}
+
+.ajuste,
+.notaRapida {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.ajuste input,
+.notaRapida input {
+  min-width: 0;
+  width: 100%;
 }

@@ -7,20 +7,20 @@ import type { EventoDirecto } from "./tipos";
 /** Minutos de diferencia que se admiten para considerar que es el mismo apunte. */
 const MARGEN_MINUTOS = 2;
 
-/** Mismo jugador: por id si los dos lo tienen; si no, por dorsal; sin datos, puede serlo. */
+/** Mismo jugador: por id si los dos lo tienen; si no, por dorsal; sin identidad compartida no se avisa. */
 function mismaPersona(
   a: { id: string | null; dorsal: number | null },
   b: { id: string | null; dorsal: number | null },
 ): boolean {
   if (a.id && b.id) return a.id === b.id;
   if (a.dorsal !== null && b.dorsal !== null) return a.dorsal === b.dorsal;
-  return true;
+  return false;
 }
 
 function parecidos(a: EventoDirecto, b: EventoDirecto): boolean {
   // Las notas libres no se comparan: cada una dice lo suyo.
   if (a.tipo === "nota" || b.tipo === "nota") return false;
-  if (a.id === b.id || a.tipo !== b.tipo || a.lado !== b.lado || a.parte !== b.parte) return false;
+  if (a.propia !== b.propia || a.id === b.id || a.tipo !== b.tipo || a.lado !== b.lado || a.parte !== b.parte) return false;
   if (a.minuto !== null && b.minuto !== null && Math.abs(a.minuto - b.minuto) > MARGEN_MINUTOS)
     return false;
   if (!mismaPersona({ id: a.jugadorId, dorsal: a.dorsal }, { id: b.jugadorId, dorsal: b.dorsal }))
@@ -54,4 +54,8 @@ export function repetidos(eventos: readonly EventoDirecto[]): Set<string> {
     }
   });
   return ids;
+}
+
+export function cambioInvalido(e: EventoDirecto): boolean {
+  return e.tipo === "cambio" && mismaPersona({ id: e.jugadorId, dorsal: e.dorsal }, { id: e.jugadorSaleId, dorsal: e.dorsalSale });
 }

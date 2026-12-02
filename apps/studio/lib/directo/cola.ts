@@ -1,9 +1,8 @@
 /**
  * Cola de la libreta para apuntar sin cobertura. Cada cambio se ve al momento en pantalla, se
- * guarda en el almacén del móvil y se envía en cuanto hay red. El servidor aplica por `id`, así
- * que reenviar un lote ya enviado es seguro.
+ * guarda en el almacén del móvil y se envía en cuanto hay red. Se conserva la base de cada operación
+ * hasta que llegue su confirmación.
  */
-import type { Resultado } from "@/lib/resultado";
 import type { EventoDirecto, OperacionDirecto } from "./tipos";
 
 export function claveCola(partidoId: string): string {
@@ -69,34 +68,4 @@ export function aplicarLocal(eventos: EventoDirecto[], ops: OperacionDirecto[]):
     }
   }
   return ordenarEventos(lista);
-}
-
-/**
- * Quita lo que ya no hace falta enviar: de cada evento, su última operación (un borrado manda
- * aunque el alta no llegara a enviarse); del reloj, el último estado. Respeta el orden.
- */
-export function compactar(ops: OperacionDirecto[]): OperacionDirecto[] {
-  const ultima = new Map<string, number>();
-  ops.forEach((o, i) => {
-    const clave = o.op === "reloj" ? "§reloj" : o.op === "guardar" ? o.evento.id : o.id;
-    ultima.set(clave, i);
-  });
-  return ops.filter((o, i) => {
-    const clave = o.op === "reloj" ? "§reloj" : o.op === "guardar" ? o.evento.id : o.id;
-    return ultima.get(clave) === i;
-  });
-}
-
-/** Envía la cola en un lote. Si falla o no hay red, no se pierde nada: `enviadas` es 0. */
-export async function enviarCola(
-  ops: OperacionDirecto[],
-  enviar: (ops: OperacionDirecto[]) => Promise<Resultado<null>>,
-): Promise<{ enviadas: number; error?: string }> {
-  if (ops.length === 0) return { enviadas: 0 };
-  try {
-    const r = await enviar(ops);
-    return r.ok ? { enviadas: ops.length } : { enviadas: 0, error: r.error };
-  } catch {
-    return { enviadas: 0, error: "Sin conexión" };
-  }
 }

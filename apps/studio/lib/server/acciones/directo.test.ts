@@ -106,39 +106,52 @@ it("con convocatoria solo salen los convocados", async () => {
   expect(r.ok && r.datos.jugadores).toEqual([{ id: personas[0]!.id, nombre: "Brais", dorsal: 9 }]);
 });
 
-it("guardar dos veces el mismo id deja una fila; borrar inexistente no falla; reloj se guarda", async () => {
-  const { p, personas, acciones } = await preparar();
-  const ops = [
-    { op: "guardar" as const, evento: evento() },
-    { op: "guardar" as const, evento: evento({ minuto: 24, jugadorId: personas[0]!.id }) },
-    { op: "borrar" as const, id: "nunca-existio" },
-    {
-      op: "reloj" as const,
-      reloj: {
-        duracionParte: 40,
-        estado: "primera" as const,
-        inicioParte: 1000,
-        pausadoMs: 0,
-        pausaDesde: null,
-      },
-    },
-  ];
-  expect(await acciones.aplicarDirecto(p.id, ops)).toEqual({ ok: true, datos: null });
-  expect(await acciones.aplicarDirecto(p.id, ops)).toEqual({ ok: true, datos: null });
-  const r = await acciones.cargarDirecto(p.id);
-  expect(r.ok && r.datos.eventos).toEqual([evento({ minuto: 24, jugadorId: personas[0]!.id })]);
-  expect(r.ok && r.datos.reloj).toMatchObject({ duracionParte: 40, estado: "primera" });
-  await acciones.aplicarDirecto(p.id, [{ op: "borrar", id: "m-1" }]);
-  const r2 = await acciones.cargarDirecto(p.id);
-  expect(r2.ok && r2.datos.eventos).toEqual([]);
+it("respuesta perdida, colisión, edición y borrado concurrentes", async () => {
+  const { p, acciones } = await preparar();
+  const enviar = async (op: import("@/lib/directo/tipos").OperacionDirecto, aplicadas: number) =>
+    expect(await acciones.aplicarDirecto(p.id, [op])).toMatchObject({
+      ok: true,
+      datos: { aplicadas },
+    });
+  const original = evento();
+  const editado = evento({ nota: "Primer móvil" });
+  const alternativo = evento({ nota: "Segundo móvil" });
+  await enviar({ op: "guardar", evento: original }, 0);
+  await enviar({ op: "guardar", base: null, evento: original }, 1);
+  await enviar({ op: "guardar", base: null, evento: original }, 1);
+  await enviar({ op: "guardar", base: null, evento: alternativo }, 0);
+  await enviar({ op: "guardar", base: original, evento: editado }, 1);
+  await enviar({ op: "guardar", base: original, evento: editado }, 1);
+  await enviar({ op: "guardar", base: original, evento: alternativo }, 0);
+  await enviar({ op: "borrar", id: original.id, base: original }, 0);
+  await enviar({ op: "borrar", id: original.id, base: editado }, 1);
+  await enviar({ op: "borrar", id: original.id, base: editado }, 1);
+  await enviar({ op: "guardar", base: editado, evento: alternativo }, 0);
+  expect(await acciones.refrescarDirecto(p.id)).toMatchObject({ datos: { eventos: [] } });
+});
+
+it("dos relojes parten del mismo estado y se pierde la primera respuesta", async () => {
+  const { p, acciones } = await preparar();
+  const { RELOJ_INICIAL: base, ejecutarPaso } = await import("@/lib/directo/reloj");
+  const empezar = (instante: number) => {
+    const comando = { accion: "empezar" as const, instante };
+    return acciones.aplicarDirecto(p.id, [
+      { op: "reloj", base, comando, reloj: ejecutarPaso(base, comando)! },
+    ]);
+  };
+  expect(await empezar(1000)).toMatchObject({ datos: { aplicadas: 1 } });
+  expect(await empezar(1000)).toMatchObject({ datos: { aplicadas: 1 } });
+  expect(await empezar(1001)).toMatchObject({
+    datos: { aplicadas: 0, reloj: { inicioParte: 1000 } },
+  });
 });
 
 it("eventos ordenados por parte y minuto", async () => {
   const { p, acciones } = await preparar();
   await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ id: "a", parte: 2, minuto: 50 }) },
-    { op: "guardar", evento: evento({ id: "b", parte: 1, minuto: 47 }) },
-    { op: "guardar", evento: evento({ id: "c", parte: 1, minuto: 10 }) },
+    { op: "guardar", base: null, evento: evento({ id: "a", parte: 2, minuto: 50 }) },
+    { op: "guardar", base: null, evento: evento({ id: "b", parte: 1, minuto: 47 }) },
+    { op: "guardar", base: null, evento: evento({ id: "c", parte: 1, minuto: 10 }) },
   ]);
   const r = await acciones.cargarDirecto(p.id);
   expect(r.ok && r.datos.eventos.map((e) => e.id)).toEqual(["c", "b", "a"]);
@@ -146,9 +159,9 @@ it("eventos ordenados por parte y minuto", async () => {
 
 it("id de otro partido: fallo y nada cambia", async () => {
   const { p, otro, acciones } = await preparar();
-  await acciones.aplicarDirecto(otro.id, [{ op: "guardar", evento: evento() }]);
+  await acciones.aplicarDirecto(otro.id, [{ op: "guardar", base: null, evento: evento() }]);
   const r = await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ minuto: 80 }) },
+    { op: "guardar", base: null, evento: evento({ minuto: 80 }) },
   ]);
   expect(r).toMatchObject({ ok: false });
   const enOtro = await acciones.cargarDirecto(otro.id);
@@ -162,13 +175,13 @@ it("id de otro partido: fallo y nada cambia", async () => {
 it("operación inválida: fallo y las anteriores no se aplican", async () => {
   const { p, acciones } = await preparar();
   const r = await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ id: "a" }) },
-    { op: "guardar", evento: evento({ id: "b" }) },
-    { op: "guardar", evento: evento({ id: "c", tipo: "penalti" as never }) },
+    { op: "guardar", base: null, evento: evento({ id: "a" }) },
+    { op: "guardar", base: null, evento: evento({ id: "b" }) },
+    { op: "guardar", base: null, evento: evento({ id: "c", tipo: "penalti" as never }) },
   ]);
   expect(r).toMatchObject({ ok: false });
   const r2 = await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ id: "d", parte: 3 as never }) },
+    { op: "guardar", base: null, evento: evento({ id: "d", parte: 3 as never }) },
   ]);
   expect(r2).toMatchObject({ ok: false });
   const c = await acciones.cargarDirecto(p.id);
@@ -179,15 +192,13 @@ it("no toca el acta ni el partido; jugador borrado conserva el dorsal", async ()
   const { s, p, personas, acciones, db } = await preparar();
   const [antes] = await db.select().from(s.partidos).where(eq(s.partidos.id, p.id));
   await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ jugadorId: personas[2]!.id, dorsal: 1 }) },
+    { op: "guardar", base: null, evento: evento({ jugadorId: personas[2]!.id, dorsal: 1 }) },
   ]);
   expect(await db.select().from(s.partidoEventos)).toEqual([]);
   expect(await db.select().from(s.partidoParticipaciones)).toEqual([]);
   const [despues] = await db.select().from(s.partidos).where(eq(s.partidos.id, p.id));
   expect(despues).toEqual(antes);
-  await db
-    .delete(s.jugadoresTemporada)
-    .where(eq(s.jugadoresTemporada.jugadorId, personas[2]!.id));
+  await db.delete(s.jugadoresTemporada).where(eq(s.jugadoresTemporada.jugadorId, personas[2]!.id));
   await db.delete(s.jugadores).where(eq(s.jugadores.id, personas[2]!.id));
   const r = await acciones.cargarDirecto(p.id);
   expect(r.ok && r.datos.eventos[0]).toMatchObject({ jugadorId: null, dorsal: 1 });
@@ -196,12 +207,18 @@ it("no toca el acta ni el partido; jugador borrado conserva el dorsal", async ()
 it("un jugador que ya no existe no atasca el lote: se guarda sin jugador y con su dorsal", async () => {
   const { p, acciones } = await preparar();
   const r = await acciones.aplicarDirecto(p.id, [
-    { op: "guardar", evento: evento({ id: "a", jugadorId: "borrado", jugadorSaleId: "otro" }) },
-    { op: "guardar", evento: evento({ id: "b" }) },
+    {
+      op: "guardar",
+      base: null,
+      evento: evento({ id: "a", jugadorId: "borrado", jugadorSaleId: "otro" }),
+    },
+    { op: "guardar", base: null, evento: evento({ id: "b" }) },
   ]);
-  expect(r).toEqual({ ok: true, datos: null });
+  expect(r).toMatchObject({ ok: true, datos: { aplicadas: 2 } });
   const c = await acciones.cargarDirecto(p.id);
-  expect(c.ok && c.datos.eventos.map((e) => [e.id, e.jugadorId, e.jugadorSaleId, e.dorsal])).toEqual([
+  expect(
+    c.ok && c.datos.eventos.map((e) => [e.id, e.jugadorId, e.jugadorSaleId, e.dorsal]),
+  ).toEqual([
     ["a", null, null, 9],
     ["b", null, null, 9],
   ]);
@@ -227,17 +244,78 @@ it("rechaza abrir o apuntar en directo un partido de Veteranos", async () => {
     .returning();
   const [partidoVet] = await db
     .insert(s.partidos)
-    .values({ jornadaId: jornadaVet!.id, equipoLocalId: clubVet!.id, equipoVisitanteId: rivalVet!.id })
+    .values({
+      jornadaId: jornadaVet!.id,
+      equipoLocalId: clubVet!.id,
+      equipoVisitanteId: rivalVet!.id,
+    })
     .returning();
 
   expect(await acciones.cargarDirecto(partidoVet!.id)).toEqual({
     ok: false,
     error: "Veteranos es solo de consulta.",
   });
-  expect(await acciones.aplicarDirecto(partidoVet!.id, [{ op: "guardar", evento: evento() }])).toEqual(
-    {
-      ok: false,
-      error: "Veteranos es solo de consulta.",
-    },
-  );
+  expect(
+    await acciones.aplicarDirecto(partidoVet!.id, [
+      { op: "guardar", base: null, evento: evento() },
+    ]),
+  ).toEqual({
+    ok: false,
+    error: "Veteranos es solo de consulta.",
+  });
+});
+
+it("rechaza leer, refrescar y escribir un cruce entre rivales Senior", async () => {
+  const { s, p, acciones, db } = await preparar();
+  const [rival] = await db
+    .insert(s.equipos)
+    .values({
+      nombre: "Segundo rival",
+      clave: "segundo rival",
+      categoria: "Senior",
+    })
+    .returning();
+  await db.update(s.partidos).set({ equipoVisitanteId: rival!.id }).where(eq(s.partidos.id, p.id));
+  expect(await acciones.cargarDirecto(p.id)).toMatchObject({ ok: false });
+  expect(await acciones.refrescarDirecto(p.id)).toMatchObject({ ok: false });
+  expect(
+    await acciones.aplicarDirecto(p.id, [{ op: "guardar", base: null, evento: evento() }]),
+  ).toMatchObject({ ok: false });
+});
+
+it("solo deshace un paso confirmado con el reloj aún vigente", async () => {
+  const { p, acciones } = await preparar();
+  const {
+    RELOJ_INICIAL: base,
+    ejecutarPaso,
+    revisionSiguiente,
+  } = await import("@/lib/directo/reloj");
+  const paso = { accion: "empezar" as const, instante: 1000 };
+  const primera = ejecutarPaso(base, paso)!;
+  const r = await acciones.aplicarDirecto(p.id, [
+    { op: "reloj", base, comando: paso, reloj: primera },
+  ]);
+  expect(r.ok && r.datos.firma).toBeTruthy();
+  if (!r.ok || !r.datos.firma) return;
+  expect(
+    await acciones.aplicarDirecto(p.id, [{ op: "reloj", base, comando: paso, reloj: primera }]),
+  ).toMatchObject({ datos: { aplicadas: 1, firma: r.datos.firma } });
+  const comando = {
+    accion: "deshacer" as const,
+    instante: 1001,
+    anterior: base,
+    paso,
+    firma: r.datos.firma,
+  };
+  const vuelta = { ...base, revision: revisionSiguiente(primera, 1001) };
+  const deshacer = { op: "reloj" as const, base: primera, comando, reloj: vuelta };
+  expect(await acciones.aplicarDirecto(p.id, [deshacer])).toMatchObject({
+    datos: { aplicadas: 1, reloj: vuelta },
+  });
+  expect(await acciones.aplicarDirecto(p.id, [deshacer])).toMatchObject({
+    datos: { aplicadas: 1 },
+  });
+  expect(
+    await acciones.aplicarDirecto(p.id, [{ op: "reloj", base, comando: paso, reloj: primera }]),
+  ).toMatchObject({ datos: { aplicadas: 0 } });
 });

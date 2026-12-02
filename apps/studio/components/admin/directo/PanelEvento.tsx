@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
 import { Dialog } from "@/components/ui/foundation/Dialog";
+import { cambioInvalido } from "@/lib/directo/duplicados";
 import { parteDeMinuto } from "@/lib/directo/reloj";
 import type { EventoDirecto, JugadorDirecto } from "@/lib/directo/tipos";
 import { NOMBRE_DIRECTO } from "./modelo";
@@ -114,13 +115,14 @@ export function PanelEvento({
               Borrar
             </Button>
           )}
-          <Button disabled={sinTexto} onClick={() => onGuardar({ ...e, nota: e.nota.trim() })}>
+          <Button disabled={sinTexto || cambioInvalido(e)} onClick={() => onGuardar({ ...e, nota: e.nota.trim() })}>
             Guardar
           </Button>
         </div>
       }
     >
       <div className={s.panel}>
+        {cambioInvalido(e) && <p role="alert">Elige personas distintas para entrar y salir.</p>}
         {esNota && (
           <Textarea
             label="Nota"

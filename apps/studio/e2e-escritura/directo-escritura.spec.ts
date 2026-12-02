@@ -82,7 +82,7 @@ test("sin cobertura queda pendiente y se envía al volver la red", async ({ page
   await apuntar(page, "Roja", { rival: true, dorsal: "5", minuto: "60" });
   await apuntar(page, "Gol", { rival: true, dorsal: "9", minuto: "61" });
   await expect(
-    page.getByRole("status").filter({ hasText: "Pendiente de enviar (2)" }),
+    page.getByRole("status").filter({ hasText: "Pendiente en este móvil (2)" }),
   ).toBeVisible();
   // Dice por qué no se envía.
   await expect(page.getByRole("status").filter({ hasText: "Pendiente" })).toContainText(
@@ -214,4 +214,17 @@ test("una nota libre se apunta, sale en la lista y en el cierre, y no cuenta com
   await expect(cierre.getByRole("list", { name: "Notas" })).toContainText(
     "El 4 rival se queja del tobillo",
   );
+});
+
+test("nota rápida editable y copia del cierre", async ({page,context}) => {
+  await abrir(page);
+  await page.getByLabel("Nota rápida").fill("Revisar el dorsal");
+  await page.getByRole("button",{name:"Apuntar nota"}).click();
+  await page.getByRole("button",{name:/Revisar el dorsal/}).click();
+  await page.getByRole("dialog").getByLabel("Nota",{exact:true}).fill("Dorsal confirmado");
+  await page.getByRole("dialog").getByRole("button",{name:"Guardar"}).click();
+  await page.getByRole("tab",{name:"Para cerrar el acta"}).click();
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.getByRole("button",{name:"Copiar resumen"}).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Dorsal confirmado");
 });
