@@ -34,7 +34,9 @@ async function vista(page: Page) {
   const primera = page.locator("[data-vista-cartel]").first();
   const despues = new URL(page.url()).searchParams.get("plantilla") === "despues";
   if (despues) {
-    const sinPartido = page.getByRole("heading", { name: /^(Elige el partido\.|Sin partidos disponibles)$/ });
+    const sinPartido = page.getByRole("heading", {
+      name: /^(Elige el partido\.|Sin partidos disponibles)$/,
+    });
     await expect(primera.or(sinPartido).first()).toBeVisible({ timeout: 20000 });
     if (await sinPartido.isVisible()) return false;
   } else {
@@ -93,7 +95,9 @@ for (const ancho of [360, 390]) {
       // En Android la densidad de píxeles es fraccionaria: 44 px salen como 43,99999.
       expect(Math.round(Math.min(...altos))).toBeGreaterThanOrEqual(44);
       if (plantilla === "clasificacion")
-        await page.getByRole("button", { name: "Hacerla a mano (copas y torneos)", exact: true }).tap();
+        await page
+          .getByRole("button", { name: "Hacerla a mano (copas y torneos)", exact: true })
+          .tap();
       // Las opciones móviles están plegadas; se revisan también sus controles al abrirlas.
       // Se abren solo los cerrados, de uno en uno: al abrir uno aparecen los que lleva dentro,
       // y tocar uno ya abierto lo cerraría.
@@ -204,7 +208,7 @@ test("carteles: copia texto retocado sin zoom y conserva la edición al ver el c
     await texto.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ).toBeGreaterThanOrEqual(16);
   await texto.fill("Texto móvil retocado 📸");
-  const copiar = page.getByRole("button", { name: "Copiar", exact: true });
+  const copiar = page.getByRole("button", { name: "Copiar texto", exact: true });
   expect(Math.round((await copiar.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   await copiar.tap();
   await expect(page.locator("html")).toHaveAttribute("data-copiado", "Texto móvil retocado 📸");
@@ -272,15 +276,17 @@ test("carteles: exportación fallida permite reintentar", async ({ page }) => {
   await page.waitForTimeout(2500);
   expect(peticiones).toBe(1);
   await preparar.tap();
-  await expect(
-    page.getByRole("button", { name: "Compartir", exact: true }),
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Compartir", exact: true })).toBeEnabled();
 });
 
-test("Compartir llama a canShare y share dentro del toque, sin red ni microtareas", async ({page}, info) => {
+test("Compartir llama a canShare y share dentro del toque, sin red ni microtareas", async ({
+  page,
+}, info) => {
   // Compara los colores finales, sin muestrear fotogramas distintos de la transición.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/api/carteles/png", route => route.fulfill({ contentType: "image/png", body: PNG }));
+  await page.route("**/api/carteles/png", (route) =>
+    route.fulfill({ contentType: "image/png", body: PNG }),
+  );
   await abrir(page);
   await vista(page);
   const compartir = page.getByRole("button", { name: "Compartir", exact: true });
@@ -288,25 +294,39 @@ test("Compartir llama a canShare y share dentro del toque, sin red ni microtarea
   await expect(compartir).toBeEnabled();
   await expect(descargar).toBeEnabled();
   const color = (el: HTMLElement | SVGElement) => getComputedStyle(el).backgroundColor;
-  if (info.project.name === "android") expect(await compartir.evaluate(color)).toBe(await descargar.evaluate(color));
-  if (info.project.name === "movil") expect(await compartir.evaluate(color)).not.toBe(await descargar.evaluate(color));
+  if (info.project.name === "android")
+    expect(await compartir.evaluate(color)).toBe(await descargar.evaluate(color));
+  if (info.project.name === "movil")
+    expect(await compartir.evaluate(color)).not.toBe(await descargar.evaluate(color));
 
   // click() y la lectura de la traza comparten pila. Incluso await Promise.resolve()
   // desplazaría share fuera de la ventana observada. Los otros casos usan tap() real.
   const llamadas = await compartir.evaluate((boton: HTMLButtonElement) => {
     const traza: string[] = [];
     const fetchOriginal = window.fetch;
-    window.fetch = (...args) => { traza.push("fetch"); return fetchOriginal(...args); };
+    window.fetch = (...args) => {
+      traza.push("fetch");
+      return fetchOriginal(...args);
+    };
     const enviar = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.send = function (...args) { traza.push("xhr"); return enviar.apply(this, args); };
-    Object.defineProperty(navigator, "canShare", {configurable: true, value: (datos: ShareData) => {
-      traza.push("canShare:" + Object.keys(datos) + ":" + datos.files?.length);
-      return true;
-    }});
-    Object.defineProperty(navigator, "share", {configurable: true, value: (datos: ShareData) => {
-      traza.push("share:" + Object.keys(datos) + ":" + datos.files?.[0]?.type);
-      return Promise.resolve();
-    }});
+    XMLHttpRequest.prototype.send = function (...args) {
+      traza.push("xhr");
+      return enviar.apply(this, args);
+    };
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: (datos: ShareData) => {
+        traza.push("canShare:" + Object.keys(datos) + ":" + datos.files?.length);
+        return true;
+      },
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (datos: ShareData) => {
+        traza.push("share:" + Object.keys(datos) + ":" + datos.files?.[0]?.type);
+        return Promise.resolve();
+      },
+    });
     boton.click();
     boton.click();
     return [...traza];

@@ -150,11 +150,9 @@ for (const ancho of [360, 390]) {
     const descargas: string[] = [];
     page.on("download", (descarga) => descargas.push(descarga.suggestedFilename()));
     await tocar(carrusel.getByRole("button", { name: "Descargar carrusel" }));
-    await expect.poll(() => [...descargas].sort()).toEqual([
-      "axenda-1.png",
-      "axenda-2.png",
-      "axenda-3.png",
-    ]);
+    await expect
+      .poll(() => [...descargas].sort())
+      .toEqual(["axenda-1.png", "axenda-2.png", "axenda-3.png"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       ancho,
     );
@@ -205,11 +203,15 @@ test("Axenda: una semana con 0, 1, 2 y 4 encuentros", async ({ page }) => {
       if ((await tarjetas.count()) <= i)
         await page.getByRole("button", { name: "Añadir partido", exact: true }).tap();
       const campo = page.getByLabel(`Rival del partido ${i + 1}`, { exact: true });
-      // Las tarjetas son un acordeón con animación: se abre hasta que el campo se ve de verdad.
+      // Las tarjetas son un acordeón con animación. Tocar alterna: solo se toca si el <details>
+      // está cerrado (no si el campo aún no se ve), o un reintento lento lo volvería a cerrar.
+      const tarjeta = page.locator("[data-partido-plegado]").nth(i);
       await expect(async () => {
-        if (!(await campo.isVisible())) await tarjetas.nth(i).tap({ timeout: 3000 });
-        await expect(campo).toBeVisible({ timeout: 2000 });
+        if (!(await tarjeta.evaluate((d) => (d as HTMLDetailsElement).open)))
+          await tarjetas.nth(i).tap({ timeout: 3000 });
+        await expect(tarjeta).toHaveJSProperty("open", true, { timeout: 2000 });
       }).toPass({ timeout: 15000 });
+      await expect(campo).toBeVisible();
       await campo.fill(rivales[i]!);
     }
     await expect(carrusel.locator("[data-lamina]"), `${n} encuentros`).toHaveCount(esperadas);
@@ -228,7 +230,11 @@ test("Axenda: una semana con 0, 1, 2 y 4 encuentros", async ({ page }) => {
 });
 
 test("Axenda: quitar y reordenar partidos cambia la portada y las láminas", async ({ page }) => {
-  const tarjetas = await abrirConRivales(page, ["Primeiro rival", "Segundo rival", "Terceiro rival"]);
+  const tarjetas = await abrirConRivales(page, [
+    "Primeiro rival",
+    "Segundo rival",
+    "Terceiro rival",
+  ]);
   const carrusel = page.getByRole("region", { name: "Carrusel Axenda" });
   const orden = () =>
     carrusel
