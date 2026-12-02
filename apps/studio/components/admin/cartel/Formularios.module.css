@@ -662,6 +662,10 @@ button.partidoElegido:focus-visible {
   .parejaAncha {
     grid-template-columns: 1fr;
   }
+  /* En la ficha plegable, fecha/hora y competición/jornada comparten fila. */
+  .tarjetaPartido .pareja {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .selectorTitulo {
