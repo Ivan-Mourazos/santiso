@@ -39,7 +39,15 @@ for (const ancho of [360, 390]) {
     await expect(filas.first()).toHaveAttribute("aria-expanded", "true");
     const detalle = page.locator("[data-detalle-partido]");
     await expect(detalle).toBeVisible();
-    await expect(detalle.getByRole("link", { name: /^Ficha de / }).first()).toBeVisible();
+    await detalle
+      .getByRole("button", { name: /^Ficha de / })
+      .first()
+      .click();
+    const ficha = page.getByRole("dialog");
+    await expect(ficha.getByRole("region", { name: "Tarjetas", exact: true })).toBeVisible();
+    await ficha.getByRole("button", { name: "Cerrar ficha" }).click();
+    await expect(ficha).toBeHidden();
+    await expect(detalle).toBeVisible();
     await filas.first().click();
     await expect(detalle).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

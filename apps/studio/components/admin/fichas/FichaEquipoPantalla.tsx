@@ -261,7 +261,11 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
         const ultimos = ficha.jugados.slice(0, 5);
         const goleadores = ficha.goleadores.slice(0, 5);
         return (
-          <section key={competicionId} className={`${styles.bloque} ${styles.temporadaEquipo}`} aria-label={competicion}>
+          <section
+            key={competicionId}
+            className={`${styles.bloque} ${styles.temporadaEquipo}`}
+            aria-label={competicion}
+          >
             <h3>Esta temporada</h3>
             <h4>{competicion}</h4>
             {ultimos.length > 0 && (
@@ -325,7 +329,7 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
             {goleadores.length > 0 && f.jugadoresVistos.length === 0 && (
               <ul className={styles.lista} aria-label="Goleadores">
                 {goleadores.map((g) => (
-                  <li key={g.persona}>
+                  <li key={g.personaClave}>
                     <span>{g.persona}</span>
                     <span className={styles.marcador}>{g.goles}</span>
                   </li>
@@ -333,7 +337,14 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
               </ul>
             )}
             <p className={styles.nota}>
-              Tarjetas: {ficha.tarjetas.amarillas} amarillas · {ficha.tarjetas.rojas} rojas
+              Tarjetas de jugadores:{" "}
+              {ficha.tarjetas.amarillas ||
+                (ficha.actasLeidas && !ficha.actasPendientes ? "0" : "—")}{" "}
+              amarillas ·{" "}
+              {ficha.tarjetas.rojas || (ficha.actasLeidas && !ficha.actasPendientes ? "0" : "—")}{" "}
+              rojas
+              {(ficha.tarjetasTecnicos.amarillas > 0 || ficha.tarjetasTecnicos.rojas > 0) &&
+                ` · Técnicos: ${ficha.tarjetasTecnicos.amarillas} amarillas · ${ficha.tarjetasTecnicos.rojas} rojas`}
             </p>
           </section>
         );

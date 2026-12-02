@@ -1,13 +1,17 @@
 import "server-only";
 import { schema } from "@santiso/db";
-import { aliasedTable, and, asc, eq, inArray, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { cierreHecho, momentoLocal, sigueEnMesa } from "@/lib/jornada/vestiario";
 import { hoyLocal } from "@/lib/jornada/semana";
 import { cartelesDePartidos } from "@/lib/server/carteles/guardados";
 import { urlMedia } from "@/lib/media";
 import { grupoDeEnlace, urlActaWeb } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
-import { estadoFederativoPartido, type CoberturaActa } from "../rfgf/estado-partido";
+import {
+  cuentaEnAgregados,
+  estadoFederativoPartido,
+  type CoberturaActa,
+} from "../rfgf/estado-partido";
 import { motivoProvisional } from "./resultado-provisional";
 import { competicionFederada } from "./competicion-federada";
 import { rotuloInterrupcion, type RotuloInterrupcion } from "@/lib/jornada/interrupcion";
@@ -95,7 +99,7 @@ function ultimoJugado<T extends { fecha: string | null; jugado: boolean }>(propi
 }
 
 /** Todos los partidos de la competición con sus equipos, por jornada y fecha. */
-async function filasDeCompeticion(competicionId: string) {
+async function filasDeCompeticion(competicionId: string, equipoId?: string) {
   const { db } = await obtenerDb();
   const local = aliasedTable(schema.equipos, "local");
   const visitante = aliasedTable(schema.equipos, "visitante");
@@ -129,7 +133,12 @@ async function filasDeCompeticion(competicionId: string) {
     .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
     .leftJoin(schema.rfgfPartidos, eq(schema.rfgfPartidos.partidoId, schema.partidos.id))
     .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
-    .where(eq(schema.jornadas.competicionId, competicionId))
+    .where(
+      and(
+        eq(schema.jornadas.competicionId, competicionId),
+        equipoId ? or(eq(local.id, equipoId), eq(visitante.id, equipoId)) : undefined,
+      ),
+    )
     .orderBy(asc(schema.jornadas.numero), asc(schema.partidos.fecha));
 }
 
@@ -336,7 +345,10 @@ export interface FichaEquipo {
   pendientes: CruceEquipo[];
   interrumpidos: (CruceEquipo & { rotulo: RotuloInterrupcion })[];
   /** Goleadores del equipo según las actas de la federación (sin goles en propia). */
-  goleadores: { persona: string; goles: number }[];
+  actasLeidas: number;
+  actasPendientes: number;
+  tarjetasTecnicos: { amarillas: number; rojas: number };
+  goleadores: { personaClave: string; persona: string; goles: number }[];
   tarjetas: { amarillas: number; rojas: number };
 }
 
@@ -354,12 +366,11 @@ export async function fichaEquipo(
   equipoId: string,
   hoy: string = hoyLocal(),
 ): Promise<FichaEquipo | null> {
-  const filas = await filasDeCompeticion(competicionId);
-  const suyas = filas.filter((f) => f.localId === equipoId || f.visitanteId === equipoId);
-  const una = suyas[0];
+  const filas = await filasDeCompeticion(competicionId, equipoId);
+  const una = filas[0];
   if (!una) return null;
   const casa = (f: (typeof filas)[number]) => f.localId === equipoId;
-  const suyos = suyas.map((f) => ({ ...f, rotulo: rotuloInterrupcion(f.estado, f.federacion) }));
+  const suyos = filas.map((f) => ({ ...f, rotulo: rotuloInterrupcion(f.estado, f.federacion) }));
   const jugado = (f: (typeof filas)[number]) => f.golesLocal !== null && f.golesVisitante !== null;
   const cruce = (f: (typeof filas)[number]): CruceEquipo => ({
     id: f.id,
@@ -369,21 +380,48 @@ export async function fichaEquipo(
     casa: casa(f),
   });
   const { db } = await obtenerDb();
-  const eventos = await db
-    .select({ tipo: schema.ligaEventos.tipo, persona: schema.ligaEventos.persona })
-    .from(schema.ligaEventos)
-    .where(
-      and(
-        inArray(
-          schema.ligaEventos.partidoId,
-          suyas.map((f) => f.id),
-        ),
-        eq(schema.ligaEventos.equipoId, equipoId),
-      ),
-    );
-  const goles = new Map<string, number>();
-  for (const e of eventos)
-    if (e.tipo === "gol") goles.set(e.persona, (goles.get(e.persona) ?? 0) + 1);
+  const jugados = suyos.filter((f) => !f.rotulo && jugado(f));
+  const leidos = jugados.filter((f) => f.cobertura === "leida" && f.estado === "finalizado");
+  const sinMarcadorPorRevisar = suyos.filter(
+    (f) => !f.rotulo && !jugado(f) && f.cobertura === "revisar",
+  ).length;
+  const eventos = jugados.length
+    ? await db
+        .select({
+          tipo: schema.ligaEventos.tipo,
+          persona: schema.ligaEventos.persona,
+          personaClave: schema.ligaEventos.personaClave,
+          tecnico: schema.ligaEventos.tecnico,
+        })
+        .from(schema.ligaEventos)
+        .innerJoin(schema.partidos, eq(schema.partidos.id, schema.ligaEventos.partidoId))
+        .innerJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
+        .where(
+          and(
+            inArray(
+              schema.partidos.id,
+              jugados.map((f) => f.id),
+            ),
+            eq(schema.ligaEventos.equipoId, equipoId),
+            cuentaEnAgregados,
+          ),
+        )
+    : [];
+  const goles = new Map<string, FichaEquipo["goleadores"][number]>();
+  const tarjetas = { amarillas: 0, rojas: 0 };
+  const tarjetasTecnicos = { amarillas: 0, rojas: 0 };
+  for (const e of eventos) {
+    if (e.tipo === "gol") {
+      const fila = goles.get(e.personaClave);
+      if (fila) fila.goles++;
+      else
+        goles.set(e.personaClave, { personaClave: e.personaClave, persona: e.persona, goles: 1 });
+    } else {
+      const balance = e.tecnico ? tarjetasTecnicos : tarjetas;
+      if (e.tipo === "amarilla") balance.amarillas++;
+      if (e.tipo === "roja" || e.tipo === "doble_amarilla") balance.rojas++;
+    }
+  }
   return {
     equipo: {
       id: equipoId,
@@ -391,9 +429,13 @@ export async function fichaEquipo(
       escudoUrl: escudo(casa(una) ? una.localEscudo : una.visitanteEscudo),
       propio: casa(una) ? una.localPropio : una.visitantePropio,
     },
-    jugados: suyos
-      .filter((f) => !f.rotulo && jugado(f))
-      .reverse()
+    jugados: jugados
+      .sort(
+        (a, b) =>
+          (b.fecha ?? "").localeCompare(a.fecha ?? "") ||
+          b.jornada - a.jornada ||
+          b.id.localeCompare(a.id),
+      )
       .map((f) => ({
         ...cruce(f),
         goles: (casa(f) ? f.golesLocal : f.golesVisitante)!,
@@ -402,14 +444,20 @@ export async function fichaEquipo(
       })),
     pendientes: suyos
       .filter((f) => !f.rotulo && !jugado(f) && porJugarDesde(f.fecha, hoy))
+      .sort(
+        (a, b) =>
+          (a.fecha ?? "9999").localeCompare(b.fecha ?? "9999") ||
+          a.jornada - b.jornada ||
+          a.id.localeCompare(b.id),
+      )
       .map(cruce),
     interrumpidos: suyos.flatMap((f) => (f.rotulo ? [{ ...cruce(f), rotulo: f.rotulo }] : [])),
-    goleadores: [...goles]
-      .map(([persona, n]) => ({ persona, goles: n }))
-      .sort((a, b) => b.goles - a.goles || a.persona.localeCompare(b.persona, "es")),
-    tarjetas: {
-      amarillas: eventos.filter((e) => e.tipo === "amarilla").length,
-      rojas: eventos.filter((e) => e.tipo === "roja" || e.tipo === "doble_amarilla").length,
-    },
+    goleadores: [...goles.values()].sort(
+      (a, b) => b.goles - a.goles || a.persona.localeCompare(b.persona, "es"),
+    ),
+    actasLeidas: leidos.length,
+    actasPendientes: jugados.length - leidos.length + sinMarcadorPorRevisar,
+    tarjetas,
+    tarjetasTecnicos,
   };
 }

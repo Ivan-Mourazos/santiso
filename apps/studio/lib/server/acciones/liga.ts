@@ -9,9 +9,9 @@ import {
   fichaEquipo,
   partidosDeLiga,
   ubicacionDePartido,
-  type FichaEquipo,
   type PartidosDeLiga,
 } from "@/lib/server/consultas/partidos-liga";
+import { clasificacionDeCompeticion } from "@/lib/server/consultas/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 
 export async function cargarLiga(competicionId: string): Promise<Resultado<PantallaLiga>> {
@@ -56,11 +56,13 @@ export async function ubicarPartido(partidoId: string) {
 }
 
 /** Resultados, lo que le queda y goleadores de un equipo en la competición. Solo lee. */
-export async function cargarFichaEquipo(
-  competicionId: string,
-  equipoId: string,
-): Promise<Resultado<FichaEquipo | null>> {
-  return capturar("No se pudo cargar la ficha del equipo.", () =>
-    fichaEquipo(competicionId, equipoId),
-  );
+export async function cargarFichaEquipo(competicionId: string, equipoId: string) {
+  return capturar("No se pudo cargar la ficha del equipo.", async () => {
+    const [detalle, filas] = await Promise.all([
+      fichaEquipo(competicionId, equipoId),
+      clasificacionDeCompeticion(competicionId),
+    ]);
+    const indice = filas.findIndex((f) => f.equipoId === equipoId);
+    return { detalle, fila: filas[indice] ?? null, puesto: indice + 1 };
+  });
 }

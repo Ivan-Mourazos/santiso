@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { leerClasificacion } from "./clasificacion";
 import { pantallaJornada } from "./jornada";
+import { pantallaLiga } from "./liga";
 import { fichaEquipo, partidosDeLiga } from "./partidos-liga";
 import { listarPartidos } from "./calendario";
 
@@ -197,6 +198,127 @@ describe("pantallaJornada", () => {
     expect(await motivos()).toEqual([null, null, null, null]);
   });
 
+  it("muestra tarjetas sin goleadores y separa los técnicos de los jugadores", async () => {
+    const { db } = conexion;
+    await db
+      .insert(s.ajustes)
+      .values({
+        id: "rfgf:marcador:sin-acta",
+        valor: { local: 0, visitante: 0, cobertura: "leida" },
+      });
+    await db.insert(s.ligaEventos).values([
+      {
+        partidoId: "sin-acta",
+        equipoId: "rvet",
+        persona: "Xan",
+        personaClave: "xan",
+        tipo: "amarilla",
+      },
+      {
+        partidoId: "sin-acta",
+        equipoId: "rvet",
+        persona: "Técnico",
+        personaClave: "tecnico",
+        tipo: "roja",
+        tecnico: true,
+      },
+    ]);
+    expect(await fichaEquipo("ligav", "rvet")).toMatchObject({
+      goleadores: [],
+      actasLeidas: 1,
+      actasPendientes: 0,
+      tarjetas: { amarillas: 1, rojas: 0 },
+      tarjetasTecnicos: { amarillas: 0, rojas: 1 },
+    });
+  });
+
+  it("la ficha agrupa grafías por personaClave y ordena resultados y próximos por fecha", async () => {
+    const { db } = conexion;
+    await db
+      .insert(s.jornadas)
+      .values([4, 8].map((numero) => ({ id: `extra${numero}`, competicionId: "liga", numero })));
+    for (const [j, dia] of [
+      [4, 15],
+      [8, 10],
+    ] as const) {
+      await db.insert(s.partidos).values([
+        {
+          id: `jugado${j}`,
+          jornadaId: `extra${j}`,
+          equipoLocalId: "otro",
+          equipoVisitanteId: "rival",
+          estado: "finalizado",
+          fecha: `2026-10-${dia}`,
+          golesLocal: 0,
+          golesVisitante: 1,
+        },
+        {
+          id: `futuro${j}`,
+          jornadaId: `extra${j}`,
+          equipoLocalId: "rival",
+          equipoVisitanteId: "otro",
+          fecha: `2026-12-${dia}`,
+        },
+      ]);
+      await db
+        .insert(s.ligaEventos)
+        .values({
+          partidoId: `jugado${j}`,
+          equipoId: "rival",
+          persona: j === 4 ? "Álex" : "Alex",
+          personaClave: "alex",
+          tipo: "gol",
+        });
+    }
+    const ficha = await fichaEquipo("liga", "rival", "2026-11-01");
+    expect(ficha?.jugados.map((p) => p.jornada)).toEqual([4, 8, 1]);
+    expect(ficha?.pendientes.map((p) => p.jornada)).toEqual([8, 4]);
+    expect(ficha?.goleadores).toMatchObject([{ personaClave: "alex", goles: 2 }]);
+  });
+
+  it("pantallaLiga incluye inscritos sin eventos y separa dos jugadores propios con igual apodo", async () => {
+    const { db } = conexion;
+    await db
+      .insert(s.equipos)
+      .values({ id: "nuevo", nombre: "Inscrito Sin Partidos", clave: "nuevo", categoria: "Senior" });
+    await db.insert(s.competicionEquipos).values({ competicionId: "liga", equipoId: "nuevo" });
+    await db.insert(s.jugadores).values([
+      { id: "j-alex-1", nombre: "Alejandro Pérez", apodo: "Álex" },
+      { id: "j-alex-2", nombre: "Alejandro Rey", apodo: "Álex" },
+    ]);
+    await db.insert(s.jugadoresTemporada).values([
+      { jugadorId: "j-alex-1", temporadaId: "activa", categoria: "Senior", dorsal: 7 },
+      { jugadorId: "j-alex-2", temporadaId: "activa", categoria: "Senior", dorsal: 11 },
+    ]);
+    await db.insert(s.ajustes).values({
+      id: "rfgf:marcador:jugado",
+      valor: { local: 2, visitante: 1, cobertura: "leida" },
+    });
+    await db.insert(s.ligaEventos).values([
+      {
+        partidoId: "jugado",
+        equipoId: "santiso",
+        persona: "Alejandro Pérez",
+        personaClave: "alejandro perez",
+        tipo: "gol",
+      },
+      {
+        partidoId: "jugado",
+        equipoId: "santiso",
+        persona: "Alejandro Rey",
+        personaClave: "alejandro rey",
+        tipo: "gol",
+      },
+    ]);
+    const datos = await pantallaLiga("liga");
+    expect(datos.equipos.some((e) => e.id === "nuevo")).toBe(true);
+    const propiosGoleadores = datos.goleadores.filter((g) => g.equipoId === "santiso");
+    expect(propiosGoleadores).toHaveLength(2);
+    expect(propiosGoleadores.map((g) => [g.persona, g.personaClave])).toEqual([
+      ["Álex", "alejandro perez"],
+      ["Álex", "alejandro rey"],
+    ]);
+  });
   it("separa el tanteo de la libreta del marcador guardado y del oficial", async () => {
     const {db} = conexion;
     const id = "sin-acta";

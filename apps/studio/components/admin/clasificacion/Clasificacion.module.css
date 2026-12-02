@@ -481,14 +481,15 @@
 .fichaPartidos li:last-child {
   border-bottom: 0;
 }
-.fichaPartidos li > :first-child {
+.fichaPartidos li > :first-child:not(:nth-last-child(2)) {
   flex: none;
   color: var(--text-muted);
   font-family: var(--ui-font-mono);
   font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }
-.fichaPartidos li > :nth-child(2) {
+.fichaPartidos li > :first-child:nth-last-child(2),
+.fichaPartidos li > :nth-child(2):not(:last-child) {
   flex: 1;
   min-width: 0;
   overflow: hidden;

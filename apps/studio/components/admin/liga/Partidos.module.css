@@ -218,6 +218,8 @@
   gap: var(--ui-space-2);
 }
 .enlaceFicha {
+  border: 0;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
@@ -227,10 +229,23 @@
   border-radius: var(--ui-radius-pill);
   background: var(--relleno);
   color: var(--text);
+  font: inherit;
   font-size: var(--ui-text-sm);
   font-weight: 500;
+  text-align: left;
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.enlaceFicha:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .enlaceFicha {
+    transition: none;
+  }
 }
 .enlaceFicha[data-propio] {
   font-weight: 600;

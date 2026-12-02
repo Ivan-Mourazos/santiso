@@ -1,5 +1,6 @@
 "use client";
 
+import FichaEquipo from "../clasificacion/FichaEquipo";
 import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -375,6 +376,7 @@ function FilaPartido({
   registrarBoton: (el: HTMLButtonElement | null) => void;
 }) {
   const { acceso } = useStudio();
+  const [equipoEnFicha, setEquipoEnFicha] = useState<PartidoDeLiga["local"] | null>(null);
   const contextoId = useId();
   const panelId = useId();
   const propio = p.local.propio || p.visitante.propio;
@@ -422,17 +424,18 @@ function FilaPartido({
         >
           <div className={styles.fichasEquipos}>
             {[p.local, p.visitante].map((equipo) => (
-              <Link
+              <button
+                type="button"
+                aria-haspopup="dialog"
                 key={equipo.id}
                 className={styles.enlaceFicha}
-                href={`/admin/equipo?id=${encodeURIComponent(equipo.id)}`}
-                transitionTypes={["nav-forward"]}
+                onClick={() => setEquipoEnFicha(equipo)}
                 aria-label={`Ficha de ${equipo.nombre}`}
                 data-propio={equipo.propio || undefined}
               >
                 <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
                 <span>{equipo.nombre}</span>
-              </Link>
+              </button>
             ))}
           </div>
           {rotulo && p.federacion && (
@@ -496,6 +499,14 @@ function FilaPartido({
             </a>
           )}
         </section>
+      )}
+      {abierto && equipoEnFicha && (
+        <FichaEquipo
+          key={equipoEnFicha.id}
+          equipo={equipoEnFicha}
+          competicionId={competicion.id}
+          onClose={() => setEquipoEnFicha(null)}
+        />
       )}
     </article>
   );

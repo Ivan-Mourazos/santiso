@@ -258,6 +258,7 @@ export default function AdminClasificacion({ categoria }: Props) {
     );
   }
 
+  const fichaAbierta = filas.find((f) => f.equipoId === enFicha);
   return (
     <div className={styles.panel}>
       <div className={styles.cabecera}>
@@ -343,11 +344,11 @@ export default function AdminClasificacion({ categoria }: Props) {
 
       {contenido}
 
-      {competicion && (
+      {competicion && fichaAbierta && (
         <FichaEquipo
+          key={competicion.id + fichaAbierta.equipoId}
           competicionId={competicion.id}
-          fila={filas.find((f) => f.equipoId === enFicha) ?? null}
-          puesto={filas.findIndex((f) => f.equipoId === enFicha) + 1}
+          equipo={{ id: fichaAbierta.equipoId, nombre: fichaAbierta.nombre }}
           onClose={() => setEnFicha(null)}
         />
       )}
