@@ -24,11 +24,18 @@ export type TemplateId = (typeof TEMPLATES)[number]["id"];
 /**
  * Plantilla que abre `?plantilla=`. Resultado, Cronoloxía y O Noso 11 sueltos se retiraron el
  * 18/11/2026 (eran restos sin menú): un enlace guardado abre «Resultado e O Noso 11», que los
- * hace. Siguen en `TEMPLATES` porque ese carrusel los usa por dentro para dibujar.
+ * hace. El cartel de partido suelto se retiró el 02/12/2026: lo cubre el carrusel de Próximos,
+ * que lleva una lámina por partido. Siguen en `TEMPLATES` porque los carruseles los usan por
+ * dentro para dibujar.
  */
-const RETIRADAS: readonly string[] = ["resumo", "cronoloxia", "noso11"];
+export const PLANTILLAS_RETIRADAS: Readonly<Record<string, TemplateId>> = {
+  resumo: "despues",
+  cronoloxia: "despues",
+  noso11: "despues",
+  partido: "proximos",
+};
 export function plantillaDeDireccion(valor: string | null) {
-  const id = valor && RETIRADAS.includes(valor) ? "despues" : valor;
+  const id = valor && Object.hasOwn(PLANTILLAS_RETIRADAS, valor) ? PLANTILLAS_RETIRADAS[valor] : valor;
   return TEMPLATES.find((t) => t.id === id) ?? null;
 }
 

@@ -6,7 +6,6 @@ import { z } from "zod";
 import { SISTEMAS } from "./tactica";
 import {
   COMPOSICIONES,
-  ESTILOS_FOTO,
   SORTEOS_LOTERIA,
   TEMAS_ANUNCIO,
   TIPOS_COMUNICADO,
@@ -58,13 +57,6 @@ const forma = z.object({
   racha: z.array(z.enum(["V", "E", "D"])).max(5),
 });
 const contexto = z.object({ local: forma, visitante: forma }).optional();
-const fotoFondo = z.object({
-  zoom: z.number().positive().max(4).optional(),
-  url: imagen,
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  estilo: z.enum(ESTILOS_FOTO.map((e) => e.id) as [string, ...string[]]),
-});
 
 const partido = z.object({
   plantilla: z.literal("partido"),
@@ -80,7 +72,6 @@ const partido = z.object({
     campo: texto(),
     localidad: texto().optional(),
     contexto,
-    foto: fotoFondo.nullable().optional(),
   }),
 });
 
@@ -105,7 +96,6 @@ const resultado = z.object({
       .max(40),
     fecha: texto(10),
     campo: texto(),
-    foto: fotoFondo.nullable(),
   }),
 });
 
@@ -118,7 +108,6 @@ const cronoloxia = z.object({
     visitante: equipo,
     golesLocal: entero,
     golesVisitante: entero,
-    foto: fotoFondo.nullable().optional(),
     eventos: z
       .array(
         z.object({
@@ -192,7 +181,6 @@ const alineacion = z.object({
     campo: texto(),
     titulares: z.array(jugador).max(11),
     suplentes: z.array(jugador).max(12),
-    foto: fotoFondo.nullable().optional(),
   }),
 });
 

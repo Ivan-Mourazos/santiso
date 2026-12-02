@@ -15,7 +15,6 @@ import type {
   Composicion,
   EquipoCartel,
   EventoCartel,
-  FotoCartel,
   JugadorOnce,
   PeticionCartel,
   TemaAnuncio,
@@ -45,8 +44,6 @@ export interface OpcionesCartel {
   /** Color `#rrggbb` del escudo de esa URL (o el de reserva si no tiene). */
   color: (url: string | null) => string;
   composicion: Composicion;
-  /** Foto de la galería: fondo del cartel de resultado (con estilo). */
-  foto: FotoCartel | null;
   /** O Noso 11: sistema y huecos elegidos (por id de jugador o de fila). */
   colocacion?: Colocacion | null;
 }
@@ -218,7 +215,6 @@ export function peticionDeFormulario(
           campo: form.lugar,
           ...previa,
           localidad: form.localidad ?? previa.localidad ?? "",
-          foto: opciones.foto,
         },
       };
     }
@@ -243,7 +239,6 @@ export function peticionDeFormulario(
           })),
           fecha: form.fecha,
           campo: form.estadio || form.lugar,
-          foto: opciones.foto,
         },
       };
     }
@@ -262,7 +257,6 @@ export function peticionDeFormulario(
           eventos: eventos(form.events, partido.santisoLocal),
           fecha: form.fecha,
           campo: form.estadio || form.lugar,
-          foto: opciones.foto,
         },
       };
     case "proximos":

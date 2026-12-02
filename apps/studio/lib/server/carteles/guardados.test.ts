@@ -47,13 +47,13 @@ const resultado: PeticionCartel = {
   datos: {
     ...cabecera,
     local: equipo,
-    visitante: equipo,
+    // Escudo subido a mano en el momento: llega como `data:` y se guarda aparte.
+    visitante: { ...equipo, escudo: "data:image/png;base64,aW1hZ2Vu" },
     fecha: "2026-10-18",
     campo: "Campo",
     golesLocal: 1,
     golesVisitante: 0,
     eventos: [],
-    foto: { url: "data:image/png;base64,aW1hZ2Vu", x: 0.5, y: 0.5, estilo: "color" },
   },
 };
 const guardar = (peticiones: unknown[] = [peticion]) =>
@@ -266,36 +266,10 @@ describe("PNG persistidos", () => {
     });
     const [guardada] = await api.peticionGuardada(partidoId, "resultado");
     expect(JSON.stringify(guardada)).not.toContain("data:image");
-    const url = (guardada as typeof resultado).datos.foto!.url;
+    const datos = (guardada as Extract<PeticionCartel, { plantilla: "cronoloxia" }>).datos;
+    const url = datos.visitante.escudo!;
     expect(url).toMatch(new RegExp(`^/media/carteles/${partidoId}/fotos/[a-f0-9]{64}\\.png$`));
     expect(await readFile(path.join(raiz, url.slice(1)), "utf8")).toBe("imagen");
-  });
-
-  it("devuelve la foto subida del cartel guardado para reabrirlo, y no la del jugador", async () => {
-    expect(await api.fotoGuardada(partidoId, "resultado")).toBeNull();
-    await api.guardarCartelesPaso({
-      partidoId,
-      paso: "resultado",
-      peticiones: [resultado],
-      origen: "http://127.0.0.1:3000",
-    });
-    const foto = await api.fotoGuardada(partidoId, "resultado");
-    expect(foto).toMatchObject({ x: 0.5, y: 0.5, estilo: "color" });
-    expect(foto!.url).toMatch(new RegExp(`^/media/carteles/${partidoId}/fotos/`));
-    const delJugador = {
-      ...resultado,
-      datos: {
-        ...resultado.datos,
-        foto: { ...resultado.datos.foto!, url: "/media/jugadores/a.webp" },
-      },
-    } as PeticionCartel;
-    await api.guardarCartelesPaso({
-      partidoId,
-      paso: "resultado",
-      peticiones: [delJugador],
-      origen: "http://127.0.0.1:3000",
-    });
-    expect(await api.fotoGuardada(partidoId, "resultado")).toBeNull();
   });
 
   it("marca desactualizado tras cambiar fecha y carga varios partidos sin N+1", async () => {

@@ -22,7 +22,7 @@ Subnavegación arriba: Partidos · Clasificación · Goleadores · Estadísticas
 |---|---|---|---|---|
 | L1 | Partidos | `partidos` | Competición, jornada ‹ ›, lista de la jornada con el nuestro el primero | **hecho 15/11**: sin mesa ni pasos |
 | L1.1 | Mesa del partido | — | (Siguiente tarea, sanciones, «Más tareas», Directo) | **eliminada de L1 15/11**; solo queda en O4 |
-| L1.2 | Fotos del partido | — | (Galería del partido) | **eliminada 16/11**: fuera de L1.3 y de los carteles; en los carteles queda «Subir foto de fondo» |
+| L1.2 | Fotos del partido | — | (Galería del partido) | **eliminada 16/11**: fuera de L1.3 y de los carteles; en los carteles quedaba «Subir foto de fondo», **retirada 02/12** |
 | L1.3 | Detalle de partido | diálogo | Equipos (a su ficha), día·hora·campo, árbitro, Directo, Traer acta (si falta), carteles en una línea, goles y tarjetas por separado | **hecho 15/11**: sin corregir/meter acta a mano (manda la federación) |
 | L2 | Clasificación | `clasificacion` | Tabla de la competición | **hecho 18/11**: aviso de la federación solo si no cuadra; botón «Zonas» directo |
 | L2.1 | Ficha rápida de equipo | diálogo | Resumen del equipo, enlace a O2 | **se queda 18/11** (con los 5 goleadores del rival) |
@@ -49,10 +49,10 @@ Subnavegación arriba: Partidos · Clasificación · Goleadores · Estadísticas
 
 | Código | Pantalla | Ruta | Qué se hace | Decisión |
 |---|---|---|---|---|
-| C0 | Catálogo | `carteles` | Lista de carteles por grupos || **se queda 18/11**: la Lotaría ya va la última de su grupo |
+| C0 | Catálogo | `carteles` | Lista de carteles por grupos || **se queda 18/11**: la Lotaría ya va la última de su grupo. **02/12**: «Convocatoria · Senior» y «Once · Senior»; desde Veteranos no salen |
 | C1 | Resultado e O Noso 11 | `carteles?plantilla=despues` | Resultado arriba (equipos → su ficha, ✎ cambiar partido) y dos desplegables: Carteles (vistas, descargar uno o los 2, once, texto) y Eventos | **hecho 15/11**: eventos en una línea con hoja para editar; fuera «Logos y patrocinadores» en todos los carteles |
-| C2 | Cartel de partido | `?plantilla=partido` | Día, hora y campo || **hecho 18/11**: sin título «Previsualización»; botones «Compartir» / «Descargar» |
-| C3 | Próximos partidos | `?plantilla=proximos` | Agenda del finde || **hecho 18/11**: se rellena solo al abrir si está vacío; fuera «Rellenar…» y «Ayuda para rellenar» |
+| C2 | Cartel de partido | `?plantilla=partido` | Día, hora y campo || **retirado 02/12**: lo cubre el carrusel de C3 (una lámina por partido); el enlace abre Próximos |
+| C3 | Próximos partidos | `?plantilla=proximos` | Agenda del finde || **hecho 18/11**: se rellena solo al abrir si está vacío; fuera «Rellenar…» y «Ayuda para rellenar». **02/12**: formato 4:5 · 9:16 arriba; vista previa deslizable de portada y láminas; compartir el carrusel o una imagen suelta; subir, bajar y quitar partidos; «por confirmar» sin hora o campo |
 | C4 | Clasificación | `?plantilla=clasificacion` | Cartel de la tabla || **hecho 18/11**: Senior/Veteranos en dos botones; fuera «Modo de datos» y «Previsualización de datos»; «Hacerla a mano» al pie; ya no sale el «non cabe» falso en el móvil |
 | C5 | Fichaje | `?plantilla=fichaxe` | Altas y renovaciones || **hecho 18/11**: «Escudo pequeño arriba» a Más opciones; rótulo «En grande» |
 | C6 | Comunicado | `?plantilla=comunicado` | Aviso del club || **hecho 18/11**: fecha de hoy por defecto |

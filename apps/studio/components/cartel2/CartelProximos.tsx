@@ -42,13 +42,17 @@ function Banda({ partido, compacta }: { partido: PartidoProximo; compacta: boole
               </span>
             </div>
           ) : (
-            <div className={s.pendiente}>Data por confirmar</div>
+            <div className={s.pendiente}>
+              {partido.hora ? "Data por confirmar" : "Data e hora por confirmar"}
+            </div>
           )}
-          {partido.hora && (
+          {partido.hora ? (
             <div className={s.hora}>
               {partido.hora}
               <span> h</span>
             </div>
+          ) : (
+            fecha && <div className={s.pendiente}>Hora por confirmar</div>
           )}
         </div>
       </div>

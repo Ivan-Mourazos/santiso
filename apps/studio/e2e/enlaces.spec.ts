@@ -18,7 +18,12 @@ test("Carteles abre con el partido de la URL ya cargado", async ({ page }) => {
   const id = new URL((await directo.getAttribute("href"))!, page.url()).searchParams.get("partido");
   expect(id).toBeTruthy();
 
-  await page.goto(`/admin/carteles?plantilla=partido&partido=${id}`);
+  // El cartel de partido suelto se retiró el 02/12/2026: el enlace con partido es el de Resultado.
+  await page.goto(`/admin/carteles?plantilla=despues&partido=${id}`);
+  await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible({
+    timeout: 30000,
+  });
+  await page.locator("summary", { hasText: "Cambiar partido o editar datos" }).click();
   // El rival del partido queda en el formulario sin tocar nada.
   const rival = page.getByLabel("Rival", { exact: true });
   await expect(rival).not.toHaveValue("", { timeout: 30000 });

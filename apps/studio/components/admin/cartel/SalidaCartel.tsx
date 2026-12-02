@@ -9,6 +9,7 @@ export function SalidaCartel({
   size,
   etiqueta,
   todos,
+  textos,
   preparando,
   showToast,
 }: {
@@ -17,6 +18,8 @@ export function SalidaCartel({
   size?: ButtonProps["size"];
   etiqueta?: string;
   todos?: boolean;
+  /** Textos propios cuando hay más de una salida en pantalla (carrusel entero o una lámina). */
+  textos?: { compartir: string; descargar: string };
   /** Los archivos aún se están preparando: el botón lo dice en vez de quedarse mudo. */
   preparando?: boolean;
   showToast: (msg: string, type?: "success" | "error") => void;
@@ -61,9 +64,7 @@ export function SalidaCartel({
       >
         {preparando && !archivos?.length
           ? "Preparando…"
-          : todos
-            ? "Compartir todos los formatos"
-            : "Compartir"}
+          : (textos?.compartir ?? (todos ? "Compartir todos los formatos" : "Compartir"))}
       </Button>
       <Button
         size={size}
@@ -71,7 +72,7 @@ export function SalidaCartel({
         disabled={inactivo}
         onClick={() => void salir(false)}
       >
-        {todos ? "Descargar todos los formatos" : "Descargar"}
+        {textos?.descargar ?? (todos ? "Descargar todos los formatos" : "Descargar")}
       </Button>
     </>
   );

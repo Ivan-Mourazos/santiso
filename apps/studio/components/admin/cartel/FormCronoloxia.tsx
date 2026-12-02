@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/foundation/Fields";
 import type { CronEvent } from "@/lib/cartel/types";
 import { ConPartidoElegido, LadoSantiso } from "./Common";
 import type { SelectorMatch } from "./Common";
-import { RivalSelector } from "./FormPartido";
+import { RivalSelector } from "./RivalSelector";
 import { EventosPartido } from "./EventosPartido";
 import styles from "./Formularios.module.css";
 import type { FormState } from "./types";

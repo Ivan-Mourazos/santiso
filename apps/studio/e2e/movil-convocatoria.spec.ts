@@ -147,7 +147,6 @@ test("once inicial con nombres largos y doce suplentes: se genera y se lee enter
       fecha: "2026-10-18",
       hora: "17:00",
       campo: "Municipal de Santiso",
-      foto: null,
       titulares: Array.from({ length: 11 }, (_, i) => ({
         dorsal: String(10 + i),
         nombre: `Sergio Vázquez Lorenzo ${i}`,

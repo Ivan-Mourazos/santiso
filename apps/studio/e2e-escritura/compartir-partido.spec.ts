@@ -8,7 +8,9 @@ import { DIR_ESCRITURA } from "./datos";
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
-test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", async ({ page }) => {
+// El cartel de partido suelto se retiró el 02/12/2026; el guardado por partido sigue en
+// Convocatoria (hasta el lote 4), que comparte por el mismo camino: se prueba ahí.
+test("Compartir espera el archivo guardado y permite reintentar un fallo HTTP", async ({ page }) => {
   const partidoId = "vestiario-sin-nada";
   const clave = "carteles/e2e-compartir";
   const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
@@ -19,9 +21,9 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
     const carteles = await db
       .insert(cartelesPartido)
       .values(
-        (["publicacion", "historia"] as const).map((formato) => ({
+        (["publicacion"] as const).map((formato) => ({
           partidoId,
-          paso: "partido" as const,
+          paso: "convocatoria" as const,
           formato,
           clave: `${clave}-${formato}.png`,
           generadoEn: "2026-11-30",
@@ -77,11 +79,9 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
     expect(descargas).toBe(0);
     page.off("request", registrarPng);
 
-    await page.goto(`/admin/carteles?plantilla=partido&categoria=Senior&partido=${partidoId}`);
-    const ficha = page.getByRole("region", { name: "Cartel de partido: carteles guardados" });
-    const compartir = ficha.getByRole("button", {
-      name: /Preparando|Compartir todos los formatos/,
-    });
+    await page.goto(`/admin/convocatoria?partido=${partidoId}`);
+    const ficha = page.getByRole("region", { name: "Convocatoria: carteles guardados" });
+    const compartir = ficha.getByRole("button", { name: "Compartir: Publicación", exact: true });
     await expect(compartir).toBeDisabled();
     await expect(compartir).toHaveText("Preparando…");
     fallar();
@@ -96,13 +96,10 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
       "data-compartido",
       JSON.stringify({
         activo: true,
-        archivos: [
-          ["partido-historia.png", "image/png", 3],
-          ["partido-publicacion.png", "image/png", 3],
-        ],
+        archivos: [["convocatoria-publicacion.png", "image/png", 3]],
       }),
     );
-    expect(descargas).toBe(4);
+    expect(descargas).toBe(2);
   } finally {
     try {
       if (ids.length > 0) await db.delete(cartelesPartido).where(inArray(cartelesPartido.id, ids));

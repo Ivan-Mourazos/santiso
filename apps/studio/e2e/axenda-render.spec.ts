@@ -90,7 +90,6 @@ function casoLectura(plantilla: PlantillaLectura, nombre: string): PeticionCarte
           ...partido,
           golesLocal: 3,
           golesVisitante: 8,
-          foto: null,
           goles: jugadoresLectura.slice(0, 8).map((j, i) => ({
             jugador: j.nombre,
             minuto: String(i * 10),
@@ -480,7 +479,8 @@ test("Lectura: comprobación detecta nombre agrandado que invade fila vecina", a
   expect((await conflictosLectura(cartel)).length).toBeGreaterThan(0);
 });
 
-test("Lectura fondos: campo a lienzo completo y texto sin colisiones sobre foto clara", async ({
+// La foto de fondo se retiró el 02/12/2026: un cartel antiguo que aún la traiga se dibuja sin ella.
+test("Lectura fondos: carteles antiguos con foto de fondo se dibujan sin ella", async ({
   page,
 }, info) => {
   const campo =
@@ -495,17 +495,16 @@ test("Lectura fondos: campo a lienzo completo y texto sin colisiones sobre foto 
     if (p.plantilla === "once") {
       p.datos.modoFoto = "fondo";
       p.datos.foto = { url: campo, x: 0.3, y: 0.7, zoom: 1.2 };
-    } else if (p.plantilla === "alineacion")
-      p.datos.foto = { url: campo, x: 0.3, y: 0.7, estilo: "color" };
+    } else Object.assign(p.datos, { foto: { url: campo, x: 0.3, y: 0.7, estilo: "color" } });
     await page.evaluate((p) => window.__pintarCartel?.(p), p);
     const cartel = page.locator("[data-listo] [data-cartel]");
-    await expect(cartel.locator("[data-foto-fondo] img")).toBeVisible();
-    const fondo = await cartel.locator("[data-foto-fondo]").boundingBox();
-    expect(fondo?.width).toBe(1080);
-    expect(fondo?.height).toBe(plantilla === "alineacion" ? 1920 : 1350);
+    await expect(cartel).toBeVisible();
+    await expect(cartel.locator("[data-foto-fondo]")).toHaveCount(0);
+    // La foto del campo (verde claro) no se pinta en ningún sitio del cartel.
+    await expect(cartel.locator(`img[src*="b8e49a"]`)).toHaveCount(0);
     expect(await conflictosLectura(cartel)).toEqual([]);
     await sinDesbordes(cartel, plantilla === "alineacion");
-    await capturaCompleta(cartel, { path: info.outputPath(plantilla + "-campo-claro.png") });
+    await capturaCompleta(cartel, { path: info.outputPath(plantilla + "-sin-fondo.png") });
   }
 });
 
@@ -626,6 +625,67 @@ test("Axenda: 1, 2, 3 y 4 partidos ocupan portada, nombres largos y zonas segura
         path: info.outputPath(`portada-${cantidad}-${formato}.png`),
       });
     }
+});
+
+test("Axenda: hora y campo por confirmar se dicen sin desbordar portada ni lámina", async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  await page.goto("/render/cartel");
+  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
+  for (const formato of ["publicacion", "historia"] as const) {
+    for (const cantidad of [1, 2, 4]) {
+      const p: PeticionCartel = {
+        plantilla: "proximos",
+        formato,
+        datos: {
+          ...logos,
+          partidos: Array.from({ length: cantidad }, (_, i) => ({
+            categoria: i % 2 ? "Veteranos" : "Senior",
+            local: club,
+            visitante: rival(i),
+            fecha: i === 1 ? "" : "2026-12-06",
+            hora: "",
+            campo: "",
+          })),
+        },
+      };
+      await page.evaluate((p) => window.__pintarCartel?.(p), p);
+      const cartel = page.locator("[data-listo] [data-cartel]");
+      await expect(cartel.locator("[data-axenda-partido]")).toHaveCount(cantidad);
+      await expect(cartel).toContainText("Hora por confirmar");
+      if (cantidad > 1) await expect(cartel).toContainText("Data e hora por confirmar");
+      await sinDesbordes(cartel, formato === "historia");
+      await capturaCompleta(cartel, {
+        path: info.outputPath(`portada-por-confirmar-${cantidad}-${formato}.png`),
+      });
+    }
+    const p: PeticionCartel = {
+      plantilla: "partido",
+      formato,
+      composicion: "diagonal",
+      datos: {
+        ...logos,
+        local: club,
+        visitante: rival(0),
+        categoria: "Senior",
+        competicion: "Terceira Galicia — Grupo Santiago de Compostela",
+        jornada: "12",
+        fecha: "2026-12-06",
+        hora: "",
+        campo: "",
+        localidad: "",
+        contexto,
+      },
+    };
+    await page.evaluate((p) => window.__pintarCartel?.(p), p);
+    const cartel = page.locator("[data-listo] [data-cartel]");
+    await expect(cartel).toContainText("Hora por confirmar");
+    await expect(cartel).toContainText("Campo por confirmar");
+    await sinDesbordes(cartel, formato === "historia");
+    await nombresSobreLaFecha(cartel);
+    await capturaCompleta(cartel, { path: info.outputPath(`partido-por-confirmar-${formato}.png`) });
+  }
 });
 
 /** Ningún nombre de equipo, por largo que sea, baja hasta la línea de fecha y hora. */

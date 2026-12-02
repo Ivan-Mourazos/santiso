@@ -9,19 +9,16 @@ const PNG = Buffer.from(
   "base64",
 );
 
+/**
+ * Un cartel suelto, sin partido ni guardado: el Comunicado. El cartel de partido suelto, que era
+ * el de estas pruebas, se retiró el 02/12/2026 (lo cubre el carrusel de Próximos).
+ */
 async function abrir(page: Page) {
-  await page.goto("/admin/carteles?plantilla=partido");
-  await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible();
+  await page.goto("/admin/carteles?plantilla=comunicado");
+  await expect(page.getByRole("heading", { level: 1, name: "Comunicado" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // El cartel de partido abre con el próximo cargado. Estas pruebas son del cartel a mano (sin
-  // partido, sin guardar): se limpia y se abren los campos sueltos, que van plegados.
-  await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible({
-    timeout: 20000,
-  });
-  await page.locator("summary").filter({ hasText: "Más opciones" }).tap();
-  await page.getByRole("button", { name: "Limpiar datos", exact: true }).tap();
-  await page.locator("summary").filter({ hasText: "Otro partido o un amistoso, a mano" }).tap();
 }
+const titulo = (page: Page) => page.getByLabel("Título", { exact: true });
 
 /**
  * Sin pestañas: datos y vista previa van en la misma pantalla, uno debajo del otro. Devuelve
@@ -56,15 +53,14 @@ for (const ancho of [360, 390]) {
     test.setTimeout(200000);
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page);
-    await expect(page.getByLabel("Rival", { exact: true })).toBeVisible();
-    await page.getByLabel("Rival", { exact: true }).fill("Rival móvil de prueba");
+    await expect(titulo(page)).toBeVisible();
+    await titulo(page).fill("Título móvil de proba");
     await vista(page);
     // Ya no hay pestañas: los datos siguen ahí mientras se ve el cartel.
     await expect(page.getByRole("tab")).toHaveCount(0);
-    await expect(page.getByLabel("Rival", { exact: true })).toHaveValue("Rival móvil de prueba");
+    await expect(titulo(page)).toHaveValue("Título móvil de proba");
     // Cada cartel se abre desde el catálogo, con filas de toque cómodo.
     for (const [plantilla, nombre] of [
-      ["partido", "Cartel de partido"],
       ["despues", "Resultado e O Noso 11"],
       ["proximos", "Próximos partidos"],
       ["multiusos", "Celebración"],
@@ -167,14 +163,14 @@ for (const modo of ["compartir", "sin-api", "no-admite", "cancelar", "error"] as
       expect(descargas).toEqual([]);
       const descarga = page.waitForEvent("download");
       await page.getByRole("button", { name: "Descargar", exact: true }).tap();
-      expect((await descarga).suggestedFilename()).toMatch(/^partido-.*\.png$/);
+      expect((await descarga).suggestedFilename()).toMatch(/^comunicado-.*\.png$/);
     } else {
       await compartir.tap();
       await expect(page.locator("html")).toHaveAttribute("data-compartido", /"tipo":"image\/png"/);
       expect(descargas).toEqual([]);
     }
     expect(peticiones).toBe(1);
-    await page.getByLabel("Rival", { exact: true }).fill("PNG nuevo necesario");
+    await titulo(page).fill("PNG nuevo necesario");
     await vista(page);
     // Con datos nuevos el PNG anterior ya no vale: se prepara otro, también solo.
     await expect(compartir).toBeEnabled();
@@ -241,7 +237,7 @@ test("carteles: respuesta PNG tardía no habilita compartir datos antiguos", asy
   await vista(page);
   // La primera preparación (automática) queda en el aire mientras se cambian los datos.
   await expect.poll(() => peticiones).toBe(1);
-  await page.getByLabel("Rival", { exact: true }).fill("Rival cambiado durante exportación");
+  await titulo(page).fill("Título cambiado durante exportación");
   await vista(page);
   soltar[0]!();
   // Llega el PNG de los datos viejos: no vale, y se pide otro con los nuevos.

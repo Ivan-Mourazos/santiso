@@ -61,23 +61,6 @@ export interface EquipoCartel {
   relieve: boolean;
 }
 
-/** Tratamiento de la foto de fondo: la de por defecto es la primera. */
-export const ESTILOS_FOTO = [
-  { id: "color", nombre: "Color" },
-  { id: "byn", nombre: "B/N" },
-  { id: "amarillo", nombre: "Amarillo" },
-] as const;
-export type EstiloFoto = (typeof ESTILOS_FOTO)[number]["id"];
-
-/** Foto de fondo: se recorta alrededor de su foco (`x`, `y` entre 0 y 1). */
-export interface FotoCartel {
-  zoom?: number;
-  url: string;
-  x: number;
-  y: number;
-  estilo: EstiloFoto;
-}
-
 /** Lo que llevan todos los carteles: logos institucionales (RFGF, Xunta) y patrocinadores. */
 export interface Logos {
   institucionales: string[];
@@ -101,8 +84,6 @@ export interface DatosPartido extends Logos, Competicion {
   campo: string;
   localidad?: string;
   contexto?: ContextoDeportivo;
-  /** Foto de fondo entera, opcional: casi nunca se usa, pero se puede. */
-  foto?: FotoCartel | null;
 }
 
 export interface FormaEquipo {
@@ -131,8 +112,6 @@ export interface DatosResultado extends Logos, Competicion {
   goles: GolCartel[];
   fecha: string;
   campo: string;
-  /** Foto del partido: si la hay, es el fondo del cartel. */
-  foto: FotoCartel | null;
 }
 
 export const TIPOS_EVENTO = [
@@ -163,8 +142,6 @@ export interface DatosCronoloxia extends Logos, Competicion {
   eventos: EventoCartel[];
   fecha: string;
   campo: string;
-  /** Foto de fondo opcional, como en el resumo. */
-  foto?: FotoCartel | null;
 }
 
 export interface PartidoProximo {
@@ -201,12 +178,12 @@ export interface DatosOnce extends Logos, Competicion {
   foto: { url: string; x: number; y: number; zoom: number } | null;
   /** La foto a la derecha y la lista a la izquierda. */
   invertido: boolean;
+  /** «fondo» queda de carteles antiguos: ya no hay foto de fondo y se dibuja sin foto. */
   modoFoto?: "retrato" | "fondo";
 }
 
 /** Alineación anunciada antes del partido, en formato historia. */
 export interface DatosAlineacion extends Logos, Competicion {
-  foto?: FotoCartel | null;
   club: EquipoCartel;
   rival: EquipoCartel;
   /** El Santiso juega en casa. */

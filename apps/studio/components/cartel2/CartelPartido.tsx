@@ -98,7 +98,6 @@ export function CartelPartido({
       derecha={datos.visitante}
       lineas
       historia={historia}
-      foto={datos.foto ?? null}
       logosArriba="centro"
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
@@ -133,23 +132,27 @@ export function CartelPartido({
           {datos.fecha ? (
             <span className={s.fecha}>{fechaCorta(datos.fecha)}</span>
           ) : (
-            <span className={s.pendiente}>Data por confirmar</span>
+            <span className={s.pendiente}>
+              {datos.hora ? "Data por confirmar" : "Data e hora por confirmar"}
+            </span>
           )}
-          {datos.hora && <span className={s.hora}>{datos.hora} h</span>}
+          {datos.hora ? (
+            <span className={s.hora}>{datos.hora} h</span>
+          ) : (
+            datos.fecha && <span className={s.pendiente}>Hora por confirmar</span>
+          )}
         </div>
-        {(datos.campo || datos.localidad) && (
-          <div className={s.sede}>
-            {datos.campo && (
-              <div
-                className={s.campo}
-                style={{ fontSize: cuerpo(datos.campo, 1800, 42, 22, 0.52) }}
-              >
-                {datos.campo}
-              </div>
-            )}
-            {datos.localidad && <div className={s.localidad}>{datos.localidad}</div>}
-          </div>
-        )}
+        {/* Sin campo aún (pasa con la federación), se dice: nunca un hueco mudo. */}
+        <div className={s.sede}>
+          {datos.campo ? (
+            <div className={s.campo} style={{ fontSize: cuerpo(datos.campo, 1800, 42, 22, 0.52) }}>
+              {datos.campo}
+            </div>
+          ) : (
+            <div className={s.pendiente}>Campo por confirmar</div>
+          )}
+          {datos.localidad && <div className={s.localidad}>{datos.localidad}</div>}
+        </div>
         {hayForma && contexto && (
           <div className={s.contexto}>
             <Forma datos={contexto.local} nombre={datos.local.nombre} />

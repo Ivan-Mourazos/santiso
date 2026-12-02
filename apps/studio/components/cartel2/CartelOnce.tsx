@@ -20,9 +20,11 @@ const EM_NOMBRE = 0.47;
 export function CartelOnce({ datos }: { datos: DatosOnce }) {
   const titulares = datos.titulares.slice(0, 11);
   const suplentes = datos.suplentes;
+  // La foto de fondo se retiró (02/12/2026): un once antiguo guardado con ella se dibuja sin foto.
+  const foto = datos.modoFoto === "fondo" ? null : datos.foto;
   // Con retrato de jugador la foto se ve a un lado y el once va en una sola columna; con foto
   // de campo (o sin foto) la lista ocupa todo el ancho, en dos columnas.
-  const retrato = !!datos.foto && datos.modoFoto === "retrato";
+  const retrato = !!foto && datos.modoFoto === "retrato";
   const columnas = retrato ? [titulares] : [titulares.slice(0, 6), titulares.slice(6)];
   const anchoNombre = retrato ? ANCHO_NOMBRE_RETRATO : ANCHO_NOMBRE;
   const filas = retrato ? titulares.length : 6;
@@ -39,33 +41,22 @@ export function CartelOnce({ datos }: { datos: DatosOnce }) {
     <Base
       compacto
       variante="club"
-      foto={
-        datos.foto && datos.modoFoto === "fondo"
-          ? {
-              url: datos.foto.url,
-              x: datos.foto.x,
-              y: datos.foto.y,
-              zoom: datos.foto.zoom,
-              estilo: "color",
-            }
-          : null
-      }
-      izquierda={datos.foto ? null : datos.club}
+      izquierda={foto ? null : datos.club}
       logosArriba="centro"
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       className={`${datos.invertido ? s.invertido : ""} ${retrato ? s.conRetrato : `${s.listaAmplia} ${s.sinFoto}`}`}
     >
       <div className={s.retrato}>
-        {datos.foto ? (
+        {foto ? (
           <img
             className={s.foto}
-            src={urlFoto(datos.foto.url)}
+            src={urlFoto(foto.url)}
             alt=""
             style={{
-              objectPosition: `${datos.foto.x * 100}% ${datos.foto.y * 100}%`,
-              transform: `scale(${datos.foto.zoom || 1})`,
-              transformOrigin: `${datos.foto.x * 100}% ${datos.foto.y * 100}%`,
+              objectPosition: `${foto.x * 100}% ${foto.y * 100}%`,
+              transform: `scale(${foto.zoom || 1})`,
+              transformOrigin: `${foto.x * 100}% ${foto.y * 100}%`,
             }}
           />
         ) : (

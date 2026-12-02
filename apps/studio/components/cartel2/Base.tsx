@@ -3,10 +3,8 @@ import type { CSSProperties, ReactNode } from "react";
 import {
   MEDIDAS,
   MEDIDAS_HISTORIA,
-  urlFoto,
   urlLogo,
   type EquipoCartel,
-  type FotoCartel,
 } from "@/lib/cartel2/modelo";
 import { FiltroRelieve } from "./Escudo";
 import { ContenidoLegible } from "./ContenidoLegible";
@@ -52,7 +50,7 @@ function Eco({ lado, clase }: { lado: Lado | null | undefined; clase: string }) 
 
 /**
  * Lienzo común de todos los carteles, 1080 × 1350: fondo por capas (color de cada lado, eco
- * desenfocado de cada escudo o foto, trama de puntos, focos de estadio, líneas del campo,
+ * desenfocado de cada escudo, trama de puntos, focos de estadio, líneas del campo,
  * viñeta, franjas y grano), logos institucionales y patrocinadores. Cada plantilla pone su
  * contenido como `children` y lo coloca con su propio CSS.
  *
@@ -64,7 +62,6 @@ export function Base({
   variante,
   izquierda,
   derecha,
-  foto = null,
   lineas = false,
   historia = false,
   logosArriba = "derecha",
@@ -77,7 +74,6 @@ export function Base({
   variante: "diagonal" | "centro" | "club";
   izquierda?: Lado | null;
   derecha?: Lado | null;
-  foto?: FotoCartel | null;
   lineas?: boolean;
   /** Lienzo 9:16 de historia; los logos se apartan de lo que tapa Instagram. */
   historia?: boolean;
@@ -106,31 +102,14 @@ export function Base({
 
   return (
     <div
-      className={`${b.cartel} ${b[variante]} ${foto ? b.conFoto : ""} ${historia ? b.historia : ""} ${compacto ? b.compacto : ""} ${anton.variable} ${barlow.variable} ${className}`}
+      className={`${b.cartel} ${b[variante]} ${historia ? b.historia : ""} ${compacto ? b.compacto : ""} ${anton.variable} ${barlow.variable} ${className}`}
       style={estilo}
       data-cartel
     >
       <FiltroRelieve />
       <div className={b.fondo} />
-      {foto ? (
-        <div className={`${b.foto} ${b[`foto_${foto.estilo}`] ?? ""}`} data-foto-fondo>
-          <img
-            src={urlFoto(foto.url)}
-            alt=""
-            style={{
-              objectPosition: `${foto.x * 100}% ${foto.y * 100}%`,
-              transform: foto.zoom ? `scale(${Math.max(1, foto.zoom)})` : undefined,
-              transformOrigin: `${foto.x * 100}% ${foto.y * 100}%`,
-            }}
-          />
-          {foto.estilo === "amarillo" && <div className={b.tinte} />}
-        </div>
-      ) : (
-        <>
-          <Eco lado={izquierda} clase={b.ecoIzquierda!} />
-          <Eco lado={derecha} clase={b.ecoDerecha!} />
-        </>
-      )}
+      <Eco lado={izquierda} clase={b.ecoIzquierda!} />
+      <Eco lado={derecha} clase={b.ecoDerecha!} />
       <div className={b.trama} />
       <div className={`${b.foco} ${b.focoIzquierda}`} />
       <div className={`${b.foco} ${b.focoDerecha}`} />

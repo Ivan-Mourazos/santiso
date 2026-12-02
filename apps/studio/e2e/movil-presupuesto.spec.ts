@@ -126,7 +126,7 @@ for (const ancho of [360, 390]) {
   });
 }
 
-const PLANTILLAS_CARTEL = ["partido", "proximos", "multiusos", "clasificacion"];
+const PLANTILLAS_CARTEL = ["proximos", "multiusos", "clasificacion", "comunicado"];
 for (const ancho of [360, 390]) {
   for (const plantilla of PLANTILLAS_CARTEL) {
     test(`carteles ${plantilla}: presupuesto de formulario y vista debajo a ${ancho}px`, async ({
@@ -143,13 +143,15 @@ for (const ancho of [360, 390]) {
       // Presupuesto por bloque de edición: depende de campos, no de filas de una temporada.
       expect((await datos.boundingBox())!.height).toBeLessThanOrEqual(1100);
       if (plantilla === "proximos") {
-        // Se rellena solo con los partidos de la federación: no hay botón de rellenar.
-        for (const nombre of ["Preparar carrusel Axenda"]) {
-          const accion = (await page
-            .getByRole("button", { name: nombre, exact: true })
-            .boundingBox())!;
-          expect(accion.y + accion.height).toBeLessThanOrEqual(600);
-        }
+        // Se rellena solo con los partidos de la federación. Arriba, el formato del carrusel;
+        // preparar y compartir van con la vista previa, debajo de la lista de partidos.
+        const formato = (await page
+          .getByRole("group", { name: "Formato del carrusel" })
+          .boundingBox())!;
+        expect(formato.y + formato.height).toBeLessThanOrEqual(600);
+        await expect(
+          page.getByRole("button", { name: "Preparar carrusel Axenda", exact: true }),
+        ).toBeAttached();
         const filas = datos.locator("[data-partido-plegado] > summary");
         await expect(filas.first()).toBeVisible();
         const altos = await filas.evaluateAll((ns) =>
@@ -160,8 +162,8 @@ for (const ancho of [360, 390]) {
         expect((await datos.boundingBox())!.height).toBeLessThanOrEqual(1100);
       }
       // Sin pestañas: la vista previa va debajo de los datos, en la misma pantalla.
-      await page.locator("[data-vista-cartel]").scrollIntoViewIfNeeded();
-      await expect(page.locator("[data-vista-cartel] [data-cartel]")).toBeVisible();
+      await page.locator("[data-vista-cartel]").first().scrollIntoViewIfNeeded();
+      await expect(page.locator("[data-vista-cartel] [data-cartel]").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         ancho,
       );

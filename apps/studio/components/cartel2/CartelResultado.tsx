@@ -17,7 +17,6 @@ export function CartelResultado({ datos }: { datos: DatosResultado }) {
       variante="centro"
       izquierda={datos.local}
       derecha={datos.visitante}
-      foto={datos.foto}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
     >

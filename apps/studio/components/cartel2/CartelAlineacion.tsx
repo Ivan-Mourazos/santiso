@@ -54,7 +54,6 @@ export function CartelAlineacion({ datos }: { datos: DatosAlineacion }) {
       compacto
       variante="club"
       historia
-      foto={datos.foto}
       izquierda={datos.club}
       logosArriba="centro"
       institucionales={datos.institucionales}

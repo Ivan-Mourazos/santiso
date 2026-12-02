@@ -204,6 +204,11 @@
   justify-content: flex-end;
   gap: 12px;
 }
+.bandas[data-cantidad="3"] .pendiente,
+.bandas[data-cantidad="4"] .pendiente {
+  font-size: 24px;
+  text-align: right;
+}
 .vacia {
   display: grid;
   place-items: center;

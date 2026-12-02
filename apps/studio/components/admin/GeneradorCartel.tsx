@@ -1,6 +1,5 @@
 "use client";
 
-import { sinConexion } from "@/lib/resultado";
 import { useEffect, useMemo, useState } from "react";
 import { LIMITE_INSTAGRAM, textoInstagram } from "@/lib/cartel/instagram";
 
@@ -13,7 +12,6 @@ import { TraerPartidoRfgf } from "./federacion/TraerPartidoRfgf";
 import { ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import styles from "./cartel/Cartel.module.css";
 import { useCartelAssets } from "./cartel/useCartelAssets";
-import { FormPartido } from "./cartel/FormPartido";
 import { FormCronoloxia } from "./cartel/FormCronoloxia";
 import { FormProximos } from "./cartel/FormProximos";
 import PilotoCartel from "./cartel/PilotoCartel";
@@ -23,7 +21,7 @@ import { FormClasificacion } from "./cartel/FormClasificacion";
 import { FormComunicado } from "./cartel/FormComunicado";
 import { FormFichaxe } from "./cartel/FormFichaxe";
 import { FormLoteria } from "./cartel/FormLoteria";
-import { PaqueteAxenda } from "./cartel/PaqueteAxenda";
+import { PaqueteAxenda, SelectorFormato } from "./cartel/PaqueteAxenda";
 import { PaqueteDespues } from "./cartel/PaqueteDespues";
 import { EditorTactico } from "./cartel/EditorTactico";
 import { useDespues } from "./cartel/useDespues";
@@ -31,13 +29,6 @@ import { Flecha, Collapsible } from "@/components/ui/foundation/Collapsible";
 import { EventosPartido } from "./cartel/EventosPartido";
 import { Select } from "@/components/ui/foundation/Fields";
 import type { FormatoCartel } from "@/lib/cartel2/modelo";
-import type { CartelGuardado, PasoCartel } from "@/lib/cartel2/pasos";
-import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
-
-/** Plantillas del generador que son un paso del partido: con partido elegido, se guardan. */
-const PASO_DE_PLANTILLA: Partial<Record<TemplateId, PasoCartel>> = {
-  partido: "partido",
-};
 
 interface Props {
   /** Plantilla elegida en la cabecera del panel (`?plantilla=`). */
@@ -64,7 +55,6 @@ export default function GeneradorCartel({
     set,
     equipos,
     jugadores,
-    campos,
     jugFileName,
     handleRivalSelect,
     handleRivalFile,
@@ -81,17 +71,15 @@ export default function GeneradorCartel({
     loadMatchFromDb,
     refrescarPartido,
     resetForm,
-    competicionesCatalog,
     errorDatos,
     cargandoDatos,
     reintentarDatos,
   } = useCartelForm(partidoInicial, {
     // Desde el catálogo o Inicio el enlace trae la categoría: el formulario empieza por ella.
     categoria: studio?.params.get("categoria"),
-    proximo: (templateId || "partido") === "partido",
   });
 
-  const tipo = templateId || "partido";
+  const tipo = templateId || "proximos";
   // El partido elegido queda en la dirección: al ir a la ficha de un equipo y volver atrás,
   // la pantalla abre con el mismo partido.
   const elegirPartido: typeof loadMatchFromDb = (m) => {
@@ -110,38 +98,8 @@ export default function GeneradorCartel({
 
   const tipoForAssets: TemplateId = TEMPLATES.some((t) => t.id === tipo)
     ? (tipo as TemplateId)
-    : "partido";
+    : "proximos";
   const assetUrls = useCartelAssets(tipoForAssets);
-
-  // Con un partido del calendario elegido, el cartel es un paso de ese partido: se guarda.
-  const paso = PASO_DE_PLANTILLA[tipoForAssets] ?? null;
-  const partidoId = paso ? form.partido_id || null : null;
-  const [guardados, setGuardados] = useState<{
-    clave: string;
-    lista: CartelGuardado[];
-  } | null>(null);
-  const claveGuardados = partidoId && paso ? `${partidoId}:${paso}` : null;
-  useEffect(() => {
-    if (!claveGuardados || !partidoId || !paso) return;
-    let vigente = true;
-    void cargarCartelesPartido([partidoId])
-      .catch(sinConexion)
-      .then((r) => {
-        if (vigente) {
-          setGuardados({
-            clave: claveGuardados,
-            lista: r.ok ? (r.datos[partidoId]?.[paso] ?? []) : [],
-          });
-        }
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [claveGuardados, partidoId, paso]);
-  const guardado =
-    partidoId && paso && guardados?.clave === claveGuardados
-      ? { partidoId, paso, guardados: guardados.lista }
-      : null;
 
   // ── Texto de Instagram: se genera del formulario y se puede retocar antes de copiarlo. Lo
   // retocado vale mientras el texto generado no cambie; si cambian los datos, manda el nuevo.
@@ -215,7 +173,7 @@ export default function GeneradorCartel({
     </section>
   );
 
-  if ((tipo === "despues" || tipo === "partido") && cargandoDatos)
+  if (tipo === "despues" && cargandoDatos)
     return <LoadingState title="Buscando los partidos de la temporada…" />;
 
   const errorPartidos = errorDatos && (
@@ -346,35 +304,11 @@ export default function GeneradorCartel({
 
   return (
     <div className={styles.pantalla}>
-      {tipo === "partido" ? errorPartidos : errorDatos && <ErrorState title={errorDatos} />}
+      {tipo === "proximos" ? errorPartidos : errorDatos && <ErrorState title={errorDatos} />}
       <div className={styles.columnas}>
         <section className={styles.formulario} aria-label="Datos del cartel">
           {/* Template-specific fields */}
-          {tipo === "proximos" && (
-            <PaqueteAxenda
-              form={form}
-              formato={formato}
-              recursos={assetUrls}
-              equipos={equipos}
-              dbMatches={dbMatches}
-              setMatches={(m) => set("matches", m)}
-              showToast={showToast}
-            />
-          )}
-          {tipo === "partido" && (
-            <FormPartido
-              form={form}
-              set={set}
-              equipos={equipos}
-              handleRivalSelect={handleRivalSelect}
-              handleRivalFile={handleRivalFile}
-              dbMatches={dbMatches}
-              loadMatchFromDb={elegirPartido}
-              campos={campos}
-              competiciones={competicionesCatalog}
-              tipo={tipo}
-            />
-          )}
+          {tipo === "proximos" && <SelectorFormato formato={formato} onChange={setFormato} />}
           {tipo === "proximos" && (
             <FormProximos
               form={form}
@@ -404,17 +338,6 @@ export default function GeneradorCartel({
           )}
 
           <Collapsible titulo="Más opciones">
-            {/* Casi todo se publica en 4:5: la historia queda aquí, para la rara vez que haga falta. */}
-            {(tipo === "partido" || tipo === "proximos") && (
-              <Select
-                label="Formato de cartel"
-                value={formato}
-                onChange={(e) => setFormato(e.target.value as FormatoCartel)}
-              >
-                <option value="publicacion">Publicación · 4:5</option>
-                <option value="historia">Historia · 9:16</option>
-              </Select>
-            )}
             {tipo === "fichaxe" && (
               <div className={styles.acciones}>
                 <Toggle
@@ -451,17 +374,24 @@ export default function GeneradorCartel({
         </section>
 
         <div className={styles.previsualizacion}>
-          <PilotoCartel
-            tipo={tipoForAssets}
-            formato={formato}
-            form={form}
-            recursos={assetUrls}
-            equipos={equipos}
-            showToast={showToast}
-            guardado={guardado}
-            // Próximos se publica solo en carrusel (Axenda): aquí, solo la vista previa.
-            soloVista={tipo === "proximos"}
-          />
+          {/* Próximos se publica en carrusel (Axenda): su vista previa son las propias láminas. */}
+          {tipo === "proximos" ? (
+            <PaqueteAxenda
+              form={form}
+              formato={formato}
+              recursos={assetUrls}
+              equipos={equipos}
+              showToast={showToast}
+            />
+          ) : (
+            <PilotoCartel
+              tipo={tipoForAssets}
+              form={form}
+              recursos={assetUrls}
+              equipos={equipos}
+              showToast={showToast}
+            />
+          )}
         </div>
       </div>
     </div>

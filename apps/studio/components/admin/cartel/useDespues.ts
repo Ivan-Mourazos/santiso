@@ -104,7 +104,6 @@ export function useDespues({
   const opciones = {
     color: (url: string | null) => (url && colores[url]) || aHex(COLOR_RIVAL_RESERVA),
     composicion: "diagonal" as const,
-    foto: null,
   };
 
   const r = recursosDeCartel(equipos, recursos);

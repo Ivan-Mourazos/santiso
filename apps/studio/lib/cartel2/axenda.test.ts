@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { paqueteAxenda } from "./axenda";
+import { paqueteAxenda, pendienteDe } from "./axenda";
 import { leerPeticion } from "./esquema";
 import { medidasDe, type PeticionCartel } from "./modelo";
 
@@ -72,4 +72,35 @@ it("rechaza quinto partido, formato desconocido y rachas inválidas", () => {
       },
     }),
   ).toBeNull();
+});
+it("sin encuentros queda solo la portada; con varios, las láminas siguen el orden elegido", () => {
+  const vacia = portada(0);
+  expect(leerPeticion(vacia)).not.toBeNull();
+  expect(paqueteAxenda(vacia).map((l) => l.nombre)).toEqual(["axenda-1.png"]);
+  const p = portada(4);
+  p.datos.partidos = p.datos.partidos.map((x, i) => ({
+    ...x,
+    visitante: { ...rival, nombre: `Rival ${i + 1}` },
+  }));
+  p.datos.partidos.reverse();
+  const nombres = paqueteAxenda(p)
+    .slice(1)
+    .map((l) => (l.peticion.plantilla === "partido" ? l.peticion.datos.visitante.nombre : ""));
+  expect(nombres).toEqual(["Rival 4", "Rival 3", "Rival 2", "Rival 1"]);
+});
+it("dice qué falta por confirmar solo en partidos con rival", () => {
+  const base = {
+    rival: "C.D. Compañía de María",
+    rivalEscudoUrl: "",
+    fecha: "2026-12-06",
+    hora: "17:00",
+    categoria: "Senior",
+    lugar: "A Merced",
+    santisoSide: "left" as const,
+  };
+  expect(pendienteDe(base)).toBeNull();
+  expect(pendienteDe({ ...base, hora: "" })).toBe("Hora por confirmar");
+  expect(pendienteDe({ ...base, lugar: " " })).toBe("Campo por confirmar");
+  expect(pendienteDe({ ...base, hora: "", lugar: undefined })).toBe("Hora y campo por confirmar");
+  expect(pendienteDe({ ...base, rival: "", hora: "", lugar: "" })).toBeNull();
 });

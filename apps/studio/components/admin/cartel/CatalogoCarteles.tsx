@@ -14,9 +14,14 @@ interface Entrada {
   icono: string;
   /** Solo del administrador (los técnicos no hacen carteles salvo convocatoria y once). */
   admin?: boolean;
+  /** Solo del Senior: Veteranos no convoca ni alinea, así que desde Veteranos no sale. */
+  soloSenior?: boolean;
 }
 
-/** Convocatoria y once tienen su cartel en su propia pantalla, que es donde se hacen. */
+/**
+ * Convocatoria y once tienen su cartel en su propia pantalla, que es donde se hacen. Esas
+ * pantallas son siempre del Senior: el rótulo lo dice para no abrir el Senior por sorpresa.
+ */
 const EN_SU_PANTALLA: readonly Seccion[] = ["convocatoria", "alineacion"];
 
 /**
@@ -27,7 +32,17 @@ const GRUPOS: { titulo: string; entradas: Entrada[] }[] = (() => {
   const todas = MENU.flatMap((pestana) => (pestana.grupos ?? []).flatMap((g) => g.entradas));
   const conPantalla = EN_SU_PANTALLA.flatMap((seccion) => {
     const e = todas.find((x) => x.seccion === seccion && !x.extra);
-    return e ? [{ titulo: e.label, para: e.detalle ?? "", href: `/admin/${seccion}`, icono: e.icono }] : [];
+    return e
+      ? [
+          {
+            titulo: `${e.label} · Senior`,
+            para: e.detalle ?? "",
+            href: `/admin/${seccion}`,
+            icono: e.icono,
+            soloSenior: true,
+          },
+        ]
+      : [];
   });
   const carteles = MENU.find((pestana) => pestana.id === "carteles")?.grupos ?? [];
   return carteles.map((grupo) => {
@@ -54,12 +69,15 @@ export default function CatalogoCarteles() {
   const tecnico = acceso?.rol === "tecnico";
   // La categoría elegida viaja con el enlace, como en el resto del panel.
   const categoria = params.get("categoria");
+  const veteranos = categoria === "Veteranos";
   const conCategoria = (href: string) =>
     categoria && href.startsWith("/admin/carteles?") ? `${href}${href.includes("?") ? "&" : "?"}categoria=${encodeURIComponent(categoria)}` : href;
   return (
     <div className={styles.catalogo}>
       {GRUPOS.map((grupo) => {
-        const entradas = grupo.entradas.filter((e) => !(tecnico && e.admin));
+        const entradas = grupo.entradas.filter(
+          (e) => !(tecnico && e.admin) && !(veteranos && e.soloSenior),
+        );
         if (entradas.length === 0) return null;
         // Sin espacios: `aria-labelledby` los toma como separadores de varios ids.
         const id = `carteles-${grupo.titulo.replace(/\s+/g, "-")}`;

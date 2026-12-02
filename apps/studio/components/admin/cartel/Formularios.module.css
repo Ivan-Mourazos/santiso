@@ -338,7 +338,44 @@ button.partidoElegido:focus-visible {
 }
 
 .tarjetaPartido h5 {
-  margin-top: 0;
+  margin: 0;
+}
+
+.listaPartidos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cabeceraPartido {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--ui-space-3);
+}
+
+/* Pendiente: ámbar, el color que significa «falta algo» (ver docs/ESTILO.md). */
+.porConfirmar {
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--ui-radius-pill);
+  background: color-mix(in srgb, var(--pendiente) 10%, var(--surface));
+  color: var(--pendiente);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+
+.ordenPartido {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-3);
+}
+
+.ordenPartido > * {
+  flex: 1 1 0;
+  min-width: 5.5rem;
 }
 
 .deslizador {

@@ -1,34 +1,90 @@
-.paquete {
-  border: 0;
-  border-radius: var(--ui-radius);
+/* Formato del carrusel: carril gris y la opción elegida como píldora. */
+.formato {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: var(--ui-space-4);
+  padding: 4px;
+  border-radius: var(--ui-radius-pill);
   background: var(--relleno);
-  padding: 1rem;
-  margin-bottom: 1rem;
-  min-width: 0;
 }
 
-.paquete h4 {
-  margin: 0 0 0.4rem;
+.opcionFormato {
+  min-height: 44px;
+  padding: 0 var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-duration) var(--ui-ease),
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+
+.opcionFormato[aria-pressed="true"] {
+  background: var(--pildora);
+  color: var(--text);
+}
+
+.opcionFormato:active {
+  transform: scale(0.97);
+}
+
+.opcionFormato:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+
+.medida {
+  font-family: var(--ui-font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.paquete {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  margin-bottom: var(--ui-space-4);
+  padding: var(--ui-space-4);
+  border: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+}
+
+.cabecera h4 {
+  margin: 0;
   font-size: var(--ui-text-base);
   font-weight: 600;
 }
 
 .paquete p {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: var(--ui-text-sm);
   color: var(--text-muted);
   line-height: 1.4;
 }
 
-.paquete p:last-child {
-  margin: 0.6rem 0 0;
+.cabecera p {
+  margin-top: 0.25rem;
 }
 
 .acciones {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--ui-space-2);
   flex-wrap: wrap;
   min-width: 0;
+}
+
+.acciones > button {
+  flex: 1 1 0;
+  min-width: 9rem;
 }
 
 .paquete button {
@@ -38,19 +94,128 @@
   overflow-wrap: anywhere;
 }
 
+.estado {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.estado p:empty {
+  display: none;
+}
+
+.estado [role="alert"] {
+  color: var(--problema);
+}
+
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+}
+
+/* Láminas en fila: se desliza con el dedo y cada una queda centrada. */
+.pista {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--ui-radius);
+}
+
+.pista::-webkit-scrollbar {
+  display: none;
+}
+
+.pista:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+
+.lamina {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  min-width: 0;
+  scroll-snap-align: center;
+}
+
+.hueco {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--ui-radius);
+}
+
+.escalado {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+
+/* Qué imagen se ve: carril gris, la actual en píldora. */
+.puntos {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+}
+
+.paquete .punto {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--ui-space-3);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.punto[aria-current="true"] {
+  background: var(--pildora);
+  color: var(--text);
+}
+
+.punto:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+
+.suelta {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--relleno);
+}
+
+.suelta strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 900px) {
   .paquete {
-    background: var(--surface);
-    box-shadow: var(--sombra-panel);
-    border-radius: var(--ui-radius-lg);
     padding: 0.75rem;
-    margin-bottom: 0.5rem;
   }
-  .paquete h4,
-  .paquete > p:first-of-type {
-    display: none;
-  }
-  .acciones > button {
-    flex: 1 1 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opcionFormato {
+    transition: none;
   }
 }

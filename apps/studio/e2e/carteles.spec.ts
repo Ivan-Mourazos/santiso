@@ -27,18 +27,21 @@ test("la pantalla monta el cartel y las acciones de cada plantilla", async ({ pa
   await expect(page.getByRole("heading", { name: "Antes del partido" })).toBeVisible({
     timeout: 20000,
   });
-  await elegir(page, "Cartel de partido", "partido");
-  await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible();
-  await expect(lienzo(page)).toBeVisible({ timeout: 20000 });
+  // El cartel de partido suelto se retiró el 02/12/2026: lo cubre el carrusel de Próximos.
+  await expect(page.getByRole("main").getByRole("link", { name: /^Cartel de partido/ })).toHaveCount(0);
+  await elegir(page, "Próximos partidos", "proximos");
+  await expect(page.getByRole("heading", { level: 1, name: "Próximos partidos" })).toBeVisible();
+  await expect(lienzo(page).first()).toBeVisible({ timeout: 20000 });
 
-  // Abre con el próximo partido cargado: ese cartel se guarda con el partido («Generar
-  // cartel»); sin partido, se descarga a mano.
+  // El formato, arriba y a la vista; el carrusel se prepara y se comparte desde su panel.
   await expect(
-    page
-      .getByRole("region", { name: "Cartel de partido: carteles guardados" })
-      .getByRole("button", { name: "Generar cartel" })
-      .or(page.getByRole("button", { name: "Compartir" })),
-  ).toBeVisible();
+    page.getByRole("group", { name: "Formato del carrusel" }).getByRole("button"),
+  ).toHaveText(["Publicación 4:5", "Historia 9:16"]);
+  await expect(
+    page.getByRole("button", { name: "Publicación 4:5", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const carrusel = page.getByRole("region", { name: "Carrusel Axenda" });
+  await expect(carrusel.getByRole("button", { name: "Compartir carrusel" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Limpiar datos" })).toBeVisible();
 
   expect(errores).toEqual([]);
@@ -46,16 +49,9 @@ test("la pantalla monta el cartel y las acciones de cada plantilla", async ({ pa
 });
 
 test("cambiar de plantilla cambia el formulario y el cartel", async ({ page }) => {
-  await elegir(page, "Cartel de partido", "partido");
-
-  // Partido: el próximo ya viene cargado con su tarjeta; los campos sueltos, plegados para retocar.
-  await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByLabel("Rival", { exact: true })).toBeHidden();
-  await page.locator("summary").filter({ hasText: "Cambiar partido o editar datos" }).click();
-  await expect(page.getByLabel("Rival", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Fecha", { exact: true })).toBeVisible();
+  await elegir(page, "Comunicado", "comunicado");
+  await expect(page.getByLabel("Título", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(lienzo(page)).toBeVisible();
 
   await elegir(page, "Clasificación", "clasificacion");
   // Clasificación trae además el texto listo para Instagram, sin depender de los datos.
@@ -64,15 +60,25 @@ test("cambiar de plantilla cambia el formulario y el cartel", async ({ page }) =
   await expect(lienzo(page)).toBeVisible();
 
   await elegir(page, "Próximos partidos", "proximos");
-  await expect(lienzo(page)).toBeVisible();
+  await expect(lienzo(page).first()).toBeVisible();
+});
+
+test("un enlace antiguo al cartel de partido abre Próximos y corrige la dirección", async ({
+  page,
+}) => {
+  await page.goto("/admin/carteles?plantilla=partido&partido=desconocido");
+  await expect(page).toHaveURL(/plantilla=proximos/, { timeout: 20000 });
+  expect(new URL(page.url()).searchParams.has("partido")).toBe(false);
+  await expect(page.getByRole("heading", { level: 1, name: "Próximos partidos" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Carrusel Axenda" })).toBeVisible();
 });
 
 // Solo escritorio (decisión del usuario, 28/09/2026): de monitor pequeño en adelante.
 for (const ancho of [1280, 1920]) {
   test(`la pantalla de carteles cabe a ${ancho}px`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
-    await page.goto("/admin/carteles?plantilla=partido");
-    await expect(lienzo(page)).toBeVisible({ timeout: 20000 });
+    await page.goto("/admin/carteles?plantilla=proximos");
+    await expect(lienzo(page).first()).toBeVisible({ timeout: 20000 });
     const desborda = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
@@ -120,21 +126,13 @@ test("«Próximos encuentros» tiene dos huecos y con ?rellenar=1 se rellena sol
 
 test("el cartel se previsualiza y se descarga en PNG a 2160×2700", async ({ page }) => {
   test.setTimeout(120000);
-  await page.goto("/admin/carteles?plantilla=partido");
-  // Abre con la jornada sugerida. Limpiar deja el cartel manual, que exporta sin guardar.
-  await expect(
-    page.getByRole("region", { name: "Partido del cartel" }).or(
-      page.getByRole("heading", { name: "Sin partidos disponibles" }),
-    ),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Limpiar datos", exact: true }).click();
+  await page.goto("/admin/carteles?plantilla=comunicado");
+  await page.getByLabel("Título", { exact: true }).fill("Comunicado de proba");
   const piloto = page.getByRole("region", { name: "Previsualización del cartel" });
   await expect(piloto).toBeVisible({ timeout: 30000 });
   await expect(piloto.locator("[data-vista-cartel] [data-cartel]")).toBeVisible();
-
-  // Un solo diseño de cartel de partido: no hay composición que elegir.
-  await expect(piloto.getByRole("group", { name: "Composición" })).toHaveCount(0);
-  await expect(piloto.locator("[data-cartel]")).toHaveClass(/diagonal/);
+  // Sin foto de fondo (retirada el 02/12/2026): no hay nada que subir en la vista previa.
+  await expect(piloto.getByText(/foto de fondo/i)).toHaveCount(0);
 
   await piloto.getByRole("button", { name: "Preparar", exact: true }).click();
   const [descarga] = await Promise.all([
@@ -153,7 +151,6 @@ test("el cartel se previsualiza y se descarga en PNG a 2160×2700", async ({ pag
 test("cada plantilla tiene su cartel en el Estudio", async ({ page }) => {
   test.setTimeout(120000);
   for (const plantilla of [
-    "partido",
     "resumo",
     "cronoloxia",
     "proximos",
@@ -173,24 +170,27 @@ test("cada plantilla tiene su cartel en el Estudio", async ({ page }) => {
       });
       continue;
     }
-    const piloto = page.getByRole("region", { name: "Previsualización del cartel" }).first();
-    await expect(piloto.locator("[data-vista-cartel] [data-cartel]"), plantilla).toBeVisible({
-      timeout: 30000,
-    });
+    await expect(lienzo(page).first(), plantilla).toBeVisible({ timeout: 30000 });
   }
 });
 
 test("la categoría del enlace manda al abrir el cartel", async ({ page }) => {
-  await page.goto("/admin/carteles?plantilla=partido&categoria=Veteranos");
-  // El partido cargado es de esa categoría, y el selector para cambiarlo empieza por ella.
-  await expect(page.getByRole("region", { name: "Partido del cartel" })).toContainText(
-    "Veteranos",
-    { timeout: 20000 },
-  );
-  await page.locator("summary").filter({ hasText: "Cambiar partido o editar datos" }).click();
+  // Convocatoria y Once son del Senior: el catálogo lo dice y, desde Veteranos, no los ofrece.
+  await page.goto("/admin/carteles?categoria=Senior");
+  const catalogo = page.getByRole("main");
+  await expect(catalogo.getByRole("link", { name: /^Convocatoria · Senior/ })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(catalogo.getByRole("link", { name: /^Once · Senior/ })).toBeVisible();
+  await page.goto("/admin/carteles?categoria=Veteranos");
+  await expect(catalogo.getByRole("link", { name: /^Próximos partidos/ })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(catalogo.getByRole("link", { name: /^Convocatoria/ })).toHaveCount(0);
+  await expect(catalogo.getByRole("link", { name: /^Once/ })).toHaveCount(0);
   await expect(
-    page.getByRole("group", { name: "Categoría" }).getByRole("button", { name: "Veteranos" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    catalogo.getByRole("link", { name: /^Próximos partidos/ }),
+  ).toHaveAttribute("href", /categoria=Veteranos/);
   await page.goto("/admin/carteles?plantilla=despues&categoria=Veteranos");
   // Sin partido en el enlace, la lista de jugados empieza por esa categoría.
   const lista = page.getByRole("group", { name: "Categoría" });

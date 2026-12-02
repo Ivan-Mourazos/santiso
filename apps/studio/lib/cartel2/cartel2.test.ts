@@ -172,7 +172,6 @@ const recursos = {
 const opciones = {
   color: (url: string | null) => (url ? "#d32f2f" : "#64748b"),
   composicion: "diagonal" as const,
-  foto: null,
 };
 
 describe("colorDominante", () => {
@@ -756,10 +755,11 @@ describe("cartel de alineación en el campo", () => {
 });
 
 describe("leerPeticion", () => {
-  it("once inicial admite foto de campo sin perder foco ni zoom y rechaza encuadre inválido", () => {
+  it("sin foto de fondo: la de un cartel antiguo se descarta al leerlo y no llega a dibujarse", () => {
     const base = peticionDeFormulario("partido", formulario(), recursos, opciones);
     if (base.plantilla !== "partido") throw new Error("plantilla");
-    const p = {
+    const foto = { url: "/media/campo.webp", x: 0.3, y: 0.8, estilo: "color", zoom: 1.2 };
+    const alineacion = {
       plantilla: "alineacion",
       datos: {
         ...base.datos,
@@ -768,14 +768,16 @@ describe("leerPeticion", () => {
         local: true,
         titulares: [],
         suplentes: [],
-        foto: { url: "/media/campo.webp", x: 0.3, y: 0.8, estilo: "color", zoom: 1.2 },
+        foto,
       },
     };
-    const leida = leerPeticion(p);
-    expect(leida?.plantilla === "alineacion" && leida.datos.foto).toEqual(p.datos.foto);
-    expect(
-      leerPeticion({ ...p, datos: { ...p.datos, foto: { ...p.datos.foto, x: 1.5 } } }),
-    ).toBeNull();
+    for (const antigua of [alineacion, { ...base, datos: { ...base.datos, foto } }]) {
+      const leida = leerPeticion(antigua);
+      expect(leida, antigua.plantilla).not.toBeNull();
+      expect(leida!.datos, antigua.plantilla).not.toHaveProperty("foto");
+    }
+    const resultado = peticionDeFormulario("resumo", formulario(), recursos, opciones);
+    expect(resultado.datos).not.toHaveProperty("foto");
   });
   it("acepta la petición de cada plantilla sacada del formulario", () => {
     const tipos = [
@@ -800,18 +802,6 @@ describe("leerPeticion", () => {
     expect(plantillas.sort()).toEqual(
       PLANTILLAS.filter((p) => !["alineacion", "convocatoria", "once"].includes(p)).sort(),
     );
-  });
-
-  it("resultado: la foto va con su foco y estilo, y el foco no sale de 0–1", () => {
-    const foto = { url: "/media/partidos/f.webp", x: 0.7, y: 0.3, estilo: "amarillo" as const };
-    const p = peticionDeFormulario("resumo", formulario(), recursos, { ...opciones, foto });
-    if (p.plantilla !== "resultado") throw new Error("plantilla");
-    expect(p.datos.foto).toEqual(foto);
-    expect(leerPeticion(JSON.parse(JSON.stringify(p)))).not.toBeNull();
-    const fuera = { ...p, datos: { ...p.datos, foto: { ...foto, x: 1.4 } } };
-    expect(leerPeticion(fuera)).toBeNull();
-    const sinEstilo = { ...p, datos: { ...p.datos, foto: { ...foto, estilo: "sepia" } } };
-    expect(leerPeticion(sinEstilo)).toBeNull();
   });
 
   it("solo admite imágenes de /media/ o data:, nunca otra máquina", () => {

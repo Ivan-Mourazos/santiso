@@ -4,11 +4,12 @@
  */
 
 import { FileTrigger } from "@/components/ui/foundation/FileTrigger";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select } from "@/components/ui/foundation/Fields";
 import type { NextMatch } from "@/lib/cartel/types";
 import { huecoProximo } from "@/lib/jornada/proximos";
+import { pendienteDe } from "@/lib/cartel2/axenda";
 import { elegirAxenda } from "@/lib/cartel2/seleccion-axenda";
 import { Toggle, type SelectorMatch } from "./Common";
 import styles from "./Formularios.module.css";
@@ -29,6 +30,18 @@ function categoriaKey(value: string) {
   if (normalized.startsWith("fem")) return "fem";
   if (normalized.startsWith("vet")) return "vet";
   return normalized.slice(0, 3);
+}
+
+function tituloPartido(m: NextMatch) {
+  const fecha = m.fecha ? m.fecha.split("-").reverse().slice(0, 2).join("/") : "Sin fecha";
+  return [
+    m.categoria,
+    m.rival || "Sin rival",
+    `${fecha}${m.hora ? ` ${m.hora}` : ""}`,
+    pendienteDe(m) ? "Por confirmar" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 interface Props {
@@ -52,6 +65,9 @@ export const FormProximos: React.FC<Props> = ({
   rellenarAlAbrir = false,
 }) => {
   const [aviso, setAviso] = useState("");
+  const lista = useRef<HTMLDivElement>(null);
+  // Tras mover o quitar, qué tarjeta queda abierta en el móvil y qué botón recibe el foco.
+  const tras = useRef<{ abrir: number | null; foco: string | null } | null>(null);
   // Se rellena solo con los partidos de la federación al abrir desde Jornada o si está vacío.
   const pendienteRef = useRef(rellenarAlAbrir || !form.matches.some((m) => m.rival));
 
@@ -65,6 +81,39 @@ export const FormProximos: React.FC<Props> = ({
     setAviso(conRival === 1 ? "Un solo encuentro esta semana: la portada se adapta a él." : "");
     set("matches", elegidos);
   };
+
+  /** Mueve un partido: el orden es el de la portada y el de las láminas del carrusel. */
+  const mover = (i: number, j: number) => {
+    if (j < 0 || j >= form.matches.length) return;
+    const nuevos = [...form.matches];
+    [nuevos[i], nuevos[j]] = [nuevos[j]!, nuevos[i]!];
+    // Al llegar a un extremo, el botón pulsado se desactiva: el foco pasa al otro.
+    const accion = j < i ? (j === 0 ? "bajar" : "subir") : j === nuevos.length - 1 ? "subir" : "bajar";
+    tras.current = { abrir: j, foco: `${accion}-${j}` };
+    set("matches", nuevos);
+  };
+  const quitar = (i: number) => {
+    tras.current = { abrir: null, foco: null };
+    set(
+      "matches",
+      form.matches.filter((_, n) => n !== i),
+    );
+  };
+  // Las tarjetas van por posición: al mover, la abierta sigue al partido y no a la posición.
+  useLayoutEffect(() => {
+    const pendiente = tras.current;
+    const nodo = lista.current;
+    if (!pendiente || !nodo) return;
+    tras.current = null;
+    const plegables = [...nodo.querySelectorAll<HTMLDetailsElement>(":scope > details")];
+    plegables.forEach((d, n) => {
+      d.open = n === pendiente.abrir;
+    });
+    if (pendiente.foco)
+      nodo.querySelector<HTMLButtonElement>(`[data-accion="${pendiente.foco}"]`)?.focus();
+  }, [form.matches]);
+
+  const sinRival = !form.matches.some((m) => m.rival.trim());
 
   // La ref se vacía al rellenar, no antes: en desarrollo React ejecuta el efecto dos veces.
   useEffect(() => {
@@ -84,16 +133,19 @@ export const FormProximos: React.FC<Props> = ({
           {aviso}
         </p>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {sinRival && dbMatches.length > 0 && (
+        <Button variant="secondary" onClick={handleAutoFill}>
+          Poner los partidos de esta semana
+        </Button>
+      )}
+      <div ref={lista} className={styles.listaPartidos}>
         {form.matches.map((m, i) => (
-          <Collapsible
-            key={i}
-            grupo="axenda-partidos"
-            partido
-            titulo={`${m.categoria} · ${m.rival || "Sin rival"} · ${m.fecha ? m.fecha.split("-").reverse().slice(0, 2).join("/") : "Sin fecha"} ${m.hora || ""}`}
-          >
+          <Collapsible key={i} grupo="axenda-partidos" partido titulo={tituloPartido(m)}>
             <div className={styles.tarjetaPartido}>
-              <h5 className={styles.seccion}>Partido {i + 1}</h5>
+              <div className={styles.cabeceraPartido}>
+                <h5 className={styles.seccion}>Partido {i + 1}</h5>
+                {pendienteDe(m) && <span className={styles.porConfirmar}>{pendienteDe(m)}</span>}
+              </div>
 
               <div className={styles.parejaAncha}>
                 <div>
@@ -207,19 +259,6 @@ export const FormProximos: React.FC<Props> = ({
                 value={m.localidad ?? ""}
                 onChange={(e) => updateMatch(i, { localidad: e.target.value })}
               />
-              {i > 1 && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    set(
-                      "matches",
-                      form.matches.filter((_, n) => n !== i),
-                    )
-                  }
-                >
-                  Quitar partido {i + 1}
-                </Button>
-              )}
 
               <div
                 className={styles.campo}
@@ -240,6 +279,29 @@ export const FormProximos: React.FC<Props> = ({
                   />
                 </div>
               </div>
+              <div className={styles.ordenPartido} role="group" aria-label={`Orden del partido ${i + 1}`}>
+                <Button
+                  variant="secondary"
+                  data-accion={`subir-${i}`}
+                  aria-label={`Subir el partido ${i + 1}`}
+                  disabled={i === 0}
+                  onClick={() => mover(i, i - 1)}
+                >
+                  Subir
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-accion={`bajar-${i}`}
+                  aria-label={`Bajar el partido ${i + 1}`}
+                  disabled={i === form.matches.length - 1}
+                  onClick={() => mover(i, i + 1)}
+                >
+                  Bajar
+                </Button>
+                <Button variant="secondary" onClick={() => quitar(i)}>
+                  Quitar partido {i + 1}
+                </Button>
+              </div>
             </div>
           </Collapsible>
         ))}
@@ -253,7 +315,8 @@ export const FormProximos: React.FC<Props> = ({
         </Button>
       )}
       <p className={styles.nota}>
-        Un partido sin rival no sale en el cartel: déjalo vacío si esa categoría descansa.
+        Un partido sin rival no sale en el cartel: déjalo vacío si esa categoría descansa. El
+        orden de la lista es el de la portada y el de las imágenes.
       </p>
     </>
   );
