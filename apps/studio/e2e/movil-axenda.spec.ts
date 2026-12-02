@@ -72,7 +72,7 @@ for (const ancho of [360, 390]) {
       page
         .getByRole("region", { name: "Carrusel Axenda" })
         .getByRole("button", { name: "Compartir", exact: true }),
-    ).toBeVisible();
+    ).toBeEnabled();
     // Las tres últimas son las láminas del carrusel. Antes puede haber otra: con la vista previa
     // a la vista, el móvil prepara solo el PNG suelto del cartel.
     const carrusel = peticiones.slice(-3);
@@ -106,7 +106,7 @@ for (const ancho of [360, 390]) {
     page.on("download", (descarga) => descargas.push(descarga.suggestedFilename()));
     await page
       .getByRole("region", { name: "Carrusel Axenda" })
-      .getByRole("button", { name: "Compartir", exact: true })
+      .getByRole("button", { name: "Descargar", exact: true })
       .tap();
     await expect.poll(() => [...descargas].sort()).toEqual([
       "axenda-1.png",
@@ -126,7 +126,7 @@ for (const ancho of [360, 390]) {
       page
         .getByRole("region", { name: "Carrusel Axenda" })
         .getByRole("button", { name: "Compartir", exact: true }),
-    ).toBeHidden();
+    ).toBeDisabled();
     await page.locator("[data-vista-cartel]").scrollIntoViewIfNeeded();
     await expect(page.locator("[data-vista-cartel] [data-cartel]")).toBeVisible();
     const medidas = await page.locator("[data-vista-cartel] [data-cartel]").evaluate((n) => ({

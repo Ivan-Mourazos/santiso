@@ -136,9 +136,10 @@ test("el cartel se previsualiza y se descarga en PNG a 2160×2700", async ({ pag
   await expect(piloto.getByRole("group", { name: "Composición" })).toHaveCount(0);
   await expect(piloto.locator("[data-cartel]")).toHaveClass(/diagonal/);
 
+  await piloto.getByRole("button", { name: "Preparar", exact: true }).click();
   const [descarga] = await Promise.all([
     page.waitForEvent("download", { timeout: 90000 }),
-    piloto.getByRole("button", { name: "Compartir", exact: true }).click(),
+    piloto.getByRole("button", { name: "Descargar", exact: true }).click({timeout: 90000}),
   ]);
   const fichero = await descarga.createReadStream();
   const trozos: Buffer[] = [];
@@ -226,16 +227,20 @@ test("editar durante la exportación descarta el PNG anterior incluso con doble 
   const titulo = page.getByLabel("Título", {exact: true});
   await titulo.fill("Primero");
   const compartir = page.getByRole("button", {name: "Compartir", exact: true});
-  await compartir.evaluate(el => {(el as HTMLButtonElement).click(); (el as HTMLButtonElement).click()});
+  const preparar = page.getByRole("button", {name: "Preparar", exact: true});
+  await expect(compartir).toBeDisabled();
+  await preparar.evaluate(el => {(el as HTMLButtonElement).click(); (el as HTMLButtonElement).click()});
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-peticiones", "1");
   await titulo.fill("Segundo");
-  await expect(compartir).toBeEnabled();
-  await compartir.click();
+  await expect(compartir).toBeDisabled();
+  await preparar.click();
   await expect(page.getByRole("alert").filter({hasText: "No cabe el texto."})).toBeVisible();
   await expect(html).not.toHaveAttribute("data-compartido", /.+/);
-  await page.getByRole("button", {name: "Reintentar", exact: true}).click();
-  await expect(html).toHaveAttribute("data-compartido", "3");
+  await page.getByRole("button", {name: "Reintentar preparación", exact: true}).click();
+  await expect(compartir).toBeEnabled();
+  await expect(html).not.toHaveAttribute("data-compartido", /.+/);
   await compartir.click();
+  await expect(html).toHaveAttribute("data-compartido", "3");
   await expect(html).toHaveAttribute("data-peticiones", "3");
 });

@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { archivosActuales, estadoCarrusel } from "@/lib/cartel2/despues";
 import type { PeticionCartel } from "@/lib/cartel2/modelo";
 import { estadoPaso, PASOS, PASOS_DESPUES, type CartelGuardado } from "@/lib/cartel2/pasos";
-import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
+import { SalidaCartel } from "./SalidaCartel";
 import s from "./CartelesDelPaso.module.css";
 
 type PasoDespues = (typeof PASOS_DESPUES)[number];
@@ -52,7 +52,6 @@ export function PaqueteDespues({
 }) {
   const [guardados, setGuardados] = useState(iniciales);
   const [generando, setGenerando] = useState(false);
-  const [compartiendo, setCompartiendo] = useState(false);
   const [viendo, setViendo] = useState<{ paso: PasoDespues; url: string } | null>(null);
   // Los PNG ya bajados: compartir en iOS solo funciona justo tras el toque, sin esperar a la red.
   const [descargados, setDescargados] = useState<{ clave: string; archivos: File[] } | null>(null);
@@ -138,18 +137,6 @@ export function PaqueteDespues({
     }
   }
 
-  async function compartir() {
-    if (!ficheros || bloqueo.current) return;
-    bloqueo.current = true;
-    setCompartiendo(true);
-    try {
-      await compartirArchivos(ficheros);
-    } finally {
-      bloqueo.current = false;
-      setCompartiendo(false);
-    }
-  }
-
   return (
     <section className={s.carrusel} aria-label="Después del partido: carrusel" data-estado={estado}>
       <ol className={s.piezas} aria-label="Imágenes del carrusel">
@@ -189,7 +176,7 @@ export function PaqueteDespues({
         <Button
           variant={estado === "hecho" ? "secondary" : "primary"}
           onClick={() => void generar()}
-          disabled={generando || compartiendo || Boolean(motivo)}
+          disabled={generando || Boolean(motivo)}
         >
           {generando
             ? "Generando…"
@@ -197,16 +184,7 @@ export function PaqueteDespues({
               ? "Generar carrusel"
               : "Actualizar carrusel"}
         </Button>
-        {estado !== "pendiente" && (
-          <Button
-            variant={estado === "desactualizado" ? "secondary" : "primary"}
-            onClick={() => void compartir()}
-            disabled={!ficheros || compartiendo || generando}
-          >
-            {compartiendo ? "Abriendo…" : "Compartir"}
-          </Button>
-        )}
-        {ficheros && <Button variant="secondary" disabled={compartiendo || generando} onClick={() => void descargarArchivos(ficheros)}>Guardar en el dispositivo</Button>}
+        <SalidaCartel archivos={ficheros} disabled={generando || estado !== "hecho"} showToast={showToast} />
       </div>
       <Dialog
         open={viendo !== null}

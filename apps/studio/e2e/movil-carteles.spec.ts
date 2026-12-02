@@ -162,8 +162,11 @@ for (const modo of ["compartir", "sin-api", "no-admite", "cancelar", "error"] as
     const descargas: string[] = [];
     page.on("download", (d) => descargas.push(d.suggestedFilename()));
     if (["sin-api", "no-admite", "error"].includes(modo)) {
-      const descarga = page.waitForEvent("download");
       await compartir.tap();
+      await expect(page.getByText(/Pulsa Descargar|pulsar Descargar/)).toBeVisible();
+      expect(descargas).toEqual([]);
+      const descarga = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Descargar", exact: true }).tap();
       expect((await descarga).suggestedFilename()).toMatch(/^partido-.*\.png$/);
     } else {
       await compartir.tap();
@@ -217,7 +220,7 @@ test("carteles: PNG móvil real conserva medidas de exportación", async ({ page
     timeout: 90000,
   });
   const descarga = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Compartir", exact: true }).tap();
+  await page.getByRole("button", { name: "Descargar", exact: true }).tap();
   const flujo = await (await descarga).createReadStream();
   const trozos: Buffer[] = [];
   for await (const trozo of flujo) trozos.push(trozo as Buffer);
@@ -244,7 +247,7 @@ test("carteles: respuesta PNG tardía no habilita compartir datos antiguos", asy
   // Llega el PNG de los datos viejos: no vale, y se pide otro con los nuevos.
   const compartir = page.getByRole("button", { name: "Compartir", exact: true });
   await expect.poll(() => peticiones, { timeout: 15000 }).toBe(2);
-  await expect(compartir).toBeHidden();
+  await expect(compartir).toBeDisabled();
   soltar[1]!();
   await expect(compartir).toBeEnabled();
   expect(peticiones).toBe(2);
@@ -272,4 +275,39 @@ test("carteles: exportación fallida permite reintentar", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Compartir", exact: true }),
   ).toBeEnabled();
+});
+
+test("Compartir llama a canShare y share dentro del toque, sin red ni microtareas", async ({page}, info) => {
+  await page.route("**/api/carteles/png", route => route.fulfill({ contentType: "image/png", body: PNG }));
+  await abrir(page);
+  await vista(page);
+  const compartir = page.getByRole("button", { name: "Compartir", exact: true });
+  const descargar = page.getByRole("button", { name: "Descargar", exact: true });
+  await expect(compartir).toBeEnabled();
+  await expect(descargar).toBeEnabled();
+  const color = (el: HTMLElement | SVGElement) => getComputedStyle(el).backgroundColor;
+  if (info.project.name === "android") expect(await compartir.evaluate(color)).toBe(await descargar.evaluate(color));
+  if (info.project.name === "movil") expect(await compartir.evaluate(color)).not.toBe(await descargar.evaluate(color));
+
+  // click() y la lectura de la traza comparten pila. Incluso await Promise.resolve()
+  // desplazaría share fuera de la ventana observada. Los otros casos usan tap() real.
+  const llamadas = await compartir.evaluate((boton: HTMLButtonElement) => {
+    const traza: string[] = [];
+    const fetchOriginal = window.fetch;
+    window.fetch = (...args) => { traza.push("fetch"); return fetchOriginal(...args); };
+    const enviar = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (...args) { traza.push("xhr"); return enviar.apply(this, args); };
+    Object.defineProperty(navigator, "canShare", {configurable: true, value: (datos: ShareData) => {
+      traza.push("canShare:" + Object.keys(datos) + ":" + datos.files?.length);
+      return true;
+    }});
+    Object.defineProperty(navigator, "share", {configurable: true, value: (datos: ShareData) => {
+      traza.push("share:" + Object.keys(datos) + ":" + datos.files?.[0]?.type);
+      return Promise.resolve();
+    }});
+    boton.click();
+    boton.click();
+    return [...traza];
+  });
+  expect(llamadas).toEqual(["canShare:files:1", "share:files:image/png"]);
 });

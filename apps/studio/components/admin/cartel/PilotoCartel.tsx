@@ -17,7 +17,7 @@ import {
   type FotoCartel,
   type PeticionCartel,
 } from "@/lib/cartel2/modelo";
-import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
+import { SalidaCartel } from "./SalidaCartel";
 import { Deslizador } from "./Common";
 import styles from "./PilotoCartel.module.css";
 import type { AssetUrls, FormState, TemplateId } from "./types";
@@ -150,8 +150,6 @@ export default function PilotoCartel({
   const [exportando, setExportando] = useState(false);
   const [errorPng, setErrorPng] = useState<{ clave: string; mensaje: string } | null>(null);
   const [png, setPng] = useState<{ clave: string; archivo: File } | null>(null);
-  const [compartiendo, setCompartiendo] = useState(false);
-  const compartiendoRef = useRef(false);
   const caja = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [altoPanel, setAltoPanel] = useState<number | null>(null);
@@ -351,31 +349,6 @@ export default function PilotoCartel({
     return () => clearTimeout(espera);
   }, [guardado, soloVista, esMovil, aLaVista, previaLista, pngActual, exportando, clavePng]);
 
-  async function compartirArchivo(archivo: File) {
-    if (compartiendoRef.current) return;
-    compartiendoRef.current = true;
-    setCompartiendo(true);
-    try {
-      if (await compartirArchivos([archivo]) === "descargado") showToast("Cartel descargado");
-    } finally {
-      compartiendoRef.current = false;
-      setCompartiendo(false);
-    }
-  }
-
-  async function compartir() {
-    if (pngActual) {
-      await compartirArchivo(pngActual);
-      return;
-    }
-    if (esMovil) {
-      await generar();
-      return;
-    }
-    const archivo = await generar();
-    if (archivo) await compartirArchivo(archivo);
-  }
-
   return (
     <>
     <section
@@ -445,32 +418,16 @@ export default function PilotoCartel({
             </Button>
           )}
           {!guardado && (
-            <Button
-              size="sm"
-              onClick={() => void compartir()}
-              disabled={exportando || compartiendo || previas.cargando || !!previas.error}
-            >
-              {compartiendo
-                ? "Abriendo…"
-                : pngActual
-                  ? "Compartir"
-                  : esMovil
-                    ? exportando
-                      ? "Preparando…"
-                      : falloPng
-                        ? "Reintentar preparación"
-                        : "Preparar"
-                    : exportando
-                      ? "Generando…"
-                      : falloPng
-                        ? "Reintentar"
-                        : "Compartir"}
-            </Button>
-          )}
-          {!guardado && pngActual && (
-            <Button size="sm" variant="secondary" disabled={compartiendo} onClick={() => void descargarArchivos([pngActual])}>
-              Guardar en el dispositivo
-            </Button>
+            <>
+              {!pngActual && (
+                <Button size="sm" variant="secondary" disabled={exportando || !previaLista}
+                  onClick={() => void generar()}>
+                  {exportando ? "Preparando…" : falloPng ? "Reintentar preparación" : "Preparar"}
+                </Button>
+              )}
+              <SalidaCartel size="sm" archivos={pngActual ? [pngActual] : null}
+                disabled={exportando || !previaLista} showToast={showToast} />
+            </>
           )}
         </div>
       </div>

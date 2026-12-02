@@ -12,7 +12,7 @@ import type { SelectorMatch } from "./Common";
 import type { CartelTeam } from "./useCartelForm";
 import type { FormState, AssetUrls } from "./types";
 import { colorDeEscudo, exportable } from "./PilotoCartel";
-import { compartirArchivos, descargarArchivos } from "./compartirArchivos";
+import { SalidaCartel } from "./SalidaCartel";
 import s from "./PaqueteAxenda.module.css";
 
 export function PaqueteAxenda({
@@ -34,7 +34,6 @@ export function PaqueteAxenda({
 }) {
   const [ocupado, setOcupado] = useState(false);
   const [paquete, setPaquete] = useState<{ clave: string; archivos: File[] } | null>(null);
-  const [compartiendo, setCompartiendo] = useState(false);
   const bloqueo = useRef(false);
   const render = useRef<{ clave: string; control: AbortController } | null>(null);
   const logos = recursosDeCartel(equipos, recursos);
@@ -106,17 +105,6 @@ export function PaqueteAxenda({
       setOcupado(false);
     }
   }
-  async function compartir() {
-    if (!listo || bloqueo.current) return;
-    bloqueo.current = true;
-    setCompartiendo(true);
-    try {
-      await compartirArchivos(listo);
-    } finally {
-      bloqueo.current = false;
-      setCompartiendo(false);
-    }
-  }
   return (
     <section className={s.paquete} aria-label="Carrusel Axenda">
       <h4>Axenda en carrusel</h4>
@@ -128,24 +116,11 @@ export function PaqueteAxenda({
         <Button
           variant={listo ? "secondary" : "primary"}
           onClick={() => void preparar()}
-          disabled={ocupado || compartiendo}
+          disabled={ocupado}
         >
           {ocupado ? "Preparando carrusel…" : "Preparar carrusel Axenda"}
         </Button>
-        {listo && (
-          <Button onClick={() => void compartir()} disabled={compartiendo}>
-            {compartiendo ? "Abriendo…" : "Compartir"}
-          </Button>
-        )}
-        {listo && (
-          <Button
-            variant="secondary"
-            disabled={compartiendo || ocupado}
-            onClick={() => void descargarArchivos(listo)}
-          >
-            Guardar en el dispositivo
-          </Button>
-        )}
+        <SalidaCartel archivos={listo} disabled={ocupado} showToast={showToast} />
       </div>
       {listo && <p>{listo.length} imágenes listas para compartir.</p>}
     </section>

@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- PNG guardado en /media, sin optimizador */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import type { PeticionCartel } from "@/lib/cartel2/modelo";
@@ -11,7 +11,7 @@ import {
   type CartelGuardado,
   type PasoCartel,
 } from "@/lib/cartel2/pasos";
-import { compartirArchivos } from "./compartirArchivos";
+import { SalidaCartel } from "./SalidaCartel";
 import s from "./CartelesDelPaso.module.css";
 
 function cuando(iso: string) {
@@ -64,7 +64,6 @@ export function CartelesDelPaso({
   const [ficheros, setFicheros] = useState<Record<string, File>>({});
   const [falloDescargas, setFalloDescargas] = useState(false);
   const [intento, setIntento] = useState(0);
-  const compartiendo = useRef(false);
   const estado =
     cambios && estadoPaso(guardados) === "hecho" ? "desactualizado" : estadoPaso(guardados);
   const { nombre } = PASOS[paso];
@@ -122,44 +121,13 @@ export function CartelesDelPaso({
     }
   }
 
-  function descargar(g: CartelGuardado) {
-    const enlace = document.createElement("a");
-    const fichero = ficheros[g.url];
-    const url = fichero ? URL.createObjectURL(fichero) : g.url;
-    enlace.href = url;
-    enlace.download = `${paso}-${g.formato}.png`;
-    enlace.click();
-    if (fichero) setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function compartir(g: CartelGuardado) {
-    const fichero = ficheros[g.url];
-    if (compartiendo.current) return;
-    if (!fichero) {
-      descargar(g);
-      return;
-    }
-    compartiendo.current = true;
-    try {
-      await compartirArchivos([fichero]);
-    } finally {
-      compartiendo.current = false;
-    }
-  }
-
   const archivos = guardados.map((g) => ficheros[g.url]).filter(Boolean);
   const listos = archivos.length === guardados.length;
 
-  async function compartirTodos() {
-    if (!listos || compartiendo.current) return;
-    compartiendo.current = true;
-    try {
-      await compartirArchivos(archivos);
-    } catch {
-      showToast("No se pudo compartir el cartel.", "error");
-    } finally {
-      compartiendo.current = false;
-    }
+  function salida(g: CartelGuardado, etiqueta?: string) {
+    const archivo = ficheros[g.url];
+    return <SalidaCartel archivos={archivo ? [archivo] : null} etiqueta={etiqueta}
+      disabled={generando || estado !== "hecho"} showToast={showToast} />;
   }
 
   return (
@@ -187,12 +155,7 @@ export function CartelesDelPaso({
                 <small>{g.formato === "historia" ? " · 9:16" : " · 4:5"}</small>
               </strong>
               <div className={s.acciones}>
-                <Button
-                  onClick={() => void compartir(g)}
-                  aria-label={`Compartir: ${NOMBRE_FORMATO[g.formato]}`}
-                >
-                  Compartir
-                </Button>
+                {salida(g, `Compartir: ${NOMBRE_FORMATO[g.formato]}`)}
                 <Button
                   variant="secondary"
                   onClick={() => setViendo(g)}
@@ -200,7 +163,6 @@ export function CartelesDelPaso({
                 >
                   Ver
                 </Button>
-                <Button variant="secondary" onClick={() => descargar(g)}>Guardar en el dispositivo</Button>
               </div>
             </li>
           ))}
@@ -208,17 +170,10 @@ export function CartelesDelPaso({
       )}
       {guardados.length > 1 && (
         <div className={s.acciones}>
-          <Button
-            pending={!listos && !falloDescargas}
-            pendingLabel="Preparando…"
-            disabled={!listos}
-            onClick={() => void compartirTodos()}
-          >
-            Compartir todos los formatos
-          </Button>
+          <SalidaCartel archivos={listos ? archivos : null} todos disabled={generando || estado !== "hecho"} showToast={showToast} />
         </div>
       )}
-      {guardados.length > 1 && falloDescargas && !listos && (
+      {guardados.length > 0 && falloDescargas && !listos && (
         <>
           <p className={s.motivo} role="alert">
             No se pudo preparar el cartel para compartir.
@@ -238,7 +193,7 @@ export function CartelesDelPaso({
         open={viendo !== null}
         onClose={() => setViendo(null)}
         title={viendo ? `${nombre} · ${NOMBRE_FORMATO[viendo.formato]}` : nombre}
-        footer={viendo && <Button onClick={() => void compartir(viendo)}>Compartir</Button>}
+        footer={viendo && salida(viendo)}
       >
         {viendo && (
           <img
