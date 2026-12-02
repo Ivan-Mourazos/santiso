@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=",
   "base64",
@@ -11,6 +11,10 @@ async function abrirConRivales(page: Page, rivales: string[]) {
     timeout: 20000,
   });
   await page.waitForLoadState("networkidle");
+  // WebKit para Windows pinta por software los filtros de los carteles: con tres láminas enteras
+  // cada fotograma tarda más de 150 ms y Playwright no llega a ver quietos los botones. Sin
+  // filtros en la vista previa se prueba lo mismo (en un móvil de verdad los pinta la GPU).
+  await page.addStyleTag({ content: "[data-vista-cartel] * { filter: none !important; }" });
   // Se parte de la lista vacía de «Limpiar datos» (dos huecos) y se rellenan los que hagan falta.
   await page.locator("summary").filter({ hasText: "Más opciones" }).tap();
   await page.getByRole("button", { name: "Limpiar datos", exact: true }).tap();
@@ -21,6 +25,12 @@ async function abrirConRivales(page: Page, rivales: string[]) {
     await page.getByLabel(`Rival del partido ${i + 1}`, { exact: true }).fill(rival);
   }
   return tarjetas;
+}
+
+/** Toca en el centro de la pantalla: la barra fija de abajo no cuenta para Playwright. */
+async function tocar(control: Locator) {
+  await control.evaluate((n) => n.scrollIntoView({ block: "center" }));
+  await control.tap();
 }
 
 /** Simula la hoja de compartir: apunta qué archivos llegan y con qué campos. */
@@ -94,7 +104,7 @@ for (const ancho of [360, 390]) {
     await expect(historia).toHaveAttribute("aria-pressed", "true");
     const carrusel = page.getByRole("region", { name: "Carrusel Axenda" });
     await expect(carrusel.locator("[data-lamina]")).toHaveCount(3);
-    await carrusel.getByRole("button", { name: "Preparar carrusel Axenda", exact: true }).tap();
+    await tocar(carrusel.getByRole("button", { name: "Preparar carrusel Axenda", exact: true }));
     const compartirCarrusel = carrusel.getByRole("button", { name: "Compartir carrusel" });
     await expect(compartirCarrusel).toBeEnabled();
     expect(peticiones.map((p) => p.plantilla)).toEqual(["proximos", "partido", "partido"]);
@@ -110,10 +120,9 @@ for (const ancho of [360, 390]) {
     // El texto se copia aparte: compartir lleva solo los archivos (iPhone «Guardar N imágenes»).
     const caption = page.getByRole("textbox", { name: "Texto para Instagram", exact: true });
     const opcionesTexto = page.locator("summary").filter({ hasText: "Texto para Instagram" });
-    await opcionesTexto.evaluate((n) => n.scrollIntoView({ block: "center" }));
-    await opcionesTexto.tap();
+    await tocar(opcionesTexto);
     await caption.fill("Axenda editada 💛🖤");
-    await compartirCarrusel.tap();
+    await tocar(compartirCarrusel);
     expect(await compartido(page)).toEqual({
       nombres: ["axenda-1.png", "axenda-2.png", "axenda-3.png"],
       campos: ["files"],
@@ -121,11 +130,11 @@ for (const ancho of [360, 390]) {
 
     // Una imagen suelta: la del partido que se está viendo (la historia del día de partido).
     const suelta = carrusel.getByRole("group", { name: "Imagen suelta" });
-    await carrusel.getByRole("button", { name: /^Ver la imagen 3:/ }).tap();
+    await tocar(carrusel.getByRole("button", { name: /^Ver la imagen 3:/ }));
     await expect(carrusel.locator("[data-lamina='2']")).toBeInViewport({ ratio: 0.9 });
     await expect(suelta).toContainText("3 de 3");
     await expect(suelta).toContainText("A.C.U.D. Camporrapado");
-    await suelta.getByRole("button", { name: "Compartir esta imagen" }).tap();
+    await tocar(suelta.getByRole("button", { name: "Compartir esta imagen" }));
     expect(await compartido(page)).toEqual({ nombres: ["axenda-3.png"], campos: ["files"] });
     // Deslizar con el dedo también cambia de imagen.
     await carrusel
@@ -140,7 +149,7 @@ for (const ancho of [360, 390]) {
     // WebKit puede notificar las descargas en otro orden.
     const descargas: string[] = [];
     page.on("download", (descarga) => descargas.push(descarga.suggestedFilename()));
-    await carrusel.getByRole("button", { name: "Descargar carrusel" }).tap();
+    await tocar(carrusel.getByRole("button", { name: "Descargar carrusel" }));
     await expect.poll(() => [...descargas].sort()).toEqual([
       "axenda-1.png",
       "axenda-2.png",
