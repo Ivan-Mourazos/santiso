@@ -9,6 +9,7 @@ export function SalidaCartel({
   size,
   etiqueta,
   todos,
+  preparando,
   showToast,
 }: {
   archivos: File[] | null;
@@ -16,6 +17,8 @@ export function SalidaCartel({
   size?: ButtonProps["size"];
   etiqueta?: string;
   todos?: boolean;
+  /** Los archivos aún se están preparando: el botón lo dice en vez de quedarse mudo. */
+  preparando?: boolean;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
   const [android, setAndroid] = useState(false);
@@ -56,7 +59,11 @@ export function SalidaCartel({
         aria-label={etiqueta}
         onClick={() => void salir(true)}
       >
-        {todos ? "Compartir todos los formatos" : "Compartir"}
+        {preparando && !archivos?.length
+          ? "Preparando…"
+          : todos
+            ? "Compartir todos los formatos"
+            : "Compartir"}
       </Button>
       <Button
         size={size}

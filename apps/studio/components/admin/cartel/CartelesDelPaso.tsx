@@ -127,7 +127,7 @@ export function CartelesDelPaso({
   function salida(g: CartelGuardado, etiqueta?: string) {
     const archivo = ficheros[g.url];
     return <SalidaCartel archivos={archivo ? [archivo] : null} etiqueta={etiqueta}
-      disabled={generando || estado !== "hecho"} showToast={showToast} />;
+      preparando={!falloDescargas} disabled={generando} showToast={showToast} />;
   }
 
   return (
@@ -170,7 +170,8 @@ export function CartelesDelPaso({
       )}
       {guardados.length > 1 && (
         <div className={s.acciones}>
-          <SalidaCartel archivos={listos ? archivos : null} todos disabled={generando || estado !== "hecho"} showToast={showToast} />
+          <SalidaCartel archivos={listos ? archivos : null} todos preparando={!falloDescargas}
+            disabled={generando} showToast={showToast} />
         </div>
       )}
       {guardados.length > 0 && falloDescargas && !listos && (
