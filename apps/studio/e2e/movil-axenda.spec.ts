@@ -205,7 +205,11 @@ test("Axenda: una semana con 0, 1, 2 y 4 encuentros", async ({ page }) => {
       if ((await tarjetas.count()) <= i)
         await page.getByRole("button", { name: "Añadir partido", exact: true }).tap();
       const campo = page.getByLabel(`Rival del partido ${i + 1}`, { exact: true });
-      if (!(await campo.isVisible())) await tarjetas.nth(i).tap();
+      // Las tarjetas son un acordeón con animación: se abre hasta que el campo se ve de verdad.
+      await expect(async () => {
+        if (!(await campo.isVisible())) await tarjetas.nth(i).tap({ timeout: 3000 });
+        await expect(campo).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 15000 });
       await campo.fill(rivales[i]!);
     }
     await expect(carrusel.locator("[data-lamina]"), `${n} encuentros`).toHaveCount(esperadas);

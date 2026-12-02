@@ -7,6 +7,9 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 1920 });
 });
 
+/** WebKit en Windows captura lienzos de 1920 px mucho más despacio: triple de margen. */
+const limite = (ms: number) => (test.info().project.use.browserName === "webkit" ? ms * 3 : ms);
+
 const escudo = (color: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><path fill="${color}" stroke="white" stroke-width="5" d="M10 5h100v80q0 40-50 60Q10 125 10 85Z"/><circle cx="60" cy="60" r="24" fill="white"/></svg>`)}`;
 const club: EquipoCartel = {
@@ -276,7 +279,7 @@ for (const plantilla of [
   test(`Lectura ${plantilla}: nombres cortos y largos y listas máximas nunca pisan siguiente bloque`, async ({
     page,
   }, info) => {
-    test.setTimeout(120000);
+    test.setTimeout(limite(120000));
     await page.goto("/render/cartel");
     await page.waitForFunction(() => typeof window.__pintarCartel === "function");
     for (const [i, nombre] of NOMBRES_LECTURA.entries()) {
@@ -294,7 +297,7 @@ for (const plantilla of [
 test("Lectura convocatoria: 22 jugadores y quedada nunca pisan siguiente bloque", async ({
   page,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const [i, nombre] of NOMBRES_LECTURA.entries()) {
@@ -335,7 +338,7 @@ test("Lectura resultado: marcador centrado con uno o ambos escudos ausentes", as
 
 test("Lectura retrato: once y doce suplentes completos en ambos lados", async ({ page }, info) => {
   // 32 variantes: WebKit tarda bastante más que Chromium en pintarlas.
-  test.setTimeout(360000);
+  test.setTimeout(limite(360000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   // Con cuatro suplentes la lista lleva la letra grande; con doce, la pequeña.
@@ -369,7 +372,7 @@ test("Lectura capacidad: listas y anuncios excesivos avisan y no generan PNG rec
   request,
   browserName,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   const casos: PeticionCartel[] = [];
   // La clasificación ya no desborda: la tabla encoge filas y nombres hasta con 20 equipos de
   // nombre largo, y el PNG sale.
@@ -448,7 +451,7 @@ test("Lectura resultado: goleadores del 8-3 no invaden fecha ni patrocinadores",
 test("Lectura PNG: once, alineación y clasificación normales siguen exportando a doble resolución", async ({
   request,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(limite(60000));
   for (const plantilla of ["once", "alineacion", "clasificacion"] as const) {
     const r = await request.post("/api/carteles/png", {
       data: casoLectura(plantilla, "S.D.C. Recesende"),
@@ -511,7 +514,7 @@ test("Lectura fondos: carteles antiguos con foto de fondo se dibujan sin ella", 
 test("PNG real de portada y lámina: doble resolución en publicación e historia", async ({
   request,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(limite(90000));
   for (const formato of ["publicacion", "historia"] as const)
     for (const plantilla of ["proximos", "partido"] as const) {
       const datos = {
@@ -587,7 +590,7 @@ async function sinDesbordes(cartel: Locator, historia: boolean) {
 test("Axenda: 1, 2, 3 y 4 partidos ocupan portada, nombres largos y zonas seguras", async ({
   page,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -630,7 +633,7 @@ test("Axenda: 1, 2, 3 y 4 partidos ocupan portada, nombres largos y zonas segura
 test("Axenda: hora y campo por confirmar se dicen sin desbordar portada ni lámina", async ({
   page,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const) {
@@ -711,7 +714,7 @@ async function nombresSobreLaFecha(cartel: Locator) {
 }
 
 test("Partido: nombres de rival cortos y largos nunca pisan la fecha", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -749,7 +752,7 @@ test("Partido: nombres de rival cortos y largos nunca pisan la fecha", async ({ 
 });
 
 test("Partido: sin fecha, contexto completo, parcial o ausente", async ({ page }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -802,7 +805,11 @@ test("Partido: sin fecha, contexto completo, parcial o ausente", async ({ page }
 
 /** Detecta también PNG de WebKit con la parte exterior del viewport transparente. */
 async function capturaCompleta(cartel: Locator, opciones: Parameters<Locator["screenshot"]>[0]) {
-  const png = await cartel.screenshot(opciones);
+  // WebKit, tras muchos minutos de suite, devuelve a veces un PNG vacío: se repite la captura.
+  let png = await cartel.screenshot(opciones);
+  for (let intento = 0; png.length === 0 && intento < 2; intento++)
+    png = await cartel.screenshot(opciones);
+  expect(png.length, "WebKit devolvió una captura vacía").toBeGreaterThan(0);
   const meta = await sharp(png).metadata();
   const { data, info } = await sharp(png)
     .extract({ left: meta.width! - 1, top: 0, width: 1, height: meta.height! })

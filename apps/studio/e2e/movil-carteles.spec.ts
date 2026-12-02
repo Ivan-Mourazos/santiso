@@ -72,8 +72,12 @@ for (const ancho of [360, 390]) {
       await page.goto("/admin/carteles");
       const fila = page.getByRole("main").getByRole("link", { name: new RegExp(`^${nombre}`) });
       expect(Math.round((await fila.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-      await fila.tap();
-      await expect(page).toHaveURL(new RegExp(`plantilla=${plantilla}`));
+      // Con la suite cargada, WebKit a veces pierde el primer toque: se repite solo si no navegó.
+      const destino = new RegExp(`plantilla=${plantilla}`);
+      await expect(async () => {
+        if (!destino.test(page.url())) await fila.tap({ timeout: 3000 });
+        await expect(page).toHaveURL(destino, { timeout: 4000 });
+      }).toPass({ timeout: 20000 });
       await page.waitForLoadState("networkidle");
       if (await vista(page)) {
         const cartel = (await page.locator("[data-vista-cartel]").first().boundingBox())!;
