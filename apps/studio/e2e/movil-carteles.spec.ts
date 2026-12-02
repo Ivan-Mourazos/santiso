@@ -278,6 +278,8 @@ test("carteles: exportación fallida permite reintentar", async ({ page }) => {
 });
 
 test("Compartir llama a canShare y share dentro del toque, sin red ni microtareas", async ({page}, info) => {
+  // Compara los colores finales, sin muestrear fotogramas distintos de la transición.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/carteles/png", route => route.fulfill({ contentType: "image/png", body: PNG }));
   await abrir(page);
   await vista(page);
