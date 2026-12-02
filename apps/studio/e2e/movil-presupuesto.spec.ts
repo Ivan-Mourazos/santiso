@@ -83,6 +83,12 @@ for (const ancho of [360, 390]) {
     expect(await resumen.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     const nav = page.getByRole("navigation", { name: "Liga", exact: true });
     const marco = nav.locator("..");
+    expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await expect(marco).not.toHaveAttribute("data-hay-inicio", "true");
+    await expect(marco).not.toHaveAttribute("data-hay-final", "true");
+
+    // Fuerza una barra estrecha para comprobar los dos indicadores cuando sí hay desborde.
+    await nav.evaluate((el) => (el.style.maxWidth = "200px"));
     for (const [desplazamiento, borde, opuesto] of [
       [0, "final", "inicio"],
       [1000, "inicio", "final"],

@@ -155,7 +155,12 @@ test("partidos: la barra de Liga conserva la competición y el Archivo solo la c
     ["Goleadores", "liga"],
     ["Plantilla", "veteranos"],
   ] as const) {
-    const href = await liga.getByRole("link", { name: nombre }).getAttribute("href");
+    const enlace = liga.getByRole("link", { name: nombre, exact: true });
+    await expect(enlace).toHaveAttribute(
+      "href",
+      new RegExp(`[?&]competicion=${contexto.get("competicion")}(?:&|$)`),
+    );
+    const href = await enlace.getAttribute("href");
     const destino = new URL(href!, page.url());
     expect(destino.pathname).toBe(`/admin/${seccion}`);
     expect(destino.searchParams.get("categoria")).toBe("Veteranos");
