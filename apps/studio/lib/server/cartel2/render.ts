@@ -88,7 +88,7 @@ export function renderizarCartel(
       if ((await cartel.evaluate(erroresDeLectura)).length) throw new ErrorCapacidadCartel();
       return await cartel.screenshot({ type: "png", animations: "disabled" });
     } catch (error) {
-      await cerrarPagina();
+      if (!signal?.aborted && !(error instanceof ErrorCapacidadCartel)) await cerrarPagina();
       throw error;
     }
   });

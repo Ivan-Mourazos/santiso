@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       headers: { "content-type": "image/png", "cache-control": "no-store" },
     });
   } catch (error) {
+    if (request.signal.aborted) return new Response(null, { status: 499 });
     if (error instanceof ErrorCapacidadCartel) {
       return Response.json({ error: error.message }, { status: 422 });
     }
