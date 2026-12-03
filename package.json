@@ -29,7 +29,7 @@
     "migracion:verificar": "pnpm --filter @santiso/migracion-supabase verificar",
     "e2e": "pnpm --filter @santiso/studio e2e",
     "e2e:escritura": "pnpm --filter @santiso/studio e2e:escritura",
-    "e2e:acceso": "pnpm --filter @santiso/studio e2e:acceso"
+    "e2e:acceso": "pnpm exec vitest run apps/studio/lib/server/acceso/sesion.test.ts && pnpm --filter @santiso/studio e2e:acceso"
   },
   "devDependencies": {
     "@types/node": "catalog:",

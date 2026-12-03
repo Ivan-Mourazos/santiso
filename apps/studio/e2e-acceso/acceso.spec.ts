@@ -131,12 +131,12 @@ test("el míster crea, quita e inscribe un rival desde Amistosos", async ({ brow
   const abrir = page.getByRole("button", { name: "Rivales…" });
   await abrir.click();
   const hoja = page.getByRole("dialog");
-  await hoja.getByLabel("Nombre del rival").fill("Rival amistoso de prueba");
+  await hoja.getByLabel("Nombre del rival").fill("Rival Amistoso de Prueba");
   await hoja.getByRole("button", { name: "Crear e inscribir rival" }).click();
   await expect(hoja).toHaveCount(0);
   for (const alta of [false, true]) {
     await abrir.click();
-    await hoja.getByLabel("Rival", { exact: true }).selectOption({ label: alta ? "Rival amistoso de prueba" : "Rival amistoso de prueba · inscrito" });
+    await hoja.getByLabel("Rival", { exact: true }).selectOption({ label: alta ? "Rival Amistoso de Prueba" : "Rival Amistoso de Prueba · inscrito" });
     await hoja.getByRole("button", { name: alta ? "Inscribir rival" : "Quitar de la competición", exact: true }).click();
     await expect(hoja).toHaveCount(0);
   }
@@ -333,27 +333,31 @@ test("quitar el acceso echa al momento a quien estaba dentro", async ({ browser 
     "Usuario o contraseña incorrectos.",
   );
 
-  // El administrador no puede dejarse fuera a sí mismo.
-  await expect(
-    admin.page.getByRole("button", { name: `Quitar el acceso a ${ADMIN.nombre}` }),
-  ).toBeVisible();
-  await admin.page.getByRole("button", { name: `Quitar el acceso a ${ADMIN.nombre}` }).click();
-  await admin.page.getByRole("dialog").getByRole("button").last().click();
-  await expect(admin.page.getByText("No puedes quitarte el acceso a ti mismo.")).toBeVisible();
+  const propia = admin.page.getByRole("listitem").filter({ hasText: ADMIN.nombre });
+  await expect(propia.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
+  await expect(propia.getByRole("button")).toHaveCount(0);
   await mister.contexto.close();
   await admin.contexto.close();
 });
 
-test("probar contraseñas tiene un límite", async ({ page }) => {
-  await page.goto("/entrar");
-  await page.getByLabel("Usuario").fill("alguien");
-  for (let intento = 0; intento < 5; intento += 1) {
-    await page.getByLabel("Contraseña").fill(`prueba-numero-${intento}`);
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.locator('p[role="alert"]')).toHaveText("Usuario o contraseña incorrectos.");
-    await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+test("se reserva cada intento antes de verificar en paralelo", async ({ browser }) => {
+  const contexto = await browser.newContext();
+  try {
+    const paginas = await Promise.all(Array.from({ length: 6 }, () => contexto.newPage()));
+    await Promise.all(paginas.map(async (pagina) => {
+      await pagina.goto("/entrar");
+      await pagina.getByLabel("Usuario").fill("usuario-de-prueba");
+      await pagina.getByLabel("Contraseña").fill("misma-clave-de-prueba");
+    }));
+    const resultados = await Promise.all(paginas.map(async (pagina) => {
+      await pagina.getByRole("button", { name: "Entrar" }).click();
+      const aviso = pagina.locator('p[role="alert"]');
+      await expect(aviso).toBeVisible();
+      return aviso.innerText();
+    }));
+    expect(resultados.filter((aviso) => aviso.includes("Demasiados intentos"))).toHaveLength(1);
+    expect(resultados.filter((aviso) => aviso.includes("incorrectos"))).toHaveLength(5);
+  } finally {
+    await contexto.close();
   }
-  await page.getByLabel("Contraseña").fill("otra-prueba-mas");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.locator('p[role="alert"]')).toContainText("Demasiados intentos");
 });

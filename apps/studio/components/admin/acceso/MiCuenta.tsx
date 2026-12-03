@@ -104,7 +104,7 @@ export default function MiCuenta({
           pendingLabel="Saliendo…"
           onClick={() => {
             setSaliendo(true);
-            void cerrarSesionYSalir();
+            void cerrarSesionYSalir(showToast).finally(() => setSaliendo(false));
           }}
         >
           Salir

@@ -75,7 +75,7 @@ export function StudioShell({
   acceso?: AccesoPanel;
 }) {
   const pathname = usePathname();
-  const { params, navigate, setParams } = useStudio();
+  const { params, navigate, setParams, showToast } = useStudio();
   const section = SECCIONES.find((item) => pathname === `/admin/${item.id}`);
   const category = section?.id === "veteranos" ? "Veteranos" : categoriaDe(params);
   const visibles = new Set<Seccion>(seccionesDelMenu(acceso).map((item) => item.id));
@@ -370,7 +370,7 @@ export function StudioShell({
           {acceso && (
             <div className={styles.cuenta}>
               <span>{acceso.nombre}</span>
-              <button type="button" onClick={() => void cerrarSesionYSalir()}>
+              <button type="button" onClick={() => void cerrarSesionYSalir(showToast)}>
                 Salir
               </button>
             </div>
@@ -549,7 +549,7 @@ export function StudioShell({
               {abierta.id === "mas" && acceso && (
                 <div className={`${styles.cuenta} ${styles.cuentaHoja}`}>
                   <span>{acceso.nombre}</span>
-                  <button type="button" onClick={() => void cerrarSesionYSalir()}>
+                  <button type="button" onClick={() => void cerrarSesionYSalir(showToast)}>
                     Salir
                   </button>
                 </div>

@@ -214,6 +214,22 @@ describe("acceso con usuario y contraseña", () => {
     expect(await acceso.entrar("dani", "nueva-clave-2026")).toMatchObject({ ok: true });
   });
 
+  it("Usuarios impide cambiar la propia contraseña o desactivarse", async () => {
+    const { acceso, admin } = await entorno();
+    await acceso.entrar("mou", "portero-2026");
+    expect(await acceso.ponerClave(admin.id, "otra-clave")).toMatchObject({ ok: false, error: expect.stringContaining("Mi cuenta") });
+    expect(await acceso.darAcceso(admin.id, false)).toMatchObject({ ok: false });
+    expect(await acceso.entrar("mou", "portero-2026")).toMatchObject({ ok: true });
+  });
+
+  it("Mi cuenta comparte con Entrar las reservas de comprobación", async () => {
+    const { acceso } = await entorno();
+    await acceso.entrar("dani", "mister-2026");
+    const resultados = await Promise.all(Array.from({ length: 6 }, () => acceso.cambiarMiClave("misma-clave-de-prueba", "nueva-clave")));
+    expect(resultados.filter(r => !r.ok && r.error.includes("Demasiados intentos"))).toHaveLength(1);
+    expect(await acceso.entrar("dani", "mister-2026")).toMatchObject({ ok: false, error: expect.stringContaining("Demasiados intentos") });
+  });
+
   it("tras varios fallos seguidos hay que esperar, aunque luego se acierte", async () => {
     const { acceso } = await entorno();
     for (let i = 0; i < 5; i += 1) await acceso.entrar("dani", "fallo-numero-x");

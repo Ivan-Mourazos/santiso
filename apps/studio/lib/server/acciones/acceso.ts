@@ -1,5 +1,7 @@
 "use server";
 
+import { schema } from "@santiso/db";
+import { and, eq } from "drizzle-orm";
 import { crearFreno } from "@/lib/acceso/intentos";
 import { exito, fallo, type Resultado } from "@/lib/resultado";
 import {
@@ -41,26 +43,34 @@ async function intentar<T>(mensaje: string, operacion: () => Promise<T>): Promis
   }
 }
 
+function reservarIntento(usuario: string) {
+  const intento = freno.reservar(usuario);
+  if (!intento.acierto) {
+    throw new ErrorDeUsuario(`Demasiados intentos. Espera ${Math.ceil(intento.espera / 60_000)} min y vuelve a probar.`);
+  }
+  return intento.acierto;
+}
+
 /** Entra con usuario y contraseña. Es pública: no pasa por el control de acceso. */
 export async function entrar(usuario: string, clave: string): Promise<Resultado<null>> {
   const quien = usuario.trim().toLowerCase();
   if (!quien || !clave) return fallo("Escribe tu usuario y tu contraseña.");
-  const espera = freno.espera(quien);
-  if (espera > 0) {
-    return fallo(
-      `Demasiados intentos. Espera ${Math.ceil(espera / 60_000)} min y vuelve a probar.`,
-    );
-  }
   return intentar("No se pudo entrar. Vuelve a intentarlo.", async () => {
+    const acierto = reservarIntento(quien);
     const { db } = await obtenerDbSinControl();
     const encontrado = await comprobarCredenciales(db, quien, clave);
     if (!encontrado) {
-      freno.fallo(quien);
       // Sin decir cuál de las dos cosas falla.
       throw new ErrorDeUsuario("Usuario o contraseña incorrectos.");
     }
-    freno.acierto(quien);
-    await abrirSesion(encontrado.id);
+    await abrirSesion(async (tx) => {
+      const vigente = await tx.select({ id: schema.usuarios.id }).from(schema.usuarios)
+        .where(and(eq(schema.usuarios.id, encontrado.id), eq(schema.usuarios.activo, true),
+          eq(schema.usuarios.claveHash, encontrado.claveHash))).get();
+      if (!vigente) throw new ErrorDeUsuario("Usuario o contraseña incorrectos.");
+      return vigente.id;
+    });
+    acierto();
     return null;
   });
 }
@@ -75,10 +85,10 @@ export async function crearPrimerAdministrador(entrada: {
   clave: string;
 }): Promise<Resultado<null>> {
   return intentar("No se pudo crear el administrador.", async () => {
-    const { db } = await obtenerDbSinControl();
-    if (await hayUsuarios(db)) throw new ErrorDeUsuario("Ya hay un administrador. Entra con él.");
-    const creado = await crearUsuario(db, { ...entrada, rol: "admin" });
-    await abrirSesion(creado.id);
+    await abrirSesion(async (tx) => {
+      if (await hayUsuarios(tx)) throw new ErrorDeUsuario("Ya hay un administrador. Entra con él.");
+      return (await crearUsuario(tx, { ...entrada, rol: "admin" })).id;
+    });
     return null;
   });
 }
@@ -90,11 +100,12 @@ export async function salir(): Promise<Resultado<null>> {
   });
 }
 
-export async function cargarUsuarios(): Promise<Resultado<UsuarioDto[]>> {
+export async function cargarUsuarios(): Promise<Resultado<(UsuarioDto & { soyYo: boolean })[]>> {
   return intentar("No se pudieron cargar los usuarios.", async () => {
     await exigirAdmin();
     const { db } = await obtenerDb();
-    return listarUsuarios(db);
+    const yo = await usuarioActual();
+    return (await listarUsuarios(db)).map((u) => ({ ...u, soyYo: yo?.id === u.id }));
   });
 }
 
@@ -120,7 +131,8 @@ export async function ponerClave(usuarioId: string, clave: string): Promise<Resu
     await exigirAdmin();
     const { db } = await obtenerDb();
     const yo = await usuarioActual();
-    await cambiarClave(db, usuarioId, clave, yo?.id === usuarioId ? await sesionActual() : undefined);
+    if (yo?.id === usuarioId) throw new ErrorDeUsuario("Cambia tu contraseña desde Mi cuenta.");
+    await cambiarClave(db, usuarioId, clave);
     return null;
   });
 }
@@ -144,10 +156,13 @@ export async function cambiarMiClave(actual: string, nueva: string): Promise<Res
     const yo = await usuarioActual();
     if (!yo?.id) throw new ErrorDeAcceso("Hay que entrar con usuario y contraseña.");
     const { db } = await obtenerDb();
-    if (!(await comprobarCredenciales(db, yo.usuario, actual))) {
+    const acierto = reservarIntento(yo.usuario);
+    const verificado = await comprobarCredenciales(db, yo.usuario, actual);
+    if (!verificado) {
       throw new ErrorDeUsuario("La contraseña actual no es esa.");
     }
-    await cambiarClave(db, yo.id, nueva, await sesionActual());
+    acierto();
+    await cambiarClave(db, yo.id, nueva, await sesionActual(), verificado.claveHash);
     return null;
   });
 }

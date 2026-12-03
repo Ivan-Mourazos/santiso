@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { huellaDeToken, nuevoToken } from "@/lib/acceso/claves";
 import { COOKIE_SESION, accesoActivo } from "@/lib/acceso/config";
+import type { TxAcceso } from "./usuarios";
 import { enSistema, obtenerDbSinControl } from "@/lib/server/db";
 
 export type Rol = (typeof schema.ROLES_USUARIO)[number];
@@ -80,15 +81,15 @@ export async function exigirAdmin(): Promise<void> {
 }
 
 /** Abre sesión para un usuario y deja la cookie puesta. */
-export async function abrirSesion(usuarioId: string): Promise<void> {
+export async function abrirSesion(identificar: (tx: TxAcceso) => Promise<string>): Promise<void> {
   const token = nuevoToken();
   const expira = new Date(Date.now() + DIAS_SESION * 86_400_000);
   const { db } = await obtenerDbSinControl();
-  // De paso se limpian las caducadas: nadie más lo hace.
-  await db.delete(schema.sesiones).where(lt(schema.sesiones.expiraEn, new Date().toISOString()));
-  await db
-    .insert(schema.sesiones)
-    .values({ id: huellaDeToken(token), usuarioId, expiraEn: expira.toISOString() });
+  await db.transaction(async (tx) => {
+    const usuarioId = await identificar(tx);
+    await tx.delete(schema.sesiones).where(lt(schema.sesiones.expiraEn, new Date().toISOString()));
+    await tx.insert(schema.sesiones).values({ id: huellaDeToken(token), usuarioId, expiraEn: expira.toISOString() });
+  });
   // Por Tailscale llega por HTTPS; en el propio ordenador, por HTTP a 127.0.0.1.
   const https = (await headers()).get("x-forwarded-proto") === "https";
   (await cookies()).set(COOKIE_SESION, token, {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { LARGO_MINIMO_CLAVE } from "@/lib/acceso/largo";
 import {
@@ -26,7 +27,7 @@ const VACIO = { nombre: "", usuario: "", clave: "", rol: "tecnico" as keyof type
 
 /** Quién puede entrar al Studio. Solo la ve el administrador. */
 export default function AdminUsuarios({ showToast, showConfirm }: Props) {
-  const [usuarios, setUsuarios] = useState<UsuarioDto[]>([]);
+  const [usuarios, setUsuarios] = useState<(UsuarioDto & { soyYo: boolean })[]>([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState(VACIO);
@@ -143,7 +144,7 @@ export default function AdminUsuarios({ showToast, showConfirm }: Props) {
                   {ROLES[usuario.rol]}
                   {!usuario.activo && <small>Sin acceso</small>}
                 </p>
-                <div className={styles.acciones}>
+                {usuario.soyYo ? <Link href="/admin/cuenta">Mi cuenta</Link> : <div className={styles.acciones}>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -174,7 +175,7 @@ export default function AdminUsuarios({ showToast, showConfirm }: Props) {
                   >
                     {usuario.activo ? "Quitar acceso" : "Devolver acceso"}
                   </Button>
-                </div>
+                </div>}
               </li>
             ))}
           </ul>

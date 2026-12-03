@@ -1,41 +1,39 @@
-/** Fallos seguidos que se toleran antes de hacer esperar. */
+/** Límites compartidos por Entrar y Mi cuenta en este proceso. */
 export const MAX_FALLOS = 5;
-/** Lo que hay que esperar después, y la ventana en la que cuentan los fallos. */
 export const ESPERA_MS = 15 * 60_000;
+export const MAX_POR_MINUTO = 60;
 
-interface Registro {
-  fallos: number;
-  ultimo: number;
-}
-
-/**
- * Freno a quien prueba contraseñas: tras `MAX_FALLOS` fallos seguidos con un usuario, ese
- * usuario no puede intentarlo durante `ESPERA_MS`. Vive en memoria: reiniciar el servidor lo
- * borra, que para una herramienta de dos personas es suficiente.
- */
 export function crearFreno() {
-  const registros = new Map<string, Registro>();
-  const vigente = (clave: string, ahora: number) => {
-    const registro = registros.get(clave);
-    if (registro && ahora - registro.ultimo >= ESPERA_MS) {
-      registros.delete(clave);
-      return undefined;
-    }
-    return registro;
-  };
+  const cuentas = new Map<string, { ultimo: number; intentos: number[] }>();
+  const minuto: number[] = [];
+  let secuencia = 0;
   return {
-    /** Milisegundos que faltan para poder intentarlo; 0 si se puede ya. */
-    espera(clave: string, ahora = Date.now()): number {
-      const registro = vigente(clave, ahora);
-      if (!registro || registro.fallos < MAX_FALLOS) return 0;
-      return ESPERA_MS - (ahora - registro.ultimo);
-    },
-    fallo(clave: string, ahora = Date.now()): void {
-      const registro = vigente(clave, ahora);
-      registros.set(clave, { fallos: (registro?.fallos ?? 0) + 1, ultimo: ahora });
-    },
-    acierto(clave: string): void {
-      registros.delete(clave);
+    reservar(clave: string, ahora = Date.now()) {
+      while (minuto.length && ahora - minuto[0]! >= 60_000) minuto.shift();
+      for (const [usuario, cuenta] of cuentas) {
+        if (ahora - cuenta.ultimo >= ESPERA_MS) cuentas.delete(usuario);
+      }
+      const cuenta = cuentas.get(clave) ?? { ultimo: ahora, intentos: [] };
+      const espera = Math.max(
+        cuenta.intentos.length >= MAX_FALLOS ? cuenta.ultimo + ESPERA_MS - ahora : 0,
+        minuto.length >= MAX_POR_MINUTO ? minuto[0]! + 60_000 - ahora : 0,
+      );
+      if (espera > 0) return { espera } as const;
+
+      const turno = ++secuencia;
+      minuto.push(ahora);
+      cuenta.intentos.push(turno);
+      cuenta.ultimo = ahora;
+      cuentas.set(clave, cuenta);
+      return {
+        espera: 0,
+        acierto() {
+          // Un acierto lento no borra intentos que llegaron después.
+          if (cuentas.get(clave) !== cuenta) return;
+          cuenta.intentos = cuenta.intentos.filter((intento) => intento > turno);
+          if (!cuenta.intentos.length) cuentas.delete(clave);
+        },
+      } as const;
     },
   };
 }
