@@ -2,7 +2,7 @@
 
 import { schema } from "@santiso/db";
 import { type Categoria, normalizarCategoria } from "@santiso/domain";
-import { and, eq, isNull, max, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, or } from "drizzle-orm";
 import type { StaffDto } from "@/lib/dto";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import {
@@ -15,6 +15,11 @@ import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { guardarImagenOpcional } from "@/lib/server/imagen";
 import { resolverTemporada } from "@/lib/server/temporada";
 import { normalizarTipoStaff } from "@/lib/server/tipos-staff";
+
+/** El técnico lleva su cuerpo técnico; la directiva solo la toca el administrador. */
+async function permisoSobre(tipo: string) {
+  return tipo === "tecnico" ? null : soloAdmin();
+}
 
 /** Staff de una temporada; sin `temporadaId`, la activa. */
 export async function cargarStaff(
@@ -40,8 +45,6 @@ export async function cargarCandidatosStaff(
  * - `inscripcionId` es el papel de esa temporada: vacío lo crea; con valor, lo reescribe entero.
  */
 export async function guardarMiembroStaff(formulario: FormData): Promise<Resultado<StaffDto>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
   const id = String(formulario.get("id") ?? "").trim();
   const inscripcionId = String(formulario.get("inscripcionId") ?? "").trim();
   const nombre = String(formulario.get("nombre") ?? "").trim();
@@ -51,6 +54,8 @@ export async function guardarMiembroStaff(formulario: FormData): Promise<Resulta
 
   const tipo = normalizarTipoStaff(String(formulario.get("tipo") ?? ""));
   if (!tipo) return fallo("Tipo de staff desconocido.", { tipo: "No válido" });
+  const sinPermiso = await permisoSobre(tipo);
+  if (sinPermiso) return sinPermiso;
 
   // El CHECK de la tabla exige categoría en los técnicos y su ausencia en la directiva.
   let categoria: Categoria | null = null;
@@ -153,13 +158,19 @@ export async function incorporarStaff(entrada: {
   temporadaId?: string | null;
   inscripciones: string[];
 }): Promise<Resultado<number>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
   const temporada = await resolverTemporada(entrada.temporadaId);
   if (!temporada) return fallo("No hay temporada de destino.");
   if (entrada.inscripciones.length === 0) return exito(0);
 
   const { db } = await obtenerDb();
+  const origenes = await db
+    .select({ tipo: schema.staffTemporada.tipo })
+    .from(schema.staffTemporada)
+    .where(inArray(schema.staffTemporada.id, entrada.inscripciones));
+  for (const tipo of new Set(origenes.map((o) => o.tipo))) {
+    const sinPermiso = await permisoSobre(tipo);
+    if (sinPermiso) return sinPermiso;
+  }
   return capturar("No se pudo incorporar al staff.", async () =>
     db.transaction(async (tx) => {
       let incorporados = 0;
@@ -194,14 +205,20 @@ export async function incorporarStaff(entrada: {
 export async function quitarMiembroStaffDeTemporada(
   inscripcionId: string,
 ): Promise<Resultado<null>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
   const { db } = await obtenerDb();
+  const objetivo = await db
+    .select({ tipo: schema.staffTemporada.tipo })
+    .from(schema.staffTemporada)
+    .where(eq(schema.staffTemporada.id, inscripcionId))
+    .get();
+  if (!objetivo) return fallo("Papel de staff no editable");
+  const sinPermiso = await permisoSobre(objetivo.tipo);
+  if (sinPermiso) return sinPermiso;
   const resultado = await capturar("No se pudo quitar al miembro del staff.", async () =>
     db.transaction(async (tx) => {
       const [papel] = await tx
         .delete(schema.staffTemporada)
-        .where(and(eq(schema.staffTemporada.id, inscripcionId), or(isNull(schema.staffTemporada.categoria), eq(schema.staffTemporada.categoria, "Senior"))))
+        .where(and(eq(schema.staffTemporada.id, inscripcionId), eq(schema.staffTemporada.tipo, objetivo.tipo), or(isNull(schema.staffTemporada.categoria), eq(schema.staffTemporada.categoria, "Senior"))))
         .returning({ staffId: schema.staffTemporada.staffId });
       if (!papel) throw new Error("Papel de staff no editable");
       const [otro] = await tx

@@ -6,7 +6,6 @@ import { actaDeGuardado } from "@/lib/actas/transformar";
 import type { ParsedActa } from "@/lib/actas/types";
 import type { CampoDto, JugadorDto, PartidoActaDto } from "@/lib/dto";
 import { capturar, type Resultado } from "@/lib/resultado";
-import { guardarActaCompleta } from "../guardar-acta";
 import {
   alineacionPrevistaDePartido,
   resultadoDePartido,
@@ -108,8 +107,4 @@ export async function cargarActaPrevista(partidoId: string): Promise<Resultado<P
       marcadorVisitante: partido.golesVisitante === null ? "" : acta.marcadorVisitante,
     };
   });
-}
-
-export async function guardarActa(partidoId: string, acta: ParsedActa): Promise<Resultado<null>> {
-  return guardarActaCompleta(partidoId, acta);
 }

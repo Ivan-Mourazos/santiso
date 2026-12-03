@@ -34,7 +34,8 @@ type EstadoEditor = { clave: number; miembro: StaffDto | null } | null;
 
 export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: AdminStaffProps) {
   const { acceso, setParams } = useStudio();
-  const editable = acceso?.rol !== "tecnico";
+  // El técnico lleva su cuerpo técnico; la directiva solo la edita el administrador.
+  const editable = tipo === "Tecnico" || acceso?.rol !== "tecnico";
   // La temporada que se consulta sale de la URL (`?temporada=`); sin ella, la activa.
   const {
     temporadas,

@@ -2,6 +2,7 @@
 
 import { schema } from "@santiso/db";
 import { and, eq } from "drizzle-orm";
+import { errorDeUsuario } from "@/lib/acceso/claves";
 import { crearFreno } from "@/lib/acceso/intentos";
 import { exito, fallo, type Resultado } from "@/lib/resultado";
 import {
@@ -55,6 +56,9 @@ function reservarIntento(usuario: string) {
 export async function entrar(usuario: string, clave: string): Promise<Resultado<null>> {
   const quien = usuario.trim().toLowerCase();
   if (!quien || !clave) return fallo("Escribe tu usuario y tu contraseña.");
+  // Un usuario imposible no puede existir: se rechaza sin guardarlo en el freno, que vive en
+  // memoria y se llenaría con nombres enormes inventados. Tampoco se calcula el hash de claves enormes.
+  if (errorDeUsuario(quien) || clave.length > 200) return fallo("Usuario o contraseña incorrectos.");
   return intentar("No se pudo entrar. Vuelve a intentarlo.", async () => {
     const acierto = reservarIntento(quien);
     const { db } = await obtenerDbSinControl();

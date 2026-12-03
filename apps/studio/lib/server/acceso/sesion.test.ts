@@ -185,11 +185,30 @@ describe("acceso con usuario y contraseña", () => {
     for (const resultado of [
       await logos.guardarPatrocinador(f), await logos.borrarPatrocinador("p"), await logos.moverPatrocinador("p", 1),
       await equipos.guardarEquipo(f), await equipos.borrarEquipo("r"),
-      await staff.guardarMiembroStaff(f), await staff.incorporarStaff({ inscripciones: [] }),
-      await staff.quitarMiembroStaffDeTemporada("s"),
       await equipos.crearRivalLocal("federada", "Rival federado"),
       await equipos.inscribirEquipo("federada", "r"), await equipos.quitarEquipoDeCompeticion("federada", "r"),
     ]) expect(resultado).toEqual(denegado);
+    // La directiva es del administrador; el cuerpo técnico lo lleva el técnico.
+    const miembro = (tipo: string) => {
+      const datos = new FormData();
+      datos.set("nombre", "Persona");
+      datos.set("cargo", "Cargo");
+      datos.set("tipo", tipo);
+      if (tipo === "tecnico") datos.set("categoria", "Senior");
+      return datos;
+    };
+    expect(await staff.guardarMiembroStaff(miembro("directiva"))).toEqual(denegado);
+    const [directivo] = await db.insert(schema.staff).values({ nombre: "Presidente" })
+      .returning({ id: schema.staff.id });
+    const [papelDirectiva] = await db.insert(schema.staffTemporada).values({
+      temporadaId: "temporada", staffId: directivo!.id, tipo: "directiva", cargo: "Presidente", orden: 10,
+    }).returning({ id: schema.staffTemporada.id });
+    expect(await staff.quitarMiembroStaffDeTemporada(papelDirectiva!.id)).toEqual(denegado);
+    expect(await staff.incorporarStaff({ inscripciones: [papelDirectiva!.id] })).toEqual(denegado);
+    const ayudante = await staff.guardarMiembroStaff(miembro("tecnico"));
+    expect(ayudante).toMatchObject({ ok: true });
+    if (!ayudante.ok) throw new Error("sin ayudante");
+    expect(await staff.quitarMiembroStaffDeTemporada(ayudante.datos.inscripcion_id)).toMatchObject({ ok: true });
     expect(await equipos.crearRivalLocal("local", "U.D. Santiso F.C.")).toMatchObject({ ok: false });
     expect(await equipos.crearRivalLocal("local", "Rival local")).toMatchObject({ ok: true });
     const [rival] = await db.select().from(schema.equipos);
@@ -258,6 +277,17 @@ describe("acceso con usuario y contraseña", () => {
     });
     // A los demás no les afecta.
     expect(await acceso.entrar("mou", "portero-2026")).toMatchObject({ ok: true });
+  });
+
+  it("un usuario imposible se rechaza sin ocupar sitio en el freno", async () => {
+    const { acceso } = await entorno();
+    const enorme = "x".repeat(100_000);
+    for (let i = 0; i < 6; i += 1) {
+      expect(await acceso.entrar(enorme, "cualquier-clave")).toEqual({
+        ok: false,
+        error: "Usuario o contraseña incorrectos.",
+      });
+    }
   });
 
   it("las tareas del propio servidor pasan sin usuario", async () => {
