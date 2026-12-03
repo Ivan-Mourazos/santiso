@@ -40,7 +40,7 @@
   width: fit-content;
   margin-top: 2px;
   padding: 1px 8px;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-sm);
   font-size: var(--ui-text-xs);
   font-weight: 600;
   line-height: 1.3;

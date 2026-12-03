@@ -130,10 +130,10 @@
 .banco b {
   flex: none;
   width: 24px;
-  color: var(--marca-texto);
+  color: var(--text-muted);
   font-family: var(--ui-font-mono);
   font-size: var(--ui-text-sm);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

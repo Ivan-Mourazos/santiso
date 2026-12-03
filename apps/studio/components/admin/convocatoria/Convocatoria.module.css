@@ -32,7 +32,7 @@
 .contador {
   font-family: var(--ui-font-mono);
   font-weight: 600;
-  color: var(--marca-texto);
+  color: var(--text);
 }
 .panel h4 {
   margin: 0 0 6px;
@@ -40,29 +40,36 @@
   font-size: var(--ui-text-xs);
   font-weight: 600;
 }
+/* Lista de la F: casilla, dorsal y nombre con su demarcación debajo; una fila por jugador. */
 .jugadores {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
   list-style: none;
   padding: 0;
   margin: 0;
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  overflow: hidden;
 }
 .jugadores li {
   min-width: 0;
   display: grid;
 }
+.jugadores li + li {
+  border-top: 1px solid var(--linea);
+}
 .jugadores button {
   display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr) 1rem;
+  grid-template-columns: 22px 2ch minmax(0, 1fr);
+  grid-template-areas: "casilla dorsal identidad";
   align-items: center;
-  gap: var(--ui-space-2);
+  gap: var(--ui-space-3);
   width: 100%;
   min-height: 52px;
-  padding: 6px 10px;
+  padding: var(--ui-space-2) var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--relleno);
+  background: transparent;
   color: var(--text-muted);
   font: inherit;
   text-align: left;
@@ -70,18 +77,22 @@
 }
 @media (hover: hover) {
   .jugadores button:not(:disabled):hover {
-    background: var(--relleno-encima);
+    background: var(--relleno);
   }
 }
 .jugadores b {
-  color: var(--marca-texto);
+  grid-area: dorsal;
+  color: var(--text-muted);
   font-family: var(--ui-font-mono);
   font-size: var(--ui-text-sm);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .identidad {
+  grid-area: identidad;
+  display: grid;
+  gap: 2px;
   min-width: 0;
 }
 .nombre {
@@ -89,21 +100,38 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  color: var(--text);
   font-weight: 600;
   font-size: var(--ui-text-body);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.jugadores button[aria-pressed="true"] {
-  background: var(--marca-suave);
-  color: var(--text);
+.puesto {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
 }
+.jugadores button[aria-pressed="false"] .nombre {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+/* La casilla: vacía sin convocar, en color de marca con su ✓ al convocar. */
 .marcaSeleccion {
-  color: var(--marca-texto);
+  grid-area: casilla;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--ui-radius-sm);
+  box-shadow: inset 0 0 0 1.5px var(--campo-borde);
+  color: var(--sobre-marca);
+  font-size: var(--ui-text-sm);
   font-weight: 700;
-  text-align: right;
+  line-height: 1;
 }
-.jugadores button:focus-visible,
+.jugadores button[aria-pressed="true"] .marcaSeleccion {
+  background: var(--marca);
+  box-shadow: none;
+}.jugadores button:focus-visible,
 .detalles summary:focus-visible {
   outline: 2px solid var(--marca);
   outline-offset: 2px;

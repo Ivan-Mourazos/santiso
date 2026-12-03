@@ -1,4 +1,4 @@
-/* Hoja de «Más»: filas limpias agrupadas y pastillas de ajustes sin bordes de ruido. */
+/* Hoja de «Más» (estilo F): grupos con rótulo, filas con línea fina, icono gris y flecha. */
 .hoja {
   container-type: inline-size;
   display: grid;
@@ -18,7 +18,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border-radius: var(--ui-radius-lg);
-  background: var(--relleno);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   overflow: hidden;
 }
 
@@ -32,7 +33,7 @@
   border-bottom: 1px solid var(--linea);
   background: transparent;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--ui-text-body);
   line-height: 1.25;
   text-decoration: none;
@@ -43,11 +44,14 @@
   border-bottom: 0;
 }
 
-.tarjeta:hover {
-  background: var(--relleno-encima);
+@media (hover: hover) {
+  .tarjeta:hover {
+    background: var(--relleno);
+  }
 }
 
 .texto {
+  flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -66,13 +70,28 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--ui-radius-sm);
-  background: var(--marca-suave);
-  color: var(--marca-texto);
+  border-radius: var(--ui-radius);
+  background: var(--relleno);
+  color: var(--text-muted);
+}
+
+/* Flecha a la derecha: cada fila lleva a su pantalla. */
+.tarjeta::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--text-muted);
+  mask: var(--icono-chevron) center / contain no-repeat;
+  rotate: -90deg;
 }
 
 .tarjeta[aria-current="page"] {
   background: var(--marca-suave);
+  color: var(--marca-texto);
+}
+
+.tarjeta[aria-current="page"] .icono {
   color: var(--marca-texto);
 }
 

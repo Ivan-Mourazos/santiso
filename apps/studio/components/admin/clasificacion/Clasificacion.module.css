@@ -187,7 +187,7 @@
     background: var(--surface);
     border-radius: var(--ui-radius-lg);
     box-shadow: var(--sombra-panel);
-    padding: var(--ui-space-1) var(--ui-space-2);
+    padding: 0;
   }
   .cabecera h3 {
     position: absolute;
@@ -205,16 +205,32 @@
     min-width: 0;
     table-layout: fixed;
   }
+  /* Filas de 44 px con su línea de lado a lado, como en la F. */
   .tabla th,
   .tabla td {
-    padding: 0.25rem 0.25rem;
+    padding: 0 0.25rem;
+  }
+  .tabla th {
+    height: 36px;
+  }
+  .tabla th:first-child,
+  .tabla td:first-child {
+    padding-inline-start: var(--ui-space-3);
+  }
+  /* La última columna visible (las de prioridad baja se ocultan en móvil). */
+  .tabla th:nth-last-child(1 of :not([data-prioridad="false"])),
+  .tabla td:nth-last-child(1 of :not([data-prioridad="false"])) {
+    padding-inline-end: var(--ui-space-3);
   }
   .tabla th:first-child,
   .posicion {
-    width: 1.5rem;
+    width: calc(1.5rem + var(--ui-space-3));
   }
   .tabla th[data-prioridad="true"] {
     width: 2.35rem;
+  }
+  .tabla th[data-prioridad="true"]:nth-last-child(1 of :not([data-prioridad="false"])) {
+    width: calc(2.35rem + var(--ui-space-3));
   }
   .tabla [data-prioridad="false"] {
     display: none;
