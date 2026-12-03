@@ -173,12 +173,14 @@ export function Base({
           style={{ "--acento": cabecera.acento ?? "#f5c518" } as CSSProperties}
           data-lectura-bloque={marca}
         >
-          <h1
+          {/* Sin rol de encabezado: en la vista previa el cartel va dentro de la página y no
+              debe mezclarse con sus títulos. */}
+          <div
             className={b.titulo}
             style={{ fontSize: cuerpo(cabecera.titulo, ancho, 84, 54, 0.46) }}
           >
             {cabecera.titulo.toUpperCase()}
-          </h1>
+          </div>
           {cabecera.subtitulo && (
             <div className={b.subtitulo}>{cabecera.subtitulo.toUpperCase()}</div>
           )}

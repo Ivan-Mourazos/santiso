@@ -365,7 +365,8 @@ test("fichaje: elegir un jugador inscrito rellena el cartel y se sigue escribien
   const grande = page.getByLabel("En grande", { exact: true });
   await expect(grande).not.toHaveValue("");
   const apodo = await grande.inputValue();
-  await expect(lienzo(page).locator("h1")).toHaveText(apodo.toUpperCase());
+  // El nombre en grande es el `h2` del cartel (el `h1` es el de la página).
+  await expect(lienzo(page).locator("h2")).toHaveText(apodo.toUpperCase());
 
   // Lo rellenado se puede cambiar a mano, y el cartel sigue lo escrito.
   await page.getByLabel("Detalle", { exact: true }).fill("Chega do C.D. Arzúa");

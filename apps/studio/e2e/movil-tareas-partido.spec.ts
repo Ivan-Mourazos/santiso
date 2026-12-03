@@ -85,11 +85,22 @@ test("Resultado y O Noso 11 muestran sus previsualizaciones en orden", async ({ 
   await page.goto("/admin/carteles?plantilla=despues");
   const jornadas = page.getByRole("combobox", { name: "Jornada", exact: true });
   await expect(jornadas).toBeVisible();
-  const jugada = jornadas.locator("option:not([value=''])").filter({ hasText: /J\d+/ }).first();
-  await expect(jugada).toBeAttached();
-  await jornadas.selectOption((await jugada.getAttribute("value"))!);
-  await page.locator("summary").filter({ hasText: /^Carteles$/ }).click();
+  const jugadas = jornadas.locator("option:not([value=''])").filter({ hasText: /J\d+/ });
+  await expect(jugadas.first()).toBeAttached();
+  const valores = await jugadas.evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   const piezas = page.getByRole("list", { name: "Imágenes del carrusel" }).locator(":scope > li");
+  // Con el acta pendiente solo sale el Resultado: se usa la jornada más reciente con acta.
+  let abierto = false;
+  for (const valor of valores) {
+    await jornadas.selectOption(valor);
+    await page.waitForLoadState("networkidle");
+    if (!abierto) {
+      await page.locator("summary").filter({ hasText: /^Carteles$/ }).click();
+      abierto = true;
+    }
+    await expect(piezas.first()).toBeVisible();
+    if ((await piezas.count()) === 2) break;
+  }
   await expect(piezas).toHaveCount(2);
   for (const [i, nombre] of ["1 · Resultado", "2 · O Noso 11"].entries()) {
     const pieza = piezas.nth(i);

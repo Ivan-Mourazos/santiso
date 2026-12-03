@@ -160,3 +160,7 @@
 .contenido.historia .lista li {
   min-height: 64px;
 }
+/* Con más de 16 en 9:16, las filas se aprietan como en 4:5 para que quepan bajo la cabecera. */
+.contenido.historia[data-ampliada="true"] .lista li {
+  min-height: 56px;
+}
