@@ -436,6 +436,7 @@ export function peticionDeFormulario(
         ...logos,
         categoria: form.categoria,
         titulo: form.clasificacionNombre.trim() || form.competicion,
+        ...(form.clasificacionJornada ? { jornada: form.clasificacionJornada } : {}),
         escudoClub: escudoClubDe(recursos, form.categoria) || null,
       };
       if (form.clasificacionTipo === "copa") {
@@ -477,6 +478,7 @@ export function peticionDeFormulario(
               gc: f.gc,
               pts: f.pts,
               propio: esSantiso(f.nombre),
+              zona: f.zona ?? null,
             })),
         },
       };

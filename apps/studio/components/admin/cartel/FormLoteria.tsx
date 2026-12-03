@@ -8,12 +8,44 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
 import { Deslizador, Toggle } from "./Common";
 import styles from "./Formularios.module.css";
-import { HUECO_BAUL, TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
+import {
+  campanaLoteria,
+  HUECO_BAUL,
+  nombreCampanaLoteria,
+  TEXTO_BAUL,
+  type FormState,
+  type FotoLoteria,
+} from "./types";
 
 interface Props {
   form: FormState;
   set: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
-  handleLoteriaFile: (campo: FotoLoteria, file: File | null) => void;
+  handleLoteriaFile: (campo: FotoLoteria, file: File | null) => Promise<boolean>;
+}
+
+/**
+ * Número, precios y puntos de venda vienen de una campaña concreta. Al pasar a otra (otro año u
+ * otro sorteo) no se borra nada: se avisa de que son de la anterior hasta que se den por revisados.
+ */
+function AvisoCampana({ form, set }: Pick<Props, "form" | "set">) {
+  const campana = campanaLoteria(form);
+  if (campana === form.loteriaCampanaRevisada) return null;
+  return (
+    <div className={styles.avisoCampana} role="status">
+      <p>
+        Campaña <b>{nombreCampanaLoteria(campana)}</b>: el número, los precios y los puntos de
+        venda son de <b>{nombreCampanaLoteria(form.loteriaCampanaRevisada)}</b>. Revísalos antes de
+        publicar; no se ha borrado nada.
+      </p>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => set("loteriaCampanaRevisada", campana)}
+      >
+        Ya están revisados
+      </Button>
+    </div>
+  );
 }
 
 export const FormLoteria: React.FC<Props> = ({ form, set, handleLoteriaFile }) => (
@@ -52,6 +84,7 @@ export const FormLoteria: React.FC<Props> = ({ form, set, handleLoteriaFile }) =
           }}
         />
       </div>
+      <AvisoCampana form={form} set={set} />
       <Field
         label="Número"
         hint="Cinco cifras. Si el club juega dos, sepáralos con una coma."
@@ -81,7 +114,7 @@ export const FormLoteria: React.FC<Props> = ({ form, set, handleLoteriaFile }) =
         etiqueta="Foto del décimo"
         subir="Subir foto o escaneo del décimo"
         url={form.loteriaDecimoFoto}
-        onQuitar={() => handleLoteriaFile("loteriaDecimoFoto", null)}
+        onQuitar={() => void handleLoteriaFile("loteriaDecimoFoto", null)}
         onFile={(f) => handleLoteriaFile("loteriaDecimoFoto", f)}
       />
     </fieldset>
@@ -114,7 +147,7 @@ export const FormLoteria: React.FC<Props> = ({ form, set, handleLoteriaFile }) =
           subir="Subir la foto del baúl"
           url={form.loteriaBaulFoto}
           onFile={(f) => handleLoteriaFile("loteriaBaulFoto", f)}
-          onQuitar={() => handleLoteriaFile("loteriaBaulFoto", null)}
+          onQuitar={() => void handleLoteriaFile("loteriaBaulFoto", null)}
         />
         {form.loteriaBaulFoto && (
           <div className={styles.encuadre}>

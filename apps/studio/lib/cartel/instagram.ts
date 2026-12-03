@@ -154,41 +154,43 @@ const TEMAS: Record<string, { cabeza: string; tag: string }> = {
   formal: { cabeza: "📢 COMUNICADO OFICIAL", tag: "#Comunicado" },
 };
 
+/** Compacto: cabeza con el título, el texto tal cual se escribió y la etiqueta del club. */
 function textoAnuncio(f: FormState): string {
   const tema = TEMAS[f.multiusosTema] ?? TEMAS.formal!;
   const titulo = f.multiusosTitulo.trim();
-  const linhas = [titulo ? `${tema.cabeza} ${titulo.toUpperCase()}`.trim() : tema.cabeza];
-  if (f.multiusosTexto.trim()) linhas.push("", f.multiusosTexto.trim());
-  linhas.push("", hashtags(f.categoria, tema.tag));
-  return linhas.join("\n");
+  return [
+    titulo ? `${tema.cabeza} ${titulo.toUpperCase()}`.trim() : tema.cabeza,
+    f.multiusosTexto.trim(),
+    "#UDSantiso",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
+/** Compacto: qué tabla es, dónde va el Santiso (los mismos puntos que el cartel) y la etiqueta. */
 function textoClasificacion(f: FormState): string {
   const categoria = etiquetaCategoria(f.categoria);
   const nome = f.clasificacionNombre.trim();
   if (f.clasificacionTipo === "copa") {
-    return [
-      `🏆 ${nome || "COPA"} | ${categoria}`,
-      "",
-      "Así está o cadro. Seguimos! 💛🖤",
-      "",
-      hashtags(f.categoria, "#Copa"),
-    ].join("\n");
+    return [`🏆 ${nome || "Copa"} · ${categoria}`, "Así está o cadro.", "#UDSantiso"].join("\n");
   }
   const filas = (f.clasificacionData as FilaCartelClasificacion[]).filter((x) => "pts" in x);
   const indice = filas.findIndex((x) => /santiso/i.test(x.nombre));
-  const linhas = [`📊 CLASIFICACIÓN | ${categoria}${nome ? ` · ${nome}` : ""}`, ""];
+  const cabeza = [
+    "📊 Clasificación",
+    categoria,
+    f.clasificacionJornada ? `Xornada ${f.clasificacionJornada}` : "",
+    nome,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  let posto = "Así queda a táboa.";
   if (indice >= 0) {
     const nosa = filas[indice]!;
-    const posto = nosa.posicion ?? indice + 1;
-    linhas.push(
-      `Imos ${posto}º con ${nosa.pts} ${nosa.pts === 1 ? "punto" : "puntos"} (${nosa.pg}V ${nosa.pe}E ${nosa.pp}D).`,
-    );
-  } else {
-    linhas.push("Así queda a táboa tras a última xornada.");
+    const puntos = nosa.pts === 1 ? "punto" : "puntos";
+    posto = `Imos ${nosa.posicion ?? indice + 1}º con ${nosa.pts} ${puntos} (${nosa.pg}V ${nosa.pe}E ${nosa.pp}D).`;
   }
-  linhas.push("", "Seguimos traballando! 💛🖤", "", hashtags(f.categoria, "#Clasificacion"));
-  return linhas.join("\n");
+  return [cabeza, posto, "#UDSantiso"].join("\n");
 }
 
 function textoLoteria(f: FormState): string {
@@ -255,14 +257,15 @@ export function textoInstagram(tipo: TemplateId, f: FormState): string {
         volta: "VOLVE A CASA",
       };
       const quen = [f.fichaxeNombre.trim(), f.fichaxeApellido.trim()].filter(Boolean).join(" ");
-      const cuerpo = [
-        quen,
+      // Compacto: quién, su demarcación o procedencia y su frase, si la hay.
+      return [
+        `✍️ ${etiqueta[f.fichaxeTipo]}${quen ? `: ${quen}` : ""}`,
         f.fichaxeDetalle.trim(),
         f.fichaxeFrase.trim() && `«${f.fichaxeFrase.trim()}»`,
+        "#UDSantiso",
       ]
         .filter(Boolean)
         .join("\n");
-      return [`✍️ ${etiqueta[f.fichaxeTipo]}`, cuerpo, "#UDSantiso"].filter(Boolean).join("\n\n");
     }
     case "loteria":
       return textoLoteria(f);

@@ -43,6 +43,9 @@ interface Props {
   showToast: (msg: string, type?: "success" | "error") => void;
 }
 
+/** Carteles del club, sin partido: no necesitan los partidos, actas ni campos de la temporada. */
+const CARTELES_CLUB = ["clasificacion", "comunicado", "multiusos", "loteria"];
+
 export default function GeneradorCartel({
   templateId,
   partidoInicial,
@@ -51,11 +54,13 @@ export default function GeneradorCartel({
   showToast,
 }: Props) {
   const studio = useOptionalStudio();
+  const tipo = templateId || "proximos";
   const {
     form,
     set,
     equipos,
     jugadores,
+    elegirJugadorFichaxe,
     jugFileName,
     handleRivalSelect,
     handleRivalFile,
@@ -80,9 +85,9 @@ export default function GeneradorCartel({
   } = useCartelForm(partidoInicial, {
     // Desde el catálogo o Inicio el enlace trae la categoría: el formulario empieza por ella.
     categoria: studio?.params.get("categoria"),
+    carga: tipo === "fichaxe" ? "fichaje" : CARTELES_CLUB.includes(tipo) ? "club" : "partidos",
   });
 
-  const tipo = templateId || "proximos";
   // El partido elegido queda en la dirección: al ir a la ficha de un equipo y volver atrás,
   // la pantalla abre con el mismo partido.
   const elegirPartido: typeof loadMatchFromDb = (m) => {
@@ -358,6 +363,8 @@ export default function GeneradorCartel({
               set={set}
               jugFileName={jugFileName}
               handleJugadorFile={handleJugadorFile}
+              jugadores={jugadores}
+              onElegirJugador={elegirJugadorFichaxe}
             />
           )}
           {tipo === "comunicado" && <FormComunicado form={form} set={set} />}

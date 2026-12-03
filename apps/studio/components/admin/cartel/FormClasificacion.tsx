@@ -1,17 +1,22 @@
 /**
  * components/admin/cartel/FormClasificacion.tsx
- * Form panel for the "Clasificación / Copa" template.
+ * Datos del cartel de clasificación. La liga es la misma tabla que la pantalla de Liga (oficial
+ * de la federación si está al día; si no, calculada con los ajustes de puntos) y con sus zonas:
+ * el cartel no puede publicar otros puntos. La copa, su cuadro. Solo un torneo sin cobertura se
+ * escribe a mano.
  */
 
 import React, { useEffect, useState } from "react";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
-import { getClasificacionData } from "@/lib/cartel/clasificacion-data";
+import { textoFuente } from "@/lib/cartel/clasificacion-data";
+import { cargarClasificacionCartel } from "@/lib/server/acciones/clasificacion";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import { ErrorState } from "@/components/ui/foundation/States";
-import { CategorySelector, SectionLabel, Toggle } from "./Common";
+import { CategorySelector, SectionLabel } from "./Common";
 import { Button } from "@/components/ui/foundation/Button";
 import styles from "./Formularios.module.css";
 import type { FilaCartelClasificacion } from "@/lib/cartel/types";
+import type { PantallaClasificacion } from "@/lib/dto";
 import type { FormState } from "./types";
 
 interface Props {
@@ -19,68 +24,87 @@ interface Props {
   set: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
 }
 
+type Estado =
+  | { tipo: "cargando" }
+  | { tipo: "error"; mensaje: string }
+  | { tipo: "lista"; fuente: PantallaClasificacion["fuente"] | null };
+
 export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
-  const { competicionesEnCategoria, errorCompeticiones } = useCompeticiones(form.categoria);
-  const [loading, setLoading] = useState(false);
-  const [competicionId, setCompeticionId] = useState("");
+  const { competicionesEnCategoria, errorCompeticiones, loadingCompeticiones } = useCompeticiones(
+    form.categoria,
+  );
+  // Un cartel de clasificación es de una tabla: abre la primera liga de la categoría (la copa,
+  // si no hay liga). Lo que se elija después manda mientras exista en la categoría.
+  const [elegida, setElegida] = useState("");
+  const competicionId = competicionesEnCategoria.some((c) => c.id === elegida)
+    ? elegida
+    : ((
+        competicionesEnCategoria.find((c) => c.formato !== "eliminatoria") ??
+        competicionesEnCategoria[0]
+      )?.id ?? "");
+  const [estado, setEstado] = useState<Estado>({ tipo: "cargando" });
+  const [intento, setIntento] = useState(0);
   const [modoManual, setModoManual] = useState(false);
+  const competicion = competicionesEnCategoria.find((c) => c.id === competicionId);
+  const formato = competicion?.formato === "eliminatoria" ? "eliminatoria" : "liga";
 
-  // Auto-select a competition that belongs to the current category.
+  // La tabla de la competición elegida, en una sola petición, cada vez que cambia.
   useEffect(() => {
-    const firstCompetitionId = competicionesEnCategoria[0]?.id || "";
-    const selectedExists = competicionesEnCategoria.some((c) => c.id === competicionId);
-
-    if (!selectedExists) {
-      setCompeticionId(firstCompetitionId);
-    }
-  }, [competicionesEnCategoria, competicionId]);
-
-  // Fetch data when competition changes (solo si no es modo manual)
-  useEffect(() => {
-    if (modoManual) return;
-    if (!competicionId || !form.categoria) {
+    if (modoManual || loadingCompeticiones) return;
+    if (!competicionId || !competicion) {
       set("clasificacionData", []);
+      set("clasificacionJornada", "");
+      setEstado({ tipo: "lista", fuente: null });
       return;
     }
-
-    let isMounted = true;
-    setLoading(true);
-
-    getClasificacionData(form.categoria, competicionId)
-      .then((data) => {
-        if (!isMounted) return;
-        const comp = competicionesEnCategoria.find((c) => c.id === competicionId);
-        set("clasificacionTipo", comp?.formato === "eliminatoria" ? "copa" : "liga");
-        set("clasificacionNombre", comp?.nombre || "");
-        set("clasificacionData", data.equipos);
-      })
-      .catch(() => {
-        if (!isMounted) return;
+    let vigente = true;
+    setEstado({ tipo: "cargando" });
+    void cargarClasificacionCartel(competicionId, formato).then((resultado) => {
+      if (!vigente) return;
+      if (!resultado.ok) {
         set("clasificacionData", []);
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
+        setEstado({ tipo: "error", mensaje: resultado.error });
+        return;
+      }
+      const datos = resultado.datos;
+      set("clasificacionNombre", competicion.nombre);
+      if (datos.tipo === "copa") {
+        set("clasificacionTipo", "copa");
+        set("clasificacionJornada", "");
+        set("clasificacionData", datos.rondas);
+        setEstado({ tipo: "lista", fuente: null });
+      } else {
+        set("clasificacionTipo", "liga");
+        set(
+          "clasificacionJornada",
+          datos.fuente.tipo === "oficial" ? String(datos.fuente.jornada) : "",
+        );
+        set("clasificacionData", datos.filas);
+        setEstado({ tipo: "lista", fuente: datos.fuente });
+      }
+    });
     return () => {
-      isMounted = false;
+      vigente = false;
     };
+    // `set` y `competicion` cambian de identidad en cada render; manda la competición elegida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.categoria, competicionId, competicionesEnCategoria, modoManual]);
+  }, [competicionId, formato, modoManual, loadingCompeticiones, intento]);
 
-  /** En modo manual los datos son filas de tabla (en copa serían rondas). */
+  /** En modo manual los datos son filas de tabla. */
   const filasManuales = (): FilaCartelClasificacion[] =>
-    Array.isArray(form.clasificacionData)
+    form.clasificacionTipo === "liga" && Array.isArray(form.clasificacionData)
       ? [...(form.clasificacionData as FilaCartelClasificacion[])]
       : [];
 
+  const renumerar = (filas: FilaCartelClasificacion[]) =>
+    filas.map((f, i) => ({ ...f, posicion: i + 1 }));
+
   const handleAddManualTeam = () => {
     const current = filasManuales();
-    const nextPos = current.length + 1;
     current.push({
       id: `manual-${Date.now()}`,
-      posicion: nextPos,
-      nombre: nextPos === 1 ? "UD Santiso FC" : `Equipo ${nextPos}`,
+      posicion: current.length + 1,
+      nombre: "",
       escudo_url: "",
       pts: 0,
       pj: 0,
@@ -107,68 +131,20 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
   const handleRemoveManualTeam = (index: number) => {
     const current = filasManuales();
     current.splice(index, 1);
-    // Reindexar posiciones
-    const reindexed = current.map((item, idx) => ({ ...item, posicion: idx + 1 }));
-    set("clasificacionData", reindexed);
+    set("clasificacionData", renumerar(current));
   };
 
-  // Una copa o un torneo que no está en la federación: la tabla se escribe a mano.
+  // Un torneo que no está en la federación: se parte de la tabla que había (si era de liga) o
+  // de una vacía. Nunca de equipos inventados.
   const pasarAMano = () => {
     setModoManual(true);
-    if (!form.clasificacionData || form.clasificacionData.length === 0) {
-      set("clasificacionNombre", form.clasificacionNombre || "LIGA DA COSTA");
-      set("clasificacionTipo", "liga");
-      set("clasificacionData", [
-        {
-          id: "1",
-          posicion: 1,
-          nombre: "UD Santiso FC",
-          pts: 15,
-          pj: 5,
-          pg: 5,
-          pe: 0,
-          pp: 0,
-          gf: 14,
-          gc: 2,
-        },
-        {
-          id: "2",
-          posicion: 2,
-          nombre: "SD Dubra",
-          pts: 12,
-          pj: 5,
-          pg: 4,
-          pe: 0,
-          pp: 1,
-          gf: 10,
-          gc: 4,
-        },
-        {
-          id: "3",
-          posicion: 3,
-          nombre: "CF Dumbría",
-          pts: 10,
-          pj: 5,
-          pg: 3,
-          pe: 1,
-          pp: 1,
-          gf: 8,
-          gc: 5,
-        },
-        {
-          id: "4",
-          posicion: 4,
-          nombre: "Oroso CF",
-          pts: 9,
-          pj: 5,
-          pg: 3,
-          pe: 0,
-          pp: 2,
-          gf: 7,
-          gc: 6,
-        },
-      ]);
-    }
+    const filas = filasManuales();
+    set("clasificacionTipo", "liga");
+    set("clasificacionJornada", "");
+    set(
+      "clasificacionData",
+      renumerar(filas.map((f) => ({ ...f, id: f.id ?? f.equipo_id, zona: null }))),
+    );
   };
 
   return (
@@ -180,27 +156,11 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
         <div className={styles.clasificacionManual}>
           <div className={styles.campo}>
             <Field
-              label="Nombre de la competición"
-              placeholder="LIGA DA COSTA"
+              label="Nombre del torneo"
+              placeholder="Torneo de verán"
               value={form.clasificacionNombre}
               onChange={(e) => set("clasificacionNombre", e.target.value)}
             />
-          </div>
-
-          <div className={styles.campo} role="group" aria-label="Tipo de competición">
-            <span className={styles.etiqueta}>Tipo</span>
-            <div className={styles.interruptores}>
-              <Toggle
-                label="Liga"
-                active={form.clasificacionTipo === "liga"}
-                onClick={() => set("clasificacionTipo", "liga")}
-              />
-              <Toggle
-                label="Copa"
-                active={form.clasificacionTipo === "copa"}
-                onClick={() => set("clasificacionTipo", "copa")}
-              />
-            </div>
           </div>
 
           <SectionLabel>Equipos en la tabla</SectionLabel>
@@ -214,7 +174,9 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
                     aria-label={`Nombre del equipo ${idx + 1}`}
                     rows={2}
                     value={eq.nombre || ""}
-                    onChange={(e) => handleUpdateManualTeam(idx, "nombre", e.target.value.replace(/\n/g, " "))}
+                    onChange={(e) =>
+                      handleUpdateManualTeam(idx, "nombre", e.target.value.replace(/\n/g, " "))
+                    }
                   />
                 </div>
                 <Field
@@ -224,7 +186,9 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
                   type="number"
                   inputMode="numeric"
                   value={eq.pts ?? 0}
-                  onChange={(e) => handleUpdateManualTeam(idx, "pts", parseInt(e.target.value) || 0)}
+                  onChange={(e) =>
+                    handleUpdateManualTeam(idx, "pts", parseInt(e.target.value) || 0)
+                  }
                 />
                 <Field
                   label="Partidos jugados"
@@ -245,10 +209,7 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
                 </Button>
               </div>
             ))}
-            <Button size="sm" variant="secondary"
-              onClick={handleAddManualTeam}
-              
-            >
+            <Button size="sm" variant="secondary" onClick={handleAddManualTeam}>
               + Añadir equipo a la tabla
             </Button>
           </div>
@@ -259,7 +220,7 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
             <Select
               label="Competición"
               value={competicionId}
-              onChange={(e) => setCompeticionId(e.target.value)}
+              onChange={(e) => setElegida(e.target.value)}
             >
               {competicionesEnCategoria.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -269,21 +230,37 @@ export const FormClasificacion: React.FC<Props> = ({ form, set }) => {
             </Select>
           </div>
 
-          {loading ? (
-            <p className={styles.nota}>Cargando clasificación…</p>
+          {estado.tipo === "cargando" ? (
+            <p className={styles.nota} role="status">
+              Cargando clasificación…
+            </p>
+          ) : estado.tipo === "error" ? (
+            <ErrorState
+              title={estado.mensaje}
+              detail="El cartel no se publica con una tabla a medias."
+              action={<Button onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>}
+            />
           ) : !form.clasificacionData?.length ? (
-            <p className={styles.nota}>No hay datos para esta categoría y competición.</p>
+            <p className={styles.nota} role="status">
+              {competicionId
+                ? "Esta competición todavía no tiene equipos ni partidos."
+                : "No hay competiciones de esta categoría en la temporada."}
+            </p>
+          ) : estado.fuente ? (
+            <p className={styles.nota} role="status" data-fuente={estado.fuente.tipo}>
+              Igual que en Liga. {textoFuente(estado.fuente)}
+            </p>
           ) : null}
         </>
       )}
       <div className={styles.acciones}>
         {modoManual ? (
           <Button size="sm" variant="ghost" onClick={() => setModoManual(false)}>
-            Usar la de la federación
+            Volver a la tabla de Liga
           </Button>
         ) : (
           <Button size="sm" variant="ghost" onClick={pasarAMano}>
-            Hacerla a mano (copas y torneos)
+            Hacerla a mano (torneos sin federación)
           </Button>
         )}
       </div>

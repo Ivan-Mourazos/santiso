@@ -36,7 +36,9 @@ export function ImagenFormularioCartel({
     }
     setPreparando(true);
     try {
-      setErrorArchivo(!(await resultado));
+      const bien = await resultado;
+      setErrorArchivo(!bien);
+      if (bien) setArchivoElegido(archivo.name);
     } finally {
       setPreparando(false);
     }

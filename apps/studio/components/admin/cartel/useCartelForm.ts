@@ -16,7 +16,9 @@ import { cambiosDelDirecto } from "@/lib/cartel2/despues";
 import { cargarDirecto } from "@/lib/server/acciones/directo";
 import { sinConexion } from "@/lib/resultado";
 import { cargarEquiposDeCategoria } from "@/lib/server/acciones/equipos";
-import { TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
+import { cargarPlantillaCartel } from "@/lib/server/acciones/jugadores";
+import { fichaxeDeJugador } from "@/lib/cartel2/fichaxe";
+import { CAMPANA_LOTERIA, TEXTO_BAUL, type FormState, type FotoLoteria } from "./types";
 import type { SelectorMatch } from "./Common";
 import type { Player, CronEvent, NextMatch } from "@/lib/cartel/types";
 import { fetchCompeticiones, type CompetenciaRow } from "@/lib/lecturas-cliente";
@@ -31,6 +33,8 @@ interface CartelPlayer {
   categoria?: string | null;
   capitan?: boolean;
   posicion?: Posicion | null;
+  /** Foto de su ficha (`/media/…`), para el cartel de fichaje. */
+  foto_url?: string | null;
 }
 
 export interface CartelTeam {
@@ -105,6 +109,7 @@ const DEFAULT_FORM: FormState = {
   fichaxeDetalle: "",
   fichaxeFrase: "",
   fichaxeConEscudo: true,
+  fichaxeJugadorId: "",
   comunicadoTipo: "oficial",
   comunicadoTitulo: "",
   comunicadoTexto: "",
@@ -130,9 +135,11 @@ const DEFAULT_FORM: FormState = {
   loteriaBaulZoom: 1,
   // Iván, 22/11/2026: el texto del Baúl viene hecho, con los sitios de firmas de 2026.
   loteriaBaulTexto: TEXTO_BAUL,
+  loteriaCampanaRevisada: CAMPANA_LOTERIA,
   clasificacionTipo: "liga",
   clasificacionNombre: "",
   clasificacionData: [],
+  clasificacionJornada: "",
   showAssets: true,
 };
 
@@ -140,11 +147,15 @@ const DEFAULT_FORM: FormState = {
  * @param partidoInicial Partido que cargar al abrir (enlace desde «Jornada»). Solo se usa al
  * montar: cambiarlo después no vuelve a cargar nada.
  * @param opciones `categoria`: con la que abre y a la que vuelve «Limpiar datos» (`?categoria=`).
+ * `carga`: `"club"` para los carteles que no son de un partido (clasificación, fichaje,
+ * comunicado, celebración, lotaría): no traen partidos, actas ni campos de la temporada; el
+ * fichaje trae solo la plantilla (`"fichaje"`).
  */
 export function useCartelForm(
   partidoInicial?: string | null,
-  opciones: { categoria?: string | null } = {},
+  opciones: { categoria?: string | null; carga?: "partidos" | "club" | "fichaje" } = {},
 ) {
+  const carga = opciones.carga ?? "partidos";
   const categoriaInicial = CATEGORIAS_PROXIMOS.find((c) => c === opciones.categoria) ?? "Senior";
   const categoriaInicialRef = useRef(categoriaInicial);
   const [form, setForm] = useState<FormState>(() => ({
@@ -165,6 +176,8 @@ export function useCartelForm(
   const [competicionesCatalog, setCompeticionesCatalog] = useState<CompetenciaRow[]>([]);
   const catalogRef = useRef<CompetenciaRow[]>([]);
   const [jugFileName, setJugFileName] = useState("");
+  /** Foto puesta desde la ficha de un jugador (fichaje): se cambia al elegir a otro. */
+  const fotoDeFichaRef = useRef("");
   const fileUrlRef = useRef<string>("");
   const matchFileUrlsRef = useRef<Record<number, string>>({});
   const multiImg1Ref = useRef<string>("");
@@ -192,17 +205,21 @@ export function useCartelForm(
           });
         }
 
-        // Una sola acción trae partidos, plantilla y campos de la temporada activa; sin
-        // categoría, porque el generador trabaja con las tres.
-        const { partidos, jugadores: plantilla, campos: sedes } = await cargarPantallaActa();
-        if (plantilla.length > 0) setJugadores(plantilla as unknown as typeof jugadores);
-        if (sedes.length > 0) setCampos(sedes as unknown as typeof campos);
-
-        const equiposDeTodas = (
-          await Promise.all(["Senior", "Veteranos"].map((c) => cargarEquiposDeCategoria(c)))
-        ).flat();
-        setEquipos(equiposDeTodas as unknown as typeof equipos);
-        setDbMatches(partidos as unknown as SelectorMatch[]);
+        // Escudos del club (y de los rivales) de las dos categorías, a la vez que lo demás.
+        const equiposDeTodas = Promise.all(
+          ["Senior", "Veteranos"].map((c) => cargarEquiposDeCategoria(c)),
+        );
+        if (carga === "partidos") {
+          // Una sola acción trae partidos, plantilla y campos de la temporada activa; sin
+          // categoría, porque el generador trabaja con las tres.
+          const { partidos, jugadores: plantilla, campos: sedes } = await cargarPantallaActa();
+          if (plantilla.length > 0) setJugadores(plantilla as unknown as typeof jugadores);
+          if (sedes.length > 0) setCampos(sedes as unknown as typeof campos);
+          setDbMatches(partidos as unknown as SelectorMatch[]);
+        } else if (carga === "fichaje") {
+          setJugadores(await cargarPlantillaCartel());
+        }
+        setEquipos((await equiposDeTodas).flat() as unknown as typeof equipos);
         setErrorDatos(null);
       } catch (error) {
         // Sin respaldo inventado: antes se rellenaba con equipos y partidos escritos a mano,
@@ -218,7 +235,7 @@ export function useCartelForm(
       }
     }
     loadData();
-  }, [intentoDatos]);
+  }, [intentoDatos, carga]);
 
   useEffect(() => {
     // El registro de escudos por partido se modifica en el sitio, nunca se reasigna: capturarlo
@@ -268,6 +285,7 @@ export function useCartelForm(
       competicion: row?.nombre ?? "",
     });
     setJugFileName("");
+    fotoDeFichaRef.current = "";
     if (fileUrlRef.current) {
       URL.revokeObjectURL(fileUrlRef.current);
       fileUrlRef.current = "";
@@ -309,10 +327,51 @@ export function useCartelForm(
     try {
       const url = await prepararFotoSubida(file);
       setForm((p) => ({ ...p, jugadorFotoUrl: url }));
+      fotoDeFichaRef.current = "";
       setJugFileName(file.name);
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Fichaje desde la plantilla: rellena nombre, apodo, demarcación y la foto de su ficha. Lo
+   * demás sigue escribiéndose a mano. La foto de otro jugador elegido antes no se queda; una
+   * subida a mano, sí (si el elegido no tiene foto).
+   */
+  function elegirJugadorFichaxe(jugadorId: string) {
+    const j = jugadores.find((x) => x.id === jugadorId);
+    if (!j) {
+      setForm((p) => ({ ...p, fichaxeJugadorId: "" }));
+      return;
+    }
+    const datos = fichaxeDeJugador(j);
+    const fotoAnteriorDeFicha = fotoDeFichaRef.current;
+    setForm((p) => {
+      const conservarFoto = !datos.foto && p.jugadorFotoUrl !== fotoAnteriorDeFicha;
+      return {
+        ...p,
+        fichaxeJugadorId: j.id,
+        fichaxeNombre: datos.nombre,
+        fichaxeApellido: datos.apellido,
+        fichaxeDetalle: datos.detalle,
+        ...(conservarFoto
+          ? {}
+          : {
+              jugadorFotoUrl: datos.foto,
+              jugadorXOffset: 0.5,
+              jugadorYOffset: 0.5,
+              jugadorZoom: 1,
+            }),
+      };
+    });
+    if (datos.foto) {
+      fotoDeFichaRef.current = datos.foto;
+      setJugFileName("Foto de su ficha");
+    } else if (fotoAnteriorDeFicha) {
+      fotoDeFichaRef.current = "";
+      setJugFileName("");
     }
   }
 
@@ -468,7 +527,11 @@ export function useCartelForm(
     return () => window.clearTimeout(temporizador);
   }, [dbMatches]);
 
-  function handleMultiusosFile(num: 1 | 2, file: File | null) {
+  /**
+   * Imágenes de la celebración. Se reducen al tamaño del cartel como la del fichaje: una foto del
+   * móvil entera (10–20 MB) no cabría en la petición del PNG y no se podría compartir.
+   */
+  async function handleMultiusosFile(num: 1 | 2, file: File | null) {
     const ref = num === 1 ? multiImg1Ref : multiImg2Ref;
     const key = num === 1 ? "multiusosImg1Url" : "multiusosImg2Url";
 
@@ -478,23 +541,32 @@ export function useCartelForm(
     }
     if (!file) {
       set(key, "");
-      return;
+      return true;
     }
-    const url = URL.createObjectURL(file);
-    ref.current = url;
-    set(key, url);
+    try {
+      set(key, await prepararFotoSubida(file));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  /** Foto del décimo o de la cesta del Baúl: en memoria (`blob:`) hasta exportar. */
-  function handleLoteriaFile(campo: FotoLoteria, file: File | null) {
+  /** Foto del décimo o de la cesta del Baúl, reducida al tamaño del cartel. */
+  async function handleLoteriaFile(campo: FotoLoteria, file: File | null) {
     const anterior = fotosLoteriaRef.current[campo];
     if (anterior) URL.revokeObjectURL(anterior);
-    const url = file ? URL.createObjectURL(file) : "";
-    fotosLoteriaRef.current[campo] = url;
+    fotosLoteriaRef.current[campo] = "";
+    let url = "";
+    try {
+      url = file ? await prepararFotoSubida(file) : "";
+    } catch {
+      return false;
+    }
     set(campo, url);
     // Foto nueva del Baúl: el encuadre de la anterior no le sirve.
     if (campo === "loteriaBaulFoto")
       setForm((p) => ({ ...p, loteriaBaulX: 0.5, loteriaBaulY: 0.5, loteriaBaulZoom: 1 }));
+    return true;
   }
 
   return {
@@ -505,6 +577,7 @@ export function useCartelForm(
     equipos,
     setEquipos,
     jugadores,
+    elegirJugadorFichaxe,
     jugFileName,
     handleRivalSelect,
     handleRivalFile,

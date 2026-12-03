@@ -933,12 +933,13 @@ describe("texto de Instagram", () => {
     ]);
   });
 
-  it("clasificación: posto e puntos do Santiso", () => {
+  it("clasificación compacta: tabla, posto e puntos do Santiso", () => {
     const texto = textoInstagram(
       "clasificacion",
       formulario({
         clasificacionTipo: "liga",
         clasificacionNombre: "Tercera Futgal - Grupo 3",
+        clasificacionJornada: "12",
         clasificacionData: [
           { nombre: "Rival", posicion: 1, pj: 2, pg: 2, pe: 0, pp: 0, gf: 4, gc: 1, pts: 6 },
           {
@@ -955,7 +956,30 @@ describe("texto de Instagram", () => {
         ],
       }),
     );
-    expect(texto).toContain("Imos 2º con 4 puntos (1V 1E 0D).");
+    expect(texto.split("\n")).toEqual([
+      "📊 Clasificación · Sénior · Xornada 12 · Tercera Futgal - Grupo 3",
+      "Imos 2º con 4 puntos (1V 1E 0D).",
+      "#UDSantiso",
+    ]);
+  });
+
+  it("celebración y fichaje compactos, con #UDSantiso", () => {
+    expect(
+      textoInstagram(
+        "multiusos",
+        formulario({ multiusosTema: "celebracion", multiusosTitulo: "Campións!" }),
+      ).split("\n"),
+    ).toEqual(["🎉 CAMPIÓNS!", "Chega do Arzúa.", "#UDSantiso"]);
+    expect(
+      textoInstagram(
+        "fichaxe",
+        formulario({
+          fichaxeNombre: "Hugo",
+          fichaxeApellido: "Cea Amor",
+          fichaxeDetalle: "Medio centro",
+        }),
+      ).split("\n"),
+    ).toEqual(["✍️ NOVA INCORPORACIÓN: Hugo Cea Amor", "Medio centro", "#UDSantiso"]);
   });
 });
 

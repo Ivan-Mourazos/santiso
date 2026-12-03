@@ -294,6 +294,20 @@ button.partidoElegido:focus-visible {
   font-weight: 500;
 }
 
+/* Datos de otra campaña de la lotaría: pendiente de revisar (ámbar = pendiente). */
+.avisoCampana {
+  display: grid;
+  gap: var(--ui-space-2);
+  justify-items: start;
+  padding-left: var(--ui-space-3);
+  border-left: 3px solid var(--pendiente);
+  font-size: var(--ui-text-sm);
+}
+
+.avisoCampana p {
+  margin: 0;
+}
+
 .casillaBloque {
   margin-top: var(--ui-space-4);
   padding: var(--ui-space-3) var(--ui-space-4);

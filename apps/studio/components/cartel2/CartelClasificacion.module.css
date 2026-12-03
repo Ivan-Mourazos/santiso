@@ -53,6 +53,37 @@
   color: rgb(255 255 255 / 75%);
 }
 
+/* Zona de Liga del puesto: filete de su color a la izquierda del número. */
+.pos[data-zona] {
+  box-shadow: inset 8px 0 0 var(--zona);
+}
+
+/* Leyenda de las zonas, bajo la tabla: un filete como el de las filas y su nombre. */
+.leyenda {
+  caption-side: bottom;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  padding-top: calc(var(--fila) * 0.3);
+  font-size: calc(var(--fila) * 0.4);
+  letter-spacing: 0.08em;
+  color: rgb(255 255 255 / 85%);
+  text-align: left;
+}
+
+.leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.leyenda span::before {
+  content: "";
+  width: 8px;
+  height: 1.2em;
+  background: var(--zona);
+}
+
 .equipo {
   width: 520px;
   text-align: left !important;

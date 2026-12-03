@@ -14,7 +14,7 @@ import type { FormState, MultiusosTema } from "./types";
 interface Props {
   form: FormState;
   set: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
-  handleMultiusosFile: (num: 1 | 2, file: File | null) => void;
+  handleMultiusosFile: (num: 1 | 2, file: File | null) => Promise<boolean>;
 }
 
 export const TEMAS: { id: MultiusosTema; label: string; icon: string }[] = [
@@ -55,7 +55,7 @@ export const FormMultiusos: React.FC<Props> = ({ form, set, handleMultiusosFile 
             cambiar="Cambiar Imagen 1"
             url={form.multiusosImg1Url}
             onFile={(archivo) => handleMultiusosFile(1, archivo)}
-            onQuitar={() => handleMultiusosFile(1, null)}
+            onQuitar={() => void handleMultiusosFile(1, null)}
           />
           <ImagenFormularioCartel
             etiqueta="Segunda imagen (derecha)"
@@ -63,7 +63,7 @@ export const FormMultiusos: React.FC<Props> = ({ form, set, handleMultiusosFile 
             cambiar="Cambiar Imagen 2"
             url={form.multiusosImg2Url}
             onFile={(archivo) => handleMultiusosFile(2, archivo)}
-            onQuitar={() => handleMultiusosFile(2, null)}
+            onQuitar={() => void handleMultiusosFile(2, null)}
           />
         </div>
       </Collapsible>

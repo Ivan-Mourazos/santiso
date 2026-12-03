@@ -103,6 +103,8 @@ export interface FormState {
   fichaxeDetalle: string;
   fichaxeFrase: string;
   fichaxeConEscudo: boolean;
+  /** Jugador de la plantilla con el que se rellenó el fichaje; vacío si se escribió a mano. */
+  fichaxeJugadorId: string;
   // Comunicado oficial, parte médico o loito
   comunicadoTipo: "oficial" | "medico" | "loito";
   comunicadoTitulo: string;
@@ -132,11 +134,18 @@ export interface FormState {
   loteriaBaulY: number;
   loteriaBaulZoom: number;
   loteriaBaulTexto: string;
+  /**
+   * Campaña (`sorteo-año`) para la que se revisaron número, precio y puntos de venda. Si no es
+   * la elegida, el formulario avisa: son datos de otra campaña.
+   */
+  loteriaCampanaRevisada: string;
 
   // Clasificación
   clasificacionTipo: "liga" | "copa";
   clasificacionNombre: string;
   clasificacionData: DatosClasificacion;
+  /** Jornada de la tabla oficial («12»); vacía si es calculada o escrita a mano. */
+  clasificacionJornada: string;
 
   showAssets: boolean;
 }
@@ -163,4 +172,20 @@ export interface AssetUrls {
   rfgf: string;
   xuntaIsLeft: boolean;
   sponsors: string[];
+}
+
+/**
+ * Campaña de la lotaría para la que valen el número, los precios y los puntos de venda que trae
+ * el formulario (Iván, 22/10/2026). Otra campaña (otro año u otro sorteo) pide revisarlos.
+ */
+export const CAMPANA_LOTERIA = "nadal-2026";
+
+/** `sorteo-año` de lo elegido en el formulario, para compararlo con lo revisado. */
+export const campanaLoteria = (f: Pick<FormState, "loteriaSorteo" | "loteriaAnio">) =>
+  `${f.loteriaSorteo}-${f.loteriaAnio}`;
+
+/** «Nadal 2026» o «Neno 2027» (el do Neno se sortea el año siguiente). */
+export function nombreCampanaLoteria(campana: string) {
+  const [sorteo, anio] = campana.split("-");
+  return sorteo === "neno" ? `Neno ${Number(anio) + 1}` : `Nadal ${anio}`;
 }

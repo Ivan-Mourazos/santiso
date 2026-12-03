@@ -252,11 +252,13 @@ const fila = z.object({
   gc: entero,
   pts: z.number().int().min(-99).max(999),
   propio: z.boolean(),
+  zona: z.object({ nombre: texto(60), color }).nullable().optional(),
 });
 const clasificacionBase = {
   ...logos,
   categoria: texto(40),
   titulo: texto(200),
+  jornada: texto(10).optional(),
   escudoClub: imagen.nullable(),
 };
 const clasificacion = z.object({

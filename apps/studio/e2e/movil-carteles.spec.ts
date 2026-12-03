@@ -96,7 +96,7 @@ for (const ancho of [360, 390]) {
       expect(Math.round(Math.min(...altos))).toBeGreaterThanOrEqual(44);
       if (plantilla === "clasificacion")
         await page
-          .getByRole("button", { name: "Hacerla a mano (copas y torneos)", exact: true })
+          .getByRole("button", { name: "Hacerla a mano (torneos sin federación)", exact: true })
           .tap();
       // Las opciones móviles están plegadas; se revisan también sus controles al abrirlas.
       // Se abren solo los cerrados, de uno en uno: al abrir uno aparecen los que lleva dentro,

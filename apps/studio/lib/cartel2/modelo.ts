@@ -343,6 +343,8 @@ export interface FilaTabla {
   gc: number;
   pts: number;
   propio: boolean;
+  /** Zona de Liga de ese puesto (ascenso, descenso…): filete de color y leyenda al pie. */
+  zona?: { nombre: string; color: string } | null;
 }
 
 export interface RondaCopa {
@@ -358,6 +360,8 @@ export interface RondaCopa {
 export type DatosClasificacion = Logos & {
   categoria: string;
   titulo: string;
+  /** «12» si la tabla es la oficial de esa jornada; vacío si no consta. */
+  jornada?: string;
   escudoClub: string | null;
 } & ({ tipo: "liga"; filas: FilaTabla[] } | { tipo: "copa"; rondas: RondaCopa[] });
 
@@ -466,4 +470,34 @@ export function goleadores(goles: GolCartel[], lado: "local" | "visitante") {
     porJugador.set(nombre, (porJugador.get(nombre) ?? 0) + 1);
   }
   return [...porJugador.entries()].map(([nombre, goles]) => ({ nombre, goles }));
+}
+
+/** Cruces de una ronda que caben a la vez en el cuadro sin recortar el resto. */
+const CRUCES_POR_RONDA = 8;
+/** Cruces que caben en el cuadro entre todas las rondas. */
+const CRUCES_EN_CUADRO = 16;
+
+/**
+ * Rondas que pinta el cuadro de una copa. Sin las vacías (aún sin sorteo). Una ronda grande
+ * (fase previa, treintaidosavos…) no cabe entera: de ella va solo el cruce del Santiso, y si no
+ * jugó, no sale. Se cuentan desde la última, hasta cuatro rondas y lo que quepa.
+ */
+export function rondasDelCuadro(rondas: RondaCopa[]): RondaCopa[] {
+  const delSantiso = (p: RondaCopa["partidos"][number]) =>
+    /santiso/i.test(p.local) || /santiso/i.test(p.visitante);
+  const utiles = rondas
+    .map((r) => ({
+      ...r,
+      partidos: r.partidos.length > CRUCES_POR_RONDA ? r.partidos.filter(delSantiso) : r.partidos,
+    }))
+    .filter((r) => r.partidos.length > 0);
+  const elegidas: RondaCopa[] = [];
+  let cruces = 0;
+  for (const r of utiles.reverse()) {
+    if (elegidas.length === 4) break;
+    if (elegidas.length && cruces + r.partidos.length > CRUCES_EN_CUADRO) break;
+    elegidas.unshift(r);
+    cruces += r.partidos.length;
+  }
+  return elegidas;
 }
