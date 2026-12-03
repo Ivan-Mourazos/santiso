@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { huellaDeToken, nuevoToken } from "@/lib/acceso/claves";
 import { COOKIE_SESION, accesoActivo } from "@/lib/acceso/config";
+import type { TxAcceso } from "./usuarios";
 import { enSistema, obtenerDbSinControl } from "@/lib/server/db";
 
 export type Rol = (typeof schema.ROLES_USUARIO)[number];
@@ -79,18 +80,28 @@ export async function exigirAdmin(): Promise<void> {
   if (usuario.rol !== "admin") throw new ErrorDeAcceso("Solo el administrador puede hacer eso.");
 }
 
-/** Abre sesión para un usuario y deja la cookie puesta. */
-export async function abrirSesion(usuarioId: string): Promise<void> {
+/**
+ * Abre sesión y deja la cookie puesta. `identificar` da el usuario dentro de la misma
+ * transacción que crea la sesión (comprobar que sigue activo, o crear el primer administrador).
+ */
+export async function abrirSesion(identificar: (tx: TxAcceso) => Promise<string>): Promise<void> {
   const token = nuevoToken();
   const expira = new Date(Date.now() + DIAS_SESION * 86_400_000);
   const { db } = await obtenerDbSinControl();
-  // De paso se limpian las caducadas: nadie más lo hace.
-  await db.delete(schema.sesiones).where(lt(schema.sesiones.expiraEn, new Date().toISOString()));
-  await db
-    .insert(schema.sesiones)
-    .values({ id: huellaDeToken(token), usuarioId, expiraEn: expira.toISOString() });
-  // Por Tailscale llega por HTTPS; en el propio ordenador, por HTTP a 127.0.0.1.
-  const https = (await headers()).get("x-forwarded-proto") === "https";
+  await db.transaction(async (tx) => {
+    const usuarioId = await identificar(tx);
+    await tx.delete(schema.sesiones).where(lt(schema.sesiones.expiraEn, new Date().toISOString()));
+    await tx.insert(schema.sesiones).values({ id: huellaDeToken(token), usuarioId, expiraEn: expira.toISOString() });
+  });
+  // Por Tailscale llega por HTTPS; en el propio ordenador, por HTTP a 127.0.0.1. Si un proxy
+  // encadena varios valores, manda el primero (el que vio el navegador).
+  const cabeceras = await headers();
+  const proto = cabeceras.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const https = proto === "https";
+  const host = cabeceras.get("x-forwarded-host") ?? cabeceras.get("host") ?? "";
+  if (!https && !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) {
+    console.warn("[acceso] Sesión abierta sin HTTPS fuera de localhost. Comprueba el proxy.");
+  }
   (await cookies()).set(COOKIE_SESION, token, {
     httpOnly: true,
     secure: https,

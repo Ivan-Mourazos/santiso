@@ -9,6 +9,7 @@ import { FiltrosMovil, useEsMovil } from "@/components/ui/foundation/FiltrosMovi
 import { partidosRecientes } from "@/lib/calendario/partidos-recientes";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import { borrarJornada } from "@/lib/server/acciones/calendario";
+import RivalesLocales from "./RivalesLocales";
 import Descansos from "./Descansos";
 import DialogoJornadas from "./DialogoJornadas";
 import FilaPartido, { CabeceraPartidos } from "./FilaPartido";
@@ -40,8 +41,8 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
   const anterioresAbiertos = anterioresEn === claveAnteriores;
   const recientes = partidosRecientes(c.partidos);
   const partidosVisibles = movil && !anterioresAbiertos ? recientes.actuales : c.partidos;
-  const { setParams } = useStudio();
-  const [dialogo, setDialogo] = useState<"jornadas" | null>(null);
+  const { setParams, acceso } = useStudio();
+  const [dialogo, setDialogo] = useState<"jornadas" | "rivales" | null>(null);
   /** Solo en móvil: lo que se usa una vez al año (crear o borrar jornadas) queda plegado. */
   const [gestion, setGestion] = useState(false);
   useUnsavedChanges(c.partidos.some(c.conCambios));
@@ -201,15 +202,22 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
               Borrar jornada
             </Button>
           )}
-          <p className={styles.nota}>
+          {competicion && c.competicionLocal && (
+            <Button size="sm" variant="secondary" onClick={() => setDialogo("rivales")}>Rivales…</Button>
+          )}
+          {acceso?.rol !== "tecnico" && <p className={styles.nota}>
             <Link href="/admin/temporadas">Gestionar temporadas</Link> ·{" "}
             <Link href={`/admin/equipos?categoria=${encodeURIComponent(categoria)}`}>
               Gestionar competiciones
             </Link>
-          </p>
+          </p>}
         </div>
       </section>
 
+      {dialogo === "rivales" && competicion && c.competicionLocal && (
+        <RivalesLocales competicion={competicion} categoria={categoria} cerrar={() => setDialogo(null)}
+          actualizado={() => { void c.cargarBase(); showToast("Rivales actualizados"); }} />
+      )}
       {c.competicionesEnCategoria.length === 0 ? (
         <EmptyState
           title={`${categoria} no tiene competiciones en esta temporada.`}

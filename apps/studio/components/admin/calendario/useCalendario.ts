@@ -45,7 +45,7 @@ export function useCalendario(categoria: string) {
   const [jornadas, setJornadas] = useState<Matchday[]>([]);
   const [equipos, setEquipos] = useState<Team[]>([]);
   const [campos, setCampos] = useState<CampoDto[]>([]);
-  const [competicionEnlazadaId, setCompeticionEnlazadaId] = useState<string | null>(null);
+  const [vinculo, setVinculo] = useState<{ id: string; enlazada: boolean } | null>(null);
   const [partidos, setPartidos] = useState<LeagueMatch[]>([]);
   const [descansos, setDescansos] = useState<DescansoDto[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -100,7 +100,7 @@ export function useCalendario(categoria: string) {
       );
       if (currentCompetition.current !== selectedCompetitionId) return;
       setCampos(cData);
-      setCompeticionEnlazadaId(competicionEnlazada ? selectedCompetitionId : null);
+      setVinculo({ id: selectedCompetitionId, enlazada: competicionEnlazada });
     } catch {
       // Sin equipos ni campos la pantalla sigue siendo útil: se ven los partidos igual.
     }
@@ -263,7 +263,9 @@ export function useCalendario(categoria: string) {
     ...competiciones,
     vista,
     setVista,
-    competicionEnlazada: competicionEnlazadaId === selectedCompetitionId,
+    cargarBase,
+    competicionLocal: vinculo?.id === selectedCompetitionId && !vinculo.enlazada,
+    competicionEnlazada: vinculo?.id === selectedCompetitionId && vinculo.enlazada,
     jornadas,
     equipos,
     campos,

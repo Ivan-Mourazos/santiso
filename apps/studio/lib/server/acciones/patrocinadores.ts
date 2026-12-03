@@ -12,6 +12,7 @@ import {
   listarPatrocinadores,
 } from "@/lib/server/consultas/patrocinadores";
 import { obtenerDb } from "@/lib/server/db";
+import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { guardarImagenOpcional } from "@/lib/server/imagen";
 
 /** Catálogo único: patrocinadores de web y logos de cartel en la misma lista (6D). */
@@ -50,6 +51,8 @@ export async function buscarCoincidenciaPatrocinador(
 export async function guardarPatrocinador(
   formulario: FormData,
 ): Promise<Resultado<PatrocinadorDto>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const id = String(formulario.get("id") ?? "").trim();
   const nombre = String(formulario.get("nombre") ?? "").trim();
   if (!nombre) return fallo("El nombre es obligatorio.", { nombre: "Obligatorio" });
@@ -134,6 +137,8 @@ export async function guardarPatrocinador(
 }
 
 export async function borrarPatrocinador(id: string): Promise<Resultado<null>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudo borrar el patrocinador.", async () => {
     await db.delete(schema.patrocinadores).where(eq(schema.patrocinadores.id, id));
@@ -177,6 +182,8 @@ async function renumerar(tx: Tx): Promise<void> {
 
 /** Sube (-1) o baja (1) un logo dentro de la barra del cartel. En los extremos no hace nada. */
 export async function moverPatrocinador(id: string, direccion: -1 | 1): Promise<Resultado<null>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   // La dirección llega de fuera: TypeScript no la valida en tiempo de ejecución.
   if (direccion !== -1 && direccion !== 1) return fallo("Dirección de movimiento no válida.");
 

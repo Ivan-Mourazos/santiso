@@ -75,6 +75,32 @@ test("la primera vez se crea el administrador y se entra", async ({ page }) => {
   await otro.close();
 });
 
+test("el proxy HTTPS recibe una cookie Secure y las cabeceras de protección", async ({ browser }) => {
+  const contexto = await browser.newContext({ extraHTTPHeaders: { "X-Forwarded-Proto": "https" } });
+  try {
+    const page = await contexto.newPage();
+    await entrar(page, ADMIN.usuario, ADMIN.clave);
+    await expect(page).toHaveURL(/\/admin\/inicio/);
+    const cookie = (await contexto.cookies()).find(c => c.name === "santiso_sesion");
+    expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: "Lax" });
+    for (const ruta of ["/admin/inicio", "/api/estado"]) {
+      const respuesta = await page.goto(ruta);
+      expect(respuesta?.status()).toBe(200);
+      expect(new URL(page.url()).pathname).toBe(ruta);
+      const h = (await respuesta!.allHeaders());
+      expect(h["x-powered-by"]).toBeUndefined();
+      expect(h["x-content-type-options"]).toBe("nosniff");
+      expect(h["referrer-policy"]).toBe("same-origin");
+      expect(h["x-frame-options"]).toBe("DENY");
+      expect(h["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+      expect(h["content-security-policy"]).toBeUndefined();
+      expect(h["content-security-policy-report-only"]).toContain("frame-ancestors 'none'");
+    }
+  } finally {
+    await contexto.close();
+  }
+});
+
 test("el administrador crea al míster", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, ADMIN);
   // Con sesión, la pantalla de entrada manda al panel.
@@ -108,17 +134,42 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await expect(menu.getByRole("link", { name: "Multas" })).toBeVisible();
   await menu.getByText("Más", { exact: true }).click();
   await expect(menu.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
-  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios"]) {
+  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios", "Directiva", "Equipos", "Patrocinadores y logos"]) {
     await expect(menu.getByRole("link", { name: reservada, exact: true })).toHaveCount(0);
   }
-  await page.goto("/admin/usuarios");
-  await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
+  for (const seccion of ["usuarios", "directiva", "equipos", "patrocinadores"]) {
+    await page.goto(`/admin/${seccion}`);
+    await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
+  }
   await expect(page.getByRole("heading", { name: "Quién puede entrar" })).toHaveCount(0);
 
   // Lo suyo sí funciona: los datos cargan con su sesión.
   expect((await contexto.request.get("/api/estado")).status()).toBe(200);
   await page.goto("/admin/multas");
   await expect(page.getByRole("heading", { name: "Multas", level: 1 })).toBeVisible();
+  await contexto.close();
+});
+
+test("el míster crea, quita e inscribe un rival desde Amistosos", async ({ browser }) => {
+  const { contexto, page } = await sesionDe(browser, MISTER);
+  await page.goto("/admin/calendario?categoria=Senior");
+  const abrir = page.getByRole("button", { name: "Rivales…" });
+  // En una competición con enlace federativo los rivales los trae la federación: no hay hoja.
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Copa Vestiario Ficticia" });
+  await expect(page.getByText("Competición federada")).toBeVisible();
+  await expect(abrir).toHaveCount(0);
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Liga 26/27" });
+  await abrir.click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByLabel("Nombre del rival").fill("Rival Amistoso de Prueba");
+  await hoja.getByRole("button", { name: "Crear e inscribir rival" }).click();
+  await expect(hoja).toHaveCount(0);
+  for (const alta of [false, true]) {
+    await abrir.click();
+    await hoja.getByLabel("Rival", { exact: true }).selectOption({ label: alta ? "Rival Amistoso de Prueba" : "Rival Amistoso de Prueba · inscrito" });
+    await hoja.getByRole("button", { name: alta ? "Inscribir rival" : "Quitar de la competición", exact: true }).click();
+    await expect(hoja).toHaveCount(0);
+  }
   await contexto.close();
 });
 
@@ -180,7 +231,7 @@ test("Archivo y Veteranos conservan los permisos de ambos roles", async ({ brows
 });
 
 test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
-  const movil = { viewport: { width: 360, height: 780 }, hasTouch: true };
+  const movil = { viewport: { width: 360, height: 800 }, hasTouch: true };
   for (const [quien, esperadas, ausente] of [
     [MISTER, ["Liga", "Equipo", "Más"], "Carteles"],
     [ADMIN, ["Liga", "Equipo", "Carteles", "Más"], "Multas"],
@@ -207,6 +258,17 @@ test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
       .locator("a, button")
       .evaluateAll((items) => items.filter((i) => i.scrollWidth > i.clientWidth + 1).length);
     expect(desbordadas).toBe(0);
+    await pestanas.getByRole("button", { name: "Más", exact: true }).click();
+    const hoja = page.getByRole("dialog");
+    await expect(hoja.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
+    for (const nombre of [/Directiva/i, /^Equipos$/, /Patrocinadores|Logos/i]) {
+      const enlace = hoja.getByRole("link", { name: nombre });
+      if (quien === ADMIN) await expect(enlace).toBeVisible();
+      else await expect(enlace).toHaveCount(0);
+    }
+    if (process.env.STUDIO_CAPTURAS_SEGURIDAD) {
+      await page.screenshot({ path: `../../tmp-capturas/seguridad/mas-${quien === ADMIN ? "admin" : "tecnico"}.png`, animations: "disabled" });
+    }
     await contexto.close();
   }
 });
@@ -301,27 +363,31 @@ test("quitar el acceso echa al momento a quien estaba dentro", async ({ browser 
     "Usuario o contraseña incorrectos.",
   );
 
-  // El administrador no puede dejarse fuera a sí mismo.
-  await expect(
-    admin.page.getByRole("button", { name: `Quitar el acceso a ${ADMIN.nombre}` }),
-  ).toBeVisible();
-  await admin.page.getByRole("button", { name: `Quitar el acceso a ${ADMIN.nombre}` }).click();
-  await admin.page.getByRole("dialog").getByRole("button").last().click();
-  await expect(admin.page.getByText("No puedes quitarte el acceso a ti mismo.")).toBeVisible();
+  const propia = admin.page.getByRole("listitem").filter({ hasText: ADMIN.nombre });
+  await expect(propia.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
+  await expect(propia.getByRole("button")).toHaveCount(0);
   await mister.contexto.close();
   await admin.contexto.close();
 });
 
-test("probar contraseñas tiene un límite", async ({ page }) => {
-  await page.goto("/entrar");
-  await page.getByLabel("Usuario").fill("alguien");
-  for (let intento = 0; intento < 5; intento += 1) {
-    await page.getByLabel("Contraseña").fill(`prueba-numero-${intento}`);
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.locator('p[role="alert"]')).toHaveText("Usuario o contraseña incorrectos.");
-    await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+test("se reserva cada intento antes de verificar en paralelo", async ({ browser }) => {
+  const contexto = await browser.newContext();
+  try {
+    const paginas = await Promise.all(Array.from({ length: 6 }, () => contexto.newPage()));
+    await Promise.all(paginas.map(async (pagina) => {
+      await pagina.goto("/entrar");
+      await pagina.getByLabel("Usuario").fill("usuario-de-prueba");
+      await pagina.getByLabel("Contraseña").fill("misma-clave-de-prueba");
+    }));
+    const resultados = await Promise.all(paginas.map(async (pagina) => {
+      await pagina.getByRole("button", { name: "Entrar" }).click();
+      const aviso = pagina.locator('p[role="alert"]');
+      await expect(aviso).toBeVisible();
+      return aviso.innerText();
+    }));
+    expect(resultados.filter((aviso) => aviso.includes("Demasiados intentos"))).toHaveLength(1);
+    expect(resultados.filter((aviso) => aviso.includes("incorrectos"))).toHaveLength(5);
+  } finally {
+    await contexto.close();
   }
-  await page.getByLabel("Contraseña").fill("otra-prueba-mas");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.locator('p[role="alert"]')).toContainText("Demasiados intentos");
 });

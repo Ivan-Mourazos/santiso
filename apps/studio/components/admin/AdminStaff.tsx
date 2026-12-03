@@ -34,6 +34,8 @@ type EstadoEditor = { clave: number; miembro: StaffDto | null } | null;
 
 export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: AdminStaffProps) {
   const { acceso, setParams } = useStudio();
+  // El técnico lleva su cuerpo técnico; la directiva solo la edita el administrador.
+  const editable = tipo === "Tecnico" || acceso?.rol !== "tecnico";
   // La temporada que se consulta sale de la URL (`?temporada=`); sin ella, la activa.
   const {
     temporadas,
@@ -170,11 +172,11 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
       <EmptyState
         title={`No hay ${plural}${categoriaDestino ? ` en ${categoriaDestino}` : ""} en ${temporadaNombre}.`}
         detail={
-          hayCandidatos
+          !editable ? undefined : hayCandidatos
             ? `Trae a quien sigue de ${candidatos?.origen} o da de alta a los nuevos.`
             : "Da de alta a los de esta temporada."
         }
-        action={
+        action={editable &&
           <div className={styles.acciones}>
             {hayCandidatos && (
               <Button onClick={() => setIncorporando(true)}>Añadir de {candidatos?.origen}</Button>
@@ -242,7 +244,7 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
                     </td>
                     <td className={`${styles.nombre} ${styles.celdaNombre}`}>
                       {/* Toda la fila abre el editor; «Quitar» va dentro, no en cada fila. */}
-                      <button
+                      {editable ? <button
                         type="button"
                         className={tipo === "Tecnico" ? styles.abrirFicha : `${styles.abrirFicha} ${styles.editarDirectiva} ${fila.edicion}`}
                         aria-haspopup="dialog"
@@ -252,7 +254,7 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
                         <strong className={tipo === "Tecnico" ? undefined : fila.nombre}>{m.nombre}</strong>
                         {/* En móvil la columna de cargo se oculta: se ve aquí, bajo el nombre. */}
                         <span className={styles.soloMovil}>{m.cargo}</span>
-                      </button>
+                      </button> : <><strong>{m.nombre}</strong><span className={styles.soloMovil}>{m.cargo}</span></>}
                     </td>
                     <td className={styles.celdaPosicion}>{m.cargo}</td>
                   </tr>
@@ -281,7 +283,7 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
             onCambiar={(id) => setParams({ temporada: id })}
           />
         </div>
-        {listo && staff.length > 0 && (
+        {editable && listo && staff.length > 0 && (
           <div className={styles.acciones}>
             {hayCandidatos && (
               <Button variant="secondary" onClick={() => setIncorporando(true)}>

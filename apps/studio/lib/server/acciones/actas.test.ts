@@ -64,7 +64,8 @@ async function entorno() {
     if (!encontrado) throw new Error(`sin jugador ${nombre}`);
     return encontrado.id;
   };
-  return { acciones: await import("./actas"), partidoId: partido.id, idDe };
+  const { guardarActaCompleta } = await import("../guardar-acta");
+  return { acciones: { guardarActa: guardarActaCompleta }, partidoId: partido.id, idDe };
 }
 
 const ref = (jugadorId: string): ActaPlayerRef => ({
@@ -116,7 +117,7 @@ async function estado(partidoId: string) {
   return { partido, participaciones, eventos };
 }
 
-describe("guardarActa", () => {
+describe("guardarActaCompleta", () => {
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
