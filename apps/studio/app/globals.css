@@ -39,7 +39,8 @@
     --sobre-marca: #18181b;
     --marca-suave: color-mix(in srgb, var(--marca) 15%, var(--surface));
     --pildora: light-dark(#fff, #45454c);
-    --linea: light-dark(#d7d7dc, #39393f);
+    /* Estilo F: líneas finas de 1 px en vez de sombras. */
+    --linea: light-dark(#e1e1e5, #2c2c31);
     --campo-borde: light-dark(#82828a, #71717a);
     --ok: light-dark(#15803d, #4ade80);
     --pendiente: light-dark(#b45309, #fbbf24);
@@ -49,14 +50,19 @@
     --linea-def: light-dark(#0284c7, #38bdf8);
     --linea-med: light-dark(#15803d, #4ade80);
     --linea-del: light-dark(#c2410c, #fb923c);
-    --sombra-panel: 0 1px 2px light-dark(rgb(0 0 0 / 4%), transparent),
-      0 10px 30px -14px light-dark(rgb(0 0 0 / 12%), transparent),
-      0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%));
+    /* El contorno de los paneles es una línea de 1 px (sombra sin difuminar: no mueve nada). */
+    --sombra-panel: 0 0 0 1px light-dark(#e4e4e7, rgb(255 255 255 / 8%));
     --sombra-campo: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
     --velo: rgb(0 0 0 / 60%);
     --visor-oscuro: #242427;
     --visor-texto: #fafafa;
     --halo-neutro: light-dark(rgb(0 0 0 / 35%), rgb(255 255 255 / 45%));
+    /* Aviso de tarea pendiente: ámbar suave en los dos temas (significa «pendiente»). */
+    --aviso-fondo: light-dark(#fff8d6, #2b2205);
+    --aviso-linea: light-dark(#ffe58a, #3a2d02);
+    --aviso-texto: light-dark(#7a4f00, #f5d24b);
+    /* Escudo del Santiso sin imagen: negro con la letra amarilla, en los dos temas. */
+    --escudo-propio-fondo: #18181b;
 
     /* Alias para los controles heredados. */
     --background: var(--bg);
@@ -81,10 +87,10 @@
     --shadow-lg: var(--sombra-panel);
     --ring: 0 0 0 2px var(--marca);
     --blur: 0px;
-    --radius-sm: 8px;
-    --radius-md: 12px;
-    --radius-lg: 12px;
-    --radius-xl: 12px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --radius-xl: 10px;
     --radius-pill: 999px;
 
     --space-1: 0.5rem;
