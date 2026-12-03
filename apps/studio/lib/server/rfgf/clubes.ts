@@ -10,7 +10,7 @@ import {
 } from "@/lib/rfgf/clubes";
 import { coloresDeEquipacion } from "@/lib/rfgf/colores";
 import { obtenerDb } from "@/lib/server/db";
-import { AVISO_RFGF_OCUPADA, conCandadoRfgf } from "./candado";
+import { conCandadoRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 
 /** Cada cuánto se vuelve a bajar el listado de clubes: cambia muy poco. */
@@ -249,22 +249,19 @@ export async function traerClubes(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenClubesRfgf> {
-  const resultado = await conCandadoRfgf(async () => {
+  return conCandadoRfgf("traer clubes", null, async () => {
     const clubes = parsearClubesExcel(await descargador.html(urlClubesExcel()));
     if (!clubes.length) throw new Error("El listado de clubes llegó vacío.");
     await guardarClubes(clubes, ahora);
     const enlace = await enlazarEquiposConClubes();
     return { clubes: clubes.length, ...enlace, avisos: [] };
-  });
-  return (
-    resultado ?? {
+  }, (aviso) => ({
       clubes: 0,
       enlazados: 0,
       colores: 0,
       dudosos: [],
-      avisos: [AVISO_RFGF_OCUPADA],
-    }
-  );
+      avisos: [aviso],
+    }));
 }
 
 declare global {

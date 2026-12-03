@@ -53,7 +53,7 @@ beforeEach(async () => {
 afterEach(() => {
   conexion?.cerrar();
   globalThis.santisoConexionDb = undefined;
-  globalThis.santisoRedRfgfEnMarcha = false;
+  globalThis.santisoRedRfgfEnMarcha = undefined;
   vi.unstubAllGlobals();
 });
 

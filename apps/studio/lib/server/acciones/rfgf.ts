@@ -6,6 +6,7 @@ import { aliasedTable, and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
+import { avisoRfgfOcupada, conCandadoRfgf } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 import { sincronizarCompeticion, sincronizarTodo } from "@/lib/server/rfgf/sincronizar";
 import {
@@ -19,6 +20,7 @@ import {
   traerActa,
   traerActaPorCodigo,
   traerCifrasDeJugador,
+  traerCifrasDeJugadorSinCandado,
   traerCifrasJugadores,
   traerHorarios,
   traerJornada,
@@ -207,35 +209,42 @@ export async function guardarEnlaceRfgf(
 ): Promise<Resultado<null>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
-  const texto = enlace.trim();
-  const { db } = await obtenerDb();
-  if (!texto) {
-    return capturar("No se pudo quitar el enlace.", async () => {
-      await db
-        .delete(schema.rfgfCompeticiones)
-        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-      return null;
-    });
-  }
-  if (!grupoDeEnlace(texto)) {
-    return fallo(
-      "Ese enlace no vale. Pega el del calendario o el de una jornada de la competición en futgal.es.",
-    );
-  }
-  return capturar("No se pudo guardar el enlace.", async () => {
-    await db.transaction(async tx => {
-      const [previo] = await tx.select({ enlace: schema.rfgfCompeticiones.enlace })
-        .from(schema.rfgfCompeticiones).where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-      const mismoGrupo = previo && JSON.stringify(grupoDeEnlace(previo.enlace)) === JSON.stringify(grupoDeEnlace(texto));
-      await tx.insert(schema.rfgfCompeticiones)
-        .values({ competicionId, enlace: texto })
-        .onConflictDoUpdate({
-          target: schema.rfgfCompeticiones.competicionId,
-          set: { enlace: texto, ...(mismoGrupo ? {} : { clasificacion: null }) },
+  return conCandadoRfgf(
+    "cambio de enlace",
+    competicionId,
+    async () => {
+      const texto = enlace.trim();
+      const { db } = await obtenerDb();
+      if (!texto) {
+        return capturar("No se pudo quitar el enlace.", async () => {
+          await db
+            .delete(schema.rfgfCompeticiones)
+            .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+          return null;
         });
-    });
-    return null;
-  });
+      }
+      if (!grupoDeEnlace(texto)) {
+        return fallo(
+          "Ese enlace no vale. Pega el del calendario o el de una jornada de la competición en futgal.es.",
+        );
+      }
+      return capturar("No se pudo guardar el enlace.", async () => {
+        await db.transaction(async tx => {
+          const [previo] = await tx.select({ enlace: schema.rfgfCompeticiones.enlace })
+            .from(schema.rfgfCompeticiones).where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+          const mismoGrupo = previo && JSON.stringify(grupoDeEnlace(previo.enlace)) === JSON.stringify(grupoDeEnlace(texto));
+          await tx.insert(schema.rfgfCompeticiones)
+            .values({ competicionId, enlace: texto })
+            .onConflictDoUpdate({
+              target: schema.rfgfCompeticiones.competicionId,
+              set: { enlace: texto, ...(mismoGrupo ? {} : { clasificacion: null }) },
+            });
+        });
+        return null;
+      });
+    },
+    fallo,
+  );
 }
 
 /** Mira ahora mismo la federación, sin esperar a la siguiente comprobación periódica. */
@@ -243,10 +252,12 @@ export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
   return capturar("No se pudo consultar la federación.", async () => {
+    const aviso = avisoRfgfOcupada();
+    if (aviso) return aviso;
     // A mano se trae todo: resultados, horarios y dos jornadas atrasadas de goles y tarjetas.
     const resumenes = await sincronizarTodo(crearDescargador(), new Date(), false, true);
     if (resumenes.length === 0)
-      return "No hay competiciones enlazadas, o ya hay una comprobación en marcha.";
+      return "No hay competiciones enlazadas.";
     const actas = resumenes.reduce((n, r) => n + r.actas, 0);
     const resultados = resumenes.reduce((n, r) => n + r.resultados, 0);
     const horarios = resumenes.reduce((n, r) => n + r.horarios.length, 0);
@@ -275,6 +286,8 @@ export async function completarCompeticionRfgf(competicionId: string): Promise<R
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
   return capturar("No se pudo completar la competición.", async () => {
+    const aviso = avisoRfgfOcupada();
+    if (aviso) return aviso;
     const r = await sincronizarCompeticion(
       competicionId,
       crearDescargador(),
@@ -282,7 +295,7 @@ export async function completarCompeticionRfgf(competicionId: string): Promise<R
       false,
       true,
     );
-    if (!r) return "La federación está ocupada: se completará sola en la siguiente pasada.";
+    if (!r) return "La competición no tiene un enlace válido.";
     const partes = [
       r.resultados ? `${r.resultados} resultado${r.resultados > 1 ? "s" : ""}` : "",
       r.actas ? `${r.actas} acta${r.actas > 1 ? "s" : ""}` : "",
@@ -388,16 +401,18 @@ export async function traerCifrasDeJugadorRfgf(
 export async function traerCifrasDelJugadorRfgf(jugadorId: string): Promise<Resultado<number>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron traer sus cifras de la federación.", async () => {
-    let leidas = 0;
-    for (const { competicionId, codigo } of await codigosDeJugador(jugadorId)) {
-      const r = await traerCifrasDeJugador(competicionId, codigo, crearDescargador());
-      if (r.errores.length) throw new Error(r.errores[0]);
-      if (r.avisos.length && !r.jugadores) throw new Error(r.avisos[0]);
-      leidas += r.jugadores;
-    }
-    return leidas;
-  });
+  return conCandadoRfgf("traer cifras", null, () =>
+    capturar("No se pudieron traer sus cifras de la federación.", async () => {
+      const descargador = crearDescargador();
+      let leidas = 0;
+      for (const { competicionId, codigo } of await codigosDeJugador(jugadorId)) {
+        const r = await traerCifrasDeJugadorSinCandado(competicionId, codigo, descargador);
+        if (r.errores.length) throw new Error(r.errores[0]);
+        if (r.avisos.length && !r.jugadores) throw new Error(r.avisos[0]);
+        leidas += r.jugadores;
+      }
+      return leidas;
+    }), fallo);
 }
 
 export async function actualizarClasificacionRfgf(

@@ -111,70 +111,75 @@ export async function avanzarRepasoActas(
 ): Promise<ResumenRepasoActas> {
   const resumen: ResumenRepasoActas = { paginas: 0, jugadores: 0, alineaciones: 0, errores: [] };
   const limite = Math.max(0, Math.min(PAGINAS_REPASO_ACTAS, Math.floor(maximo)));
-  await conCandadoRfgf(async () => {
-    const { db } = await obtenerDb();
-    const vistas = new Set<string>();
-    while (resumen.paginas < limite) {
-      const actas = (await actasDeLaTemporada()).filter((a) => puedeHaberTerminado(a.fecha, ahora));
-      // Por orden: jugadores del club, alineaciones del club, alineaciones del resto.
-      const tarea = [
-        ...actas
-          .filter((a) => a.faltanJugadores)
-          .map((acta) => ({ acta, tipo: "jugadores" as const })),
-        ...actas
-          .filter((a) => a.propio && a.sinAlineaciones)
-          .map((acta) => ({ acta, tipo: "alineaciones" as const })),
-        ...actas
-          .filter((a) => !a.propio && a.sinAlineaciones)
-          .map((acta) => ({ acta, tipo: "alineaciones" as const })),
-      ].find((t) => !vistas.has(`${t.tipo}:${t.acta.codActa}`));
-      if (!tarea) break;
-      const { acta, tipo } = tarea;
-      vistas.add(`${tipo}:${acta.codActa}`);
-      const grupo = grupoDeEnlace(acta.enlace);
-      if (!grupo) continue;
-      resumen.paginas++;
-      try {
-        if (tipo === "jugadores") {
-          await apuntarJugadoresDeActa(
-            acta.competicionId,
-            acta.categoria,
-            grupo,
-            { codActa: acta.codActa, lado: acta.localPropio ? "local" : "visitante" },
-            descargador,
-            ahora,
-          );
-          resumen.jugadores++;
-        } else {
-          const pdf = await descargador.pdf(urlActaPdf(grupo, acta.codActa));
-          // Un acta que no se sabe leer tampoco mejora releyéndola: se marca igual.
-          const ficha = await parsearFichaPdf(pdf).catch(() => null);
-          if (ficha) {
-            await guardarAlineacionesDeLiga(
-              {
-                id: acta.partidoId,
-                equipos: { local: acta.localId, visitante: acta.visitanteId },
-              },
-              ficha,
+  await conCandadoRfgf(
+    "repaso de actas",
+    null,
+    async () => {
+      const { db } = await obtenerDb();
+      const vistas = new Set<string>();
+      while (resumen.paginas < limite) {
+        const actas = (await actasDeLaTemporada()).filter((a) => puedeHaberTerminado(a.fecha, ahora));
+        // Por orden: jugadores del club, alineaciones del club, alineaciones del resto.
+        const tarea = [
+          ...actas
+            .filter((a) => a.faltanJugadores)
+            .map((acta) => ({ acta, tipo: "jugadores" as const })),
+          ...actas
+            .filter((a) => a.propio && a.sinAlineaciones)
+            .map((acta) => ({ acta, tipo: "alineaciones" as const })),
+          ...actas
+            .filter((a) => !a.propio && a.sinAlineaciones)
+            .map((acta) => ({ acta, tipo: "alineaciones" as const })),
+        ].find((t) => !vistas.has(`${t.tipo}:${t.acta.codActa}`));
+        if (!tarea) break;
+        const { acta, tipo } = tarea;
+        vistas.add(`${tipo}:${acta.codActa}`);
+        const grupo = grupoDeEnlace(acta.enlace);
+        if (!grupo) continue;
+        resumen.paginas++;
+        try {
+          if (tipo === "jugadores") {
+            await apuntarJugadoresDeActa(
+              acta.competicionId,
+              acta.categoria,
+              grupo,
+              { codActa: acta.codActa, lado: acta.localPropio ? "local" : "visitante" },
+              descargador,
+              ahora,
             );
-            resumen.alineaciones++;
+            resumen.jugadores++;
+          } else {
+            const pdf = await descargador.pdf(urlActaPdf(grupo, acta.codActa));
+            // Un acta que no se sabe leer tampoco mejora releyéndola: se marca igual.
+            const ficha = await parsearFichaPdf(pdf).catch(() => null);
+            if (ficha) {
+              await guardarAlineacionesDeLiga(
+                {
+                  id: acta.partidoId,
+                  equipos: { local: acta.localId, visitante: acta.visitanteId },
+                },
+                ficha,
+              );
+              resumen.alineaciones++;
+            }
+            await db
+              .update(schema.rfgfActas)
+              .set({ alineacionesEn: ahora.toISOString() })
+              .where(eq(schema.rfgfActas.codActa, acta.codActa));
           }
+        } catch (error) {
+          // Fallo de red: no se marca nada y pasa detrás de las demás.
+          resumen.errores.push(
+            `Acta ${acta.codActa}: ${error instanceof Error ? error.message : "fallo desconocido"}`,
+          );
           await db
             .update(schema.rfgfActas)
-            .set({ alineacionesEn: ahora.toISOString() })
+            .set({ actualizadoEn: ahora.toISOString() })
             .where(eq(schema.rfgfActas.codActa, acta.codActa));
         }
-      } catch (error) {
-        // Fallo de red: no se marca nada y pasa detrás de las demás.
-        resumen.errores.push(
-          `Acta ${acta.codActa}: ${error instanceof Error ? error.message : "fallo desconocido"}`,
-        );
-        await db
-          .update(schema.rfgfActas)
-          .set({ actualizadoEn: ahora.toISOString() })
-          .where(eq(schema.rfgfActas.codActa, acta.codActa));
       }
-    }
-  });
+    },
+    () => undefined,
+  );
   return resumen;
 }

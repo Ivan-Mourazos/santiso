@@ -13,6 +13,7 @@ import {
   leerCalendarioFederacion,
   type CalendarioAplicado,
 } from "@/lib/server/rfgf/calendario";
+import { conCandadoRfgf } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 
 export interface CalendarioLeido {
@@ -35,31 +36,38 @@ export async function traerCalendarioRfgf(
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
   if (!competicionId) return fallo("Elige la competición de destino.");
-  const { db } = await obtenerDb();
-  const [enlazada] = await db
-    .select({ enlace: schema.rfgfCompeticiones.enlace })
-    .from(schema.rfgfCompeticiones)
-    .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-  const grupo = enlazada ? grupoDeEnlace(enlazada.enlace) : null;
-  if (!grupo) {
-    return fallo(
-      "Esta competición no tiene enlace de la federación. Ponlo en Federación o sube el PDF.",
-    );
-  }
+  return conCandadoRfgf(
+    "traer calendario",
+    competicionId,
+    async () => {
+      const { db } = await obtenerDb();
+      const [enlazada] = await db
+        .select({ enlace: schema.rfgfCompeticiones.enlace })
+        .from(schema.rfgfCompeticiones)
+        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+      const grupo = enlazada ? grupoDeEnlace(enlazada.enlace) : null;
+      if (!grupo) {
+        return fallo(
+          "Esta competición no tiene enlace de la federación. Ponlo en Federación o sube el PDF.",
+        );
+      }
 
-  let calendario;
-  try {
-    calendario = await leerCalendarioFederacion(grupo, crearDescargador());
-  } catch (error) {
-    const detalle = error instanceof Error ? error.message : "motivo desconocido";
-    return fallo(`No se pudo traer el calendario de la federación: ${detalle}`);
-  }
+      let calendario;
+      try {
+        calendario = await leerCalendarioFederacion(grupo, crearDescargador());
+      } catch (error) {
+        const detalle = error instanceof Error ? error.message : "motivo desconocido";
+        return fallo(`No se pudo traer el calendario de la federación: ${detalle}`);
+      }
 
-  return capturar("No se pudo preparar la importación.", async () => ({
-    competicion: calendario.competicion,
-    temporada: calendario.temporada,
-    plan: planDeImportacion(calendario, await estadoDeCompeticion(competicionId)),
-  }));
+      return capturar("No se pudo preparar la importación.", async () => ({
+        competicion: calendario.competicion,
+        temporada: calendario.temporada,
+        plan: planDeImportacion(calendario, await estadoDeCompeticion(competicionId)),
+      }));
+    },
+    fallo,
+  );
 }
 
 /**

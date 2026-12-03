@@ -1,6 +1,6 @@
 "use server";
 
-import { capturar, type Resultado } from "@/lib/resultado";
+import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { normalizarCategoria } from "@santiso/domain";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import {
@@ -13,6 +13,7 @@ import {
   type FichaCompletaDeJugador,
   type FichaDeEquipo,
 } from "@/lib/server/consultas/fichas-rfgf";
+import { avisoRfgfOcupada } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 import {
   traerTemporadasDeJugador,
@@ -62,6 +63,8 @@ export async function traerTemporadasJugador(
 ): Promise<Resultado<ResumenTemporadasJugador>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
+  const ocupada = avisoRfgfOcupada();
+  if (ocupada) return fallo(ocupada);
   return capturar("No se pudieron traer las temporadas del jugador.", () =>
     traerTemporadasDeJugador(jugadorId, crearDescargador()),
   );

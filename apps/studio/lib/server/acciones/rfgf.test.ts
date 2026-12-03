@@ -198,14 +198,18 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
 
   const apuntes = await db.select().from(s.rfgfActas);
   // El candado ocupado no cambia la incidencia, incluso sin partido identificado.
-  globalThis.santisoRedRfgfEnMarcha = true;
+  globalThis.santisoRedRfgfEnMarcha = {
+    operacion: "traer clubes",
+    competicionId: null,
+    iniciadaEn: "2026-12-01T10:00:00.000Z",
+  };
   try {
     expect(await acciones.reintentarActaRfgf("10")).toMatchObject({
       ok: true,
-      datos: { avisos: [expect.stringContaining("operación con la federación en marcha")] },
+      datos: { avisos: [expect.stringContaining("Ocupada: traer clubes desde")] },
     });
   } finally {
-    globalThis.santisoRedRfgfEnMarcha = false;
+    globalThis.santisoRedRfgfEnMarcha = undefined;
   }
   expect(await db.select().from(s.rfgfActas)).toEqual(apuntes);
 });
@@ -243,4 +247,24 @@ it("carga en bloque la competición elegida, las incidencias, el selector y los 
   } finally {
     peticiones.mockRestore();
   }
+});
+
+it("el alta, la previa, el cambio de enlace y los escudos respetan una operación en curso", async () => {
+  const { acciones, ligaId } = await preparar();
+  const { crearCompeticionDesdeEnlace } = await import("./competiciones");
+  const { traerCalendarioRfgf } = await import("./calendario-pdf");
+  const { descargarEscudos } = await import("../rfgf/escudos");
+  const { conCandadoRfgf } = await import("../rfgf/candado");
+  const { obtenerDb } = await import("../db");
+  const { db } = await obtenerDb();
+  const red = { html: vi.fn(), imagen: vi.fn() };
+  await conCandadoRfgf("traer jornada", ligaId, async () => {
+    const fallo = { ok: false, error: expect.stringMatching(/^Ocupada: traer jornada desde /) };
+    expect(await crearCompeticionDesdeEnlace({ enlace: ENLACE, categoria: "Senior" })).toEqual(fallo);
+    expect(await traerCalendarioRfgf(ligaId)).toEqual(fallo);
+    expect(await acciones.guardarEnlaceRfgf(ligaId, "")).toEqual(fallo);
+    expect(await descargarEscudos(db, red, "1")).toMatch(/^Ocupada: traer jornada desde /);
+    expect(red.html).not.toHaveBeenCalled();
+    expect(red.imagen).not.toHaveBeenCalled();
+  }, () => { throw new Error("Se esperaba un candado libre"); });
 });

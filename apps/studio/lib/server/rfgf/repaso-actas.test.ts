@@ -148,7 +148,7 @@ beforeEach(async () => {
 afterEach(() => {
   conexion?.cerrar();
   globalThis.santisoConexionDb = undefined;
-  globalThis.santisoRedRfgfEnMarcha = false;
+  globalThis.santisoRedRfgfEnMarcha = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -218,7 +218,11 @@ describe("repaso de las actas de la temporada", () => {
   it("no pide nada con otra operación con la federación en marcha", async () => {
     await sembrar();
     const { avanzarRepasoActas } = await import("./repaso-actas");
-    globalThis.santisoRedRfgfEnMarcha = true;
+    globalThis.santisoRedRfgfEnMarcha = {
+      operacion: "traer clubes",
+      competicionId: null,
+      iniciadaEn: "2026-12-01T10:00:00.000Z",
+    };
     const red = descargador();
     expect(await avanzarRepasoActas(red, AHORA)).toMatchObject({ paginas: 0 });
     expect(red.pedidas).toEqual([]);

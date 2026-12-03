@@ -373,17 +373,17 @@ it("candado compartido: una petición, diario e histórico no descargan durante 
   await inicio;
   try {
     expect(await traerHorarios(competicionId, descargador, AHORA)).toMatchObject({
-      avisos: [expect.stringContaining("en marcha")],
+      avisos: [expect.stringContaining("Ocupada: traer jornada desde")],
     });
     expect(await traerActa(competicionId, partidos[0]!.id, descargador, AHORA)).toMatchObject({
-      avisos: [expect.stringContaining("Federación ocupada")],
+      avisos: [expect.stringContaining("Ocupada: traer jornada desde")],
       actasTratadas: 0,
     });
     expect(await sincronizarTodo(descargador, AHORA)).toEqual([]);
     expect(await sincronizarCompeticion(competicionId, descargador, AHORA)).toBeNull();
     expect(await avanzarHistorico(descargador, AHORA)).toBe(0);
     expect(await traerTemporadaHistorica("200", descargador, AHORA)).toMatchObject({
-      avisos: [expect.stringContaining("en marcha")],
+      avisos: [expect.stringContaining("Ocupada: traer jornada desde")],
     });
     expect(urls).toEqual([]);
   } finally {
