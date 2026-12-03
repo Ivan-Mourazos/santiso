@@ -24,10 +24,11 @@ for (const ancho of [360, 390]) {
         gap: parseFloat(estilo.rowGap),
       };
     });
-    expect(medidas.columnas).toBe(2);
+    // Estilo F: lista de una columna (casilla, dorsal, nombre y demarcación), no mosaico.
+    expect(medidas.columnas).toBe(1);
     expect(medidas.altura).toBeLessThanOrEqual(2 * 844);
-    // Presupuesto independiente del número actual de inscritos: una plantilla de 22.
-    expect(11 * medidas.maxima + 10 * medidas.gap).toBeLessThanOrEqual(2 * 844);
+    // Presupuesto independiente del número actual de inscritos: una plantilla de 22, en filas.
+    expect(22 * medidas.maxima + 21 * medidas.gap).toBeLessThanOrEqual(2 * 844);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
