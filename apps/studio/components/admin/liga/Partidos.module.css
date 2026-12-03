@@ -269,7 +269,7 @@
   min-height: 44px;
   max-width: 100%;
   padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font: inherit;
@@ -342,7 +342,7 @@
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font-weight: 600;
@@ -368,19 +368,28 @@
 }
 .eventos ol {
   display: grid;
-  gap: var(--ui-space-1);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* Cada suceso en su fila (estilo F): minuto, suceso y, debajo y en pequeño, el equipo. */
 .eventos li {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1.5fr);
-  align-items: start;
-  gap: var(--ui-space-2);
-  min-height: 28px;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-areas:
+    "minuto suceso"
+    "minuto lado";
+  align-items: center;
+  gap: 0 var(--ui-space-3);
+  min-height: 44px;
+  padding-block: var(--ui-space-2);
+  border-bottom: 1px solid var(--linea);
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
+}
+.eventos li:last-child {
+  border-bottom: 0;
 }
 .eventos li[data-propio] {
   color: var(--text);
@@ -392,6 +401,8 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  grid-area: minuto;
+  align-self: start;
 }
 .lado,
 .suceso {
@@ -401,7 +412,18 @@
   overflow-wrap: anywhere;
 }
 .lado {
-  font-size: var(--ui-text-sm);
+  grid-area: lado;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 400;
+}
+.lado img {
+  width: 14px;
+  height: 14px;
+}
+.suceso {
+  grid-area: suceso;
 }
 .suceso > :first-child {
   flex: none;
@@ -417,7 +439,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0 var(--ui-space-3);
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
