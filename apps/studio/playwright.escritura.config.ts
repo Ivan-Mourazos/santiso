@@ -15,6 +15,7 @@ process.env.SANTISO_E2E_DIR = DIR_ESCRITURA;
 
 export default defineConfig({
   testDir: "./e2e-escritura",
+  globalTeardown: "./e2e-escritura/registro-rfgf.ts",
   workers: 1,
   fullyParallel: false,
   retries: 0,
@@ -29,6 +30,7 @@ export default defineConfig({
     env: {
       SANTISO_DATA_DIR: DIR_ESCRITURA,
       SANTISO_E2E_DIR: DIR_ESCRITURA,
+      STUDIO_RFGF_RED: "0",
       STUDIO_RFGF_AUTO: "0",
       STUDIO_ESCUDOS_IA: "0",
       STUDIO_COPIA_DIARIA: "0",

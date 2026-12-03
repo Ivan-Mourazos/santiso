@@ -2,6 +2,7 @@ import path from "node:path";
 import { createClient } from "@libsql/client";
 import { equipos, partidos } from "@santiso/db/schema";
 import { drizzle } from "drizzle-orm/libsql";
+import { peticionesRfgf } from "./registro-rfgf";
 import { DIR_ESCRITURA } from "./datos";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -138,8 +139,15 @@ test("Traer acta corrige el marcador y conserva abierta la fila", async ({page})
     });
     await page.goto("/admin/partidos?partido=l1-correccion");
     const detalle = page.locator('[data-detalle-partido="l1-correccion"]');
+    const antes = peticionesRfgf().length;
     await detalle.getByRole("button", {name: BOTON}).click();
     await expect(detalle.getByText(/Marcador corregido de 1–0 a 8–2/)).toBeVisible();
+    const peticiones = peticionesRfgf().slice(antes);
+    expect(peticiones.map(({ orden, tipo, url }) => [orden, tipo, new URL(url).pathname])).toEqual([
+      [antes + 1, "html", "/pnfg/NPcd/NFG_CmpJornada"],
+      [antes + 2, "pdf", "/pnfg/NPcd/NFG_CmpPartido"],
+    ]);
+    expect(peticiones[1]!.instante - peticiones[0]!.instante).toBe(1500);
     const fila = page.locator('button[data-id-partido="l1-correccion"]');
     await expect(fila).toHaveAttribute("aria-expanded", "true");
     await expect(fila).toHaveAccessibleName(/Equipo Local 8–2 Equipo Visitante/);
