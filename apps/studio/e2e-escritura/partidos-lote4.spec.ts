@@ -198,9 +198,10 @@ test("Inicio ordena los equipos, prioriza el próximo y anuncia descanso y marca
     `${urlPartidos}&partido=l4-domingo`,
   );
   await expect(page.locator("[data-secundario-inicio]")).toContainText("2–1");
-  await expect(
-    page.getByRole("link", { name: /Preparar convocatoria|Preparar once inicial/ }),
-  ).toHaveCount(0);
+  // Como mucho una tarea (la del Senior), con su aviso de una línea encima.
+  const tareas = await page.locator("[data-accion-principal]").count();
+  expect(tareas).toBeLessThanOrEqual(1);
+  await expect(page.locator("[data-aviso-tarea]")).toHaveCount(tareas);
 
   await irInicio(page, 10, "16:00");
   await expect(page.getByRole("link", { name: /Abrir libreta/ })).toHaveAttribute(
