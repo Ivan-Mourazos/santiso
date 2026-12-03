@@ -35,6 +35,8 @@ declare global {
   var santisoTransporteRfgf: ReturnType<typeof nuevoTransporte> | undefined;
   // El simulador de escritura adelanta únicamente el reloj de las descargas.
   var santisoRelojRfgf: RelojRfgf | undefined;
+  // La precarga de escritura responde con ficheros locales, incluso con la red apagada.
+  var santisoFixtureRfgf: ((url: URL) => Promise<Response>) | undefined;
 }
 
 const relojReal: RelojRfgf = {
@@ -79,7 +81,9 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
     if (!federacion && !(imagen && esEscudoCdnRfgf(url))) {
       throw new Error("Dirección fuera de la federación.");
     }
-    if (process.env.STUDIO_RFGF_RED !== "1") throw new Error("Red de la federación desactivada.");
+    const fixture = globalThis.santisoFixtureRfgf;
+    if (!fixture && process.env.STUDIO_RFGF_RED !== "1")
+      throw new Error("Red de la federación desactivada.");
     if (reloj.ahora() < transporte.corteHasta)
       throw new Error("Descargas de la federación en pausa.");
     if (restantes <= 0) throw new Error("Presupuesto de peticiones a la federación agotado.");
@@ -88,7 +92,8 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
     if (espera > 0) await reloj.esperar(espera);
     transporte.ultima = reloj.ahora();
 
-    const respuesta = await fetch(url, {
+    const consultar: (url: URL, init: RequestInit) => Promise<Response> = fixture ?? fetch;
+    const respuesta = await consultar(url, {
       headers: {
         "user-agent": AGENTE,
         ...(federacion && {

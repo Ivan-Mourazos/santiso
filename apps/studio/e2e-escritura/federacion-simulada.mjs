@@ -20,11 +20,7 @@ const fetchLocal = globalThis.fetch;
 const fixture = (nombre) =>
   readFile(new URL("../../../packages/actas/src/fixtures/" + nombre, import.meta.url));
 
-globalThis.fetch = async (input, init) => {
-  const url = new URL(input instanceof Request ? input.url : input);
-  if (url.origin === baseLocal.origin && url.hostname === "127.0.0.1") {
-    return fetchLocal(input, { ...init, redirect: "error" });
-  }
+async function responderFixture(url) {
   const anotar = (tipo) =>
     appendFileSync(
       registro,
@@ -77,7 +73,13 @@ globalThis.fetch = async (input, init) => {
   }
   anotar("imprevista");
   throw new Error("Petición bloqueada por el simulador, sin fixture: " + url.href);
-};
+}
 
-// El build sigue sin permiso. Solo este proceso, ya interceptado, simula acciones manuales.
-process.env.STUDIO_RFGF_RED = "1";
+globalThis.santisoFixtureRfgf = responderFixture;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (url.origin === baseLocal.origin && url.hostname === "127.0.0.1") {
+    return fetchLocal(input, { ...init, redirect: "error" });
+  }
+  return responderFixture(url);
+};

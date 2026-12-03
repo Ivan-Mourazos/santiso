@@ -35,7 +35,7 @@ export default defineConfig({
       PORT: String(PUERTO),
       STUDIO_ACCESO: "1",
       STUDIO_RFGF_RED: "0",
-      STUDIO_RFGF_AUTO: "",
+      STUDIO_RFGF_AUTO: "0",
       STUDIO_COPIA_DIARIA: "",
     },
   },

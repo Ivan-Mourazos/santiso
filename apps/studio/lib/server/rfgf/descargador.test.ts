@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { crearDescargador } from "./descargador";
 
@@ -80,4 +83,26 @@ it("activar el programador por sí solo no da permiso de red", async () => {
   vi.stubEnv("STUDIO_RFGF_AUTO", "1");
   await expect(crearDescargador().html(url)).rejects.toThrow("desactivada");
   expect(red).not.toHaveBeenCalled();
+});
+
+it("la precarga sirve el CDN con la red apagada y registra un host imprevisto", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "santiso-simulador-"));
+  vi.stubEnv("SANTISO_E2E_DIR", dir);
+  vi.stubEnv("STUDIO_RFGF_RED", "0");
+  vi.stubGlobal("santisoFixtureRfgf", undefined);
+  try {
+    await import("../../../e2e-escritura/federacion-simulada.mjs");
+    const imagen = await crearDescargador().imagen(
+      "https://rfgf.filesnovanet.es/pnfg/pimg/Clubes/1.png",
+    );
+    expect(Buffer.from(imagen.subarray(1, 4)).toString()).toBe("PNG");
+    await expect(fetch("https://imprevisto.invalid/escudo.png")).rejects.toThrow("sin fixture");
+    const registro = await readFile(path.join(dir, "peticiones-rfgf.jsonl"), "utf8");
+    const tipos = registro.trim().split("\n").map((linea) => JSON.parse(linea).tipo);
+    expect(tipos).toEqual(["imagen", "imprevista"]);
+    expect(process.env.STUDIO_RFGF_RED).toBe("0");
+    expect(red).not.toHaveBeenCalled();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
