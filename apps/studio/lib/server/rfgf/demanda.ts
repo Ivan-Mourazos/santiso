@@ -10,6 +10,7 @@ import { partidosDeJornada } from "@/lib/rfgf/jornada";
 import { estaInterrumpido, partidoDeActa } from "@/lib/rfgf/plan";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
+import { conVinculo, escribirConVinculo, leerVinculo } from "./vinculo";
 import { conCandadoRfgf, type OperacionRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { sincronizarJugadores, sincronizarUnJugador } from "./jugadores";
@@ -51,19 +52,7 @@ const detalleError = (error: unknown) =>
 
 async function competicionEnlazada(competicionId: string) {
   const { db } = await obtenerDb();
-  const [fila] = await db
-    .select({
-      nombre: schema.competiciones.nombre,
-      categoria: schema.competiciones.categoria,
-      formato: schema.competiciones.formato,
-      enlace: schema.rfgfCompeticiones.enlace,
-    })
-    .from(schema.competiciones)
-    .innerJoin(
-      schema.rfgfCompeticiones,
-      eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id),
-    )
-    .where(eq(schema.competiciones.id, competicionId));
+  const fila = await leerVinculo(db, competicionId);
   const grupo = fila ? grupoDeEnlace(fila.enlace) : null;
   if (!fila || !grupo)
     throw new Error("La competición no tiene un enlace válido con la federación.");
@@ -86,43 +75,49 @@ const resumenVacio = (competicionId: string): ResumenPeticionRfgf => ({
 type PeticionRfgf = (
   competicion: Awaited<ReturnType<typeof competicionEnlazada>>,
   resumen: ResumenPeticionRfgf,
+  descargador: DescargadorRfgf,
 ) => Promise<void>;
 
-async function pedirSinCandado(competicionId: string, operacion: PeticionRfgf) {
+async function pedirSinCandado(competicionId: string, descargador: DescargadorRfgf, operacion: PeticionRfgf) {
   const resumen = resumenVacio(competicionId);
   const competicion = await competicionEnlazada(competicionId);
   resumen.competicion = competicion.nombre;
-  try {
-    await operacion(competicion, resumen);
-  } catch (error) {
-    resumen.errores.push(detalleError(error));
-  }
-  const texto = [
-    resumen.actas ? `${resumen.actas} actas guardadas` : "",
-    resumen.actasTratadas ? `${resumen.actasTratadas} actas tratadas` : "",
-    resumen.resultados ? `${resumen.resultados} resultados` : "",
-    ...resumen.horarios,
-    resumen.jugadores ? `${resumen.jugadores} jugadores leídos` : "",
-    ...resumen.revisar,
-    ...resumen.errores,
-    ...resumen.avisos,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  if (texto) {
-    const { db } = await obtenerDb();
-    await db
-      .update(schema.rfgfCompeticiones)
-      .set({ resumen: texto })
-      .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-  }
-  return resumen;
+  const { db } = await obtenerDb();
+  return conVinculo(db, competicion, descargador, async (red) => {
+    try {
+      await operacion(competicion, resumen, red);
+    } catch (error) {
+      resumen.errores.push(detalleError(error));
+    }
+    const texto = [
+      resumen.actas ? `${resumen.actas} actas guardadas` : "",
+      resumen.actasTratadas ? `${resumen.actasTratadas} actas tratadas` : "",
+      resumen.resultados ? `${resumen.resultados} resultados` : "",
+      ...resumen.horarios,
+      resumen.jugadores ? `${resumen.jugadores} jugadores leídos` : "",
+      ...resumen.revisar,
+      ...resumen.errores,
+      ...resumen.avisos,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (texto) {
+      await escribirConVinculo(db, (tx) => tx
+        .update(schema.rfgfCompeticiones)
+        .set({ resumen: texto })
+        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId))).catch((error: unknown) => {
+          const detalle = detalleError(error);
+          if (!resumen.errores.includes(detalle)) resumen.errores.push(detalle);
+        });
+    }
+    return resumen;
+  });
 }
 
 /** Reserva antes de consultar o descargar; las peticiones concretas no aplazan la pasada diaria. */
-function pedir(tipo: OperacionRfgf, competicionId: string, operacion: PeticionRfgf) {
+function pedir(tipo: OperacionRfgf, competicionId: string, descargador: DescargadorRfgf, operacion: PeticionRfgf) {
   return conCandadoRfgf(tipo, competicionId,
-    () => pedirSinCandado(competicionId, operacion),
+    () => pedirSinCandado(competicionId, descargador, operacion),
     (aviso) => ({ ...resumenVacio(competicionId), avisos: [aviso] }));
 }
 
@@ -133,7 +128,7 @@ export async function traerJornada(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir("traer jornada", competicionId, async (competicion, resumen) => {
+  return pedir("traer jornada", competicionId, descargador, async (competicion, resumen, descargador) => {
     const { db } = await obtenerDb();
     const [jornada] = await db
       .select({ id: schema.jornadas.id })
@@ -169,7 +164,7 @@ export async function traerActa(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir("traer acta", competicionId, async (competicion, resumen) => {
+  return pedir("traer acta", competicionId, descargador, async (competicion, resumen, descargador) => {
     const partidos = await partidosDeCompeticion(competicionId);
     const partido = partidos.find((p) => p.id === partidoId);
     if (!partido) throw new Error("Ese partido no pertenece a la competición.");
@@ -246,7 +241,7 @@ export async function traerActaPorCodigo(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir("traer acta", competicionId, async (competicion, resumen) => {
+  return pedir("traer acta", competicionId, descargador, async (competicion, resumen, descargador) => {
     const pdf = await descargador.pdf(urlActaPdf(competicion.grupo, codActa));
     const ficha = await parsearFichaPdf(pdf);
     const candidatos = (await partidosDeCompeticion(competicionId)).filter(
@@ -306,10 +301,10 @@ async function procesarActaPedida(
     if (salida.aviso && !resumen.revisar.length)
       resumen.avisos.push("Solo marcador. " + salida.aviso);
     const { db } = await obtenerDb();
-    await db
+    await escribirConVinculo(db, (tx) => tx
       .update(schema.rfgfActas)
       .set({ aviso: salida.aviso, actualizadoEn: ahora.toISOString() })
-      .where(eq(schema.rfgfActas.codActa, codActa));
+      .where(eq(schema.rfgfActas.codActa, codActa)));
   } catch (error) {
     await anotar(codActa, competicionId, partido.id, "error", detalleError(error), false);
     throw error;
@@ -322,7 +317,7 @@ export async function traerHorarios(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir("traer horarios", competicionId, async (competicion, resumen) => {
+  return pedir("traer horarios", competicionId, descargador, async (competicion, resumen, descargador) => {
     const partidos = await partidosDeCompeticion(competicionId);
     const numeros = [...new Set(partidos.map((p) => p.jornada))]
       .filter(
@@ -342,10 +337,10 @@ export async function traerHorarios(
     }
     if (!resumen.errores.length) {
       const { db } = await obtenerDb();
-      await db
+      await escribirConVinculo(db, (tx) => tx
         .update(schema.rfgfCompeticiones)
         .set({ horariosEn: ahora.toISOString() })
-        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId)));
     }
   });
 }
@@ -369,7 +364,7 @@ export async function traerCifrasDeJugadorSinCandado(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ) {
-  return pedirSinCandado(competicionId, async (_competicion, resumen) => {
+  return pedirSinCandado(competicionId, descargador, async (_competicion, resumen, descargador) => {
     if (await sincronizarUnJugador(competicionId, codigo, descargador, ahora)) resumen.jugadores = 1;
     else resumen.avisos.push("La federación aún no tiene a ese jugador en ninguna acta leída.");
   });
@@ -380,7 +375,7 @@ export async function traerCifrasJugadores(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir("traer cifras", competicionId, async (competicion, resumen) => {
+  return pedir("traer cifras", competicionId, descargador, async (competicion, resumen, descargador) => {
     resumen.jugadores = await sincronizarJugadores(
       competicionId,
       competicion.categoria,
@@ -447,74 +442,76 @@ export async function actualizarClasificacion(
       const competicion = await competicionEnlazada(competicionId);
       if (competicion.formato !== "liga")
         return { ...vacio, avisos: ["Esta competición no tiene clasificación de liga."] };
-      const partidos = await partidosDeCompeticion(competicionId);
-      const jugados = partidos.filter(
-        (p) => p.conMarcador || (p.fecha && p.fecha <= horaLocal(ahora)),
-      );
-      if (!jugados.length)
-        return { ...vacio, avisos: ["Todavía no hay jornadas jugadas que comparar."] };
-      const jornada = Math.max(...jugados.map((p) => p.jornada));
-      const errores: string[] = [];
-      const leidas = new Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>();
-      try {
-        let comparacion = await compararConOficial(
-          competicionId,
-          competicion.grupo,
-          descargador,
-          ahora,
-          jornada,
-          leidas,
+      const { db } = await obtenerDb();
+      return conVinculo(db, competicion, descargador, async (descargador) => {
+        const partidos = await partidosDeCompeticion(competicionId);
+        const jugados = partidos.filter(
+          (p) => p.conMarcador || (p.fecha && p.fecha <= horaLocal(ahora)),
         );
-        if (!comparacion)
-          return {
-            ...vacio,
-            avisos: ["La federación no ha devuelto una clasificación oficial con equipos."],
-          };
-        if (comparacion.diferencias.length) {
-          const pendientes = [
-            ...new Set(
-              jugados
-                .filter((p) => !p.conMarcador && p.jornada <= comparacion!.jornada)
-                .map((p) => p.jornada),
-            ),
-          ].sort((a, b) => a - b);
-          const resumen = resumenVacio(competicionId);
-          for (const numero of pendientes) {
-            try {
-              await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
-            } catch (error) {
-              errores.push(`Jornada ${numero}: ${detalleError(error)}`);
+        if (!jugados.length)
+          return { ...vacio, avisos: ["Todavía no hay jornadas jugadas que comparar."] };
+        const jornada = Math.max(...jugados.map((p) => p.jornada));
+        const errores: string[] = [];
+        const leidas = new Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>();
+        try {
+          let comparacion = await compararConOficial(
+            competicionId,
+            competicion.grupo,
+            descargador,
+            ahora,
+            jornada,
+            leidas,
+          );
+          if (!comparacion)
+            return {
+              ...vacio,
+              avisos: ["La federación no ha devuelto una clasificación oficial con equipos."],
+            };
+          if (comparacion.diferencias.length) {
+            const pendientes = [
+              ...new Set(
+                jugados
+                  .filter((p) => !p.conMarcador && p.jornada <= comparacion!.jornada)
+                  .map((p) => p.jornada),
+              ),
+            ].sort((a, b) => a - b);
+            const resumen = resumenVacio(competicionId);
+            for (const numero of pendientes) {
+              try {
+                await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
+              } catch (error) {
+                errores.push(`Jornada ${numero}: ${detalleError(error)}`);
+              }
+            }
+            if (pendientes.length) {
+              const nueva = await compararConOficial(
+                competicionId,
+                competicion.grupo,
+                descargador,
+                ahora,
+                comparacion.jornada,
+                leidas,
+              );
+              if (nueva) comparacion = nueva;
+              else errores.push("No se pudo volver a contrastar la clasificación oficial.");
             }
           }
-          if (pendientes.length) {
-            const nueva = await compararConOficial(
-              competicionId,
-              competicion.grupo,
-              descargador,
-              ahora,
-              comparacion.jornada,
-              leidas,
-            );
-            if (nueva) comparacion = nueva;
-            else errores.push("No se pudo volver a contrastar la clasificación oficial.");
-          }
+          await escribirConVinculo(db, (tx) => tx
+            .update(schema.rfgfCompeticiones)
+            .set({ clasificacion: comparacion })
+            .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, competicion.enlace))));
+          return {
+            cuadra: comparacion.diferencias.length === 0 && errores.length === 0,
+            jornadaOficial: comparacion.jornada,
+            diferencias: comparacion.diferencias,
+            motivos: await motivosDeComparacion(competicionId, comparacion, ahora),
+            avisos: [],
+            errores,
+          };
+        } catch (error) {
+          return { ...vacio, errores: [...errores, detalleError(error)] };
         }
-        const { db } = await obtenerDb();
-        await db
-          .update(schema.rfgfCompeticiones)
-          .set({ clasificacion: comparacion })
-          .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, competicion.enlace)));
-        return {
-          cuadra: comparacion.diferencias.length === 0 && errores.length === 0,
-          jornadaOficial: comparacion.jornada,
-          diferencias: comparacion.diferencias,
-          motivos: await motivosDeComparacion(competicionId, comparacion, ahora),
-          avisos: [],
-          errores,
-        };
-      } catch (error) {
-        return { ...vacio, errores: [...errores, detalleError(error)] };
-      }
+      });
     },
     (aviso) => ({ ...vacio, avisos: [aviso] }),
   );

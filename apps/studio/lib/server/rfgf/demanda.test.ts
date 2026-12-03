@@ -786,3 +786,18 @@ it("histórico sigue descubriendo categorías aunque haya jugadores de otro grup
   expect(urls.some((url) => url.includes("NFG_VisCompeticiones_Equipo"))).toBe(true);
   expect(urls.length).toBeLessThanOrEqual(2);
 });
+
+it("un cambio de enlace durante la descarga impide anotar el acta, el error y el resumen antiguos", async () => {
+  const { db, s, competicionId } = await preparar();
+  const { traerActa } = await import("./demanda");
+  const [partido] = await db.select().from(s.partidos);
+  const pdf = vi.fn(async () => {
+    await db.update(s.rfgfCompeticiones).set({ enlace: ENLACE.replace("=300", "=301"), resumen: "Grupo nuevo" });
+    return FICHA;
+  });
+  const resumen = await traerActa(competicionId, partido!.id, { pdf, html: async () => pagina() }, AHORA);
+  expect(pdf).toHaveBeenCalledOnce();
+  expect(resumen.errores.join(" ")).toContain("Ha cambiado");
+  expect(await db.select().from(s.rfgfActas)).toEqual([]);
+  expect(await db.select().from(s.rfgfCompeticiones)).toMatchObject([{ resumen: "Grupo nuevo" }]);
+});

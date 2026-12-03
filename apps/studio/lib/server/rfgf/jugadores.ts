@@ -2,6 +2,7 @@ import { jugadoresDeActaHtml, parsearEstadisticasJugador } from "@santiso/actas"
 import { schema, type Db } from "@santiso/db";
 import { aliasedTable, and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
+import { escribirConVinculo } from "./vinculo";
 import { jugadorSeguro } from "@/lib/actas/enlazar";
 import { urlActaWeb, urlEstadisticasJugador, type GrupoRfgf } from "@/lib/rfgf/enlace";
 import { obtenerDb } from "@/lib/server/db";
@@ -82,32 +83,34 @@ export async function apuntarJugadoresDeActa(
   const html = await descargador.html(urlActaWeb(grupo, acta.codActa));
   const propios = jugadoresDeActaHtml(html).filter((jugador) => jugador.lado === acta.lado);
   const plantilla = await plantillaDe(categoria);
-  for (const jugador of propios) {
-    const reconocido = jugadorSeguro(jugador.nombre, plantilla);
-    await db
-      .insert(schema.rfgfJugadores)
-      .values({
-        codigo: jugador.codigo,
-        competicionId,
-        jugadorId: reconocido?.id ?? null,
-        nombre: jugador.nombre,
-        codActa: acta.codActa,
-      })
-      .onConflictDoUpdate({
-        target: [schema.rfgfJugadores.codigo, schema.rfgfJugadores.competicionId],
-        set: {
+  await escribirConVinculo(db, async (tx) => {
+    for (const jugador of propios) {
+      const reconocido = jugadorSeguro(jugador.nombre, plantilla);
+      await tx
+        .insert(schema.rfgfJugadores)
+        .values({
+          codigo: jugador.codigo,
+          competicionId,
+          jugadorId: reconocido?.id ?? null,
           nombre: jugador.nombre,
           codActa: acta.codActa,
-          // Un jugador ya enlazado no se desenlaza porque hoy el nombre no se reconozca.
-          ...(reconocido ? { jugadorId: reconocido.id } : {}),
-          actualizadoEn: ahora.toISOString(),
-        },
-      });
-  }
-  await db
-    .update(schema.rfgfActas)
-    .set({ jugadoresEn: ahora.toISOString() })
-    .where(eq(schema.rfgfActas.codActa, acta.codActa));
+        })
+        .onConflictDoUpdate({
+          target: [schema.rfgfJugadores.codigo, schema.rfgfJugadores.competicionId],
+          set: {
+            nombre: jugador.nombre,
+            codActa: acta.codActa,
+            // Un jugador ya enlazado no se desenlaza porque hoy el nombre no se reconozca.
+            ...(reconocido ? { jugadorId: reconocido.id } : {}),
+            actualizadoEn: ahora.toISOString(),
+          },
+        });
+    }
+    await tx
+      .update(schema.rfgfActas)
+      .set({ jugadoresEn: ahora.toISOString() })
+      .where(eq(schema.rfgfActas.codActa, acta.codActa));
+  });
   return propios.length;
 }
 
@@ -172,28 +175,30 @@ async function leerCifras(
   const cifras = parsearEstadisticasJugador(
     await descargador.html(urlEstadisticasJugador(codigo, codActa)),
   );
-  await db
-    .update(schema.rfgfJugadores)
-    .set({
-      cifras: {
-        convocados: cifras.convocados,
-        titular: cifras.titular,
-        suplente: cifras.suplente,
-        jugados: cifras.jugados,
-        amarillas: cifras.amarillas,
-        doblesAmarillas: cifras.doblesAmarillas,
-        rojas: cifras.rojas,
-        goles: cifras.goles,
-      },
-      leidoEn: ahora.toISOString(),
-      actualizadoEn: ahora.toISOString(),
-    })
-    .where(
-      and(
-        eq(schema.rfgfJugadores.codigo, codigo),
-        eq(schema.rfgfJugadores.competicionId, competicionId),
+  await escribirConVinculo(db, (tx) =>
+    tx
+      .update(schema.rfgfJugadores)
+      .set({
+        cifras: {
+          convocados: cifras.convocados,
+          titular: cifras.titular,
+          suplente: cifras.suplente,
+          jugados: cifras.jugados,
+          amarillas: cifras.amarillas,
+          doblesAmarillas: cifras.doblesAmarillas,
+          rojas: cifras.rojas,
+          goles: cifras.goles,
+        },
+        leidoEn: ahora.toISOString(),
+        actualizadoEn: ahora.toISOString(),
+      })
+      .where(
+        and(
+          eq(schema.rfgfJugadores.codigo, codigo),
+          eq(schema.rfgfJugadores.competicionId, competicionId),
+        ),
       ),
-    );
+  );
 }
 
 /**
@@ -230,7 +235,10 @@ export async function codigosDeJugador(jugadorId: string) {
       codigo: schema.rfgfJugadores.codigo,
     })
     .from(schema.rfgfJugadores)
-    .innerJoin(schema.competiciones, eq(schema.competiciones.id, schema.rfgfJugadores.competicionId))
+    .innerJoin(
+      schema.competiciones,
+      eq(schema.competiciones.id, schema.rfgfJugadores.competicionId),
+    )
     .innerJoin(schema.temporadas, eq(schema.temporadas.id, schema.competiciones.temporadaId))
     .where(and(eq(schema.rfgfJugadores.jugadorId, jugadorId), eq(schema.temporadas.activa, true)));
 }
