@@ -196,10 +196,11 @@ test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva s
   await page.unroute("**/admin/jugador?**");
   await editor.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await expect(editor).toBeHidden();
-  await page.goto("/admin/jugadores");
-  const src = await fila.locator("img").getAttribute("src");
+  // La tabla de Plantilla (estilo F) no lleva fotos: la foto guardada se comprueba en la ficha.
+  const foto = page.getByRole("article", { name: `Ficha de ${nombre}` }).locator("img").first();
+  await page.reload();
+  const src = await foto.getAttribute("src");
   expect(src).toMatch(/^\/media\//);
-  await fila.getByRole("link").click();
   await page.getByRole("button",{name:"Editar",exact:true}).click();
   await archivo.setInputFiles({ name: "descartar.png", mimeType: "image/png", buffer: PNG });
   await editor.getByRole("button", { name: "Cancelar", exact: true }).click();
@@ -207,8 +208,8 @@ test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva s
     .getByRole("dialog", { name: "Confirmar acción" })
     .getByRole("button", { name: "Confirmar" })
     .click();
-  await page.goto("/admin/jugadores");
-  await expect(fila.locator("img")).toHaveAttribute("src", src!);
+  await page.reload();
+  await expect(foto).toHaveAttribute("src", src!);
 });
 
 for (const seccion of ["tecnicos", "directiva"]) {
