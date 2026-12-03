@@ -7,7 +7,8 @@ import {
   type PartidoAlineacion,
   type RecursosAlineacion,
 } from "@/lib/alineacion/modelo";
-import { fechaCorta, type PeticionCartel } from "@/lib/cartel2/modelo";
+import { dataLonga } from "@/lib/cartel/instagram";
+import { fechaCorta, type FormatoCartel, type PeticionCartel } from "@/lib/cartel2/modelo";
 import type { AvisoJugador } from "@/lib/liga/avisos";
 
 export interface Convocatoria {
@@ -82,24 +83,56 @@ export function errorDeConvocatoria(c: Convocatoria): string | null {
   }
   return null;
 }
+/**
+ * Para quién es el cartel: el vestuario (grupo de WhatsApp, con quedada y nota) o el público
+ * (Instagram, sin quedada ni nota interna).
+ */
+export type ModoConvocatoria = "vestuario" | "publica";
+
+/**
+ * El cartel de la convocatoria con lo guardado en Equipo → Convocatoria. La pública nunca lleva
+ * la quedada ni la nota: se vacían aquí, no en la plantilla, para que ni la petición las lleve.
+ */
 export function peticionDeConvocatoria(
   categoria: string,
   partido: PartidoAlineacion,
   jugadores: JugadorAlineacion[],
   c: Convocatoria,
   recursos: RecursosAlineacion,
+  { formato = "publicacion", modo = "vestuario" }: {
+    formato?: FormatoCartel;
+    modo?: ModoConvocatoria;
+  } = {},
 ): PeticionCartel {
+  const publica = modo === "publica";
   return {
     plantilla: "convocatoria",
+    formato,
     datos: {
       ...cabeceraDePartido(categoria, partido, recursos),
       convocados: listaDeCartel(c.jugadores, jugadores, null),
-      horaQuedada: c.horaQuedada,
-      lugarQuedada: c.lugarQuedada.trim(),
+      horaQuedada: publica ? "" : c.horaQuedada,
+      lugarQuedada: publica ? "" : c.lugarQuedada.trim(),
       equipacion: c.equipacion.trim(),
-      nota: c.nota.trim(),
+      nota: publica ? "" : c.nota.trim(),
     },
   };
+}
+
+/**
+ * Pie compacto para Instagram de la convocatoria pública: cruce, cuándo y dónde, y el hashtag.
+ * Nunca la quedada ni la nota.
+ */
+export function textoInstagramConvocatoria(partido: PartidoAlineacion): string {
+  const [fecha = "", hora = ""] = (partido.fecha ?? "").split("T");
+  const club = "UD Santiso FC";
+  const cruce = partido.santisoLocal
+    ? `${club} – ${partido.rival.nombre}`
+    : `${partido.rival.nombre} – ${club}`;
+  const cuando = [dataLonga(fecha), hora.slice(0, 5) && `${hora.slice(0, 5)} h`, partido.campo]
+    .filter(Boolean)
+    .join(" · ");
+  return [`📋 Convocatoria · ${cruce}`, cuando, "#UDSantiso"].filter(Boolean).join("\n");
 }
 export function textoWhatsApp(
   partido: PartidoAlineacion,

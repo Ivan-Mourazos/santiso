@@ -177,3 +177,17 @@
 .contenido[data-ampliada="true"] .lista b {
   line-height: 1.3;
 }
+
+/* Historia 9:16: lo que se lee queda fuera de las franjas que tapa Instagram (250 px arriba y
+   abajo), bajo los logos institucionales y por encima de los patrocinadores. */
+.contenido.historia,
+.contenido.historia[data-ampliada="true"] {
+  top: 340px;
+  bottom: 372px;
+}
+.contenido.historia h1 {
+  font-size: 56px;
+}
+.contenido.historia .lista li {
+  min-height: 64px;
+}

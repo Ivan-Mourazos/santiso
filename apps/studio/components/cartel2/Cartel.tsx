@@ -41,7 +41,9 @@ export function Cartel({ peticion }: { peticion: PeticionCartel }) {
     case "alineacion":
       return <CartelAlineacion datos={peticion.datos} />;
     case "convocatoria":
-      return <CartelConvocatoria datos={peticion.datos} />;
+      return (
+        <CartelConvocatoria datos={peticion.datos} historia={peticion.formato === "historia"} />
+      );
     case "fichaxe":
       return <CartelFichaxe datos={peticion.datos} />;
     case "comunicado":

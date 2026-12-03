@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { prepararPng } from "./png";
 
 /**
  * Alineación antes del partido, sobre la base de juguete de `sembrar.ts`: el Norte – Sur de
  * «Copa Convocatoria» (Senior) y tres jugadores sembrados para esto. Veteranos no alinea: aunque
  * la dirección lo pida, la pantalla es la del Senior y no ofrece elegir categoría.
  */
-test("elegir titulares, suplente y capitán, generar la historia y recuperarla al volver", async ({
+test("elegir titulares, suplente y capitán, cartel en vivo con aviso de titulares y recuperarla al volver", async ({
   page,
 }) => {
   const errores: string[] = [];
@@ -45,26 +46,27 @@ test("elegir titulares, suplente y capitán, generar la historia y recuperarla a
   await expect(enCampo("Uno Aliñación Ficticio")).toHaveAccessibleName(/\(capitán\)/);
   await expect(enCampo("Dous")).not.toHaveAccessibleName(/\(capitán\)/);
 
-  // «Generar cartel» guarda la alineación y la historia 9:16, que queda guardada con el partido.
-  const panel = page.getByRole("region", { name: "Once inicial: carteles guardados" });
-  await panel.getByRole("button", { name: "Guardar y generar historia 9:16", exact: true }).click();
-  await panel.getByRole("button", { name: "Ver en grande: Historia" }).click({ timeout: 60000 });
-  const historia = page.getByRole("dialog").getByRole("img", { name: "Once inicial · Historia" });
-  await expect(historia).toBeVisible();
-  await expect(historia).toHaveJSProperty("complete", true);
-  const medidas = await historia.evaluate((img: HTMLImageElement) => [
-    img.naturalWidth,
-    img.naturalHeight,
-  ]);
-  expect(medidas).toEqual([2160, 3840]);
-  await page.getByRole("button", { name: "Cerrar diálogo" }).click();
-  await expect(panel.getByRole("button", { name: "Compartir: Historia" })).toBeVisible();
+  // El cartel se pinta en vivo (lote 4): sin guardado propio, se comparte lo guardado. Con dos
+  // titulares avisa de los que faltan, pero no lo impide.
+  const cartel = page.getByRole("region", { name: "Once inicial: cartel" });
+  const vista = cartel.getByRole("region", { name: "Vista previa: Once inicial" });
+  await expect(cartel.getByText("Faltan 9 titulares", { exact: true })).toBeVisible();
+  await expect(vista.getByRole("status")).toHaveText(
+    "Guarda la alineación para compartir el cartel.",
+  );
+  await expect(vista.getByRole("button", { name: "Compartir", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText("Alineación guardada")).toBeVisible();
+  await expect(vista.getByRole("status")).toHaveText("");
+  // Historia 9:16 por defecto; también en publicación 4:5.
+  expect(await prepararPng(page, vista)).toEqual([2160, 3840]);
+  await cartel.getByRole("button", { name: "Publicación 4:5", exact: true }).click();
+  expect(await prepararPng(page, vista)).toEqual([2160, 2700]);
+  await expect(cartel.getByText("Faltan 9 titulares", { exact: true })).toBeVisible();
 
-  // Al volver a entrar siguen ahí la alineación y su historia.
+  // Al volver a entrar sigue ahí la alineación, y el cartel sale de ella.
   await page.goto("/admin/alineacion?partido=alineacion-e2e");
-  await expect(panel.getByRole("button", { name: "Ver en grande: Historia" })).toBeVisible({
-    timeout: 30000,
-  });
+  await expect(vista.getByRole("status")).toHaveText("", { timeout: 30000 });
   await expect(page.getByText("2 / 11 titulares")).toBeVisible({ timeout: 30000 });
   await expect(enCampo("Uno Aliñación Ficticio")).toHaveAccessibleName(/\(capitán\)/);
   expect(errores).toEqual([]);

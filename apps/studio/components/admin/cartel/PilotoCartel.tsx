@@ -129,6 +129,62 @@ export default function PilotoCartel({
 }) {
   // Un solo diseño de cartel de partido: ya no se elige.
   const composicion: Composicion = "diagonal";
+  const colores = useColoresEscudos(form);
+  const peticion: PeticionCartel = useMemo(
+    () =>
+      peticionDeFormulario(tipo, form, recursosDeCartel(equipos, recursos), {
+        color: (url) => (url && colores[url]) || aHex(COLOR_RIVAL_RESERVA),
+        composicion,
+        formato,
+        colocacion,
+      }),
+    [tipo, form, recursos, equipos, colores, composicion, formato, colocacion],
+  );
+  const { alto } = medidasDe(
+    peticion.plantilla,
+    "formato" in peticion ? peticion.formato : undefined,
+  );
+  // Tampoco mientras se leen los colores de los escudos: al llegar cambiarían el cartel y el PNG
+  // ya preparado no valdría.
+  const previaLista = escudosDelFormulario(form).every((u) => u in colores);
+  return (
+    <VistaCartel
+      peticion={peticion}
+      nombrePng={`${peticion.plantilla}-${form.fecha || "cartel"}${alto === 1920 ? "-historia" : ""}.png`}
+      lista={previaLista}
+      soloVista={soloVista}
+      showToast={showToast}
+    />
+  );
+}
+
+/**
+ * La vista previa de un cartel ya hecho (`peticion`) y su salida: preparar el PNG con el mismo
+ * Chromium que el servidor y compartirlo o descargarlo. No guarda nada: cada vez se pinta con
+ * los datos del momento. La usan el generador de carteles, Convocatoria y Once.
+ */
+export function VistaCartel({
+  peticion,
+  nombrePng,
+  lista = true,
+  soloVista = false,
+  bloqueo = null,
+  etiqueta = "Previsualización del cartel",
+  showToast,
+}: {
+  peticion: PeticionCartel;
+  nombrePng: string;
+  /** `false` mientras falte algo para que la vista previa sea la definitiva (colores). */
+  lista?: boolean;
+  soloVista?: boolean;
+  /**
+   * Por qué no se puede compartir todavía (cambios sin guardar, falta un dato). La vista previa
+   * sigue en vivo; solo se para la salida.
+   */
+  bloqueo?: string | null;
+  etiqueta?: string;
+  showToast: (msg: string, type?: "success" | "error") => void;
+}) {
   const [hueco, setHueco] = useState({ ancho: 0, alto: 0 });
   const [enPantalla, setEnPantalla] = useState(false);
   const [exportando, setExportando] = useState(false);
@@ -137,8 +193,6 @@ export default function PilotoCartel({
   const caja = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [altoPanel, setAltoPanel] = useState<number | null>(null);
-
-  const colores = useColoresEscudos(form);
 
   // El panel llega hasta el borde de abajo de la ventana desde donde empieza, para que el cartel
   // se vea entero nada más abrir la pantalla (y siga a la vista al desplazarse: es «sticky»).
@@ -181,16 +235,6 @@ export default function PilotoCartel({
     return () => observador.disconnect();
   }, []);
 
-  const peticion: PeticionCartel = useMemo(
-    () =>
-      peticionDeFormulario(tipo, form, recursosDeCartel(equipos, recursos), {
-        color: (url) => (url && colores[url]) || aHex(COLOR_RIVAL_RESERVA),
-        composicion,
-        formato,
-        colocacion,
-      }),
-    [tipo, form, recursos, equipos, colores, composicion, formato, colocacion],
-  );
   const medidas = medidasDe(
     peticion.plantilla,
     "formato" in peticion ? peticion.formato : undefined,
@@ -200,10 +244,10 @@ export default function PilotoCartel({
       ? Math.min(hueco.ancho / medidas.ancho, hueco.alto / medidas.alto)
       : 0;
   const margenIzquierdo = (hueco.ancho - medidas.ancho * escala) / 2;
-  const nombrePng = `${peticion.plantilla}-${form.fecha || "cartel"}${medidas.alto === 1920 ? "-historia" : ""}.png`;
   const clavePng = JSON.stringify([peticion, nombrePng]);
   const pngActual = png?.clave === clavePng ? png.archivo : null;
   const falloPng = errorPng?.clave === clavePng ? errorPng.mensaje : null;
+  const bloqueada = Boolean(bloqueo);
 
   const pendiente = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
@@ -264,25 +308,23 @@ export default function PilotoCartel({
   useEffect(() => {
     prepararSolo.current = generar;
   });
-  // Tampoco mientras se leen los colores de los escudos: al llegar cambiarían el cartel y el PNG
-  // ya preparado no valdría.
-  const previaLista = escudosDelFormulario(form).every((u) => u in colores);
   // Datos y vista previa van en la misma pantalla: el PNG solo se prepara solo cuando el cartel
   // está de verdad a la vista, no mientras se rellenan los datos más arriba.
   const aLaVista = hueco.ancho > 0 && enPantalla;
   useEffect(() => {
-    if (soloVista || !esMovil || !aLaVista || !previaLista || pngActual || exportando) return;
+    if (soloVista || bloqueada || !esMovil || !aLaVista || !lista || pngActual || exportando)
+      return;
     if (falloAlPreparar.current === clavePng) return;
     const espera = setTimeout(() => void prepararSolo.current(), ESPERA_PREPARAR_MS);
     return () => clearTimeout(espera);
-  }, [soloVista, esMovil, aLaVista, previaLista, pngActual, exportando, clavePng]);
+  }, [soloVista, bloqueada, esMovil, aLaVista, lista, pngActual, exportando, clavePng]);
 
   return (
     <section
       ref={panel}
       className={styles.piloto}
       data-solo-vista={soloVista || undefined}
-      aria-label="Previsualización del cartel"
+      aria-label={etiqueta}
       style={altoPanel ? { height: altoPanel } : undefined}
     >
       {/* Una sola fila: preparar y salida. Deja el alto al cartel. */}
@@ -293,7 +335,7 @@ export default function PilotoCartel({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={exportando || !previaLista}
+                disabled={exportando || !lista || bloqueada}
                 onClick={() => void generar()}
               >
                 {exportando ? "Preparando…" : falloPng ? "Reintentar preparación" : "Preparar"}
@@ -301,8 +343,8 @@ export default function PilotoCartel({
             )}
             <SalidaCartel
               size="sm"
-              archivos={pngActual ? [pngActual] : null}
-              disabled={exportando || !previaLista}
+              archivos={pngActual && !bloqueada ? [pngActual] : null}
+              disabled={exportando || !lista || bloqueada}
               showToast={showToast}
             />
           </div>
@@ -311,7 +353,7 @@ export default function PilotoCartel({
       {!soloVista && (
         <div className={styles.estadoPrevia}>
           <p role="status">
-            {exportando ? "Preparando el PNG. Puedes seguir viendo la previa." : null}
+            {bloqueo ?? (exportando ? "Preparando el PNG. Puedes seguir viendo la previa." : null)}
           </p>
           {falloPng && <p role="alert">{falloPng} La vista previa sigue disponible.</p>}
         </div>

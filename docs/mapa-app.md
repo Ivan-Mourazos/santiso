@@ -36,8 +36,8 @@ Subnavegación arriba: Partidos · Clasificación · Goleadores · Estadísticas
 
 | Código | Pantalla | Ruta | Qué se hace | Decisión |
 |---|---|---|---|---|
-| E1 | Convocatoria | `convocatoria` | Marcar quién va, avisos de sanción, cartel de convocatoria | **hecho 16/11**: un solo botón «Guardar y pasar al once», no convocados apagados, sin casilla de logos |
-| E2 | Once inicial | `alineacion` | Campo con huecos, banquillo, cartel del once | **hecho 16/11**: el campo es la pantalla (sin lista ni sanciones repetidas); capitán desde el hueco |
+| E1 | Convocatoria | `convocatoria` | Marcar quién va, avisos de sanción, cartel de convocatoria | **hecho 16/11**: un solo botón «Guardar y pasar al once», no convocados apagados, sin casilla de logos. **03/12**: cartel en vivo sin guardado propio, Vestuario (WhatsApp) / Pública (Instagram, sin quedada ni nota), 4:5 y 9:16 |
+| E2 | Once inicial | `alineacion` | Campo con huecos, banquillo, cartel del once | **hecho 16/11**: el campo es la pantalla (sin lista ni sanciones repetidas); capitán desde el hueco. **03/12**: cartel en vivo sin guardado propio, 9:16 y 4:5, «Faltan N titulares» sin bloquear |
 | E2.1 | Elegir jugador del hueco | hoja | Entra / cambiar de sitio / quitar del campo / hacer capitán | **hecho 16/11** |
 | E3 | Jugadores | `jugadores` | Plantilla de la temporada, buscador, plantilla frente a actas | **hecho 17/11**: «+ Jugador» compacto, flecha en el aviso de actas, números en letra gruesa |
 | E3.1 | Editor de jugador | diálogo | Nombre, apodo, dorsal, posición, foto, historial | |

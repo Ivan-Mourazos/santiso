@@ -277,3 +277,16 @@
 .historia .suplentes {
   top: 1450px;
 }
+
+/* 4:5 con banquillo largo: el campo baja de alto y el banco ocupa hasta cuatro líneas sin pisar
+   a los patrocinadores (antes solo cabía una). */
+.publicacion.bancoLargo .escena {
+  height: 700px;
+}
+.publicacion.bancoLargo .campo {
+  inset: 0 90px;
+}
+.publicacion.bancoLargo .suplentes {
+  top: 1045px;
+  font-size: 26px;
+}

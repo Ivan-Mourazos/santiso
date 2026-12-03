@@ -10,6 +10,7 @@ import {
   peticionDeAlineacion,
   aplicarColocacion,
   alternarSuplente,
+  avisoTitulares,
   type Alineacion,
   type JugadorAlineacion,
   type PartidoAlineacion,
@@ -174,5 +175,30 @@ describe("banquillo", () => {
     expect(alternarSuplente(base, "a")).toBe(base);
     const lleno = { ...base, suplentes: Array.from({ length: 12 }, (_, i) => `s${i}`) };
     expect(alternarSuplente(lleno, "x")).toBe(lleno);
+  });
+});
+
+describe("once inicial en 4:5 y aviso de titulares", () => {
+  const recursos = { institucionales: [], patrocinadores: [], colorRival: "#64748b" };
+
+  it("el mismo once sale también en publicación 4:5", () => {
+    const p = peticionDeAlineacion("Senior", partido, jugadores, once(), recursos, null, "publicacion");
+    if (p.plantilla !== "campo") throw new Error("plantilla");
+    expect(medidasDe(p.plantilla, p.formato)).toEqual({ ancho: 1080, alto: 1350 });
+    expect(p.datos.momento).toBe("previa");
+    expect(p.datos.huecos.filter(Boolean)).toHaveLength(11);
+    expect(leerPeticion(JSON.parse(JSON.stringify(p)))).not.toBeNull();
+  });
+
+  it("con diez avisa sin impedir el cartel", () => {
+    const diez = alternar(once(), "j11");
+    expect(diez.titulares).toHaveLength(10);
+    expect(avisoTitulares(diez.titulares.length)).toBe("Falta 1 titular");
+    const p = peticionDeAlineacion("Senior", partido, jugadores, diez, recursos);
+    if (p.plantilla !== "campo") throw new Error("plantilla");
+    expect(p.datos.huecos.filter(Boolean)).toHaveLength(10);
+    expect(leerPeticion(JSON.parse(JSON.stringify(p)))).not.toBeNull();
+    expect(avisoTitulares(8)).toBe("Faltan 3 titulares");
+    expect(avisoTitulares(11)).toBeNull();
   });
 });

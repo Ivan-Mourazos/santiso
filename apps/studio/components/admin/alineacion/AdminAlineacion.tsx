@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CartelesDelPaso } from "@/components/admin/cartel/CartelesDelPaso";
+import { CartelEquipo } from "@/components/admin/cartel/CartelEquipo";
 import { useCartelAssets } from "@/components/admin/cartel/useCartelAssets";
 import { EditorTactico } from "@/components/admin/cartel/EditorTactico";
 import { useStudio, useUnsavedChanges } from "@/components/studio/StudioContext";
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui
 import {
   ALINEACION_VACIA, versionOnce,
   aplicarColocacion,
+  avisoTitulares,
   alternarSuplente,
   colocacionDeAlineacion,
   conCapitan,
@@ -21,14 +22,9 @@ import {
   type PantallaAlineacion,
 } from "@/lib/alineacion/modelo";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
-import { fechaCorta } from "@/lib/cartel2/modelo";
+import { fechaCorta, type FormatoCartel } from "@/lib/cartel2/modelo";
 import type { Colocacion } from "@/lib/cartel2/tactica";
-import type { CartelGuardado } from "@/lib/cartel2/pasos";
 import { cargarPantallaAlineacion, guardarAlineacion } from "@/lib/server/acciones/alineacion";
-
-import {
-  cargarCartelesPartido,
-} from "@/lib/server/acciones/carteles-guardados";
 import styles from "./Alineacion.module.css";
 
 interface Props {
@@ -40,8 +36,9 @@ interface Props {
 
 /**
  * Alineación antes del partido, pensada para hacerla con el móvil en el campo: se toca un hueco
- * del campo y se elige quién va (y si es el capitán); debajo, el banquillo. Genera la historia
- * de Instagram (9:16), que queda guardada con el partido. Se guarda aparte del acta.
+ * del campo y se elige quién va (y si es el capitán); debajo, el banquillo. Debajo, el cartel en
+ * vivo (historia 9:16 o publicación 4:5) con lo guardado: no tiene guardado propio. Se guarda
+ * aparte del acta.
  */
 export default function AdminAlineacion({ categoria, partidoInicial, showToast }: Props) {
   const [pantalla, setPantalla] = useState<PantallaAlineacion | null>(null);
@@ -52,7 +49,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
   // Dónde va cada titular en el campo: lo elegido en el editor y lo que hay guardado.
   const [colocacion, setColocacion] = useState<Colocacion | null>(null);
   const [colocacionGuardada, setColocacionGuardada] = useState<Colocacion | null>(null);
-  const [carteles, setCarteles] = useState<CartelGuardado[] | null>(null);
+  const [formato, setFormato] = useState<FormatoCartel>("historia");
   const generacion = useRef(0);
   const recursos = useCartelAssets("noso11");
 
@@ -79,17 +76,12 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
       setPantalla(r.datos);
       setAlineacion(r.datos.alineacion);
       setGuardada(r.datos.alineacion);
-      setCarteles(null);
       setColocacion(r.datos.colocacion);
       setColocacionGuardada(
         r.datos.alineacion.titulares.length
           ? colocacionDeAlineacion(r.datos.jugadores, r.datos.alineacion, r.datos.colocacion)
           : null,
       );
-      if (!r.datos.partidoId) return;
-      const guardados = await cargarCartelesPartido([r.datos.partidoId]);
-      if (esta !== generacion.current) return;
-      setCarteles(guardados.ok ? (guardados.datos[r.datos.partidoId]?.once ?? []) : []);
     },
     [categoria],
   );
@@ -119,8 +111,9 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
         colorRival: aHex(COLOR_RIVAL_RESERVA),
       },
       enCampo,
+      formato,
     );
-  }, [pantalla, partido, categoria, alineacion, recursos, enCampo]);
+  }, [pantalla, partido, categoria, alineacion, recursos, enCampo, formato]);
 
   /** El capitán de la plantilla se propone solo en cuanto entra en el once. */
   function conCapitanDePlantilla(a: Alineacion): Alineacion {
@@ -151,13 +144,6 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
     } finally {
       setOcupada(false);
     }
-  }
-
-  /** La historia con lo que hay en pantalla; antes se guarda, para que el cartel case con la base. */
-  async function prepararCartel() {
-    if (!peticion) return null;
-    if (!bloqueada && !(await guardar())) return null;
-    return [peticion];
   }
 
   if (error) {
@@ -306,18 +292,23 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
             </div>
           )}
           <div id="cartel-once" className={styles.anclaCartel} />
-          {carteles === null ? (
-            <LoadingState title="Cargando carteles guardados…" />
-          ) : (
-            <CartelesDelPaso
+          {peticion && (
+            <CartelEquipo
               key={partido.id}
-              partidoId={partido.id}
-              paso="once"
-              generarSecundario={sucio || ocupada}
-              guardados={carteles}
-              onCambio={setCarteles}
-              preparar={prepararCartel}
-              motivo={alineacion.titulares.length === 0 ? "Elige al menos un titular." : null}
+              nombre="Once inicial"
+              peticion={peticion}
+              nombrePng={`once-inicial-${formato === "historia" ? "9x16" : "4x5"}.png`}
+              formato={formato}
+              onFormato={setFormato}
+              // Se puede salir con diez: el aviso no bloquea. Sin nadie en el campo no hay cartel.
+              aviso={alineacion.titulares.length ? avisoTitulares(alineacion.titulares.length) : null}
+              bloqueo={
+                alineacion.titulares.length === 0
+                  ? "Elige al menos un titular."
+                  : !bloqueada && (sucio || ocupada)
+                    ? "Guarda la alineación para compartir el cartel."
+                    : null
+              }
               showToast={showToast}
             />
           )}

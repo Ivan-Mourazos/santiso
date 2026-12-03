@@ -43,7 +43,7 @@ for (const ancho of [360, 390]) {
       page.getByRole("button", { name: "Guardar y pasar al once inicial" }),
     ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const ultimo = page.getByRole("region", { name: "Convocatoria: carteles guardados" });
+    const ultimo = page.getByRole("region", { name: "Convocatoria: cartel" });
     const caja = (await ultimo.boundingBox())!;
     const pestanas = (await page
       .getByRole("navigation", { name: "Accesos rápidos" })
@@ -52,8 +52,14 @@ for (const ancho of [360, 390]) {
   });
 }
 
-for (const cantidad of [11, 22]) {
-  test(`cartel con ${cantidad} convocados: dos columnas y contenido dentro del lienzo`, async ({
+for (const [cantidad, formato] of [
+  [11, "publicacion"],
+  [22, "publicacion"],
+  [11, "historia"],
+  [22, "historia"],
+] as const) {
+  const alto = formato === "historia" ? 1920 : 1350;
+  test(`cartel con ${cantidad} convocados en ${formato}: dos columnas y contenido dentro del lienzo`, async ({
     page,
   }, testInfo) => {
     const equipo = {
@@ -65,6 +71,7 @@ for (const cantidad of [11, 22]) {
     };
     const peticion: PeticionCartel = {
       plantilla: "convocatoria",
+      formato,
       datos: {
         institucionales: [],
         patrocinadores: [],
@@ -91,7 +98,7 @@ for (const cantidad of [11, 22]) {
         })),
       },
     };
-    await page.setViewportSize({ width: 1080, height: 1350 });
+    await page.setViewportSize({ width: 1080, height: alto });
     await page.goto("/render/cartel");
     await page.waitForFunction(() => typeof window.__pintarCartel === "function");
     await page.evaluate((p) => window.__pintarCartel?.(p), peticion);
@@ -118,8 +125,10 @@ for (const cantidad of [11, 22]) {
         columnas: getComputedStyle(lista).gridTemplateColumns.split(" ").length,
       };
     });
-    expect(medidas).toEqual({ ancho: 1080, alto: 1350, dentro: true, columnas: 2 });
-    await cartel.screenshot({ path: testInfo.outputPath(`convocatoria-${cantidad}.png`) });
+    expect(medidas).toEqual({ ancho: 1080, alto, dentro: true, columnas: 2 });
+    await cartel.screenshot({
+      path: testInfo.outputPath(`convocatoria-${cantidad}-${formato}.png`),
+    });
   });
 }
 
@@ -163,3 +172,53 @@ test("once inicial con nombres largos y doce suplentes: se genera y se lee enter
   const respuesta = await page.request.post("/api/carteles/png", { data: peticion });
   expect(respuesta.status()).toBe(200);
 });
+
+// Lote 4: el Once inicial sale en historia 9:16 y en publicación 4:5. Con el banquillo lleno
+// (doce suplentes de nombre largo) el servidor tiene que poder leerlo todo en los dos formatos.
+for (const formato of ["publicacion", "historia"] as const) {
+  test(`once inicial en el campo (${formato}) con diez titulares y doce suplentes: se lee entero`, async ({
+    page,
+  }) => {
+    const equipo = {
+      nombre: "UD Santiso FC",
+      escudo: null,
+      propio: true,
+      color: "#f5c518",
+      relieve: false,
+    };
+    const peticion: PeticionCartel = {
+      plantilla: "campo",
+      formato,
+      datos: {
+        institucionales: [],
+        patrocinadores: [],
+        categoria: "Senior",
+        competicion: "Segunda Futgal - Grupo 2",
+        jornada: "3",
+        momento: "previa",
+        club: equipo,
+        rival: { ...equipo, nombre: "SDC Recesende de Teo", propio: false },
+        local: true,
+        fecha: "2026-10-18",
+        hora: "17:00",
+        campo: "Municipal de Santiso",
+        golesClub: null,
+        golesRival: null,
+        sistema: "4-4-2",
+        // Diez: se puede salir con uno menos.
+        huecos: Array.from({ length: 11 }, (_, i) =>
+          i === 10
+            ? null
+            : { dorsal: String(i + 1), nombre: `Vázquez Lorenzo ${i}`, capitan: i === 3, portero: i === 0 },
+        ),
+        suplentes: Array.from({ length: 12 }, (_, i) => ({
+          dorsal: String(12 + i),
+          nombre: `Mejuto Castro ${i}`,
+          capitan: false,
+        })),
+      },
+    };
+    const respuesta = await page.request.post("/api/carteles/png", { data: peticion });
+    expect(respuesta.status()).toBe(200);
+  });
+}

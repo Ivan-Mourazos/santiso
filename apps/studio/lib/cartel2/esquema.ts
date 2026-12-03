@@ -210,6 +210,7 @@ const campo = z.object({
 
 const convocatoria = z.object({
   plantilla: z.literal("convocatoria"),
+  formato,
   datos: z.object({
     ...logos,
     ...cabecera,

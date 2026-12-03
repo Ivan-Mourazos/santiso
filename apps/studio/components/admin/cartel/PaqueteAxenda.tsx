@@ -14,33 +14,53 @@ import { usePreviasCartel } from "./usePreviasCartel";
 import { SalidaCartel } from "./SalidaCartel";
 import s from "./PaqueteAxenda.module.css";
 
-const FORMATOS: readonly { id: FormatoCartel; nombre: string; medida: string }[] = [
-  { id: "publicacion", nombre: "Publicación", medida: "4:5" },
-  { id: "historia", nombre: "Historia", medida: "9:16" },
+const FORMATOS: readonly { id: FormatoCartel; nombre: string; detalle: string }[] = [
+  { id: "publicacion", nombre: "Publicación", detalle: "4:5" },
+  { id: "historia", nombre: "Historia", detalle: "9:16" },
 ];
+
+/** Carril gris con la opción elegida en píldora (ESTILO.md: pestañas/filtros). */
+export function SelectorPildora<T extends string>({
+  opciones,
+  valor,
+  onChange,
+  etiqueta,
+}: {
+  opciones: readonly { id: T; nombre: string; detalle?: string }[];
+  valor: T;
+  onChange: (valor: T) => void;
+  etiqueta: string;
+}) {
+  return (
+    <div className={s.formato} role="group" aria-label={etiqueta}>
+      {opciones.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className={s.opcionFormato}
+          aria-pressed={valor === o.id}
+          onClick={() => onChange(o.id)}
+        >
+          {o.nombre}
+          {o.detalle && <span className={s.medida}> {o.detalle}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** 4:5 para el muro, 9:16 para la historia del día de partido. Arriba, a la vista. */
 export function SelectorFormato({
   formato,
   onChange,
+  etiqueta = "Formato del carrusel",
 }: {
   formato: FormatoCartel;
   onChange: (formato: FormatoCartel) => void;
+  etiqueta?: string;
 }) {
   return (
-    <div className={s.formato} role="group" aria-label="Formato del carrusel">
-      {FORMATOS.map((f) => (
-        <button
-          key={f.id}
-          type="button"
-          className={s.opcionFormato}
-          aria-pressed={formato === f.id}
-          onClick={() => onChange(f.id)}
-        >
-          {f.nombre} <span className={s.medida}>{f.medida}</span>
-        </button>
-      ))}
-    </div>
+    <SelectorPildora opciones={FORMATOS} valor={formato} onChange={onChange} etiqueta={etiqueta} />
   );
 }
 

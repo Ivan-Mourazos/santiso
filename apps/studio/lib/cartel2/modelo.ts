@@ -44,7 +44,8 @@ export type Plantilla = (typeof PLANTILLAS)[number];
 export type FormatoCartel = "publicacion" | "historia";
 export function medidasDe(plantilla: Plantilla, formato?: FormatoCartel) {
   return plantilla === "alineacion" ||
-    (["partido", "proximos", "campo", "cronoloxia"].includes(plantilla) && formato === "historia")
+    (["partido", "proximos", "campo", "cronoloxia", "convocatoria"].includes(plantilla) &&
+      formato === "historia")
     ? MEDIDAS_HISTORIA
     : MEDIDAS;
 }
@@ -196,7 +197,6 @@ export interface DatosAlineacion extends Logos, Competicion {
   suplentes: JugadorOnce[];
 }
 
-/** Cartel privado 4:5 para el grupo de WhatsApp. */
 /** Un titular dibujado en el campo: camiseta con su dorsal y su nombre debajo. */
 export interface JugadorCampo {
   dorsal: string;
@@ -228,6 +228,7 @@ export interface DatosCampo extends Logos, Competicion {
   suplentes: JugadorOnce[];
 }
 
+/** Convocatoria: la del vestuario (WhatsApp) lleva quedada y nota; la pública, no. */
 export interface DatosConvocatoria extends Omit<DatosAlineacion, "titulares" | "suplentes"> {
   convocados: JugadorOnce[];
   horaQuedada: string;
@@ -369,7 +370,7 @@ export type PeticionCartel =
   | { plantilla: "anuncio"; datos: DatosAnuncio }
   | { plantilla: "clasificacion"; datos: DatosClasificacion }
   | { plantilla: "alineacion"; datos: DatosAlineacion }
-  | { plantilla: "convocatoria"; datos: DatosConvocatoria }
+  | { plantilla: "convocatoria"; formato?: FormatoCartel; datos: DatosConvocatoria }
   | { plantilla: "fichaxe"; datos: DatosFichaxe }
   | { plantilla: "comunicado"; datos: DatosComunicado }
   | { plantilla: "loteria"; datos: DatosLoteria }

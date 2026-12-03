@@ -64,7 +64,7 @@ test("Once inicial mantiene el último foco y el pie visibles con borrador", asy
   const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
   expect(foco.y + foco.height).toBeLessThanOrEqual((await pestanas.boundingBox())!.y + 1);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const cartel = (await page.getByRole("region", { name: "Once inicial: carteles guardados" }).boundingBox())!;
+  const cartel = (await page.getByRole("region", { name: "Once inicial: cartel" }).boundingBox())!;
   expect(cartel.y + cartel.height).toBeLessThanOrEqual((await pestanas.boundingBox())!.y + 1);
 });
 

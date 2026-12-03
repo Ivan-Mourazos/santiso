@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { avisoTitulares, TITULARES } from "@/lib/alineacion/modelo";
 import { LIMITE_INSTAGRAM, textoInstagram } from "@/lib/cartel/instagram";
 
 // UI Components & Hooks
@@ -267,11 +268,7 @@ export default function GeneradorCartel({
                   {despues.guardados && !form.actaPendiente && (
                     <>
                       {despues.faltan > 0 && (
-                        <p role="status">
-                          {despues.faltan === 1
-                            ? "Falta 1 titular"
-                            : `Faltan ${despues.faltan} titulares`}
-                        </p>
+                        <p role="status">{avisoTitulares(TITULARES - despues.faltan)}</p>
                       )}
                       <details className={styles.seccionInterior}>
                         <summary>

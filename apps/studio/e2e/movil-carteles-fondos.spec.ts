@@ -4,18 +4,18 @@ for (const pantalla of ["convocatoria", "alineacion"] as const) {
   test(`${pantalla}: capacidad explica dos láminas sin escribir en datos reales`, async ({
     page,
   }) => {
+    const nombre = pantalla === "convocatoria" ? "Convocatoria" : "Once inicial";
     await page.goto("/admin/" + pantalla);
-    const panel = page.getByRole("region", {
-      name: `${pantalla === "convocatoria" ? "Convocatoria" : "Once inicial"}: carteles guardados`,
-    });
-    const boton = panel.getByRole("button", {
-      name: /^(Generar cartel|Guardar y generar historia 9:16|Actualizar cartel|Volver a generar)$/,
-    });
-    await expect(boton).toBeVisible({ timeout: 30000 });
-    // Corre contra los datos reales: si ahora mismo no hay nada que pintar (alineación vacía,
-    // sin convocados), no es un fallo de la pantalla. Lo que haya o no lo decide quien la usa.
+    // Desde el lote 4 (03/12/2026) el cartel no se guarda: se pinta en vivo y se prepara el PNG.
+    const vista = page
+      .getByRole("region", { name: `${nombre}: cartel` })
+      .getByRole("region", { name: `Vista previa: ${nombre}` });
+    await expect(vista).toBeVisible({ timeout: 30000 });
+    // Corre contra los datos reales: si ahora mismo no hay nada que compartir (sin guardar, sin
+    // convocados o sin titulares), no es un fallo de la pantalla. Lo decide quien la usa.
     await page.waitForLoadState("networkidle");
-    test.skip(await boton.isDisabled(), "Sin datos guardados para generar este cartel.");
+    const bloqueo = ((await vista.getByRole("status").textContent()) ?? "").trim();
+    test.skip(bloqueo.length > 0, `Sin datos guardados para el cartel: ${bloqueo}`);
     const escrituras: string[] = [];
     // Barrera adicional: ni siquiera una regresión puede ejecutar una acción de servidor.
     await page.route("**/*", async (ruta) => {
@@ -24,8 +24,7 @@ for (const pantalla of ["convocatoria", "alineacion"] as const) {
         await ruta.abort();
       } else await ruta.fallback();
     });
-    // Guardar el cartel también queda interceptado: nunca llega al servidor real.
-    await page.route("**/api/carteles/guardar", (ruta) =>
+    await page.route("**/api/carteles/png", (ruta) =>
       ruta.fulfill({
         status: 422,
         contentType: "application/json",
@@ -34,22 +33,18 @@ for (const pantalla of ["convocatoria", "alineacion"] as const) {
         }),
       }),
     );
-    // Con cambios sin guardar, generar guardaría antes: aquí no puede, así que no se prueba.
-    const guardar = page.getByRole("button", { name: "Guardar", exact: true });
-    test.skip(
-      (await guardar.count()) > 0 && (await guardar.isEnabled()),
-      "Hay cambios sin guardar: generar los guardaría.",
+    await vista.scrollIntoViewIfNeeded();
+    // En el PC se pulsa «Preparar»; en el móvil el PNG se prepara solo al quedar a la vista.
+    await vista
+      .getByRole("button", { name: "Preparar", exact: true })
+      .click({ timeout: 3000 })
+      .catch(() => undefined);
+    await expect(vista.getByRole("alert")).toHaveText(
+      "El contenido no cabe con letra legible. Reduce datos o prepara dos láminas. La vista previa sigue disponible.",
     );
-    await boton.click();
-    const aviso = panel.getByRole("alert");
-    await expect(aviso).toBeVisible();
-    // Sin el «Guardar» flotante (16/11/2026), generar guarda antes lo que falte: la barrera la
-    // corta y sale el aviso genérico. No es un fallo de la pantalla, solo que aquí no se prueba.
-    test.skip(escrituras.length > 0, "Generar guardaría antes: hay cambios sin guardar.");
-    await expect(aviso).toHaveText(
-      "El contenido no cabe con letra legible. Reduce datos o prepara dos láminas.",
-    );
-    await expect(panel.getByRole("button", { name: "Reintentar generación" })).toBeEnabled();
+    await expect(vista.getByRole("button", { name: "Reintentar preparación" })).toBeEnabled();
+    await expect(vista.getByRole("button", { name: "Compartir", exact: true })).toBeDisabled();
+    expect(escrituras).toEqual([]);
   });
 }
 for (const ancho of [360, 390]) {
@@ -57,7 +52,7 @@ for (const ancho of [360, 390]) {
     await page.setViewportSize({ width: ancho, height: 844 });
     await page.goto("/admin/alineacion");
     await expect(
-      page.getByRole("region", { name: /Once inicial: carteles guardados/ }),
+      page.getByRole("region", { name: "Once inicial: cartel" }),
     ).toBeVisible({
       timeout: 30000,
     });
