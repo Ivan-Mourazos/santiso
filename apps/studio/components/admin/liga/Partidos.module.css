@@ -6,15 +6,15 @@
 /* ‹ Jornada 6 › con flechas grandes: se cambia de jornada con el pulgar. */
 .jornada {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: var(--ui-space-2);
 }
 .jornada > button {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font-size: var(--ui-text-xl);
@@ -40,7 +40,7 @@
   min-height: 44px;
   padding-inline: var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font: 600 var(--ui-text-body) var(--ui-font-body);
@@ -69,7 +69,7 @@
   justify-content: space-between;
   gap: var(--ui-space-2);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -235,7 +235,7 @@
 }
 .hora {
   min-width: 3rem;
-  color: var(--marca-texto);
+  color: var(--text);
 }
 .hora[data-final] {
   color: var(--text-muted);
