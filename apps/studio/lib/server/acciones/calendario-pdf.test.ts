@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanImportacion } from "@/lib/calendario/plan-importacion";
 import type { Calendario } from "@santiso/actas";
 
 /** BD con una competición y cuatro equipos, sin jornadas ni partidos. */
@@ -37,7 +38,17 @@ async function entorno() {
     ])
     .returning({ id: bd.schema.equipos.id, nombre: bd.schema.equipos.nombre });
 
-  return { bd, db, cerrar, competicionId: competicion.id, equipos };
+  const enlace = "https://www.futgal.es/cal?Cod_primaria=1&CodTemporada=1&CodCompeticion=8&CodGrupo=42";
+  const vinculo = { competicionId: competicion.id, temporadaId: temporada.id, enlace };
+  await db.insert(bd.schema.rfgfCompeticiones).values({ competicionId: competicion.id, enlace });
+  const { recordarPrevia } = await import("../rfgf/calendario");
+  const { guardarCalendario } = await import("./calendario-pdf");
+  const guardar = (plan: PlanImportacion) => {
+    const id = crypto.randomUUID();
+    recordarPrevia({ id, vinculo, plan, temporada: CALENDARIO.temporada, competicion: CALENDARIO.competicion });
+    return guardarCalendario(competicion.id, enlace, id);
+  };
+  return { bd, db, cerrar, guardar, vinculo, competicionId: competicion.id, equipos };
 }
 
 /** Dos jornadas de ida y vuelta entre cuatro equipos, con los nombres como los da la RFGF. */
@@ -93,16 +104,15 @@ beforeEach(() => {
 
 describe("guardarCalendario", () => {
   it("crea las jornadas y los cruces, y la segunda vez no hace nada", async () => {
-    const { bd, db, cerrar, competicionId, equipos } = await entorno();
+    const { bd, db, cerrar, guardar, equipos } = await entorno();
     cerrarActual = cerrar;
     const { planDeImportacion } = await import("@/lib/calendario/plan-importacion");
-    const { guardarCalendario } = await import("./calendario-pdf");
 
     const estado = { equipos, jornadas: [], cruces: [] };
     const plan = planDeImportacion(CALENDARIO, estado);
     expect(plan.resumen).toMatchObject({ jornadasNuevas: 2, crucesNuevos: 3, crucesSinEquipo: 0 });
 
-    const primero = await guardarCalendario({ competicionId, plan });
+    const primero = await guardar(plan);
     if (!primero.ok) throw new Error(primero.error);
     expect(primero.datos).toEqual({ equipos: 0, jornadas: 2, partidos: 3 });
 
@@ -129,20 +139,19 @@ describe("guardarCalendario", () => {
     });
     expect(segundoPlan.resumen).toMatchObject({ jornadasNuevas: 0, crucesNuevos: 0, crucesExistentes: 3 });
 
-    const segundo = await guardarCalendario({ competicionId, plan: segundoPlan });
+    const segundo = await guardar(segundoPlan);
     if (!segundo.ok) throw new Error(segundo.error);
     expect(segundo.datos).toEqual({ equipos: 0, jornadas: 0, partidos: 0 });
     expect(await db.select().from(bd.schema.partidos)).toHaveLength(3);
   });
 
   it("no pisa un partido que ya tiene marcador", async () => {
-    const { bd, db, cerrar, competicionId, equipos } = await entorno();
+    const { bd, db, cerrar, guardar, equipos } = await entorno();
     cerrarActual = cerrar;
     const { planDeImportacion } = await import("@/lib/calendario/plan-importacion");
-    const { guardarCalendario } = await import("./calendario-pdf");
 
     const primerPlan = planDeImportacion(CALENDARIO, { equipos, jornadas: [], cruces: [] });
-    const primero = await guardarCalendario({ competicionId, plan: primerPlan });
+    const primero = await guardar(primerPlan);
     if (!primero.ok) throw new Error(primero.error);
 
     // Se mete un resultado, como haría un acta.
@@ -156,7 +165,7 @@ describe("guardarCalendario", () => {
     // Se vuelve a importar el mismo calendario desde cero, como si el usuario repitiera.
     const otraVez = planDeImportacion(CALENDARIO, { equipos, jornadas: [], cruces: [] });
     expect(otraVez.resumen.crucesNuevos).toBe(3);
-    const segundo = await guardarCalendario({ competicionId, plan: otraVez });
+    const segundo = await guardar(otraVez);
     if (!segundo.ok) throw new Error(segundo.error);
 
     const despues = await db.select().from(bd.schema.partidos);
@@ -168,9 +177,8 @@ describe("guardarCalendario", () => {
 
 describe("guardarCalendario con equipos por crear", () => {
   it("los da de alta, los inscribe y repetirlo no duplica nada", async () => {
-    const { bd, db, cerrar, competicionId, equipos } = await entorno();
+    const { bd, db, cerrar, guardar, competicionId, equipos } = await entorno();
     cerrarActual = cerrar;
-    const { guardarCalendario } = await import("./calendario-pdf");
     const { planDeImportacion } = await import("@/lib/calendario/plan-importacion");
     const estado = {
       equipos: equipos.filter((e) => e.nombre !== "SD Touro"),
@@ -195,10 +203,7 @@ describe("guardarCalendario con equipos por crear", () => {
       ],
     };
 
-    const resultado = await guardarCalendario({
-      competicionId,
-      plan: planDeImportacion(calendario, estado),
-    });
+    const resultado = await guardar(planDeImportacion(calendario, estado));
     expect(resultado).toMatchObject({ ok: true, datos: { equipos: 1, jornadas: 1, partidos: 1 } });
 
     const creado = (await db.select().from(bd.schema.equipos)).find(
@@ -214,11 +219,41 @@ describe("guardarCalendario con equipos por crear", () => {
     const [jornada] = await db.select().from(bd.schema.jornadas);
     expect(jornada?.nombreFase).toBe("Final");
 
-    const otraVez = await guardarCalendario({
-      competicionId,
-      plan: planDeImportacion(calendario, estado),
-    });
-    expect(otraVez).toMatchObject({ ok: true, datos: { equipos: 0 } });
+    const otraVez = await guardar(planDeImportacion(calendario, estado));
+    expect(otraVez).toMatchObject({ ok: true, datos: { equipos: 0, jornadas: 0, partidos: 0 } });
     expect(await db.select().from(bd.schema.partidos)).toHaveLength(1);
   });
+});
+
+it.each(["enlace", "temporada"])("rechaza la previa si cambia %s antes de confirmar", async (cambio) => {
+  const { bd, db, guardar, cerrar, equipos } = await entorno();
+  cerrarActual = cerrar;
+  const { planDeImportacion } = await import("@/lib/calendario/plan-importacion");
+  const plan = planDeImportacion(CALENDARIO, { equipos, jornadas: [], cruces: [] });
+  if (cambio === "enlace") await db.update(bd.schema.rfgfCompeticiones).set({ enlace: "otro" });
+  else await db.update(bd.schema.temporadas).set({ activa: false });
+  expect(await guardar(plan)).toMatchObject({ ok: false, error: expect.stringContaining("Ha cambiado") });
+  expect(await db.select().from(bd.schema.jornadas)).toHaveLength(0);
+  expect(await db.select().from(bd.schema.competicionEquipos)).toHaveLength(0);
+});
+
+it("un calendario de otra temporada revierte el alta y el vínculo juntos", async () => {
+  const { bd, db, cerrar } = await entorno();
+  cerrarActual = cerrar;
+  const calendarios = await import("../rfgf/calendario");
+  const leer = vi.spyOn(calendarios, "leerCalendarioFederacion").mockResolvedValue({
+    ...CALENDARIO, temporada: "2025-2026",
+  });
+  const { crearCompeticionDesdeEnlace } = await import("./competiciones");
+  try {
+    const alta = await crearCompeticionDesdeEnlace({
+      categoria: "Senior", enlace: "https://www.futgal.es/cal?Cod_primaria=1&CodTemporada=1&CodCompeticion=8&CodGrupo=99",
+    });
+    expect(alta).toMatchObject({ ok: false, error: expect.stringContaining("2025-2026") });
+    expect(leer).toHaveBeenCalledOnce();
+    expect(await db.select().from(bd.schema.competiciones)).toHaveLength(1);
+    expect(await db.select().from(bd.schema.rfgfCompeticiones)).toHaveLength(1);
+  } finally {
+    leer.mockRestore();
+  }
 });

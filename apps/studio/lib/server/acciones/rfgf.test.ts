@@ -264,10 +264,25 @@ it("el alta, la previa, el cambio de enlace y los escudos respetan una operació
     expect(await traerCalendarioRfgf(ligaId)).toEqual(fallo);
     expect(await acciones.guardarEnlaceRfgf(ligaId, "")).toEqual(fallo);
     expect(await acciones.comprobarRfgfAhora()).toEqual(fallo);
-    expect(await acciones.completarCompeticionRfgf(ligaId)).toEqual(fallo);
+    expect(await acciones.completarCompeticionRfgf({ competicionId: ligaId, enlace: ENLACE, temporadaId: "activa" })).toEqual(fallo);
     expect(await acciones.actualizarClasificacionRfgf(ligaId)).toEqual(fallo);
     expect(await descargarEscudos(db, red, "1")).toMatch(/^Ocupada: traer jornada desde /);
     expect(red.html).not.toHaveBeenCalled();
     expect(red.imagen).not.toHaveBeenCalled();
   }, () => { throw new Error("Se esperaba un candado libre"); });
+});
+
+it("dos direcciones del mismo grupo no pueden vincular dos competiciones ni darlo de alta de nuevo", async () => {
+  const { s, acciones, leer, ligaId } = await preparar();
+  const db = await leer();
+  const [liga] = await db.select().from(s.competiciones);
+  const [otra] = await db.insert(s.competiciones).values({ temporadaId: liga!.temporadaId, categoria: "Senior", nombre: "Otra" }).returning();
+  const alternativa = ENLACE.replace("VisCalendario_Vis", "CmpJornada").replace("codgrupo=", "CodGrupo=0") + "&CodJornada=3";
+  expect(await acciones.guardarEnlaceRfgf(ligaId, ENLACE)).toMatchObject({ ok: true });
+  const duplicado = { ok: false, error: expect.stringContaining("ya está enlazado") };
+  expect(await acciones.guardarEnlaceRfgf(otra!.id, alternativa)).toMatchObject(duplicado);
+  const { crearCompeticionDesdeEnlace } = await import("./competiciones");
+  expect(await crearCompeticionDesdeEnlace({ enlace: alternativa, categoria: "Senior", nombre: "Duplicada" })).toMatchObject(duplicado);
+  expect(await db.select().from(s.rfgfCompeticiones)).toHaveLength(1);
+  expect((await db.select().from(s.competiciones)).map((c) => c.nombre)).not.toContain("Duplicada");
 });

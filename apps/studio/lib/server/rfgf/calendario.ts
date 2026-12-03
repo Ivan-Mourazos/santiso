@@ -6,7 +6,7 @@ import {
   parsearCalendarioWeb,
   type Calendario,
 } from "@santiso/actas";
-import { schema } from "@santiso/db";
+import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { claveNombre, esEquipoPropio, normalizarNombreEquipo } from "@santiso/domain";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -15,14 +15,16 @@ import {
   type PlanImportacion,
 } from "@/lib/calendario/plan-importacion";
 import { urlCalendarioPdf, urlCalendarioWeb, type GrupoRfgf } from "@/lib/rfgf/enlace";
+import { exigirTemporada, exigirVinculo, type Vinculo } from "./vinculo";
 import { obtenerDb } from "@/lib/server/db";
 import { aplicarColoresDeClub, enlazarEquiposConClubes } from "./clubes";
 import type { DescargadorRfgf } from "./descargador";
 
 /** Lo que hay hoy en la base de datos para esa competición. */
-export async function estadoDeCompeticion(competicionId: string): Promise<EstadoBd> {
-  const { db } = await obtenerDb();
-
+export async function estadoDeCompeticion(
+  competicionId: string,
+  db: Db | TransaccionDb,
+): Promise<EstadoBd> {
   const [competicion] = await db
     .select({ categoria: schema.competiciones.categoria })
     .from(schema.competiciones)
@@ -119,6 +121,55 @@ export async function leerCalendarioFederacion(
   return web;
 }
 
+export interface CalendarioLeido {
+  competicion: string;
+  temporada: string;
+  plan: PlanImportacion;
+  vinculo: Vinculo;
+  id: string;
+}
+
+// El alta y la confirmación llegan en peticiones distintas del mismo Studio.
+declare global {
+  var santisoPreviasCalendario: Map<string, CalendarioLeido> | undefined;
+}
+const previas = (globalThis.santisoPreviasCalendario ??= new Map<string, CalendarioLeido>());
+
+export function recordarPrevia(previa: CalendarioLeido) {
+  previas.delete(previa.vinculo.competicionId);
+  previas.set(previa.vinculo.competicionId, previa);
+  if (previas.size > 32) previas.delete(previas.keys().next().value!);
+}
+
+export function previaDeCalendario(competicionId: string, enlace: string) {
+  const previa = previas.get(competicionId);
+  return previa?.vinculo.enlace === enlace ? previa : null;
+}
+
+export function olvidarPrevia(competicionId: string) {
+  previas.delete(competicionId);
+}
+
+export async function prepararPrevia(
+  db: Db | TransaccionDb,
+  calendario: Calendario,
+  vinculo: Vinculo,
+): Promise<CalendarioLeido> {
+  const fila = await exigirVinculo(db, vinculo);
+  exigirTemporada(calendario.temporada, fila.temporada);
+  return {
+    id: crypto.randomUUID(),
+    vinculo: {
+      competicionId: vinculo.competicionId,
+      enlace: vinculo.enlace,
+      temporadaId: vinculo.temporadaId,
+    },
+    competicion: calendario.competicion,
+    temporada: calendario.temporada,
+    plan: planDeImportacion(calendario, await estadoDeCompeticion(vinculo.competicionId, db)),
+  };
+}
+
 export interface CalendarioAplicado {
   equipos: number;
   jornadas: number;
@@ -130,25 +181,17 @@ export interface CalendarioAplicado {
  * **Nunca modifica un partido ni un equipo que ya existe.** Los índices únicos hacen el resto,
  * así que aplicar el mismo calendario dos veces no cambia nada.
  */
-export async function aplicarPlanCalendario(
-  competicionId: string,
-  plan: PlanImportacion,
-): Promise<CalendarioAplicado> {
+export async function aplicarPlanCalendario(previa: CalendarioLeido): Promise<CalendarioAplicado> {
   const { db } = await obtenerDb();
-  const [competicion] = await db
-    .select({ categoria: schema.competiciones.categoria })
-    .from(schema.competiciones)
-    .where(eq(schema.competiciones.id, competicionId));
-  if (!competicion) throw new Error("La competición no existe.");
-  const { categoria } = competicion;
-
-  // El plan viene del navegador: el nombre se vuelve a pasar por las reglas de siempre.
-  const equiposNuevos = plan.equiposNuevos.map((equipo) => {
-    const nombre = normalizarNombreEquipo(equipo.nombre, categoria);
-    return { nombre, clave: claveNombre(nombre), clubCodigo: equipo.clubCodigo };
-  });
-
+  const { plan, vinculo } = previa;
+  const { competicionId } = vinculo;
   const salida = await db.transaction(async (tx) => {
+    const { categoria, temporada } = await exigirVinculo(tx, vinculo);
+    exigirTemporada(previa.temporada, temporada);
+    const equiposNuevos = plan.equiposNuevos.map((equipo) => {
+      const nombre = normalizarNombreEquipo(equipo.nombre, categoria);
+      return { nombre, clave: claveNombre(nombre), clubCodigo: equipo.clubCodigo };
+    });
     const codigos = equiposNuevos.flatMap((e) => (e.clubCodigo ? [e.clubCodigo] : []));
     const clubes = new Set(
       codigos.length === 0
@@ -183,7 +226,9 @@ export async function aplicarPlanCalendario(
         : await tx
             .select({ id: schema.equipos.id, clave: schema.equipos.clave })
             .from(schema.equipos)
-            .where(and(eq(schema.equipos.categoria, categoria), inArray(schema.equipos.clave, claves)))
+            .where(
+              and(eq(schema.equipos.categoria, categoria), inArray(schema.equipos.clave, claves)),
+            )
       ).map((e) => [e.clave, e.id]),
     );
 
@@ -195,19 +240,20 @@ export async function aplicarPlanCalendario(
         .onConflictDoNothing();
     }
 
-    if (plan.jornadasNuevas.length > 0) {
-      await tx
-        .insert(schema.jornadas)
-        .values(
-          plan.jornadasNuevas.map((jornada) => ({
-            competicionId,
-            numero: jornada.numero,
-            nombreFase: jornada.nombreFase ?? null,
-            fechaInicio: jornada.fechaInicio || null,
-          })),
-        )
-        .onConflictDoNothing();
-    }
+    const jornadasInsertadas = plan.jornadasNuevas.length
+      ? await tx
+          .insert(schema.jornadas)
+          .values(
+            plan.jornadasNuevas.map((jornada) => ({
+              competicionId,
+              numero: jornada.numero,
+              nombreFase: jornada.nombreFase ?? null,
+              fechaInicio: jornada.fechaInicio || null,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ id: schema.jornadas.id })
+      : [];
 
     const jornadas = await tx
       .select({ id: schema.jornadas.id, numero: schema.jornadas.numero })
@@ -224,16 +270,17 @@ export async function aplicarPlanCalendario(
       // El calendario no trae ni resultado, ni hora, ni campo: los pone la sincronización.
       return [{ jornadaId, equipoLocalId, equipoVisitanteId, estado: "programado" as const }];
     });
-    if (filas.length > 0) {
-      await tx.insert(schema.partidos).values(filas).onConflictDoNothing();
-    }
-
-    // Las que pedía el plan y ahora están: `onConflictDoNothing` pudo saltarse alguna.
-    const pedidas = new Set(plan.jornadasNuevas.map((j) => j.numero));
+    const partidosInsertados = filas.length
+      ? await tx
+          .insert(schema.partidos)
+          .values(filas)
+          .onConflictDoNothing()
+          .returning({ id: schema.partidos.id })
+      : [];
     return {
       equipos: creados.length,
-      jornadas: jornadas.filter((j) => pedidas.has(j.numero)).length,
-      partidos: filas.length,
+      jornadas: jornadasInsertadas.length,
+      partidos: partidosInsertados.length,
       creados: creados.map((c) => c.id),
     };
   });
@@ -251,12 +298,13 @@ export async function aplicarPlanCalendario(
  * ronda a ronda. Devuelve cuántos partidos añadió.
  */
 export async function actualizarCrucesDeCopa(
-  competicionId: string,
+  vinculo: Vinculo,
   grupo: GrupoRfgf,
   descargador: DescargadorRfgf,
 ): Promise<number> {
   const calendario = parsearCalendarioWeb(await descargador.html(urlCalendarioWeb(grupo)));
-  const plan = planDeImportacion(calendario, await estadoDeCompeticion(competicionId));
+  const previa = await prepararPrevia((await obtenerDb()).db, calendario, vinculo);
+  const { plan } = previa;
   if (plan.resumen.crucesNuevos === 0 && plan.resumen.jornadasNuevas === 0) return 0;
-  return (await aplicarPlanCalendario(competicionId, plan)).partidos;
+  return (await aplicarPlanCalendario(previa)).partidos;
 }

@@ -5,6 +5,8 @@ import { CATEGORIAS, esValorDe } from "@santiso/domain";
 import { aliasedTable, and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
+import { previaDeCalendario, olvidarPrevia } from "@/lib/server/rfgf/calendario";
+import { conResultadoDeVinculo, ErrorDeVinculo, exigirGrupoLibre, mismoGrupo, type Vinculo } from "@/lib/server/rfgf/vinculo";
 import { obtenerDb } from "@/lib/server/db";
 import { avisoRfgfOcupada, conCandadoRfgf } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
@@ -196,6 +198,7 @@ export async function cargarPantallaFederacion(categoria: string, competicionId:
       competiciones: resumirCompeticiones(competiciones, actas),
       actualId: actual?.id ?? null,
       estado: detalle?.estado ?? null,
+      previa: !sinPermiso && actual?.enlace && detalle?.estado.jornadas.every((j) => !j.partidos) ? previaDeCalendario(actual.id, actual.enlace) : null,
       jugadores: sinPermiso ? [] : (detalle?.jugadores ?? []),
       porDecidir,
     };
@@ -220,26 +223,30 @@ export async function guardarEnlaceRfgf(
           await db
             .delete(schema.rfgfCompeticiones)
             .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+          olvidarPrevia(competicionId);
           return null;
         });
       }
-      if (!grupoDeEnlace(texto)) {
+      const grupo = grupoDeEnlace(texto);
+      if (!grupo) {
         return fallo(
           "Ese enlace no vale. Pega el del calendario o el de una jornada de la competición en futgal.es.",
         );
       }
-      return capturar("No se pudo guardar el enlace.", async () => {
+      return conResultadoDeVinculo("No se pudo guardar el enlace.", async () => {
         await db.transaction(async tx => {
+          await exigirGrupoLibre(tx, grupo, competicionId);
           const [previo] = await tx.select({ enlace: schema.rfgfCompeticiones.enlace })
             .from(schema.rfgfCompeticiones).where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-          const mismoGrupo = previo && JSON.stringify(grupoDeEnlace(previo.enlace)) === JSON.stringify(grupoDeEnlace(texto));
+          const conservaGrupo = previo && mismoGrupo(grupoDeEnlace(previo.enlace), grupo);
           await tx.insert(schema.rfgfCompeticiones)
             .values({ competicionId, enlace: texto })
             .onConflictDoUpdate({
               target: schema.rfgfCompeticiones.competicionId,
-              set: { enlace: texto, ...(mismoGrupo ? {} : { clasificacion: null }) },
+              set: { enlace: texto, ...(conservaGrupo ? {} : { clasificacion: null }) },
             });
         });
+        olvidarPrevia(competicionId);
         return null;
       });
     },
@@ -282,25 +289,26 @@ export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
  * Justo después de crear equipos y partidos: horarios, resultados y actas de lo más próximo.
  * El resto llega solo en las siguientes pasadas, para no saturar a la federación.
  */
-export async function completarCompeticionRfgf(competicionId: string): Promise<Resultado<string>> {
+export async function completarCompeticionRfgf(vinculo: Vinculo): Promise<Resultado<string>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
   const aviso = avisoRfgfOcupada();
   if (aviso) return fallo(aviso);
-  return capturar("No se pudo completar la competición.", async () => {
+  return conResultadoDeVinculo("No se pudo completar la competición.", async () => {
     const r = await sincronizarCompeticion(
-      competicionId,
+      vinculo.competicionId,
       crearDescargador(),
       new Date(),
       false,
       true,
+      vinculo,
     );
-    if (!r) return "La competición no tiene un enlace válido.";
+    if (!r) throw new ErrorDeVinculo("No se pudo completar la competición con ese enlace.");
+    if (r.errores.length) throw new ErrorDeVinculo(r.errores.join(" · "));
     const partes = [
       r.resultados ? `${r.resultados} resultado${r.resultados > 1 ? "s" : ""}` : "",
       r.actas ? `${r.actas} acta${r.actas > 1 ? "s" : ""}` : "",
       r.horarios.length ? `${r.horarios.length} horario${r.horarios.length > 1 ? "s" : ""}` : "",
-      r.errores.length ? `${r.errores.length} con error` : "",
     ].filter(Boolean);
     return partes.join(" · ") || "Lo demás llegará en las siguientes pasadas.";
   });

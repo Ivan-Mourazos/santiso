@@ -91,7 +91,7 @@ export default function ControlesCompeticion({
         await contexto.loadCompeticiones();
         contexto.setSelectedCompetitionId(resultado.datos.id);
         if (conEnlace) {
-          showToast(`${resultado.datos.nombre} creada. Trae sus equipos y partidos en Federación.`);
+          showToast(`${resultado.datos.nombre} creada. Revisa el calendario antes de confirmar.`);
           const destino = new URLSearchParams(params);
           destino.set("competicion", resultado.datos.id);
           navigate(rutaSeccion("federacion", destino));

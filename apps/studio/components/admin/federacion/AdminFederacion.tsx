@@ -160,7 +160,6 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
     if (!r.ok) return setError(r.error);
     setError(null);
     setPantalla(r.datos);
-    setEnlaces(Object.fromEntries(r.datos.competiciones.map((c) => [c.competicionId, c.enlace])));
   }, [categoria, elegida]);
 
   const cargarHistorico = useCallback(async () => {
@@ -272,18 +271,25 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
         type="url"
         inputMode="url"
         placeholder="https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?…"
-        value={enlaces[c.competicionId] ?? ""}
+        value={enlaces[c.competicionId] ?? c.enlace}
         onChange={(e) => setEnlaces({ ...enlaces, [c.competicionId]: e.target.value })}
         disabled={ocupado}
       />
       <Button
         variant="secondary"
-        disabled={ocupado || (enlaces[c.competicionId] ?? "") === c.enlace}
+        disabled={ocupado || (enlaces[c.competicionId] ?? c.enlace) === c.enlace}
         onClick={() =>
           void traer(
             `enlace:${c.competicionId}`,
-            () => guardarEnlaceRfgf(c.competicionId, enlaces[c.competicionId] ?? ""),
-            () => "Enlace guardado",
+            () => guardarEnlaceRfgf(c.competicionId, enlaces[c.competicionId] ?? c.enlace),
+            () => {
+              setEnlaces((actuales) => {
+                const borradores = { ...actuales };
+                delete borradores[c.competicionId];
+                return borradores;
+              });
+              return "Enlace guardado";
+            },
           )
         }
       >
@@ -310,11 +316,7 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
           );
           return;
         }
-        void traer(
-          `reintentar:${codActa}`,
-          () => reintentarActaRfgf(codActa),
-          frase,
-        );
+        void traer(`reintentar:${codActa}`, () => reintentarActaRfgf(codActa), frase);
       }}
     />
   );
@@ -391,15 +393,17 @@ export default function AdminFederacion({ categoria, showToast }: PropsFederacio
             </Button>
           </Opcion>
           {incidencias}
-          <TraerCalendario
-            key={actual.competicionId}
-            competicionId={actual.competicionId}
-            sinPartidos={sinPartidos && !alDiaDestacado}
-            bloqueado={ocupado && trayendo !== "calendario"}
-            onOcupado={(si) => setTrayendo(si ? "calendario" : null)}
-            onHecho={cargarPantalla}
-            showToast={showToast}
-          />
+          {sinPartidos && (
+            <TraerCalendario
+              key={actual.competicionId + actual.enlace}
+              competicionId={actual.competicionId}
+              previa={pantalla.previa}
+              bloqueado={ocupado && trayendo !== "calendario"}
+              onOcupado={(si) => setTrayendo(si ? "calendario" : null)}
+              onHecho={cargarPantalla}
+              showToast={showToast}
+            />
+          )}
           <Opcion
             titulo="Horarios"
             texto="Día, hora y campo de todo lo que queda por jugar."

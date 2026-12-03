@@ -55,7 +55,7 @@ import {
   guardarMarcador,
 } from "@/lib/server/partidos";
 import { escribirCampo } from "@/lib/server/campos";
-import { comprobarVinculoEnCurso, conVinculo, escribirConVinculo, leerVinculo } from "./vinculo";
+import { comprobarVinculoEnCurso, conVinculo, escribirConVinculo, exigirVinculo, leerVinculo, type Vinculo } from "./vinculo";
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { leerClasificacion } from "@/lib/server/consultas/clasificacion";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
@@ -694,19 +694,20 @@ async function sincronizarCompeticionSinCandado(
   soloRecientes = false,
   /** Pedida a mano: mira también horarios y jornadas atrasadas aunque se hayan mirado hace poco. */
   completa = false,
+  primeraCarga?: Vinculo,
 ): Promise<ResumenRfgf | null> {
   const { db } = await obtenerDb();
-  const fila = await leerVinculo(db, competicionId);
+  const fila = primeraCarga ? await exigirVinculo(db, primeraCarga) : await leerVinculo(db, competicionId);
   const grupo = fila && grupoDeEnlace(fila.enlace);
   if (!fila || !grupo) return null;
   return conVinculo(db, fila, descargador, (red) =>
-    sincronizarEnlazada(db, fila, grupo, red, ahora, soloRecientes, completa)
+    sincronizarEnlazada(db, fila, grupo, red, ahora, soloRecientes, completa, !!primeraCarga)
   );
 }
 
 async function sincronizarEnlazada(
   db: Db, fila: NonNullable<Awaited<ReturnType<typeof leerVinculo>>>, grupo: GrupoRfgf,
-  descargador: DescargadorRfgf, ahora: Date, soloRecientes: boolean, completa: boolean,
+  descargador: DescargadorRfgf, ahora: Date, soloRecientes: boolean, completa: boolean, primeraCarga: boolean,
 ): Promise<ResumenRfgf> {
   const { competicionId } = fila;
   const resumen: ResumenRfgf = {
@@ -730,9 +731,9 @@ async function sincronizarEnlazada(
 
   // Una copa se va sorteando: con la cadencia de los horarios se añaden los cruces nuevos. La
   // primera carga, con su repaso de equipos, no se hace nunca sola.
-  if (mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
+  if (!primeraCarga && mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
     try {
-      resumen.crucesNuevos = await actualizarCrucesDeCopa(competicionId, grupo, descargador);
+      resumen.crucesNuevos = await actualizarCrucesDeCopa(fila, grupo, descargador);
       if (resumen.crucesNuevos > 0) partidos = await partidosDeCompeticion(competicionId);
     } catch (error) {
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
@@ -1014,9 +1015,10 @@ export async function sincronizarCompeticion(
   ahora = new Date(),
   soloRecientes = false,
   completa = false,
+  primeraCarga?: Vinculo,
 ): Promise<ResumenRfgf | null> {
   return conCandadoRfgf("comprobar competición", competicionId, () =>
-    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, soloRecientes, completa),
+    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, soloRecientes, completa, primeraCarga),
     () => null,
   );
 }

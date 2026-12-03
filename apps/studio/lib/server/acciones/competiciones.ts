@@ -1,6 +1,6 @@
 "use server";
 
-import { schema } from "@santiso/db";
+import { schema, type TransaccionDb } from "@santiso/db";
 import {
   esValorDe,
   FORMATOS_COMPETICION,
@@ -18,7 +18,12 @@ import { listarCompeticiones, reglasDeCompeticion } from "@/lib/server/consultas
 import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
 import { obtenerDb } from "@/lib/server/db";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
-import { leerCalendarioFederacion } from "@/lib/server/rfgf/calendario";
+import { ErrorDeVinculo, conResultadoDeVinculo, exigirGrupoLibre } from "@/lib/server/rfgf/vinculo";
+import {
+  leerCalendarioFederacion,
+  prepararPrevia,
+  recordarPrevia,
+} from "@/lib/server/rfgf/calendario";
 import { conCandadoRfgf } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 
@@ -56,7 +61,19 @@ export async function crearCompeticion(entrada: {
   if (!temporadaId) return fallo("No hay temporada activa: crea una antes.");
 
   const { db } = await obtenerDb();
-  const [existente] = await db
+  return conResultadoDeVinculo("No se pudo crear la competición.", () =>
+    db.transaction((tx) => insertarCompeticion(tx, temporadaId, categoria, nombre, formato)),
+  );
+}
+
+async function insertarCompeticion(
+  tx: TransaccionDb,
+  temporadaId: string,
+  categoria: ReturnType<typeof normalizarCategoria>,
+  nombre: string,
+  formato: (typeof FORMATOS_COMPETICION)[number],
+) {
+  const [existente] = await tx
     .select({ id: schema.competiciones.id })
     .from(schema.competiciones)
     .where(
@@ -66,31 +83,29 @@ export async function crearCompeticion(entrada: {
         eq(schema.competiciones.nombre, nombre),
       ),
     );
-  if (existente) return fallo("Ya existe una competición con ese nombre.");
+  if (existente) throw new ErrorDeVinculo("Ya existe una competición con ese nombre.");
 
-  return capturar("No se pudo crear la competición.", async () => {
-    const [ultimo] = await db
-      .select({ orden: max(schema.competiciones.orden) })
-      .from(schema.competiciones)
-      .where(
-        and(
-          eq(schema.competiciones.temporadaId, temporadaId),
-          eq(schema.competiciones.categoria, categoria),
-        ),
-      );
-    const [creada] = await db
-      .insert(schema.competiciones)
-      .values({ temporadaId, categoria, nombre, formato, orden: (ultimo?.orden ?? 0) + 10 })
-      .returning({
-        id: schema.competiciones.id,
-        categoria: schema.competiciones.categoria,
-        nombre: schema.competiciones.nombre,
-        orden: schema.competiciones.orden,
-        formato: schema.competiciones.formato,
-      });
-    if (!creada) throw new Error("La inserción no devolvió ninguna fila");
-    return { ...creada, activa: true };
-  });
+  const [ultimo] = await tx
+    .select({ orden: max(schema.competiciones.orden) })
+    .from(schema.competiciones)
+    .where(
+      and(
+        eq(schema.competiciones.temporadaId, temporadaId),
+        eq(schema.competiciones.categoria, categoria),
+      ),
+    );
+  const [creada] = await tx
+    .insert(schema.competiciones)
+    .values({ temporadaId, categoria, nombre, formato, orden: (ultimo?.orden ?? 0) + 10 })
+    .returning({
+      id: schema.competiciones.id,
+      categoria: schema.competiciones.categoria,
+      nombre: schema.competiciones.nombre,
+      orden: schema.competiciones.orden,
+      formato: schema.competiciones.formato,
+    });
+  if (!creada) throw new Error("La inserción no devolvió ninguna fila");
+  return { ...creada, activa: true };
 }
 
 /**
@@ -116,24 +131,38 @@ export async function crearCompeticionDesdeEnlace(entrada: {
     "alta desde enlace",
     null,
     async () => {
-      let nombre = entrada.nombre?.trim() ?? "";
-      let formato: (typeof FORMATOS_COMPETICION)[number];
-      try {
-        const calendario = await leerCalendarioFederacion(grupo, crearDescargador());
-        nombre ||= normalizarNombreCompeticion(calendario.competicion);
-        formato = calendario.jornadas.some((j) => j.fase) ? "eliminatoria" : "liga";
-      } catch (error) {
-        const detalle = error instanceof Error ? error.message : "motivo desconocido";
-        return fallo(`No se pudo leer esa competición en la federación: ${detalle}`);
-      }
-
-      const creada = await crearCompeticion({ nombre, categoria: entrada.categoria, formato });
-      if (!creada.ok) return creada;
       const { db } = await obtenerDb();
-      const enlazada = await capturar("Competición creada, pero no se pudo guardar el enlace.", () =>
-        db.insert(schema.rfgfCompeticiones).values({ competicionId: creada.datos.id, enlace }),
-      );
-      return enlazada.ok ? creada : enlazada;
+      return conResultadoDeVinculo("No se pudo crear la competición con su enlace.", async () => {
+        const categoria = normalizarCategoria(entrada.categoria);
+        const temporadaId = await temporadaActivaId();
+        if (!temporadaId) throw new ErrorDeVinculo("No hay temporada activa.");
+        await exigirGrupoLibre(db, grupo);
+        const calendario = await leerCalendarioFederacion(grupo, crearDescargador()).catch(
+          (error: unknown) => {
+            throw new ErrorDeVinculo(
+              `No se pudo leer esa competición en la federación: ${error instanceof Error ? error.message : "motivo desconocido"}`,
+            );
+          },
+        );
+        const nombre =
+          entrada.nombre?.trim() || normalizarNombreCompeticion(calendario.competicion);
+        const formato = calendario.jornadas.some((j) => j.fase) ? "eliminatoria" : "liga";
+        const { creada, previa } = await db.transaction(async (tx) => {
+          await exigirGrupoLibre(tx, grupo);
+          const [activa] = await tx
+            .select()
+            .from(schema.temporadas)
+            .where(eq(schema.temporadas.activa, true));
+          if (activa?.id !== temporadaId)
+            throw new ErrorDeVinculo("Ha cambiado la temporada activa.");
+          const creada = await insertarCompeticion(tx, temporadaId, categoria, nombre, formato);
+          const vinculo = { competicionId: creada.id, enlace, temporadaId };
+          await tx.insert(schema.rfgfCompeticiones).values({ competicionId: creada.id, enlace });
+          return { creada, previa: await prepararPrevia(tx, calendario, vinculo) };
+        });
+        recordarPrevia(previa);
+        return creada;
+      });
     },
     fallo,
   );
@@ -174,7 +203,10 @@ export async function guardarReglas(
       .update(schema.competiciones)
       .set({ reglasClasificacion: analizado.data })
       .where(
-        and(eq(schema.competiciones.id, competicionId), eq(schema.competiciones.categoria, "Senior")),
+        and(
+          eq(schema.competiciones.id, competicionId),
+          eq(schema.competiciones.categoria, "Senior"),
+        ),
       )
       .returning({ id: schema.competiciones.id });
     return guardada;

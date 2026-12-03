@@ -1,5 +1,6 @@
 "use client";
 
+import { sinConexion } from "@/lib/resultado";
 import { useState } from "react";
 import PlanCalendario from "./PlanCalendario";
 import { Button } from "@/components/ui/foundation/Button";
@@ -17,21 +18,21 @@ import s from "./Federacion.module.css";
  */
 export default function TraerCalendario({
   competicionId,
-  sinPartidos,
+  previa,
   bloqueado,
   onOcupado,
   onHecho,
   showToast,
 }: {
   competicionId: string;
-  sinPartidos: boolean;
+  previa: CalendarioLeido | null;
   /** Hay otra petición a la federación en marcha. */
   bloqueado: boolean;
   onOcupado: (ocupado: boolean) => void;
   onHecho: () => Promise<void>;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
-  const [leido, setLeido] = useState<CalendarioLeido | null>(null);
+  const [leido, setLeido] = useState<CalendarioLeido | null>(previa);
   const [leyendo, setLeyendo] = useState(false);
   const [creando, setCreando] = useState(false);
 
@@ -55,13 +56,18 @@ export default function TraerCalendario({
     setCreando(true);
     onOcupado(true);
     try {
-      const r = await guardarCalendario({ competicionId, plan: leido.plan });
-      if (!r.ok) return showToast(r.error, "error");
+      const r = await guardarCalendario(competicionId, leido.vinculo.enlace, leido.id);
+      if (!r.ok) {
+        setLeido(null);
+        await onHecho();
+        return showToast(r.error, "error");
+      }
       const { equipos, partidos } = r.datos;
-      const completado = await completarCompeticionRfgf(competicionId);
+      const completado = await completarCompeticionRfgf(leido.vinculo).catch(sinConexion);
       showToast(
-        `Creados ${equipos} equipos y ${partidos} partidos.` +
+        `Calendario guardado. Equipos creados: ${equipos}. Partidos creados: ${partidos}.` +
           (completado.ok ? ` ${completado.datos}` : ` ${completado.error}`),
+        completado.ok ? "success" : "error",
       );
       setLeido(null);
       await onHecho();
@@ -75,26 +81,28 @@ export default function TraerCalendario({
 
   return (
     <>
-      <div className={s.opcion} aria-label="Equipos y partidos de la competición" role="group">
-        <div>
-          <strong>Calendario completo</strong>
-          <span>
-            Equipos, jornadas y partidos de la competición. Primero ves lo que se va a crear; lo que
-            ya existe no se toca.
-          </span>
+      {!leido && (
+        <div className={s.opcion} aria-label="Equipos y partidos de la competición" role="group">
+          <div>
+            <strong>Calendario completo</strong>
+            <span>
+              Equipos, jornadas y partidos de la competición. Primero ves lo que se va a crear; lo
+              que ya existe no se toca.
+            </span>
+          </div>
+          <div className={s.controles}>
+            <Button
+              variant="primary"
+              pending={leyendo}
+              pendingLabel="Mirando…"
+              disabled={bloqueado || creando}
+              onClick={() => void ver()}
+            >
+              Traer calendario
+            </Button>
+          </div>
         </div>
-        <div className={s.controles}>
-          <Button
-            variant={sinPartidos ? "primary" : "secondary"}
-            pending={leyendo}
-            pendingLabel="Mirando…"
-            disabled={bloqueado || creando}
-            onClick={() => void ver()}
-          >
-            Traer calendario
-          </Button>
-        </div>
-      </div>
+      )}
       {leido && (
         <PlanCalendario
           leido={leido}
