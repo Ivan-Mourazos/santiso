@@ -129,10 +129,16 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
 
   async function traer() {
     setTrayendo(true);
-    const r = await traerTemporadasJugador(jugadorId!);
+    const r = await traerTemporadasJugador(jugadorId!).catch(sinConexion);
     setTrayendo(false);
     if (!r.ok) return showToast(r.error, "error");
-    showToast("Traídas de la federación las temporadas que faltaban.");
+    const { leidas, pendientes, avisos, errores } = r.datos;
+    const mensaje = [
+      leidas ? `Temporadas traídas: ${leidas}.` : "",
+      pendientes ? `Pendientes: ${pendientes}.` : "",
+      ...avisos, ...errores,
+    ].filter(Boolean).join(" ");
+    showToast(mensaje || "Sin temporadas nuevas.", errores.length ? "error" : "success");
     await cargar(jugadorId!);
   }
 
