@@ -238,3 +238,186 @@ describe("cargarPantallaClasificacion", () => {
     });
   });
 });
+
+/**
+ * El cartel publica la misma tabla que Liga: puestos, puntos (oficiales o con los ajustes) y
+ * zonas. Se comprueba de punta a punta, hasta la petición que se pinta y se exporta a PNG.
+ */
+describe("cargarClasificacionCartel", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete process.env.SANTISO_DATA_DIR;
+    vi.restoreAllMocks();
+  });
+
+  /** Lo que se dibuja: la petición del cartel sacada del formulario con esos datos. */
+  async function filasDelCartel(
+    datos: import("@/lib/cartel/clasificacion-data").ClasificacionCartel,
+  ) {
+    const { peticionDeFormulario } = await import("@/lib/cartel2/formulario");
+    if (datos.tipo !== "liga") throw new Error("se esperaba liga");
+    const form = {
+      categoria: "Senior",
+      competicion: "Liga",
+      jornada: "",
+      rivalNombre: "",
+      rivalEscudoUrl: "",
+      santisoSide: "left",
+      clasificacionTipo: "liga",
+      clasificacionNombre: "Liga",
+      clasificacionJornada: datos.fuente.tipo === "oficial" ? String(datos.fuente.jornada) : "",
+      clasificacionData: datos.filas,
+    } as unknown as import("@/components/admin/cartel/types").FormState;
+    const recursos = {
+      escudosClub: {},
+      patrocinadores: [],
+      institucionales: [],
+      escudosEn3d: [],
+      coloresEquipo: {},
+    };
+    const p = peticionDeFormulario("clasificacion", form, recursos, {
+      color: () => "#000000",
+      composicion: "diagonal",
+    });
+    if (p.plantilla !== "clasificacion" || p.datos.tipo !== "liga") throw new Error("plantilla");
+    return p.datos;
+  }
+
+  /** Lo que enseña Liga: orden visible, puntos y la zona de cada puesto. */
+  async function filasDeLiga(competicionId: string) {
+    const { zonaDePuesto } = await import("@/lib/clasificacion/zonas");
+    const { cargarPantallaClasificacion } = await import("./clasificacion");
+    const r = await cargarPantallaClasificacion(competicionId);
+    if (!r.ok) throw new Error(r.error);
+    return r.datos.filas.map((f, i) => ({
+      posicion: i + 1,
+      nombre: f.nombre,
+      pts: f.puntos,
+      pj: f.jugados,
+      zona: zonaDePuesto(r.datos.reglas, i + 1)?.nombre ?? null,
+    }));
+  }
+
+  it("puestos, puntos con ajustes y zonas iguales que en Liga, calculada u oficial", async () => {
+    const { acciones, competicionId, jornadaId, porNombre } = await entorno();
+    const { schema } = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    const { guardarReglas } = await import("./competiciones");
+    await guardarReglas(competicionId, [
+      { id: "asc", nombre: "Ascenso", puestos: [1], color: "#10b981" },
+      { id: "desc", nombre: "Descenso", puestos: [3], color: "#ef4444" },
+    ]);
+    // Santiso gana, pero una sanción de 4 puntos lo deja por debajo del empate entre los otros.
+    await db.insert(schema.partidos).values([
+      {
+        jornadaId,
+        equipoLocalId: porNombre("Santiso"),
+        equipoVisitanteId: porNombre("Rival A"),
+        golesLocal: 2,
+        golesVisitante: 0,
+        estado: "finalizado",
+      },
+    ]);
+    await db.insert(schema.clasificacionAjustes).values({
+      competicionId,
+      equipoId: porNombre("Santiso"),
+      puntos: -4,
+      motivo: "Sanción",
+    });
+
+    const calculada = await acciones.cargarClasificacionCartel(competicionId, "liga");
+    if (!calculada.ok || calculada.datos.tipo !== "liga") throw new Error("falló la carga");
+    expect(calculada.datos.fuente.tipo).toBe("calculada");
+    const cartel = await filasDelCartel(calculada.datos);
+    const liga = await filasDeLiga(competicionId);
+    expect(
+      cartel.filas.map((f) => ({
+        posicion: f.posicion,
+        nombre: f.nombre,
+        pts: f.pts,
+        pj: f.pj,
+        zona: f.zona?.nombre ?? null,
+      })),
+    ).toEqual(liga);
+    expect(liga.find((f) => f.nombre === "Santiso")).toMatchObject({ pts: -1, posicion: 3 });
+    expect(cartel.filas.find((f) => f.propio)?.zona).toEqual({
+      nombre: "Descenso",
+      color: "#ef4444",
+    });
+    expect(cartel.jornada).toBeUndefined();
+
+    // Con la tabla oficial al día, manda la federación también en el cartel, con su jornada.
+    const tabla = {
+      jornada: 1,
+      leidaEn: "2026-10-10T12:00:00Z",
+      filas: ["Santiso", "Rival B", "Rival A"].map((equipo, i) => ({
+        equipo,
+        equipoId: porNombre(equipo),
+        posicion: i + 1,
+        puntos: [7, 0, 0][i]!,
+        jugados: i === 1 ? 0 : 1,
+        ganados: i === 0 ? 1 : 0,
+        empatados: 0,
+        perdidos: i === 2 ? 1 : 0,
+        golesFavor: i === 0 ? 2 : 0,
+        golesContra: i === 2 ? 2 : 0,
+        sancion: 0,
+      })),
+    };
+    await db.insert(schema.rfgfCompeticiones).values({
+      competicionId,
+      enlace: "grupo",
+      clasificacion: {
+        jornada: 1,
+        comparadaEn: tabla.leidaEn,
+        diferencias: [],
+        sanciones: [],
+        tabla,
+      },
+    });
+    const oficial = await acciones.cargarClasificacionCartel(competicionId, "liga");
+    if (!oficial.ok || oficial.datos.tipo !== "liga") throw new Error("falló la carga");
+    expect(oficial.datos.fuente.tipo).toBe("oficial");
+    const cartelOficial = await filasDelCartel(oficial.datos);
+    const ligaOficial = await filasDeLiga(competicionId);
+    expect(cartelOficial.filas.map((f) => [f.posicion, f.nombre, f.pts, f.zona?.nombre])).toEqual(
+      ligaOficial.map((f) => [f.posicion, f.nombre, f.pts, f.zona ?? undefined]),
+    );
+    expect(cartelOficial.filas[0]).toMatchObject({ nombre: "Santiso", pts: 7, propio: true });
+    expect(cartelOficial.jornada).toBe("1");
+  });
+
+  it("la copa trae sus rondas con los nombres de los equipos de cada cruce", async () => {
+    const { acciones, competicionId, jornadaId, porNombre } = await entorno();
+    const { schema } = await import("@santiso/db");
+    const { db } = await (await import("@/lib/server/db")).obtenerDb();
+    await db.insert(schema.partidos).values({
+      jornadaId,
+      equipoLocalId: porNombre("Rival A"),
+      equipoVisitanteId: porNombre("Santiso"),
+      golesLocal: 1,
+      golesVisitante: 3,
+      estado: "finalizado",
+    });
+    const copa = await acciones.cargarClasificacionCartel(competicionId, "eliminatoria");
+    if (!copa.ok || copa.datos.tipo !== "copa") throw new Error("falló la carga");
+    expect(copa.datos.rondas).toEqual([
+      {
+        id: jornadaId,
+        numero: 1,
+        nombre: "Ronda 1",
+        partidos: [
+          {
+            equipo_local: { nombre: "Rival A" },
+            equipo_visitante: { nombre: "Santiso" },
+            goles_local: 1,
+            goles_visitante: 3,
+            estado: "finalizado",
+          },
+        ],
+      },
+    ]);
+  });
+});

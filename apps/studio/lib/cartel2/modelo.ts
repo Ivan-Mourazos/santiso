@@ -25,13 +25,10 @@ export const MARGEN_HISTORIA = 250;
 
 export const PLANTILLAS = [
   "partido",
-  "resultado",
   "cronoloxia",
   "proximos",
-  "once",
   "anuncio",
   "clasificacion",
-  "alineacion",
   "convocatoria",
   "fichaxe",
   "comunicado",
@@ -43,10 +40,7 @@ export type Plantilla = (typeof PLANTILLAS)[number];
 /** Tamaño del lienzo de cada plantilla (antes de la exportación a ×2). */
 export type FormatoCartel = "publicacion" | "historia";
 export function medidasDe(plantilla: Plantilla, formato?: FormatoCartel) {
-  return plantilla === "alineacion" ||
-    (["partido", "proximos", "campo"].includes(plantilla) && formato === "historia")
-    ? MEDIDAS_HISTORIA
-    : MEDIDAS;
+  return formato === "historia" ? MEDIDAS_HISTORIA : MEDIDAS;
 }
 
 export interface EquipoCartel {
@@ -59,23 +53,6 @@ export interface EquipoCartel {
   color2?: string;
   /** Añadir relieve al escudo. No si ya tiene volumen (el del club, o marcado en Equipos). */
   relieve: boolean;
-}
-
-/** Tratamiento de la foto de fondo: la de por defecto es la primera. */
-export const ESTILOS_FOTO = [
-  { id: "color", nombre: "Color" },
-  { id: "byn", nombre: "B/N" },
-  { id: "amarillo", nombre: "Amarillo" },
-] as const;
-export type EstiloFoto = (typeof ESTILOS_FOTO)[number]["id"];
-
-/** Foto de fondo: se recorta alrededor de su foco (`x`, `y` entre 0 y 1). */
-export interface FotoCartel {
-  zoom?: number;
-  url: string;
-  x: number;
-  y: number;
-  estilo: EstiloFoto;
 }
 
 /** Lo que llevan todos los carteles: logos institucionales (RFGF, Xunta) y patrocinadores. */
@@ -101,8 +78,6 @@ export interface DatosPartido extends Logos, Competicion {
   campo: string;
   localidad?: string;
   contexto?: ContextoDeportivo;
-  /** Foto de fondo entera, opcional: casi nunca se usa, pero se puede. */
-  foto?: FotoCartel | null;
 }
 
 export interface FormaEquipo {
@@ -113,26 +88,6 @@ export interface FormaEquipo {
 export interface ContextoDeportivo {
   local: FormaEquipo;
   visitante: FormaEquipo;
-}
-
-export interface GolCartel {
-  minuto: string;
-  jugador: string;
-  /** Equipo al que sube el gol al marcador. */
-  lado: "local" | "visitante";
-  tipo: "gol" | "penalti" | "propia";
-}
-
-export interface DatosResultado extends Logos, Competicion {
-  local: EquipoCartel;
-  visitante: EquipoCartel;
-  golesLocal: number;
-  golesVisitante: number;
-  goles: GolCartel[];
-  fecha: string;
-  campo: string;
-  /** Foto del partido: si la hay, es el fondo del cartel. */
-  foto: FotoCartel | null;
 }
 
 export const TIPOS_EVENTO = [
@@ -156,6 +111,7 @@ export interface EventoCartel {
 }
 
 export interface DatosCronoloxia extends Logos, Competicion {
+  actaPendiente?: boolean;
   local: EquipoCartel;
   visitante: EquipoCartel;
   golesLocal: number;
@@ -163,8 +119,6 @@ export interface DatosCronoloxia extends Logos, Competicion {
   eventos: EventoCartel[];
   fecha: string;
   campo: string;
-  /** Foto de fondo opcional, como en el resumo. */
-  foto?: FotoCartel | null;
 }
 
 export interface PartidoProximo {
@@ -190,35 +144,6 @@ export interface JugadorOnce {
   capitan: boolean;
 }
 
-export interface DatosOnce extends Logos, Competicion {
-  club: EquipoCartel;
-  rival: EquipoCartel | null;
-  fecha: string;
-  campo: string;
-  titulares: JugadorOnce[];
-  suplentes: JugadorOnce[];
-  /** Foto de un jugador o del equipo, con el encuadre del formulario (0–1 y zoom). */
-  foto: { url: string; x: number; y: number; zoom: number } | null;
-  /** La foto a la derecha y la lista a la izquierda. */
-  invertido: boolean;
-  modoFoto?: "retrato" | "fondo";
-}
-
-/** Alineación anunciada antes del partido, en formato historia. */
-export interface DatosAlineacion extends Logos, Competicion {
-  foto?: FotoCartel | null;
-  club: EquipoCartel;
-  rival: EquipoCartel;
-  /** El Santiso juega en casa. */
-  local: boolean;
-  fecha: string;
-  hora: string;
-  campo: string;
-  titulares: JugadorOnce[];
-  suplentes: JugadorOnce[];
-}
-
-/** Cartel privado 4:5 para el grupo de WhatsApp. */
 /** Un titular dibujado en el campo: camiseta con su dorsal y su nombre debajo. */
 export interface JugadorCampo {
   dorsal: string;
@@ -234,6 +159,7 @@ export interface JugadorCampo {
  * `huecosDe(sistema)`; un hueco vacío no se dibuja.
  */
 export interface DatosCampo extends Logos, Competicion {
+  oncePrevisto?: boolean;
   momento: "previa" | "final";
   club: EquipoCartel;
   rival: EquipoCartel;
@@ -249,7 +175,15 @@ export interface DatosCampo extends Logos, Competicion {
   suplentes: JugadorOnce[];
 }
 
-export interface DatosConvocatoria extends Omit<DatosAlineacion, "titulares" | "suplentes"> {
+/** Convocatoria: la del vestuario (WhatsApp) lleva quedada y nota; la pública, no. */
+export interface DatosConvocatoria extends Logos, Competicion {
+  club: EquipoCartel;
+  rival: EquipoCartel;
+  /** El Santiso juega en casa. */
+  local: boolean;
+  fecha: string;
+  hora: string;
+  campo: string;
   convocados: JugadorOnce[];
   horaQuedada: string;
   lugarQuedada: string;
@@ -257,17 +191,11 @@ export interface DatosConvocatoria extends Omit<DatosAlineacion, "titulares" | "
   nota: string;
 }
 
-export const TEMAS_ANUNCIO = {
-  celebracion: { etiqueta: "CELEBRACIÓN", acento: "#f5c518" },
-  medico: { etiqueta: "PARTE MÉDICO", acento: "#ef4444" },
-  fichaje: { etiqueta: "NOVA INCORPORACIÓN", acento: "#60a5fa" },
-  despedida: { etiqueta: "COMUNICADO OFICIAL", acento: "#d4d4d8" },
-  formal: { etiqueta: "COMUNICADO OFICIAL", acento: "#f5c518" },
-} as const;
-export type TemaAnuncio = keyof typeof TEMAS_ANUNCIO;
-
+/**
+ * Celebración (títulos, ascensos, fiestas). Hasta el 03/12/2026 el anuncio tenía también temas
+ * de parte médico, fichaje y comunicado: repetían Comunicado y Fichaje y se retiraron.
+ */
 export interface DatosAnuncio extends Logos {
-  tema: TemaAnuncio;
   titulo: string;
   texto: string;
   imagenes: string[];
@@ -363,6 +291,8 @@ export interface FilaTabla {
   gc: number;
   pts: number;
   propio: boolean;
+  /** Zona de Liga de ese puesto (ascenso, descenso…): filete de color y leyenda al pie. */
+  zona?: { nombre: string; color: string } | null;
 }
 
 export interface RondaCopa {
@@ -378,22 +308,21 @@ export interface RondaCopa {
 export type DatosClasificacion = Logos & {
   categoria: string;
   titulo: string;
+  /** «12» si la tabla es la oficial de esa jornada; vacío si no consta. */
+  jornada?: string;
   escudoClub: string | null;
 } & ({ tipo: "liga"; filas: FilaTabla[] } | { tipo: "copa"; rondas: RondaCopa[] });
 
 export type PeticionCartel =
   | { plantilla: "partido"; composicion: Composicion; formato?: FormatoCartel; datos: DatosPartido }
-  | { plantilla: "resultado"; datos: DatosResultado }
-  | { plantilla: "cronoloxia"; datos: DatosCronoloxia }
+  | { plantilla: "cronoloxia"; formato?: FormatoCartel; datos: DatosCronoloxia }
   | { plantilla: "proximos"; formato?: FormatoCartel; datos: DatosProximos }
-  | { plantilla: "once"; datos: DatosOnce }
-  | { plantilla: "anuncio"; datos: DatosAnuncio }
-  | { plantilla: "clasificacion"; datos: DatosClasificacion }
-  | { plantilla: "alineacion"; datos: DatosAlineacion }
-  | { plantilla: "convocatoria"; datos: DatosConvocatoria }
-  | { plantilla: "fichaxe"; datos: DatosFichaxe }
-  | { plantilla: "comunicado"; datos: DatosComunicado }
-  | { plantilla: "loteria"; datos: DatosLoteria }
+  | { plantilla: "anuncio"; formato?: FormatoCartel; datos: DatosAnuncio }
+  | { plantilla: "clasificacion"; formato?: FormatoCartel; datos: DatosClasificacion }
+  | { plantilla: "convocatoria"; formato?: FormatoCartel; datos: DatosConvocatoria }
+  | { plantilla: "fichaxe"; formato?: FormatoCartel; datos: DatosFichaxe }
+  | { plantilla: "comunicado"; formato?: FormatoCartel; datos: DatosComunicado }
+  | { plantilla: "loteria"; formato?: FormatoCartel; datos: DatosLoteria }
   | { plantilla: "campo"; formato: FormatoCartel; datos: DatosCampo };
 
 const DIAS = ["DOMINGO", "LUNS", "MARTES", "MÉRCORES", "XOVES", "VENRES", "SÁBADO"];
@@ -447,10 +376,6 @@ export function cuerpo(texto: string, ancho: number, maximo: number, minimo: num
 }
 
 /**
- * Goles de un lado agrupados por jugador: «Bareto ×2». Sin minutos: el minuto a minuto es de la
- * Cronoloxía; el Resultado es el vistazo rápido. En propia lleva «(p.p.)».
- */
-/**
  * Nombre de un jugador como sale en el cartel. Las actas de la federación los dan como
  * «APELLIDOS, NOMBRE»: se deja nombre y primer apellido («FRANCISCO MENDEZ»), que cabe en una
  * línea. Los del Santiso ya llegan cortos (apodo o nombre y apellido).
@@ -463,12 +388,47 @@ export function nombreDeCartel(nombre: string) {
   return `${pila} ${apellido}`;
 }
 
-export function goleadores(goles: GolCartel[], lado: "local" | "visitante") {
-  const porJugador = new Map<string, number>();
-  for (const g of goles) {
-    if (g.lado !== lado) continue;
-    const nombre = (nombreDeCartel(g.jugador) || "Gol") + (g.tipo === "propia" ? " (p.p.)" : "");
-    porJugador.set(nombre, (porJugador.get(nombre) ?? 0) + 1);
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "da", "das", "do", "dos", "y", "e"]);
+
+/**
+ * Nombre completo de un acta sin coma («Brahiam Daniel Gonzalez Benitez»): nombre y primer
+ * apellido («Brahiam Gonzalez»), contando el primer apellido como el penúltimo término. Con
+ * dos palabras o menos se deja tal cual. Es para quien no está en la plantilla del club.
+ */
+export function nombreCompletoCorto(nombre: string) {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  if (partes.length < 3) return partes.join(" ");
+  const penultimo = partes[partes.length - 2]!;
+  const apellido = PARTICULAS.has(penultimo.toLowerCase()) ? partes.at(-1)! : penultimo;
+  return `${partes[0]} ${apellido}`;
+}
+
+/** Cruces de una ronda que caben a la vez en el cuadro sin recortar el resto. */
+const CRUCES_POR_RONDA = 8;
+/** Cruces que caben en el cuadro entre todas las rondas. */
+const CRUCES_EN_CUADRO = 16;
+
+/**
+ * Rondas que pinta el cuadro de una copa. Sin las vacías (aún sin sorteo). Una ronda grande
+ * (fase previa, treintaidosavos…) no cabe entera: de ella va solo el cruce del Santiso, y si no
+ * jugó, no sale. Se cuentan desde la última, hasta cuatro rondas y lo que quepa.
+ */
+export function rondasDelCuadro(rondas: RondaCopa[]): RondaCopa[] {
+  const delSantiso = (p: RondaCopa["partidos"][number]) =>
+    /santiso/i.test(p.local) || /santiso/i.test(p.visitante);
+  const utiles = rondas
+    .map((r) => ({
+      ...r,
+      partidos: r.partidos.length > CRUCES_POR_RONDA ? r.partidos.filter(delSantiso) : r.partidos,
+    }))
+    .filter((r) => r.partidos.length > 0);
+  const elegidas: RondaCopa[] = [];
+  let cruces = 0;
+  for (const r of utiles.reverse()) {
+    if (elegidas.length === 4) break;
+    if (elegidas.length && cruces + r.partidos.length > CRUCES_EN_CUADRO) break;
+    elegidas.unshift(r);
+    cruces += r.partidos.length;
   }
-  return [...porJugador.entries()].map(([nombre, goles]) => ({ nombre, goles }));
+  return elegidas;
 }

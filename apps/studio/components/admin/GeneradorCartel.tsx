@@ -1,11 +1,16 @@
 "use client";
 
-import { sinConexion } from "@/lib/resultado";
 import { useEffect, useMemo, useState } from "react";
+import { avisoTitulares, TITULARES } from "@/lib/alineacion/modelo";
 import { LIMITE_INSTAGRAM, textoInstagram } from "@/lib/cartel/instagram";
 
 // UI Components & Hooks
-import { TEMAS_MULTIUSOS, TEMPLATES, type MultiusosTema, type TemplateId } from "./cartel/types";
+import {
+  TEMPLATES,
+  TIPOS_COMUNICADO,
+  type TemplateId,
+  type TipoComunicado,
+} from "./cartel/types";
 import { useCartelForm } from "./cartel/useCartelForm";
 import { useOptionalStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -13,31 +18,22 @@ import { TraerPartidoRfgf } from "./federacion/TraerPartidoRfgf";
 import { ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import styles from "./cartel/Cartel.module.css";
 import { useCartelAssets } from "./cartel/useCartelAssets";
-import { FormPartido } from "./cartel/FormPartido";
 import { FormCronoloxia } from "./cartel/FormCronoloxia";
 import { FormProximos } from "./cartel/FormProximos";
 import PilotoCartel from "./cartel/PilotoCartel";
-import { FormMultiusos, TEMAS } from "./cartel/FormMultiusos";
+import { FormMultiusos } from "./cartel/FormMultiusos";
 import { Toggle } from "./cartel/Common";
 import { FormClasificacion } from "./cartel/FormClasificacion";
 import { FormComunicado } from "./cartel/FormComunicado";
 import { FormFichaxe } from "./cartel/FormFichaxe";
 import { FormLoteria } from "./cartel/FormLoteria";
-import { PaqueteAxenda } from "./cartel/PaqueteAxenda";
+import { PaqueteAxenda, SelectorFormato } from "./cartel/PaqueteAxenda";
 import { PaqueteDespues } from "./cartel/PaqueteDespues";
 import { EditorTactico } from "./cartel/EditorTactico";
 import { useDespues } from "./cartel/useDespues";
 import { Flecha, Collapsible } from "@/components/ui/foundation/Collapsible";
 import { EventosPartido } from "./cartel/EventosPartido";
-import { Select } from "@/components/ui/foundation/Fields";
 import type { FormatoCartel } from "@/lib/cartel2/modelo";
-import type { CartelGuardado, PasoCartel } from "@/lib/cartel2/pasos";
-import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
-
-/** Plantillas del generador que son un paso del partido: con partido elegido, se guardan. */
-const PASO_DE_PLANTILLA: Partial<Record<TemplateId, PasoCartel>> = {
-  partido: "partido",
-};
 
 interface Props {
   /** Plantilla elegida en la cabecera del panel (`?plantilla=`). */
@@ -51,6 +47,9 @@ interface Props {
   showToast: (msg: string, type?: "success" | "error") => void;
 }
 
+/** Carteles del club, sin partido: no necesitan los partidos, actas ni campos de la temporada. */
+const CARTELES_CLUB = ["clasificacion", "comunicado", "multiusos", "loteria"];
+
 export default function GeneradorCartel({
   templateId,
   partidoInicial,
@@ -59,18 +58,20 @@ export default function GeneradorCartel({
   showToast,
 }: Props) {
   const studio = useOptionalStudio();
+  const tipo = templateId || "proximos";
   const {
     form,
     set,
     equipos,
     jugadores,
-    campos,
+    elegirJugadorFichaxe,
     jugFileName,
     handleRivalSelect,
     handleRivalFile,
     handleJugadorFile,
     handleMultiusosFile,
     handleLoteriaFile,
+    cargarApuntes,
     addEvent,
     updateEvent,
     removeEvent,
@@ -78,31 +79,30 @@ export default function GeneradorCartel({
     handleMatchRivalFile,
     dbMatches,
     jugadoresPartidoId,
+    errorPartido,
     loadMatchFromDb,
     refrescarPartido,
     resetForm,
-    competicionesCatalog,
     errorDatos,
     cargandoDatos,
     reintentarDatos,
   } = useCartelForm(partidoInicial, {
     // Desde el catálogo o Inicio el enlace trae la categoría: el formulario empieza por ella.
     categoria: studio?.params.get("categoria"),
-    proximo: (templateId || "partido") === "partido",
+    carga: tipo === "fichaxe" ? "fichaje" : CARTELES_CLUB.includes(tipo) ? "club" : "partidos",
   });
 
-  const tipo = templateId || "partido";
   // El partido elegido queda en la dirección: al ir a la ficha de un equipo y volver atrás,
   // la pantalla abre con el mismo partido.
   const elegirPartido: typeof loadMatchFromDb = (m) => {
     loadMatchFromDb(m);
     studio?.setParams({ partido: m.id }, true);
   };
-  // Fichajes, comunicados y celebraciones son el anuncio con su tema ya puesto.
+  // Un enlace antiguo de parte médico o comunicado llega a Comunicado con su tipo ya puesto.
   useEffect(() => {
-    if (tipo === "multiusos" && temaInicial && TEMAS_MULTIUSOS.includes(temaInicial))
-      set("multiusosTema", temaInicial as MultiusosTema);
-    // Solo al abrir: después el tema lo cambia quien hace el cartel.
+    if (tipo === "comunicado" && temaInicial && TIPOS_COMUNICADO.includes(temaInicial as never))
+      set("comunicadoTipo", temaInicial as TipoComunicado);
+    // Solo al abrir: después el tipo lo cambia quien hace el cartel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [copied, setCopied] = useState(false);
@@ -110,38 +110,8 @@ export default function GeneradorCartel({
 
   const tipoForAssets: TemplateId = TEMPLATES.some((t) => t.id === tipo)
     ? (tipo as TemplateId)
-    : "partido";
+    : "proximos";
   const assetUrls = useCartelAssets(tipoForAssets);
-
-  // Con un partido del calendario elegido, el cartel es un paso de ese partido: se guarda.
-  const paso = PASO_DE_PLANTILLA[tipoForAssets] ?? null;
-  const partidoId = paso ? form.partido_id || null : null;
-  const [guardados, setGuardados] = useState<{
-    clave: string;
-    lista: CartelGuardado[];
-  } | null>(null);
-  const claveGuardados = partidoId && paso ? `${partidoId}:${paso}` : null;
-  useEffect(() => {
-    if (!claveGuardados || !partidoId || !paso) return;
-    let vigente = true;
-    void cargarCartelesPartido([partidoId])
-      .catch(sinConexion)
-      .then((r) => {
-        if (vigente) {
-          setGuardados({
-            clave: claveGuardados,
-            lista: r.ok ? (r.datos[partidoId]?.[paso] ?? []) : [],
-          });
-        }
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [claveGuardados, partidoId, paso]);
-  const guardado =
-    partidoId && paso && guardados?.clave === claveGuardados
-      ? { partidoId, paso, guardados: guardados.lista }
-      : null;
 
   // ── Texto de Instagram: se genera del formulario y se puede retocar antes de copiarlo. Lo
   // retocado vale mientras el texto generado no cambie; si cambian los datos, manda el nuevo.
@@ -150,6 +120,7 @@ export default function GeneradorCartel({
     tipo === "despues" ? dbMatches.find((m) => m.id === form.partido_id) : undefined;
   const despues = useDespues({
     partido: partidoDelCartel,
+    formato,
     form,
     jugadoresPartidoId,
     plantilla: jugadores
@@ -174,15 +145,15 @@ export default function GeneradorCartel({
   const instagramText = edicion && edicion.base === textoGenerado ? edicion.texto : textoGenerado;
   const retocado = instagramText !== textoGenerado;
 
-  function handleCopyInstagram() {
+  async function handleCopyInstagram() {
     if (!instagramText) return;
-    navigator.clipboard
-      .writeText(instagramText)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => showToast("No se pudo copiar el texto", "error"));
+    try {
+      await navigator.clipboard.writeText(instagramText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast("No se pudo copiar. Selecciona el texto y cópialo.", "error");
+    }
   }
 
   const instagram = (
@@ -199,7 +170,7 @@ export default function GeneradorCartel({
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={handleCopyInstagram}>
-            {copied ? "Copiado" : "Copiar"}
+            {copied ? "Copiado" : "Copiar texto"}
           </Button>
         </div>
       </div>
@@ -215,7 +186,7 @@ export default function GeneradorCartel({
     </section>
   );
 
-  if ((tipo === "despues" || tipo === "partido") && cargandoDatos)
+  if (tipo === "despues" && cargandoDatos)
     return <LoadingState title="Buscando los partidos de la temporada…" />;
 
   const errorPartidos = errorDatos && (
@@ -256,7 +227,18 @@ export default function GeneradorCartel({
               onNovedades={() => refrescarPartido(partido.id)}
             />
           )}
-          {conPartido && (
+          {errorPartido && (
+            <ErrorState
+              title={errorPartido}
+              action={
+                <Button onClick={() => partido && loadMatchFromDb(partido)}>Reintentar</Button>
+              }
+            />
+          )}
+          {conPartido && despues.sinMarcador && (
+            <p role="status">Sin marcador. Podrás generar el resultado cuando se publique.</p>
+          )}
+          {conPartido && !despues.sinMarcador && !errorPartido && (
             <>
               <details className={styles.seccion} name="despues">
                 <summary>
@@ -264,16 +246,15 @@ export default function GeneradorCartel({
                   <Flecha />
                 </summary>
                 <div className={styles.seccionContenido}>
-                  {despues.guardados ? (
+                  <SelectorFormato formato={formato} onChange={setFormato} />
+                  {despues.cargado ? (
                     <PaqueteDespues
                       key={despues.partidoId}
-                      partidoId={despues.partidoId!}
-                      guardados={despues.guardados}
-                      preparar={despues.preparar}
-                      firma={despues.firma}
-                      antesDeGuardar={despues.guardarFinal}
-                      texto={instagramText}
-                      motivo={despues.motivo}
+                      peticiones={despues.peticiones}
+                      lista={despues.listo}
+                      antesDePreparar={despues.guardarFinal}
+                      formato={formato}
+                      soloResultado={Boolean(form.actaPendiente)}
                       showToast={showToast}
                       previa={(paso) => (
                         <PilotoCartel
@@ -282,62 +263,73 @@ export default function GeneradorCartel({
                           recursos={assetUrls}
                           equipos={equipos}
                           showToast={showToast}
+                          formato={formato}
                           soloVista
                           colocacion={paso === "noso11" ? despues.colocacion : null}
                         />
                       )}
                     />
                   ) : (
-                    <LoadingState title="Cargando carteles del partido…" />
+                    <LoadingState title="Cargando el once del partido…" />
                   )}
-                  {despues.jugadores.length > 0 && (
-                    <details className={styles.seccionInterior}>
-                      <summary>
-                        <span>Cambiar el once</span>
-                        <Flecha />
-                      </summary>
-                      {despues.sinActa && (
-                        <p>
-                          Sin acta ni alineación: elige el once desde la plantilla tocando los
-                          huecos del campo.
-                        </p>
+                  {despues.cargado && !form.actaPendiente && (
+                    <>
+                      {despues.faltan > 0 && (
+                        <p role="status">{avisoTitulares(TITULARES - despues.faltan)}</p>
                       )}
-                      <EditorTactico
-                        jugadores={despues.jugadores}
-                        colocacion={despues.colocacion}
-                        onCambio={despues.cambiarColocacion}
-                      />
-                    </details>
+                      <details className={styles.seccionInterior}>
+                        <summary>
+                          <span>Cambiar el once</span>
+                          <Flecha />
+                        </summary>
+                        <p>
+                          {despues.formulario.oncePrevisto
+                            ? "Once propuesto para el cartel."
+                            : "Titulares del acta."}
+                        </p>
+                        <EditorTactico
+                          modoOnce
+                          jugadores={despues.jugadores}
+                          colocacion={despues.colocacion}
+                          onCambio={despues.cambiarColocacion}
+                        />
+                      </details>
+                    </>
                   )}
-                  {textoGenerado && (
-                    <details className={styles.seccionInterior}>
-                      <summary>
-                        <span>Texto para Instagram</span>
-                        <Flecha />
-                      </summary>
-                      {instagram}
-                    </details>
-                  )}
+                  {despues.cargado && textoGenerado && instagram}
                 </div>
               </details>
-              <details className={styles.seccion} name="despues">
-                <summary>
-                  <span>
-                    Eventos <small>{form.events.length}</small>
-                  </span>
-                  <Flecha />
-                </summary>
-                <div className={styles.seccionContenido}>
-                  <EventosPartido
-                    eventos={form.events}
-                    jugadores={jugadores.filter((j) => j.categoria === form.categoria)}
-                    addEvent={addEvent}
-                    updateEvent={updateEvent}
-                    removeEvent={removeEvent}
-                    titulo={false}
-                  />
-                </div>
-              </details>
+              {despues.cargado && !form.actaPendiente && (
+                <details className={styles.seccion} name="despues">
+                  <summary>
+                    <span>
+                      Eventos <small>{form.events.length}</small>
+                    </span>
+                    <Flecha />
+                  </summary>
+                  <div className={styles.seccionContenido}>
+                    {partido?.categoria === "Senior" && (
+                      <Button
+                        variant="secondary"
+                        onClick={async () => {
+                          const aviso = await cargarApuntes();
+                          if (aviso) showToast(aviso.mensaje, aviso.error ? "error" : "success");
+                        }}
+                      >
+                        Cargar apuntes del Directo
+                      </Button>
+                    )}
+                    <EventosPartido
+                      eventos={form.events}
+                      jugadores={jugadores.filter((j) => j.categoria === form.categoria)}
+                      addEvent={addEvent}
+                      updateEvent={updateEvent}
+                      removeEvent={removeEvent}
+                      titulo={false}
+                    />
+                  </div>
+                </details>
+              )}
             </>
           )}
         </div>
@@ -347,36 +339,16 @@ export default function GeneradorCartel({
 
   return (
     <div className={styles.pantalla}>
-      {tipo === "partido" ? errorPartidos : errorDatos && <ErrorState title={errorDatos} />}
+      {tipo === "proximos" ? errorPartidos : errorDatos && <ErrorState title={errorDatos} />}
       <div className={styles.columnas}>
         <section className={styles.formulario} aria-label="Datos del cartel">
           {/* Template-specific fields */}
-          {tipo === "proximos" && (
-            <PaqueteAxenda
-              form={form}
-              formato={formato}
-              recursos={assetUrls}
-              equipos={equipos}
-              dbMatches={dbMatches}
-              setMatches={(m) => set("matches", m)}
-              texto={instagramText}
-              showToast={showToast}
-            />
-          )}
-          {tipo === "partido" && (
-            <FormPartido
-              form={form}
-              set={set}
-              equipos={equipos}
-              handleRivalSelect={handleRivalSelect}
-              handleRivalFile={handleRivalFile}
-              dbMatches={dbMatches}
-              loadMatchFromDb={elegirPartido}
-              campos={campos}
-              competiciones={competicionesCatalog}
-              tipo={tipo}
-            />
-          )}
+          {/* Todas las piezas sueltas salen en 4:5 (publicación) y 9:16 (historia). */}
+          <SelectorFormato
+            formato={formato}
+            onChange={setFormato}
+            etiqueta={tipo === "proximos" ? undefined : "Formato del cartel"}
+          />
           {tipo === "proximos" && (
             <FormProximos
               form={form}
@@ -398,6 +370,8 @@ export default function GeneradorCartel({
               set={set}
               jugFileName={jugFileName}
               handleJugadorFile={handleJugadorFile}
+              jugadores={jugadores}
+              onElegirJugador={elegirJugadorFichaxe}
             />
           )}
           {tipo === "comunicado" && <FormComunicado form={form} set={set} />}
@@ -406,17 +380,6 @@ export default function GeneradorCartel({
           )}
 
           <Collapsible titulo="Más opciones">
-            {/* Casi todo se publica en 4:5: la historia queda aquí, para la rara vez que haga falta. */}
-            {(tipo === "partido" || tipo === "proximos") && (
-              <Select
-                label="Formato de cartel"
-                value={formato}
-                onChange={(e) => setFormato(e.target.value as FormatoCartel)}
-              >
-                <option value="publicacion">Publicación · 4:5</option>
-                <option value="historia">Historia · 9:16</option>
-              </Select>
-            )}
             {tipo === "fichaxe" && (
               <div className={styles.acciones}>
                 <Toggle
@@ -426,20 +389,6 @@ export default function GeneradorCartel({
                 />
               </div>
             )}
-            {/* Celebración llega con su tema desde el catálogo; los demás, aquí. */}
-            {tipo === "multiusos" && (
-              <Select
-                label="Tema visual"
-                value={form.multiusosTema}
-                onChange={(e) => set("multiusosTema", e.target.value as MultiusosTema)}
-              >
-                {TEMAS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            )}
             <div className={styles.acciones}>
               <Button variant="secondary" onClick={resetForm}>
                 Limpiar datos
@@ -447,23 +396,29 @@ export default function GeneradorCartel({
             </div>
           </Collapsible>
 
-          {textoGenerado && (
-            <Collapsible titulo="Texto para Instagram">{instagram}</Collapsible>
-          )}
+          {textoGenerado && <Collapsible titulo="Texto para Instagram">{instagram}</Collapsible>}
         </section>
 
         <div className={styles.previsualizacion}>
-          <PilotoCartel
-            tipo={tipoForAssets}
-            formato={formato}
-            form={form}
-            recursos={assetUrls}
-            equipos={equipos}
-            showToast={showToast}
-            guardado={guardado}
-            // Próximos se publica solo en carrusel (Axenda): aquí, solo la vista previa.
-            soloVista={tipo === "proximos"}
-          />
+          {/* Próximos se publica en carrusel (Axenda): su vista previa son las propias láminas. */}
+          {tipo === "proximos" ? (
+            <PaqueteAxenda
+              form={form}
+              formato={formato}
+              recursos={assetUrls}
+              equipos={equipos}
+              showToast={showToast}
+            />
+          ) : (
+            <PilotoCartel
+              tipo={tipoForAssets}
+              form={form}
+              recursos={assetUrls}
+              equipos={equipos}
+              formato={formato}
+              showToast={showToast}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -4,16 +4,15 @@ import { useEffect, useState } from "react";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
 import { peticionDeFormulario } from "@/lib/cartel2/formulario";
 import { recursosDeCartel } from "@/lib/cartel2/recursos";
+import type { FormatoCartel } from "@/lib/cartel2/modelo";
 import type { Colocacion } from "@/lib/cartel2/tactica";
 import { claveJugador as clave, onceDespues } from "@/lib/cartel2/despues";
 import type { Player } from "@/lib/cartel/types";
 import { sinConexion } from "@/lib/resultado";
-import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
 import { cargarColocacion, guardarColocacion } from "@/lib/server/acciones/colocacion";
 import type { SelectorMatch } from "./Common";
 import type { JugadorTactico } from "./EditorTactico";
-import type { GuardadosDespues } from "./PaqueteDespues";
-import { exportable, useColoresEscudos } from "./PilotoCartel";
+import { useColoresEscudos } from "./PilotoCartel";
 import type { AssetUrls, FormState } from "./types";
 import type { CartelTeam } from "./useCartelForm";
 
@@ -21,14 +20,15 @@ import type { CartelTeam } from "./useCartelForm";
 const conNombre = (lista: Player[]) => lista.filter((j) => j.nome.trim());
 
 /**
- * Lo que necesita la pantalla «Después del partido»: los carteles guardados del Resultado y de
- * O Noso 11, el once colocado en el campo (el guardado después del partido; si no, el de antes,
- * ajustado a los titulares del acta) y las dos peticiones del carrusel.
+ * Lo que necesita la pantalla «Después del partido»: el once colocado en el campo (el guardado
+ * después del partido; si no, el de antes, ajustado a los titulares del acta) y las dos
+ * peticiones del carrusel, que se pinta en vivo (sin carteles guardados por partido).
  */
 export function useDespues({
   form,
   plantilla,
   jugadoresPartidoId,
+  formato,
   equipos,
   recursos,
   partido,
@@ -38,13 +38,13 @@ export function useDespues({
   form: FormState;
   plantilla: Player[];
   jugadoresPartidoId: string | null;
+  formato: FormatoCartel;
   equipos: CartelTeam[];
   recursos: AssetUrls;
 }) {
   const partidoId = partido?.id ?? null;
   const [cargado, setCargado] = useState<{
     partidoId: string;
-    guardados: GuardadosDespues;
     final: Colocacion | null;
     previa: Colocacion | null;
   } | null>(null);
@@ -57,15 +57,12 @@ export function useDespues({
     const partidoId = partido.id;
     let vigente = true;
     void Promise.all([
-      cargarCartelesPartido([partidoId]).catch(sinConexion),
       cargarColocacion(partidoId, "final").catch(sinConexion),
       cargarColocacion(partidoId, "previa").catch(sinConexion),
-    ]).then(([carteles, final, previa]) => {
+    ]).then(([final, previa]) => {
       if (!vigente) return;
-      const deEste = carteles.ok ? (carteles.datos[partidoId] ?? {}) : {};
       setCargado({
         partidoId,
-        guardados: { resultado: deEste.resultado ?? [], noso11: deEste.noso11 ?? [] },
         final: final.ok ? final.datos : null,
         previa: previa.ok ? previa.datos : null,
       });
@@ -88,7 +85,12 @@ export function useDespues({
     datos?.previa ?? null,
   );
   // Sin acta no se conocen suplentes: la plantilla completa solo sirve para elegir el once.
-  const formulario = { ...form, titulares, suplentes: sinActa ? [] : suplentes };
+  const idsActa = new Set(titularesActa.map(clave));
+  const oncePrevisto =
+    form.oncePrevisto ||
+    titulares.length !== idsActa.size ||
+    titulares.some((j) => !idsActa.has(clave(j)));
+  const formulario = { ...form, oncePrevisto, titulares, suplentes: sinActa ? [] : suplentes };
   const jugadores: JugadorTactico[] = disponibles.map((j) => ({
     id: clave(j),
     nombre: j.nome.trim(),
@@ -103,18 +105,14 @@ export function useDespues({
   const colores = useColoresEscudos(form);
   const opciones = {
     color: (url: string | null) => (url && colores[url]) || aHex(COLOR_RIVAL_RESERVA),
+    formato,
     composicion: "diagonal" as const,
-    foto: null,
   };
 
   const r = recursosDeCartel(equipos, recursos);
   const peticiones = {
     resultado: peticionDeFormulario("cronoloxia", formulario, r, opciones),
     noso11: peticionDeFormulario("noso11", formulario, r, { ...opciones, colocacion }),
-  };
-  const firma = {
-    resultado: JSON.stringify(peticiones.resultado),
-    noso11: JSON.stringify(peticiones.noso11),
   };
   const listo =
     jugadoresPartidoId === partidoId &&
@@ -123,18 +121,10 @@ export function useDespues({
       .filter(Boolean)
       .every((url) => url in colores);
 
-  async function preparar() {
-    if (!listo) return null;
-    const [resultado, noso11] = await Promise.all([
-      exportable(peticiones.resultado),
-      exportable(peticiones.noso11),
-    ]);
-    return { resultado, noso11 };
-  }
-
   /** Guarda la colocación de O Noso 11 (solo los jugadores de la base: los escritos a mano no). */
   async function guardarFinal(): Promise<string | null> {
     if (!partidoId) return "Elige el partido.";
+    if (form.categoria !== "Senior" || titulares.some((j) => !j.jugadorId)) return null;
     const deLaBase = new Set(titulares.flatMap((j) => (j.jugadorId ? [j.jugadorId] : [])));
     const r = await guardarColocacion(partidoId, "final", {
       sistema: colocacion.sistema,
@@ -145,21 +135,18 @@ export function useDespues({
 
   return {
     partidoId,
-    guardados: listo ? datos.guardados : null,
+    /** Colocaciones leídas: ya se puede enseñar el carrusel. */
+    cargado: datos !== null,
+    /** Todo leído (jugadores del acta y colores): la vista previa es la definitiva. */
+    listo,
+    peticiones,
     formulario,
-    firma,
     sinActa,
     colocacion,
     jugadores,
     cambiarColocacion,
-    preparar,
     guardarFinal,
-    motivo: !partidoId
-      ? "Elige el partido."
-      : !listo
-        ? "Cargando jugadores y colocación…"
-        : titulares.length === 0
-          ? "Elige al menos un jugador en el campo para O Noso 11."
-          : null,
+    faltan: Math.max(0, 11 - titulares.length),
+    sinMarcador: partido?.goles_local == null || partido.goles_visitante == null,
   };
 }

@@ -4,6 +4,7 @@ import {
   convocatoriaPropuesta,
   errorDeConvocatoria,
   peticionDeConvocatoria,
+  textoInstagramConvocatoria,
   textoWhatsApp,
 } from "./modelo";
 import { leerPeticion } from "@/lib/cartel2/esquema";
@@ -129,4 +130,74 @@ describe("convocatoria", () => {
       ).toBeNull();
     },
   );
+
+  describe("vestuario y pública", () => {
+    const c = {
+      ...convocatoriaInicial(["0", "1", "2"]),
+      horaQuedada: "16:00",
+      lugarQuedada: "Entrada do campo",
+      equipacion: "Amarela",
+      nota: "Traer DNI e puntualidade",
+    };
+    const recursos = { institucionales: [], patrocinadores: [], colorRival: "#abcdef" };
+
+    it("el vestuario lleva quedada y nota; por defecto es así y en 4:5", () => {
+      const peticion = peticionDeConvocatoria("Senior", partido, jugadores, c, recursos);
+      if (peticion.plantilla !== "convocatoria") throw new Error("plantilla");
+      expect(peticion.formato).toBe("publicacion");
+      expect(peticion.datos).toMatchObject({
+        horaQuedada: "16:00",
+        lugarQuedada: "Entrada do campo",
+        equipacion: "Amarela",
+        nota: "Traer DNI e puntualidade",
+      });
+    });
+
+    it.each(["publicacion", "historia"] as const)(
+      "la pública (%s) no lleva quedada ni nota interna, y sí convocados y equipación",
+      (formato) => {
+        const peticion = peticionDeConvocatoria("Senior", partido, jugadores, c, recursos, {
+          formato,
+          modo: "publica",
+        });
+        if (peticion.plantilla !== "convocatoria") throw new Error("plantilla");
+        expect(peticion.datos).toMatchObject({
+          horaQuedada: "",
+          lugarQuedada: "",
+          nota: "",
+          equipacion: "Amarela",
+        });
+        expect(peticion.datos.convocados).toHaveLength(3);
+        // Nada de la quedada ni de la nota viaja en la petición, ni escondido en otro campo.
+        const json = JSON.stringify(peticion);
+        for (const interno of ["16:00", "Entrada do campo", "DNI"])
+          expect(json).not.toContain(interno);
+        expect(leerPeticion(JSON.parse(json))).toEqual(peticion);
+      },
+    );
+
+    it("se pide en 4:5 o en historia 9:16", () => {
+      const historia = peticionDeConvocatoria("Senior", partido, jugadores, c, recursos, {
+        formato: "historia",
+      });
+      if (historia.plantilla !== "convocatoria") throw new Error("plantilla");
+      expect(medidasDe(historia.plantilla, historia.formato)).toEqual({ ancho: 1080, alto: 1920 });
+      expect(leerPeticion(historia)).toEqual(historia);
+      expect(leerPeticion({ ...historia, formato: "cadrado" })).toBeNull();
+    });
+
+    it("el pie de Instagram es corto, sin quedada ni nota, y acaba en #UDSantiso", () => {
+      const texto = textoInstagramConvocatoria(partido);
+      const lineas = texto.split("\n");
+      expect(lineas.length).toBeGreaterThanOrEqual(1);
+      expect(lineas.length).toBeLessThanOrEqual(3);
+      expect(lineas[0]).toBe("📋 Convocatoria · Rival – UD Santiso FC");
+      expect(lineas[1]).toBe("Domingo 18 de outubro · 17:00 h · Campo Santiso");
+      expect(lineas.at(-1)).toBe("#UDSantiso");
+      expect(texto).not.toMatch(/Quedada|Nota/);
+      expect(textoInstagramConvocatoria({ ...partido, fecha: null, campo: null })).toBe(
+        "📋 Convocatoria · Rival – UD Santiso FC\n#UDSantiso",
+      );
+    });
+  });
 });

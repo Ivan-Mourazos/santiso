@@ -1,0 +1,38 @@
+/* Sin caja propia: la vista previa ya es el panel. Aquí solo el título y los selectores. */
+.cartel {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-width: 0;
+  margin-top: var(--ui-space-4);
+}
+
+.titulo {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+
+.opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  align-items: center;
+}
+
+/* Los carriles del selector traen su margen de abajo: aquí manda el hueco del grid. */
+.opciones > [role="group"] {
+  margin-bottom: 0;
+}
+
+.aviso {
+  margin: 0;
+  color: var(--pendiente);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+}
+
+.accion {
+  justify-self: start;
+  min-height: 44px;
+}

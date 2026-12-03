@@ -100,8 +100,8 @@ test("Carteles conserva la navegación de ida, vuelta y el historial", async ({
   await page.goto("/admin/carteles");
   await page.waitForLoadState("networkidle");
   // Del catálogo a un cartel: misma ruta, pero también desliza.
-  await page.getByRole("main").getByRole("link", { name: /Cartel de partido/ }).tap();
-  await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: /Próximos partidos/ }).tap();
+  await expect(page.getByRole("heading", { level: 1, name: "Próximos partidos" })).toBeVisible();
   await expect.poll(ultimo).toContain("nav-forward");
   let antes = await cuantos();
   await sinTransicion();
@@ -111,7 +111,7 @@ test("Carteles conserva la navegación de ida, vuelta y el historial", async ({
   antes = await cuantos();
   await sinTransicion();
   await page.goForward();
-  await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible({
+  await expect(page.getByRole("heading", { level: 1, name: "Próximos partidos" })).toBeVisible({
     timeout: 10_000,
   });
   await comprobarRecorrido("recorrido-adelante", antes);

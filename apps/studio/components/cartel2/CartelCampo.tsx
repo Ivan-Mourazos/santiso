@@ -21,15 +21,24 @@ const INCLINACION = (32 * Math.PI) / 180;
 const ESCENA = {
   historia: { alto: 735, margen: 90 },
   publicacion: { alto: 790, margen: 70 },
+  /** 4:5 con banquillo largo (Once inicial): campo más bajo para que el banco quepa encima. */
+  publicacionBanco: { alto: 700, margen: 90 },
 } as const;
+
+/** En 4:5 caben unos cuatro suplentes por línea; con más, el banco necesita sitio propio. */
+const BANCO_CORTO = 4;
 
 /**
  * Dónde cae en el cartel un hueco del campo inclinado (x, y en % del césped) y a qué escala se
  * ve. Los jugadores se pintan planos encima, en vez de dentro del campo en 3D: así todos los
  * nombres van en una capa por delante de todas las camisetas y la línea de abajo no los tapa.
  */
-export function proyectarHueco(x: number, y: number, historia: boolean) {
-  const { alto, margen } = historia ? ESCENA.historia : ESCENA.publicacion;
+export function proyectarHueco(x: number, y: number, historia: boolean, bancoLargo = false) {
+  const { alto, margen } = historia
+    ? ESCENA.historia
+    : bancoLargo
+      ? ESCENA.publicacionBanco
+      : ESCENA.publicacion;
   // Distancia desde la línea de fondo, que es el eje de giro.
   const v = (1 - y / 100) * alto;
   const escala = PERSPECTIVA / (PERSPECTIVA + v * Math.sin(INCLINACION));
@@ -53,14 +62,14 @@ function letraPara(texto: string, ancho: number, maximo: number) {
  */
 export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: FormatoCartel }) {
   const historia = formato === "historia";
+  const bancoLargo = !historia && datos.suplentes.length > BANCO_CORTO;
   const puntos = huecosDe(datos.sistema);
   const titulo = datos.momento === "previa" ? "Once inicial" : "O Noso 11";
   const kicker = [categoriaCartel(datos.categoria), datos.jornada ? `Xornada ${datos.jornada}` : ""]
     .filter(Boolean)
     .join(" · ");
-  const cuando = [fechaCorta(datos.fecha), datos.hora, datos.campo]
-    .filter(Boolean)
-    .join(" · ");
+  const fechaHora = [fechaCorta(datos.fecha), datos.hora].filter(Boolean).join(" · ");
+  const cuando = [fechaHora, datos.campo].filter(Boolean).join(" · ");
   const [local, visitante] = datos.local ? [datos.club, datos.rival] : [datos.rival, datos.club];
   const [golesLocal, golesVisitante] = datos.local
     ? [datos.golesClub, datos.golesRival]
@@ -69,7 +78,7 @@ export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: Fo
   const colocados = datos.huecos
     .flatMap((j, i) => {
       const p = puntos[i];
-      return j && p ? [{ j, i, sitio: proyectarHueco(p.x, p.y, historia) }] : [];
+      return j && p ? [{ j, i, sitio: proyectarHueco(p.x, p.y, historia, bancoLargo) }] : [];
     })
     .sort((a, b) => a.sitio.top - b.sitio.top);
 
@@ -79,19 +88,29 @@ export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: Fo
       variante="club"
       historia={historia}
       izquierda={datos.club}
-      logosArriba={historia ? "centro" : "derecha"}
+      cabecera={{
+        titulo,
+        subtitulo: [
+          kicker,
+          // En 4:5 no hay línea de «cuándo»: antes del partido, el día y la hora van aquí.
+          !historia && datos.momento === "previa" && fechaHora,
+          datos.oncePrevisto && "Once proposto",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
-      className={`${s.cartel} ${historia ? s.historia : s.publicacion}`}
+      className={`${s.cartel} ${historia ? s.historia : s.publicacion} ${bancoLargo ? s.bancoLargo : ""}`}
     >
       <header className={s.cabecera} data-lectura-bloque>
-        <div className={s.kicker}>{kicker}</div>
-        <div className={s.titulo}>{titulo}</div>
         {historia ? (
           <>
             <div className={s.cruce}>
               <Lado equipo={local} />
-              <span className={s.vs}>{conMarcador ? `${golesLocal} - ${golesVisitante}` : "VS"}</span>
+              <span className={s.vs}>
+                {conMarcador ? `${golesLocal} - ${golesVisitante}` : "VS"}
+              </span>
               <Lado equipo={visitante} />
             </div>
             {cuando && <div className={s.cuando}>{cuando}</div>}

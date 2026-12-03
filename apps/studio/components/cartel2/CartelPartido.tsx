@@ -98,8 +98,17 @@ export function CartelPartido({
       derecha={datos.visitante}
       lineas
       historia={historia}
-      foto={datos.foto ?? null}
-      logosArriba="centro"
+      cabecera={{
+        titulo: historia ? "Hoxe xogamos" : "Día de partido",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.local.propio ? "Na casa" : "Fóra",
+          datos.jornada ? `Xornada ${datos.jornada}` : "",
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       // El nombre de la composición va también tal cual: una composición sin estilos propios
@@ -109,21 +118,6 @@ export function CartelPartido({
         .join(" ")}
     >
       <div className={s.contenido}>
-        <header className={s.cabecera}>
-          <div className={s.antetitulo}>
-            {historia ? "HOXE XOGAMOS" : "DÍA DE PARTIDO"} · {categoriaCartel(datos.categoria)} ·{" "}
-            {datos.local.propio ? "NA CASA" : "FÓRA"}
-          </div>
-          {datos.competicion && (
-            <div
-              className={s.competicion}
-              style={{ fontSize: cuerpo(datos.competicion, 1800, 30, 20, 0.55) }}
-            >
-              {datos.competicion}
-            </div>
-          )}
-          {datos.jornada && <div className={s.xornada}>XORNADA {datos.jornada}</div>}
-        </header>
         <div className={s.duelo}>
           <Equipo equipo={datos.local} />
           <div className={s.vs}>VS</div>
@@ -133,23 +127,27 @@ export function CartelPartido({
           {datos.fecha ? (
             <span className={s.fecha}>{fechaCorta(datos.fecha)}</span>
           ) : (
-            <span className={s.pendiente}>Data por confirmar</span>
+            <span className={s.pendiente}>
+              {datos.hora ? "Data por confirmar" : "Data e hora por confirmar"}
+            </span>
           )}
-          {datos.hora && <span className={s.hora}>{datos.hora} h</span>}
+          {datos.hora ? (
+            <span className={s.hora}>{datos.hora} h</span>
+          ) : (
+            datos.fecha && <span className={s.pendiente}>Hora por confirmar</span>
+          )}
         </div>
-        {(datos.campo || datos.localidad) && (
-          <div className={s.sede}>
-            {datos.campo && (
-              <div
-                className={s.campo}
-                style={{ fontSize: cuerpo(datos.campo, 1800, 42, 22, 0.52) }}
-              >
-                {datos.campo}
-              </div>
-            )}
-            {datos.localidad && <div className={s.localidad}>{datos.localidad}</div>}
-          </div>
-        )}
+        {/* Sin campo aún (pasa con la federación), se dice: nunca un hueco mudo. */}
+        <div className={s.sede}>
+          {datos.campo ? (
+            <div className={s.campo} style={{ fontSize: cuerpo(datos.campo, 1800, 42, 22, 0.52) }}>
+              {datos.campo}
+            </div>
+          ) : (
+            <div className={s.pendiente}>Campo por confirmar</div>
+          )}
+          {datos.localidad && <div className={s.localidad}>{datos.localidad}</div>}
+        </div>
         {hayForma && contexto && (
           <div className={s.contexto}>
             <Forma datos={contexto.local} nombre={datos.local.nombre} />

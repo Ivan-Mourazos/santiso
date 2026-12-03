@@ -9,19 +9,16 @@ const PNG = Buffer.from(
   "base64",
 );
 
+/**
+ * Un cartel suelto, sin partido ni guardado: el Comunicado. El cartel de partido suelto, que era
+ * el de estas pruebas, se retiró el 02/12/2026 (lo cubre el carrusel de Próximos).
+ */
 async function abrir(page: Page) {
-  await page.goto("/admin/carteles?plantilla=partido");
-  await expect(page.getByRole("heading", { level: 1, name: "Cartel de partido" })).toBeVisible();
+  await page.goto("/admin/carteles?plantilla=comunicado");
+  await expect(page.getByRole("heading", { level: 1, name: "Comunicado" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // El cartel de partido abre con el próximo cargado. Estas pruebas son del cartel a mano (sin
-  // partido, sin guardar): se limpia y se abren los campos sueltos, que van plegados.
-  await expect(page.getByRole("region", { name: "Partido del cartel" })).toBeVisible({
-    timeout: 20000,
-  });
-  await page.locator("summary").filter({ hasText: "Más opciones" }).tap();
-  await page.getByRole("button", { name: "Limpiar datos", exact: true }).tap();
-  await page.locator("summary").filter({ hasText: "Otro partido o un amistoso, a mano" }).tap();
 }
+const titulo = (page: Page) => page.getByLabel("Título", { exact: true });
 
 /**
  * Sin pestañas: datos y vista previa van en la misma pantalla, uno debajo del otro. Devuelve
@@ -37,7 +34,9 @@ async function vista(page: Page) {
   const primera = page.locator("[data-vista-cartel]").first();
   const despues = new URL(page.url()).searchParams.get("plantilla") === "despues";
   if (despues) {
-    const sinPartido = page.getByRole("heading", { name: /^(Elige el partido\.|Sin partidos disponibles)$/ });
+    const sinPartido = page.getByRole("heading", {
+      name: /^(Elige el partido\.|Sin partidos disponibles)$/,
+    });
     await expect(primera.or(sinPartido).first()).toBeVisible({ timeout: 20000 });
     if (await sinPartido.isVisible()) return false;
   } else {
@@ -56,15 +55,14 @@ for (const ancho of [360, 390]) {
     test.setTimeout(200000);
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page);
-    await expect(page.getByLabel("Rival", { exact: true })).toBeVisible();
-    await page.getByLabel("Rival", { exact: true }).fill("Rival móvil de prueba");
+    await expect(titulo(page)).toBeVisible();
+    await titulo(page).fill("Título móvil de proba");
     await vista(page);
     // Ya no hay pestañas: los datos siguen ahí mientras se ve el cartel.
     await expect(page.getByRole("tab")).toHaveCount(0);
-    await expect(page.getByLabel("Rival", { exact: true })).toHaveValue("Rival móvil de prueba");
+    await expect(titulo(page)).toHaveValue("Título móvil de proba");
     // Cada cartel se abre desde el catálogo, con filas de toque cómodo.
     for (const [plantilla, nombre] of [
-      ["partido", "Cartel de partido"],
       ["despues", "Resultado e O Noso 11"],
       ["proximos", "Próximos partidos"],
       ["multiusos", "Celebración"],
@@ -76,8 +74,12 @@ for (const ancho of [360, 390]) {
       await page.goto("/admin/carteles");
       const fila = page.getByRole("main").getByRole("link", { name: new RegExp(`^${nombre}`) });
       expect(Math.round((await fila.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-      await fila.tap();
-      await expect(page).toHaveURL(new RegExp(`plantilla=${plantilla}`));
+      // Con la suite cargada, WebKit a veces pierde el primer toque: se repite solo si no navegó.
+      const destino = new RegExp(`plantilla=${plantilla}`);
+      await expect(async () => {
+        if (!destino.test(page.url())) await fila.tap({ timeout: 3000 });
+        await expect(page).toHaveURL(destino, { timeout: 4000 });
+      }).toPass({ timeout: 20000 });
       await page.waitForLoadState("networkidle");
       if (await vista(page)) {
         const cartel = (await page.locator("[data-vista-cartel]").first().boundingBox())!;
@@ -93,7 +95,9 @@ for (const ancho of [360, 390]) {
       // En Android la densidad de píxeles es fraccionaria: 44 px salen como 43,99999.
       expect(Math.round(Math.min(...altos))).toBeGreaterThanOrEqual(44);
       if (plantilla === "clasificacion")
-        await page.getByRole("button", { name: "Hacerla a mano (copas y torneos)", exact: true }).tap();
+        await page
+          .getByRole("button", { name: "Hacerla a mano (torneos sin federación)", exact: true })
+          .tap();
       // Las opciones móviles están plegadas; se revisan también sus controles al abrirlas.
       // Se abren solo los cerrados, de uno en uno: al abrir uno aparecen los que lleva dentro,
       // y tocar uno ya abierto lo cerraría.
@@ -162,16 +166,19 @@ for (const modo of ["compartir", "sin-api", "no-admite", "cancelar", "error"] as
     const descargas: string[] = [];
     page.on("download", (d) => descargas.push(d.suggestedFilename()));
     if (["sin-api", "no-admite", "error"].includes(modo)) {
-      const descarga = page.waitForEvent("download");
       await compartir.tap();
-      expect((await descarga).suggestedFilename()).toMatch(/^partido-.*\.png$/);
+      await expect(page.getByText(/Pulsa Descargar|pulsar Descargar/)).toBeVisible();
+      expect(descargas).toEqual([]);
+      const descarga = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Descargar", exact: true }).tap();
+      expect((await descarga).suggestedFilename()).toMatch(/^comunicado-.*\.png$/);
     } else {
       await compartir.tap();
       await expect(page.locator("html")).toHaveAttribute("data-compartido", /"tipo":"image\/png"/);
       expect(descargas).toEqual([]);
     }
     expect(peticiones).toBe(1);
-    await page.getByLabel("Rival", { exact: true }).fill("PNG nuevo necesario");
+    await titulo(page).fill("PNG nuevo necesario");
     await vista(page);
     // Con datos nuevos el PNG anterior ya no vale: se prepara otro, también solo.
     await expect(compartir).toBeEnabled();
@@ -201,7 +208,7 @@ test("carteles: copia texto retocado sin zoom y conserva la edición al ver el c
     await texto.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
   ).toBeGreaterThanOrEqual(16);
   await texto.fill("Texto móvil retocado 📸");
-  const copiar = page.getByRole("button", { name: "Copiar", exact: true });
+  const copiar = page.getByRole("button", { name: "Copiar texto", exact: true });
   expect(Math.round((await copiar.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   await copiar.tap();
   await expect(page.locator("html")).toHaveAttribute("data-copiado", "Texto móvil retocado 📸");
@@ -217,7 +224,7 @@ test("carteles: PNG móvil real conserva medidas de exportación", async ({ page
     timeout: 90000,
   });
   const descarga = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Compartir", exact: true }).tap();
+  await page.getByRole("button", { name: "Descargar", exact: true }).tap();
   const flujo = await (await descarga).createReadStream();
   const trozos: Buffer[] = [];
   for await (const trozo of flujo) trozos.push(trozo as Buffer);
@@ -238,13 +245,13 @@ test("carteles: respuesta PNG tardía no habilita compartir datos antiguos", asy
   await vista(page);
   // La primera preparación (automática) queda en el aire mientras se cambian los datos.
   await expect.poll(() => peticiones).toBe(1);
-  await page.getByLabel("Rival", { exact: true }).fill("Rival cambiado durante exportación");
+  await titulo(page).fill("Título cambiado durante exportación");
   await vista(page);
   soltar[0]!();
   // Llega el PNG de los datos viejos: no vale, y se pide otro con los nuevos.
   const compartir = page.getByRole("button", { name: "Compartir", exact: true });
   await expect.poll(() => peticiones, { timeout: 15000 }).toBe(2);
-  await expect(compartir).toBeHidden();
+  await expect(compartir).toBeDisabled();
   soltar[1]!();
   await expect(compartir).toBeEnabled();
   expect(peticiones).toBe(2);
@@ -269,7 +276,60 @@ test("carteles: exportación fallida permite reintentar", async ({ page }) => {
   await page.waitForTimeout(2500);
   expect(peticiones).toBe(1);
   await preparar.tap();
-  await expect(
-    page.getByRole("button", { name: "Compartir", exact: true }),
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Compartir", exact: true })).toBeEnabled();
+});
+
+test("Compartir llama a canShare y share dentro del toque, sin red ni microtareas", async ({
+  page,
+}, info) => {
+  // Compara los colores finales, sin muestrear fotogramas distintos de la transición.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/carteles/png", (route) =>
+    route.fulfill({ contentType: "image/png", body: PNG }),
+  );
+  await abrir(page);
+  await vista(page);
+  const compartir = page.getByRole("button", { name: "Compartir", exact: true });
+  const descargar = page.getByRole("button", { name: "Descargar", exact: true });
+  await expect(compartir).toBeEnabled();
+  await expect(descargar).toBeEnabled();
+  const color = (el: HTMLElement | SVGElement) => getComputedStyle(el).backgroundColor;
+  if (info.project.name === "android")
+    expect(await compartir.evaluate(color)).toBe(await descargar.evaluate(color));
+  if (info.project.name === "movil")
+    expect(await compartir.evaluate(color)).not.toBe(await descargar.evaluate(color));
+
+  // click() y la lectura de la traza comparten pila. Incluso await Promise.resolve()
+  // desplazaría share fuera de la ventana observada. Los otros casos usan tap() real.
+  const llamadas = await compartir.evaluate((boton: HTMLButtonElement) => {
+    const traza: string[] = [];
+    const fetchOriginal = window.fetch;
+    window.fetch = (...args) => {
+      traza.push("fetch");
+      return fetchOriginal(...args);
+    };
+    const enviar = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (...args) {
+      traza.push("xhr");
+      return enviar.apply(this, args);
+    };
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: (datos: ShareData) => {
+        traza.push("canShare:" + Object.keys(datos) + ":" + datos.files?.length);
+        return true;
+      },
+    });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (datos: ShareData) => {
+        traza.push("share:" + Object.keys(datos) + ":" + datos.files?.[0]?.type);
+        return Promise.resolve();
+      },
+    });
+    boton.click();
+    boton.click();
+    return [...traza];
+  });
+  expect(llamadas).toEqual(["canShare:files:1", "share:files:image/png"]);
 });

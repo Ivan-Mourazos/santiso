@@ -1,37 +1,22 @@
 import path from "node:path";
 import { createClient } from "@libsql/client";
 import { expect, test } from "@playwright/test";
-import { cartelesPartido } from "@santiso/db/schema";
-import { inArray } from "drizzle-orm";
+import { partidoConvocados, partidoConvocatorias } from "@santiso/db/schema";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { DIR_ESCRITURA } from "./datos";
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
-test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", async ({ page }) => {
+// El cartel de partido suelto se retiró el 02/12/2026 y, desde el lote 4 (03/12/2026),
+// Convocatoria tampoco guarda su cartel: se pinta en vivo con lo guardado y se comparte por el
+// mismo camino que el resto de la familia. Se prueba aquí.
+test("Compartir espera al PNG preparado y permite reintentar un fallo", async ({ page }) => {
   const partidoId = "vestiario-sin-nada";
-  const clave = "carteles/e2e-compartir";
   const ruta = path.join(DIR_ESCRITURA, "santiso.db").replaceAll("\\", "/");
   const cliente = createClient({ url: `file:${ruta}`, timeout: 5000 });
   const db = drizzle(cliente);
-  let ids: string[] = [];
   try {
-    const carteles = await db
-      .insert(cartelesPartido)
-      .values(
-        (["publicacion", "historia"] as const).map((formato) => ({
-          partidoId,
-          paso: "partido" as const,
-          formato,
-          clave: `${clave}-${formato}.png`,
-          generadoEn: "2026-11-30",
-          huella: "ficticia",
-          peticion: {},
-        })),
-      )
-      .returning({ id: cartelesPartido.id });
-    ids = carteles.map((cartel) => cartel.id);
-
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "canShare", { value: () => true });
       Object.defineProperty(navigator, "share", {
@@ -43,23 +28,14 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
         },
       });
     });
-    let descargas = 0;
-    let falloPendiente = true;
-    let fallar!: () => void;
-    const espera = new Promise<void>((resolver) => {
-      fallar = resolver;
-    });
-    await page.route(`**/media/${clave}-*.png`, async (route) => {
-      descargas += 1;
-      if (falloPendiente && route.request().url().endsWith("-publicacion.png")) {
-        falloPendiente = false;
-        await espera;
-        await route.fulfill({ status: 503, body: "No disponible" });
-      } else {
-        await route.fulfill({ contentType: "image/png", body: "PNG" });
-      }
+    let intentos = 0;
+    await page.route("**/api/carteles/png", async (route) => {
+      intentos += 1;
+      if (intentos === 1) await route.fulfill({ status: 503, body: "No disponible" });
+      else await route.fulfill({ contentType: "image/png", body: "PNG" });
     });
 
+    // La ficha del partido en Liga no baja carteles: ya no hay guardados que enseñar.
     const pngPartidos: string[] = [];
     const registrarPng = (request: import("@playwright/test").Request) => {
       if (/\.png(?:\?|$)/i.test(request.url())) pngPartidos.push(request.url());
@@ -74,38 +50,44 @@ test("Compartir espera todos los archivos y permite reintentar un fallo HTTP", a
     await expect(detalle.getByRole("region", { name: "Carteles del partido" })).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     expect(pngPartidos).toEqual([]);
-    expect(descargas).toBe(0);
     page.off("request", registrarPng);
 
-    await page.goto(`/admin/carteles?plantilla=partido&categoria=Senior&partido=${partidoId}`);
-    const ficha = page.getByRole("region", { name: "Cartel de partido: carteles guardados" });
-    const compartir = ficha.getByRole("button", {
-      name: /Preparando|Compartir todos los formatos/,
-    });
-    await expect(compartir).toBeDisabled();
-    await expect(compartir).toHaveText("Preparando…");
-    fallar();
-    await expect(ficha.getByRole("alert")).toHaveText(
-      "No se pudo preparar el cartel para compartir.",
+    await page.goto(`/admin/convocatoria?partido=${partidoId}`);
+    const cartel = page.getByRole("region", { name: "Convocatoria: cartel" });
+    const vista = cartel.getByRole("region", { name: "Vista previa: Convocatoria" });
+    const compartir = vista.getByRole("button", { name: "Compartir", exact: true });
+    // Una propuesta sin guardar no se comparte ni se prepara.
+    await expect(vista.getByRole("status")).toHaveText(
+      "Guarda la convocatoria para compartir el cartel.",
+      { timeout: 30000 },
     );
     await expect(compartir).toBeDisabled();
-    await ficha.getByRole("button", { name: "Reintentar" }).tap();
+    await cartel.getByRole("button", { name: "Guardar convocatoria", exact: true }).tap();
+    await expect(page.getByText("Convocatoria guardada")).toBeVisible();
+    // En el móvil el PNG se prepara solo al quedar a la vista; el fallo no se repite solo.
+    await vista.scrollIntoViewIfNeeded();
+    await expect(vista.getByRole("alert")).toHaveText(
+      "No se pudo preparar el PNG. La vista previa sigue disponible.",
+      { timeout: 30000 },
+    );
+    await expect(compartir).toBeDisabled();
+    expect(intentos).toBe(1);
+    await vista.getByRole("button", { name: "Reintentar preparación" }).tap();
     await expect(compartir).toBeEnabled();
     await compartir.tap();
     await expect(page.locator("body")).toHaveAttribute(
       "data-compartido",
       JSON.stringify({
         activo: true,
-        archivos: [
-          ["partido-historia.png", "image/png", 3],
-          ["partido-publicacion.png", "image/png", 3],
-        ],
+        archivos: [["convocatoria-vestuario-4x5.png", "image/png", 3]],
       }),
     );
-    expect(descargas).toBe(4);
+    expect(intentos).toBe(2);
   } finally {
     try {
-      if (ids.length > 0) await db.delete(cartelesPartido).where(inArray(cartelesPartido.id, ids));
+      // La convocatoria guardada aquí no puede quedar para otras pruebas de este partido.
+      await db.delete(partidoConvocados).where(eq(partidoConvocados.partidoId, partidoId));
+      await db.delete(partidoConvocatorias).where(eq(partidoConvocatorias.partidoId, partidoId));
     } finally {
       cliente.close();
     }

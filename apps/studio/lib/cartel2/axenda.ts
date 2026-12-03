@@ -1,3 +1,4 @@
+import type { NextMatch } from "@/lib/cartel/types";
 import type { Composicion, PeticionCartel } from "./modelo";
 
 /** Un carrusel comparte formato y logos; cada lámina añade el contexto que omite la portada. */
@@ -23,4 +24,15 @@ export function paqueteAxenda(
       },
     })),
   ];
+}
+
+/** Lo que falta por saber de un partido con rival: el cartel lo dice como «por confirmar». */
+export function pendienteDe(m: NextMatch): string | null {
+  if (!m.rival.trim()) return null;
+  const hora = !m.hora;
+  const campo = !m.lugar?.trim();
+  if (hora && campo) return "Hora y campo por confirmar";
+  if (hora) return "Hora por confirmar";
+  if (campo) return "Campo por confirmar";
+  return null;
 }

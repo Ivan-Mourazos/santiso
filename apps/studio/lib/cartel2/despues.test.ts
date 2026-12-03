@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Player } from "@/lib/cartel/types";
-import { archivosActuales, estadoCarrusel, onceDespues } from "./despues";
+import type { EventoDirecto } from "@/lib/directo/tipos";
+import { cambiosDelDirecto, onceDespues } from "./despues";
 import type { Colocacion } from "./tactica";
 
 const jugador = (id: string): Player => ({
@@ -59,16 +60,38 @@ describe("once de después del partido", () => {
   });
 });
 
-it("carrusel detecta cambios de petición y vuelve a hecho tras generar", () => {
-  expect(estadoCarrusel(["hecho", "hecho"], "nuevo", "antes")).toBe("desactualizado");
-  expect(estadoCarrusel(["hecho", "hecho"], "nuevo", "nuevo")).toBe("hecho");
-  expect(estadoCarrusel(["pendiente", "hecho"], "nuevo", "nuevo")).toBe("pendiente");
-  expect(estadoCarrusel(["hecho", "desactualizado"], "nuevo", "nuevo")).toBe("desactualizado");
-});
-
-it("no comparte los PNG anteriores mientras se descargan las URLs nuevas", () => {
-  const anteriores = { clave: "url1|url2", archivos: ["png1", "png2"] };
-  expect(archivosActuales(anteriores, "url3|url4")).toBeNull();
-  expect(archivosActuales(anteriores, anteriores.clave)).toEqual(anteriores.archivos);
-  expect(archivosActuales(null, anteriores.clave)).toBeNull();
+it("solo importa cambios propios del Directo con identidad estable", () => {
+  const cambio: EventoDirecto = {
+    id: "c1",
+    tipo: "cambio",
+    lado: "propio",
+    propia: false,
+    parte: 2,
+    minuto: 70,
+    jugadorId: "x",
+    jugadorSaleId: null,
+    dorsal: 7,
+    dorsalSale: 8,
+    nota: "interna",
+  };
+  expect(
+    cambiosDelDirecto({
+      jugadores: [{ id: "x", nombre: "Xan", dorsal: 7 }],
+      eventos: [
+        cambio,
+        { ...cambio, tipo: "gol" },
+        { ...cambio, lado: "rival" },
+        { ...cambio, tipo: "nota" },
+      ],
+    }),
+  ).toEqual([
+    {
+      id: "directo-c1",
+      tipo: "cambio",
+      equipo: "local",
+      minuto: "70",
+      jugador: "#8",
+      jugadorEntra: "Xan",
+    },
+  ]);
 });

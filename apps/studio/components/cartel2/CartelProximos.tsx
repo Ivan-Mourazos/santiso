@@ -42,13 +42,17 @@ function Banda({ partido, compacta }: { partido: PartidoProximo; compacta: boole
               </span>
             </div>
           ) : (
-            <div className={s.pendiente}>Data por confirmar</div>
+            <div className={s.pendiente}>
+              {partido.hora ? "Data por confirmar" : "Data e hora por confirmar"}
+            </div>
           )}
-          {partido.hora && (
+          {partido.hora ? (
             <div className={s.hora}>
               {partido.hora}
               <span> h</span>
             </div>
+          ) : (
+            fecha && <div className={s.pendiente}>Hora por confirmar</div>
           )}
         </div>
       </div>
@@ -81,15 +85,14 @@ export function CartelProximos({
       compacto
       variante="club"
       historia={historia}
-      logosArriba="centro"
+      cabecera={{
+        titulo: deHoy ? "Día de fútbol" : "Próximos encontros",
+        subtitulo: deHoy ? "Hoxe xogamos" : "Axenda da fin de semana",
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       className={`${s.cartel} ${historia ? s.historia : ""}`}
     >
-      <header className={s.cabecera} data-lectura-bloque>
-        <div className={s.antetitulo}>{deHoy ? "HOXE XOGAMOS" : "AXENDA DA FIN DE SEMANA"}</div>
-        <h1 className={s.titulo}>{deHoy ? "DÍA DE FÚTBOL" : "PRÓXIMOS ENCONTROS"}</h1>
-      </header>
       <div
         data-axenda-bandas
         data-cantidad={partidos.length}

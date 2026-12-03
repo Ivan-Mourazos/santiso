@@ -69,62 +69,12 @@
   transform-origin: top left;
 }
 
-.foto {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-3);
-  align-items: center;
-}
-
-.foto label {
-  display: grid;
-  gap: 0.35rem;
-  font-weight: 600;
-}
-
 .controles {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-2);
   align-items: center;
   justify-content: flex-end;
-}
-
-.grupo {
-  display: flex;
-  gap: 0.25rem;
-}
-
-/* Botón de subir foto: el input queda oculto dentro de su etiqueta. */
-.botonFoto {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 0.9rem;
-  border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
-  color: var(--text);
-  font-weight: 600;
-  font-size: var(--ui-text-sm);
-  cursor: pointer;
-  transition: background-color 140ms ease;
-}
-
-.botonFoto:hover {
-  background: var(--relleno-encima);
-}
-
-.botonFoto:focus-within {
-  outline: 2px solid var(--marca);
-  outline-offset: 2px;
-}
-
-.botonFoto input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
 }
 
 @media (max-width: 900px) {
@@ -136,36 +86,15 @@
   }
   .vista {
     flex: none;
-    aspect-ratio: 4 / 5;
+    aspect-ratio: var(--proporcion-cartel, 4 / 5);
   }
   .controles {
     width: 100%;
     justify-content: flex-start;
   }
-  .grupo {
-    flex-wrap: wrap;
-  }
-  .controles button,
-  .botonFoto {
+  .controles button {
     min-height: 44px;
   }
-}
-
-/* Encuadre de la foto de fondo: plegado para no quitarle alto al cartel. */
-.encuadre {
-  margin: 0.25rem 0;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--relleno);
-}
-
-.encuadre summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .piloto[data-solo-vista] {
@@ -182,5 +111,9 @@
 
 .piloto[data-solo-vista] .vista {
   flex: none;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--proporcion-cartel, 4 / 5);
+}
+
+.vista[data-historia] {
+  --proporcion-cartel: 9 / 16;
 }

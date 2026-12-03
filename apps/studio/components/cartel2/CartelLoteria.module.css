@@ -1,8 +1,8 @@
 /*
- * O Nadal do Santiso (1080 × 1350), sobre `Base` (variante club). Columna de 64 a 1016, de 64 a
- * 1290: cabecera con el escudo y el título, cuerpo y, al pie, «Grazas polo voso apoio». Sin
- * patrocinadores ni logos. Con Baúl, el cuerpo va a dos columnas: lotaría a la izquierda y el
- * Baúl a la derecha. El décimo es amarillo fundido, con las muescas de un boleto.
+ * O Nadal do Santiso, sobre `Base` (variante club). Cabecera común 24–200 (título del sorteo y
+ * el día, escudo en la esquina) · columna de 64 a 1016, de 220 a 1294: cuerpo y, al pie,
+ * «Grazas polo voso apoio». En 9:16 la columna va de 540 a 1660. Sin patrocinadores ni logos.
+ * Con Baúl, el cuerpo va a dos columnas: lotaría a la izquierda y el Baúl a la derecha. El décimo es amarillo fundido, con las muescas de un boleto.
  *
  * Anton pinta su caja a 1,5 em y el control de lectura la quiere entera dentro de la línea: de
  * ahí el `line-height: 1.52` y los márgenes negativos que recogen el aire de arriba y abajo.
@@ -11,54 +11,12 @@
 .contenido {
   position: absolute;
   z-index: 6;
-  top: 56px;
+  top: 220px;
   bottom: 56px;
   left: 64px;
   right: 64px;
   display: flex;
   flex-direction: column;
-}
-
-.cabecera {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-
-.escudo {
-  flex: none;
-  width: 130px;
-  height: 130px;
-  object-fit: contain;
-  filter: drop-shadow(0 6px 22px rgb(0 0 0 / 55%));
-}
-
-.cabeceraTexto {
-  min-width: 0;
-}
-
-.club {
-  font-weight: 800;
-  font-size: 26px;
-  letter-spacing: 0.3em;
-  color: rgb(255 255 255 / 72%);
-}
-
-.titulo {
-  margin: -6px 0 0;
-  font-weight: 400;
-  font-size: 84px;
-  line-height: 1.52;
-  color: var(--amarillo);
-  overflow-wrap: anywhere;
-}
-
-.subtitulo {
-  margin-top: 2px;
-  font-weight: 800;
-  font-size: 28px;
-  letter-spacing: 0.12em;
-  color: #fff;
 }
 
 .nota {
@@ -373,4 +331,10 @@
   font-size: 30px;
   letter-spacing: 0.3em;
   color: rgb(255 255 255 / 80%);
+}
+
+/* 9:16: más alto, el cuerpo respira; abajo se aparta de lo que tapa Instagram. */
+.historia .contenido {
+  top: 540px;
+  bottom: 260px;
 }

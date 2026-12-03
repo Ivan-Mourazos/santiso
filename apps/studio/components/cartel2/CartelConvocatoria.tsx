@@ -1,28 +1,44 @@
 import { categoriaCartel, fechaCorta, type DatosConvocatoria } from "@/lib/cartel2/modelo";
 import { Base } from "./Base";
 import { Escudo } from "./Escudo";
-import b from "./Base.module.css";
 import s from "./CartelConvocatoria.module.css";
 
-export function CartelConvocatoria({ datos }: { datos: DatosConvocatoria }) {
+/**
+ * Convocatoria del Senior en 4:5 o en historia 9:16. La versión pública (Instagram) llega ya sin
+ * quedada ni nota: lo que no venga relleno no se dibuja.
+ */
+export function CartelConvocatoria({
+  datos,
+  historia = false,
+}: {
+  datos: DatosConvocatoria;
+  historia?: boolean;
+}) {
   const nota = datos.nota.replace(/\s+/g, " ").trim();
   const equipos = datos.local ? [datos.club, datos.rival] : [datos.rival, datos.club];
   return (
     <Base
       compacto
       variante="club"
+      historia={historia}
       izquierda={datos.club}
+      cabecera={{
+        titulo: "Convocatoria",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.jornada ? `Xornada ${datos.jornada}` : "",
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
     >
-      <div className={s.contenido} data-ampliada={datos.convocados.length > 16}>
-        <header data-lectura-bloque>
-          <div className={s.categoria}>{categoriaCartel(datos.categoria)}</div>
-          <h1 className={b.display}>CONVOCATORIA</h1>
-          <p>
-            {datos.competicion} · XORNADA {datos.jornada}
-          </p>
-        </header>
+      <div
+        className={`${s.contenido} ${historia ? s.historia : ""}`}
+        data-ampliada={datos.convocados.length > 16}
+      >
         <div className={s.cruce} data-lectura-bloque>
           {equipos.map((e, i) => (
             <div key={i} className={s.equipo} data-propio={e.propio}>

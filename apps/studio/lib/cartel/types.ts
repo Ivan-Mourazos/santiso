@@ -54,6 +54,15 @@ export interface FilaCartelClasificacion {
   gf: number;
   gc: number;
   pts: number;
+  /** Zona de la tabla de Liga (ascenso, descenso…) en la que cae el puesto, si la hay. */
+  zona?: ZonaCartel | null;
+}
+
+/** Zona de la clasificación tal como sale en el cartel: nombre para la leyenda y su color. */
+export interface ZonaCartel {
+  nombre: string;
+  /** `#rrggbb`. */
+  color: string;
 }
 
 /** Una ronda del cuadro de copa, con los datos que pinta la plantilla de cada partido. */

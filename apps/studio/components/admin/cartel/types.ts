@@ -6,13 +6,11 @@
 import type { CronEvent, DatosClasificacion, NextMatch, Player } from "@/lib/cartel/types";
 
 export const TEMPLATES = [
-  { id: "partido", label: "Cartel de partido", emoji: "⚽" },
-  { id: "resumo", label: "Resultado", emoji: "📊" },
   { id: "cronoloxia", label: "Cronoloxía", emoji: "📋" },
   { id: "proximos", label: "Próximos partidos", emoji: "📅" },
   { id: "noso11", label: "O Noso 11", emoji: "👕" },
   { id: "despues", label: "Resultado e O Noso 11", emoji: "📸" },
-  { id: "multiusos", label: "Anuncio", emoji: "📢" },
+  { id: "multiusos", label: "Celebración", emoji: "🎉" },
   { id: "clasificacion", label: "Clasificación", emoji: "📈" },
   { id: "fichaxe", label: "Fichaje", emoji: "✍️" },
   { id: "comunicado", label: "Comunicado", emoji: "📢" },
@@ -24,24 +22,53 @@ export type TemplateId = (typeof TEMPLATES)[number]["id"];
 /**
  * Plantilla que abre `?plantilla=`. Resultado, Cronoloxía y O Noso 11 sueltos se retiraron el
  * 18/11/2026 (eran restos sin menú): un enlace guardado abre «Resultado e O Noso 11», que los
- * hace. Siguen en `TEMPLATES` porque ese carrusel los usa por dentro para dibujar.
+ * hace. El cartel de partido suelto se retiró el 02/12/2026: lo cubre el carrusel de Próximos,
+ * que lleva una lámina por partido. Cronoloxía y O Noso 11 siguen en `TEMPLATES` porque el
+ * carrusel de después los usa por dentro para dibujar.
  */
-const RETIRADAS: readonly string[] = ["resumo", "cronoloxia", "noso11"];
-export function plantillaDeDireccion(valor: string | null) {
-  const id = valor && RETIRADAS.includes(valor) ? "despues" : valor;
+export const PLANTILLAS_RETIRADAS: Readonly<Record<string, TemplateId>> = {
+  resumo: "despues",
+  cronoloxia: "despues",
+  noso11: "despues",
+  partido: "proximos",
+};
+
+/**
+ * Temas del anuncio que repetían otro cartel (03/12/2026): el anuncio queda solo para
+ * celebraciones. Un enlace antiguo (`?plantilla=multiusos&tema=…`) abre su equivalente.
+ */
+export const TEMAS_RETIRADOS: Readonly<
+  Record<string, { plantilla: TemplateId; tema: TipoComunicado | null }>
+> = {
+  medico: { plantilla: "comunicado", tema: "medico" },
+  despedida: { plantilla: "comunicado", tema: "oficial" },
+  formal: { plantilla: "comunicado", tema: "oficial" },
+  fichaje: { plantilla: "fichaxe", tema: null },
+};
+
+/** Adónde lleva una dirección con plantilla (y tema) retirados; `null` si no hay que corregirla. */
+export function destinoRetirado(
+  plantilla: string | null,
+  tema: string | null,
+): { plantilla: TemplateId; tema: string | null } | null {
+  if (plantilla === "multiusos" && tema && Object.hasOwn(TEMAS_RETIRADOS, tema))
+    return TEMAS_RETIRADOS[tema]!;
+  if (plantilla && Object.hasOwn(PLANTILLAS_RETIRADAS, plantilla))
+    return { plantilla: PLANTILLAS_RETIRADAS[plantilla]!, tema: null };
+  return null;
+}
+
+export function plantillaDeDireccion(valor: string | null, tema: string | null = null) {
+  const id = destinoRetirado(valor, tema)?.plantilla ?? valor;
   return TEMPLATES.find((t) => t.id === id) ?? null;
 }
 
-export type MultiusosTema = "celebracion" | "medico" | "fichaje" | "despedida" | "formal";
-export const TEMAS_MULTIUSOS: readonly string[] = [
-  "celebracion",
-  "medico",
-  "fichaje",
-  "despedida",
-  "formal",
-] satisfies readonly MultiusosTema[];
+export type TipoComunicado = "oficial" | "medico" | "loito";
+export const TIPOS_COMUNICADO: readonly TipoComunicado[] = ["oficial", "medico", "loito"];
 
 export interface FormState {
+  actaPendiente?: boolean;
+  oncePrevisto?: boolean;
   // Shared
   categoria: string;
   jugadorXOffset: number;
@@ -75,12 +102,9 @@ export interface FormState {
   matches: NextMatch[];
   // O Noso 11
   jugadorFotoUrl: string;
-  noso11Flip: boolean;
-  noso11FotoModo?: "retrato" | "fondo";
   titulares: Player[];
   suplentes: Player[];
-  // Multiusos
-  multiusosTema: MultiusosTema;
+  // Celebración (el antiguo «anuncio multiusos»)
   multiusosTitulo: string;
   multiusosTexto: string;
   multiusosImg1Url: string;
@@ -93,8 +117,10 @@ export interface FormState {
   fichaxeDetalle: string;
   fichaxeFrase: string;
   fichaxeConEscudo: boolean;
+  /** Jugador de la plantilla con el que se rellenó el fichaje; vacío si se escribió a mano. */
+  fichaxeJugadorId: string;
   // Comunicado oficial, parte médico o loito
-  comunicadoTipo: "oficial" | "medico" | "loito";
+  comunicadoTipo: TipoComunicado;
   comunicadoTitulo: string;
   comunicadoTexto: string;
   comunicadoFecha: string;
@@ -122,11 +148,18 @@ export interface FormState {
   loteriaBaulY: number;
   loteriaBaulZoom: number;
   loteriaBaulTexto: string;
+  /**
+   * Campaña (`sorteo-año`) para la que se revisaron número, precio y puntos de venda. Si no es
+   * la elegida, el formulario avisa: son datos de otra campaña.
+   */
+  loteriaCampanaRevisada: string;
 
   // Clasificación
   clasificacionTipo: "liga" | "copa";
   clasificacionNombre: string;
   clasificacionData: DatosClasificacion;
+  /** Jornada de la tabla oficial («12»); vacía si es calculada o escrita a mano. */
+  clasificacionJornada: string;
 
   showAssets: boolean;
 }
@@ -153,4 +186,20 @@ export interface AssetUrls {
   rfgf: string;
   xuntaIsLeft: boolean;
   sponsors: string[];
+}
+
+/**
+ * Campaña de la lotaría para la que valen el número, los precios y los puntos de venda que trae
+ * el formulario (Iván, 22/10/2026). Otra campaña (otro año u otro sorteo) pide revisarlos.
+ */
+export const CAMPANA_LOTERIA = "nadal-2026";
+
+/** `sorteo-año` de lo elegido en el formulario, para compararlo con lo revisado. */
+export const campanaLoteria = (f: Pick<FormState, "loteriaSorteo" | "loteriaAnio">) =>
+  `${f.loteriaSorteo}-${f.loteriaAnio}`;
+
+/** «Nadal 2026» o «Neno 2027» (el do Neno se sortea el año siguiente). */
+export function nombreCampanaLoteria(campana: string) {
+  const [sorteo, anio] = campana.split("-");
+  return sorteo === "neno" ? `Neno ${Number(anio) + 1}` : `Nadal ${anio}`;
 }

@@ -1,13 +1,13 @@
 /*
- * Anuncio (multiusos), sobre `Base` (variante club). Una columna de 64 a 1016: etiqueta,
- * título, texto e imágenes, de 180 a 1180 · patrocinadores 1200–1310. `--acento` es el color
- * del tema (celebración, parte médico, fichaje…).
+ * Celebración, sobre `Base` (variante club). Cabecera común 24–200 · una columna de 64 a 1016,
+ * de 230 a 1150: título, texto e imágenes · patrocinadores 1200–1310. En 9:16 la columna va de
+ * 545 a 1560.
  */
 
 .contenido {
   position: absolute;
   z-index: 6;
-  top: 130px;
+  top: 230px;
   bottom: 200px;
   left: 64px;
   right: 64px;
@@ -15,35 +15,15 @@
   flex-direction: column;
 }
 
-.etiqueta {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-weight: 800;
-  font-size: 30px;
-  letter-spacing: 0.2em;
-  color: var(--acento);
-}
-
-.etiqueta::after {
-  content: "";
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(90deg, var(--acento), transparent);
-}
-
 .titulo {
-  margin: 28px 0 0;
+  margin: 0;
   font-weight: 400;
   /* Las mayúsculas con tilde (Ó, Á) necesitan aire entre líneas. */
   line-height: 1.6;
   letter-spacing: -0.02em;
+  color: var(--amarillo);
   text-shadow: 0 8px 36px rgb(0 0 0 / 60%);
   overflow-wrap: anywhere;
-}
-
-.tituloAcento {
-  color: var(--amarillo);
 }
 
 .texto {
@@ -81,7 +61,7 @@
   object-position: 65% 15%;
 }
 
-/* Sin imágenes, el comunicado se centra en vertical en vez de dejar medio cartel vacío. */
+/* Sin imágenes, la celebración se centra en vertical en vez de dejar medio cartel vacío. */
 .sinImagenes {
   justify-content: center;
   padding-bottom: 0;
@@ -91,22 +71,11 @@
   max-width: 820px;
 }
 
-.sinImagenes::before {
-  content: none;
-  position: absolute;
-  z-index: -1;
-  right: -64px;
-  top: 40px;
-  bottom: 40px;
-  width: 120px;
-  background: linear-gradient(
-    100deg,
-    transparent 42%,
-    rgb(245 197 24 / 25%) 42% 46%,
-    transparent 46%
-  );
-}
-
 .sinImagenes .texto {
   font-size: 46px;
+}
+
+.historia .contenido {
+  top: 545px;
+  bottom: 400px;
 }

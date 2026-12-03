@@ -41,9 +41,9 @@ function Icono({ tipo }: { tipo: EventoCartel["tipo"] }) {
   if (tipo === "roja") return <Tarjeta color="#ef4444" />;
   if (tipo === "doble_amarilla") {
     return (
-      <span className={s.doble}>
+      <span className={s.doble} aria-label="Dobre amarela">
         <Tarjeta color="#f5c518" />
-        <Tarjeta color="#ef4444" />
+        <Tarjeta color="#f5c518" />
       </span>
     );
   }
@@ -123,7 +123,13 @@ function Resumen({
  * tiempo: cada incidencia en el lado de su equipo (la de casa a la izquierda) con el minuto en
  * medio, y el descanso marcado. Con muchas, las amarillas van a un resumen abajo.
  */
-export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
+export function CartelCronoloxia({
+  datos,
+  historia = false,
+}: {
+  datos: DatosCronoloxia;
+  historia?: boolean;
+}) {
   const eventos = [...datos.eventos].sort((a, c) => ordenMinuto(a.minuto) - ordenMinuto(c.minuto));
   const { enLinea, amarillasLocal, amarillasVisitante } = filasLinea(eventos);
   const resumen = amarillasLocal.length + amarillasVisitante.length > 0;
@@ -145,22 +151,25 @@ export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
 
   return (
     <Base
+      historia={historia}
+      className={historia ? s.historia : undefined}
       compacto
       variante="centro"
       izquierda={datos.local}
       derecha={datos.visitante}
-      foto={datos.foto ?? null}
+      cabecera={{
+        titulo: "Resultado",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.jornada && `Xornada ${datos.jornada}`,
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
     >
-      <header className={`${b.cabecera} ${s.cabecera}`} data-lectura-bloque>
-        <div className={b.xornada}>RESULTADO</div>
-        <div className={b.competicion}>
-          {categoriaCartel(datos.categoria)}
-          {datos.jornada ? ` · XORNADA ${datos.jornada}` : ""}
-          {datos.competicion ? ` · ${datos.competicion.toUpperCase()}` : ""}
-        </div>
-      </header>
 
       <div className={s.marcador} data-denso={denso || undefined} data-lectura-bloque>
         {([datos.local, datos.visitante] as const).map((equipo, i) => (
@@ -186,7 +195,20 @@ export function CartelCronoloxia({ datos }: { datos: DatosCronoloxia }) {
         </div>
       </div>
 
-      {eventos.length === 0 && <div className={s.vacia}>SEN INCIDENCIAS REXISTRADAS</div>}
+      {eventos.length === 0 &&
+        (datos.actaPendiente ? (
+          // Solo hay marcador: el aviso ocupa el sitio de la línea de tiempo, con presencia.
+          <div className={s.pendiente} data-lectura-bloque>
+            <div className={`${b.display} ${s.pendienteTitulo}`}>Acta pendente</div>
+            <p className={s.pendienteTexto}>
+              Goles e tarxetas, cando a federación publique a acta
+            </p>
+          </div>
+        ) : (
+          <div className={s.vacia} data-lectura-bloque>
+            SEN INCIDENCIAS REXISTRADAS
+          </div>
+        ))}
       {enColumnas && (
         <div
           className={s.columnas}

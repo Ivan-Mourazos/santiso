@@ -4,11 +4,12 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { join } from "node:path";
 import { DIR_ESCRITURA } from "./datos";
+import { prepararPng } from "./png";
 import { expect, test } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
-test("guardar convocatoria, generar y guardar su cartel, y pasar convocados al once", async ({
+test("guardar convocatoria, su cartel en vivo (vestuario y pública, 4:5 y 9:16) y pasar convocados al once", async ({
   page,
 }) => {
   const errores: string[] = [];
@@ -39,33 +40,42 @@ test("guardar convocatoria, generar y guardar su cartel, y pasar convocados al o
   );
   await expect(page.getByLabel("Equipación", { exact: true })).toHaveValue("Amarela");
   await expect(page.getByLabel("Nota", { exact: true })).toHaveValue("Puntualidade");
-  // Generar guarda la convocatoria y el cartel; al volver sigue ahí, sin regenerar.
-  const panel = page.getByRole("region", { name: "Convocatoria: carteles guardados" });
-  await expect(panel.getByText("Todavía sin generar.")).toBeVisible();
-  await panel.getByRole("button", { name: "Generar cartel", exact: true }).click();
-  // Sin miniatura: «Ver» lo abre en grande.
-  await panel.getByRole("button", { name: "Ver en grande: Publicación" }).click({ timeout: 60000 });
-  const cartel = page.getByRole("dialog").getByRole("img", { name: "Convocatoria · Publicación" });
-  await expect(cartel).toBeVisible();
-  await expect(cartel).toHaveJSProperty("complete", true);
-  expect(
-    await cartel.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]),
-  ).toEqual([2160, 2700]);
-  await page.getByRole("button", { name: "Cerrar diálogo" }).click();
-  await expect(
-    panel.getByRole("button", { name: "Compartir: Publicación", exact: true }),
-  ).toBeVisible();
-  await page.goto(ruta);
-  await expect(panel.getByText(/^✓ Generado/)).toBeVisible({ timeout: 30000 });
-  await expect(panel.getByRole("button", { name: "Ver en grande: Publicación" })).toBeVisible();
-  // Cambiar un dato que sale en el cartel lo deja desactualizado, pero se conserva el anterior.
+  // El cartel no tiene guardado propio (lote 4): se pinta en vivo con lo guardado y se prepara
+  // el PNG al momento. En el PC, con «Preparar».
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const cartel = page.getByRole("region", { name: "Convocatoria: cartel" });
+  const vista = cartel.getByRole("region", { name: "Vista previa: Convocatoria" });
+  const lienzo = vista.locator("[data-vista-cartel]");
+  const estado = vista.getByRole("status");
+  const vestuario = cartel.getByRole("button", { name: "Vestuario WhatsApp", exact: true });
+  await expect(vestuario).toHaveAttribute("aria-pressed", "true");
+  await expect(estado).toHaveText("");
+  await expect(lienzo).toContainText("16:00 · Campo Calendario");
+  await expect(lienzo).toContainText("Puntualidade");
+  expect(await prepararPng(page, vista)).toEqual([2160, 2700]);
+  await expect(vista.getByRole("button", { name: "Descargar", exact: true })).toBeEnabled();
+  // Pública (Instagram): sin quedada ni nota interna; la equipación sí.
+  await cartel.getByRole("button", { name: "Pública Instagram", exact: true }).click();
+  await expect(lienzo).not.toContainText("Campo Calendario");
+  await expect(lienzo).not.toContainText("Puntualidade");
+  await expect(lienzo).toContainText("Amarela");
+  await expect(cartel.getByRole("button", { name: "Copiar texto para Instagram" })).toBeVisible();
+  await cartel.getByRole("button", { name: "Historia 9:16", exact: true }).click();
+  expect(await prepararPng(page, vista)).toEqual([2160, 3840]);
+  // Lo que se edita se ve al momento, pero no se comparte hasta guardarlo.
+  await vestuario.click();
   await page.getByLabel("Hora de quedada", { exact: true }).fill("16:30");
-  await page.getByRole("button", { name: "Guardar y pasar al once inicial", exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/alineacion\?.*partido=convocatoria-e2e/);
-  await page.goto(ruta);
-  await expect(panel.getByText(/Han cambiado los datos/)).toBeVisible({ timeout: 30000 });
-  await expect(panel.getByRole("button", { name: "Actualizar cartel", exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Ver en grande: Publicación" })).toBeVisible();
+  await expect(lienzo).toContainText("16:30 · Campo Calendario");
+  await expect(estado).toHaveText("Guarda la convocatoria para compartir el cartel.");
+  await expect(vista.getByRole("button", { name: "Compartir", exact: true })).toBeDisabled();
+  await expect(vista.getByRole("button", { name: "Preparar", exact: true })).toBeDisabled();
+  await cartel.getByRole("button", { name: "Guardar convocatoria", exact: true }).click();
+  await expect(page.getByText("Convocatoria guardada")).toBeVisible();
+  await expect(estado).toHaveText("");
+  await page.reload();
+  await expect(page.getByLabel("Hora de quedada", { exact: true })).toHaveValue("16:30", {
+    timeout: 30000,
+  });
   await page.getByRole("button", { name: "Pasar al once inicial", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/alineacion\?.*partido=convocatoria-e2e/);
   // En el once, los convocados esperan en el banquillo; el no convocado no sale.

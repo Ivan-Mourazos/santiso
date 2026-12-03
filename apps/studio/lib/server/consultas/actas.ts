@@ -3,6 +3,9 @@ import { schema } from "@santiso/db";
 import { normalizarCategoria } from "@santiso/domain";
 import { aliasedTable, and, asc, desc, eq, sql } from "drizzle-orm";
 import type { PartidoActaDto } from "@/lib/dto";
+import type { CronEvent, Player } from "@/lib/cartel/types";
+import { nombreCompletoCorto } from "@/lib/cartel2/modelo";
+import { partidosDeLiga, ubicacionDePartido } from "./partidos-liga";
 import { urlMedia } from "@/lib/media";
 import { grupoDeEnlace } from "@/lib/rfgf/enlace";
 import { tablasConvocatoriaDisponibles } from "@/lib/server/consultas/convocatoria";
@@ -59,12 +62,17 @@ export async function partidosParaActa(
     .innerJoin(local, eq(local.id, schema.partidos.equipoLocalId))
     .innerJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
     .leftJoin(schema.campos, eq(schema.campos.id, schema.partidos.campoId))
-    .leftJoin(schema.rfgfCompeticiones, eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id))
-    .where(and(
-      eq(schema.competiciones.temporadaId, temporadaId),
-      filtroCategoria,
-      partidoId ? eq(schema.partidos.id, partidoId) : undefined,
-    ))
+    .leftJoin(
+      schema.rfgfCompeticiones,
+      eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id),
+    )
+    .where(
+      and(
+        eq(schema.competiciones.temporadaId, temporadaId),
+        filtroCategoria,
+        partidoId ? eq(schema.partidos.id, partidoId) : undefined,
+      ),
+    )
     .orderBy(desc(schema.partidos.fecha));
 
   return filas.map((f) => ({
@@ -95,32 +103,6 @@ export async function partidosParaActa(
     jornada: { numero: f.jornadaNumero, competicion_id: f.competicionId },
     campo: f.campoNombre ? { nombre: f.campoNombre, poblacion: f.campoPoblacion } : null,
   }));
-}
-
-/** Eventos de un partido con los nombres ya resueltos, para la cronología del cartel. */
-export async function eventosDePartido(partidoId: string) {
-  const entra = aliasedTable(schema.jugadores, "jugador_entra");
-  const sale = aliasedTable(schema.jugadores, "jugador_sale");
-
-  const { db } = await obtenerDb();
-  return db
-    .select({
-      id: schema.partidoEventos.id,
-      tipo: schema.partidoEventos.tipo,
-      lado: schema.partidoEventos.lado,
-      propia: schema.partidoEventos.propia,
-      minuto: schema.partidoEventos.minuto,
-      nombreRival: schema.partidoEventos.nombreRival,
-      jugadorNombre: entra.nombre,
-      jugadorApodo: entra.apodo,
-      saleNombre: sale.nombre,
-      saleApodo: sale.apodo,
-    })
-    .from(schema.partidoEventos)
-    .leftJoin(entra, eq(entra.id, schema.partidoEventos.jugadorId))
-    .leftJoin(sale, eq(sale.id, schema.partidoEventos.jugadorSaleId))
-    .where(eq(schema.partidoEventos.partidoId, partidoId))
-    .orderBy(asc(schema.partidoEventos.minuto));
 }
 
 /** Temporada y categoría de un partido, que deciden con qué dorsal sale cada jugador. */
@@ -267,8 +249,62 @@ export async function alineacionPrevistaDePartido(partidoId: string): Promise<Ju
   ];
 }
 
-/** Los jugadores del partido: los del acta o, mientras no la haya, lo previsto. */
-export async function jugadoresDePartido(partidoId: string): Promise<JugadorDeActa[]> {
-  const acta = await participacionesDePartido(partidoId);
-  return acta.length > 0 ? acta : alineacionPrevistaDePartido(partidoId);
+/** Lee la misma jornada que Liga, incluido el lado beneficiario de cada gol en propia. */
+export async function resultadoDePartido(partidoId: string) {
+  const ubicacion = await ubicacionDePartido(partidoId);
+  if (!ubicacion) throw new Error("No se encontró el partido.");
+  const jornada = await partidosDeLiga(ubicacion.competicionId, ubicacion.numero);
+  const partido = jornada?.partidos.find((p) => p.id === partidoId);
+  if (!partido) throw new Error("No se encontró el acta del partido.");
+
+  const leida =
+    partido.cobertura === "leida" ||
+    (!partido.federacion && partido.cobertura === "desconocida" && partido.conActa);
+  const ladoClub = partido.local.propio ? "local" : "visitante";
+  const tipos = {
+    gol: "gol",
+    gol_propia: "propia",
+    amarilla: "amarela",
+    doble_amarilla: "doble_amarela",
+    roja: "vermella",
+  } as const;
+  const eventos: CronEvent[] = leida
+    ? partido.eventos.map((e, i) => ({
+        id: String(i),
+        minuto: e.minuto,
+        tipo: tipos[e.tipo],
+        equipo: e.lado === ladoClub ? "local" : "rival",
+        // Los del club ya llegan cortos; el resto, como lo escribe el acta.
+        jugador: e.jugadorId ? e.persona : nombreCompletoCorto(e.persona),
+      }))
+    : [];
+
+  const oficiales = leida ? (partido.alineaciones?.[ladoClub] ?? []) : [];
+  const participaciones = leida ? await participacionesDePartido(partidoId) : [];
+  const deActa = oficiales.length > 0 || participaciones.length > 0;
+  const fichas = deActa ? participaciones : await alineacionPrevistaDePartido(partidoId);
+  const porId = new Map(fichas.map((j) => [j.id, j]));
+  const jugadores: (Player & { titular: boolean })[] = oficiales.length
+    ? oficiales.map((j, i) => {
+        const ficha = j.jugadorId ? porId.get(j.jugadorId) : undefined;
+        return {
+          id: j.jugadorId ?? `acta-${i}`,
+          jugadorId: j.jugadorId,
+          nome: j.jugadorId ? j.persona : nombreCompletoCorto(j.persona),
+          dorsal: String(j.dorsal ?? ficha?.dorsal ?? ""),
+          titular: j.titular,
+          eCapitan: ficha?.capitan ?? false,
+          posicion: ficha?.posicion ?? null,
+        };
+      })
+    : fichas.map((j) => ({
+        id: j.id,
+        jugadorId: j.id,
+        nome: j.apodo || j.nombre,
+        dorsal: String(j.dorsal ?? ""),
+        eCapitan: j.capitan,
+        titular: j.titular,
+        posicion: j.posicion,
+      }));
+  return { leida, deActa, eventos, jugadores, santisoLocal: partido.local.propio };
 }

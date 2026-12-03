@@ -1,82 +1,26 @@
 /*
- * Comunicado (1080 × 1350): fondo liso casi negro y un marco fino del color del tipo. Columna
- * de 110 a 970: cabecera con escudo, título, texto que ocupa lo que quede y pie con firma.
+ * Comunicado, sobre `Base` (variante sobria). Cabecera común 24–200 con el escudo en la
+ * esquina · columna de 64 a 1016 de 250 a 1270: título, texto que ocupa lo que quede y pie con
+ * fecha y firma. En 9:16 la columna va de 560 a 1650. `--acento` es el color del tipo.
  */
-
-.cartel {
-  background:
-    radial-gradient(
-      ellipse at 50% 0%,
-      color-mix(in srgb, var(--acento) 10%, transparent),
-      transparent 55%
-    ),
-    #0b0b0c;
-}
-
-.marco {
-  position: absolute;
-  inset: 40px;
-  border: 2px solid color-mix(in srgb, var(--acento) 45%, transparent);
-  pointer-events: none;
-}
 
 .contenido {
   position: absolute;
-  inset: 90px 110px 96px;
+  z-index: 6;
+  top: 250px;
+  bottom: 80px;
+  left: 64px;
+  right: 64px;
   display: flex;
   flex-direction: column;
-}
-
-.cabecera {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.escudo {
-  width: 150px;
-  height: 150px;
-  object-fit: contain;
-}
-
-.loito .escudo {
-  filter: grayscale(1);
-}
-
-.club {
-  margin-top: 22px;
-  font-weight: 800;
-  font-size: 26px;
-  letter-spacing: 0.3em;
-  color: rgb(255 255 255 / 70%);
-}
-
-.etiqueta {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  width: 100%;
-  margin-top: 26px;
-  font-weight: 800;
-  font-size: 34px;
-  letter-spacing: 0.24em;
-  color: var(--acento);
-}
-
-.etiqueta::before,
-.etiqueta::after {
-  content: "";
-  flex: 1;
-  height: 2px;
-  background: color-mix(in srgb, var(--acento) 60%, transparent);
+  padding-top: 30px;
+  border-top: 2px solid color-mix(in srgb, var(--acento) 55%, transparent);
 }
 
 .titulo {
-  margin: 44px 0 0;
+  margin: 0;
   font-weight: 400;
   line-height: 1.45;
-  text-align: center;
   overflow-wrap: anywhere;
 }
 
@@ -84,7 +28,7 @@
 .texto {
   flex: 1;
   min-height: 0;
-  margin: 36px 0 24px;
+  margin: 24px 0;
   font-weight: 600;
   line-height: 1.38;
   color: rgb(255 255 255 / 92%);
@@ -112,4 +56,9 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #fff;
+}
+
+.historia .contenido {
+  top: 560px;
+  bottom: 270px;
 }

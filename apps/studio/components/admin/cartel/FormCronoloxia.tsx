@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/foundation/Fields";
 import type { CronEvent } from "@/lib/cartel/types";
 import { ConPartidoElegido, LadoSantiso } from "./Common";
 import type { SelectorMatch } from "./Common";
-import { RivalSelector } from "./FormPartido";
+import { RivalSelector } from "./RivalSelector";
 import { EventosPartido } from "./EventosPartido";
 import styles from "./Formularios.module.css";
 import type { FormState } from "./types";
@@ -87,14 +87,16 @@ export const FormCronoloxia: React.FC<Props & { tipo: string }> = ({
 
         <div className={styles.pareja}>
           <Field
-            label="Goles del Santiso"
+            label={form.santisoSide === "left" ? "Goles del Santiso" : "Goles del rival"}
+            readOnly={Boolean(form.partido_id)}
             inputMode="numeric"
             pattern="[0-9]*"
             value={form.golesLocal}
             onChange={(e) => set("golesLocal", e.target.value)}
           />
           <Field
-            label="Goles del rival"
+            label={form.santisoSide === "left" ? "Goles del rival" : "Goles del Santiso"}
+            readOnly={Boolean(form.partido_id)}
             inputMode="numeric"
             pattern="[0-9]*"
             value={form.golesRival}

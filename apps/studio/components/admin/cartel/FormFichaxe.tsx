@@ -1,6 +1,7 @@
 /**
  * Formulario del cartel de fichaje, renovación o vuelta: foto completa (la que se quiera) y
- * texto. Sin logos.
+ * texto. Sin logos. Se puede partir de un jugador inscrito (nombre, apodo, demarcación y foto de
+ * su ficha) o escribirlo todo a mano, si aún no tiene ficha.
  */
 import React from "react";
 import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
@@ -9,15 +10,62 @@ import { ImagenFormularioCartel } from "./ImagenFormularioCartel";
 import styles from "./Formularios.module.css";
 import type { FormState } from "./types";
 
+/** Jugador inscrito que se puede elegir para rellenar el cartel. */
+export interface JugadorParaFichaxe {
+  id: string;
+  nombre: string;
+  apodo?: string | null;
+  dorsal?: number | null;
+  categoria?: string | null;
+}
+
 interface Props {
   form: FormState;
   set: <K extends keyof FormState>(k: K, v: FormState[K]) => void;
   jugFileName: string;
   handleJugadorFile: (file: File) => Promise<boolean>;
+  jugadores: JugadorParaFichaxe[];
+  /** Vacío: escribirlo a mano (no borra lo escrito). */
+  onElegirJugador: (jugadorId: string) => void;
 }
 
-export const FormFichaxe: React.FC<Props> = ({ form, set, jugFileName, handleJugadorFile }) => (
+const etiquetaJugador = (j: JugadorParaFichaxe) =>
+  [j.dorsal == null ? "" : String(j.dorsal), j.apodo?.trim() || j.nombre]
+    .filter(Boolean)
+    .join(" · ");
+
+export const FormFichaxe: React.FC<Props> = ({
+  form,
+  set,
+  jugFileName,
+  handleJugadorFile,
+  jugadores,
+  onElegirJugador,
+}) => (
   <div className={styles.formularioEditorial}>
+    {jugadores.length > 0 && (
+      <Select
+        label="Jugador de la plantilla (opcional)"
+        hint="Rellena nombre, demarcación y foto de su ficha. Después puedes cambiar lo que quieras."
+        value={form.fichaxeJugadorId}
+        onChange={(e) => onElegirJugador(e.target.value)}
+      >
+        <option value="">Escribirlo a mano</option>
+        {/* Primero la categoría del cartel; luego la otra. */}
+        {[...new Set([form.categoria, "Senior", "Veteranos"])].map((categoria) => {
+          const deCategoria = jugadores.filter((j) => j.categoria === categoria);
+          return deCategoria.length ? (
+            <optgroup key={categoria} label={categoria === "Senior" ? "Sénior" : categoria}>
+              {deCategoria.map((j) => (
+                <option key={j.id} value={j.id}>
+                  {etiquetaJugador(j)}
+                </option>
+              ))}
+            </optgroup>
+          ) : null;
+        })}
+      </Select>
+    )}
     <Select
       label="Qué es"
       value={form.fichaxeTipo}

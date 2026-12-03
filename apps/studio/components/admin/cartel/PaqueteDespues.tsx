@@ -1,181 +1,139 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- PNG guardado en /media, sin optimizador */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+/* eslint-disable @next/next/no-img-element -- PNG recién preparado en memoria, sin optimizador */
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
-import { archivosActuales, estadoCarrusel } from "@/lib/cartel2/despues";
-import type { PeticionCartel } from "@/lib/cartel2/modelo";
-import { estadoPaso, PASOS, PASOS_DESPUES, type CartelGuardado } from "@/lib/cartel2/pasos";
-import { compartirArchivos } from "./compartirArchivos";
-import s from "./CartelesDelPaso.module.css";
+import type { FormatoCartel, PeticionCartel } from "@/lib/cartel2/modelo";
+import { exportable } from "./PilotoCartel";
+import { SalidaCartel } from "./SalidaCartel";
+import s from "./PaqueteDespues.module.css";
 
-type PasoDespues = (typeof PASOS_DESPUES)[number];
-export type GuardadosDespues = Record<PasoDespues, CartelGuardado[]>;
+/** Lo de después del partido, que se publica junto: el Resultado y O Noso 11. */
+export const PASOS_DESPUES = ["resultado", "noso11"] as const;
+export type PasoDespues = (typeof PASOS_DESPUES)[number];
 
+const NOMBRE: Record<PasoDespues, string> = { resultado: "Resultado", noso11: "O Noso 11" };
 /** Nombre de cada imagen del carrusel, en su orden. */
 const FICHERO: Record<PasoDespues, string> = {
   resultado: "1-resultado.png",
   noso11: "2-o-noso-11.png",
 };
-const ESTADO = {
-  pendiente: "Falta",
-  hecho: "Lista",
-  desactualizado: "Hay cambios",
-} as const;
 
 /**
- * Lo de después del partido, que se publica junto: el Resultado y O Noso 11 en un carrusel.
- * «Generar» hace y guarda los dos; «Compartir» los entrega a la vez, en orden, con
- * el texto de Instagram. Si cambian los datos, se avisa y se ofrece actualizarlos.
+ * El Resultado y O Noso 11 en un carrusel. Como el de Próximos, no se guarda nada: la vista
+ * previa es el cartel en vivo y «Preparar» hace los PNG con los datos del momento para
+ * compartirlos o descargarlos a la vez, en orden. Si cambian los datos, hay que volver a
+ * prepararlo. (Hasta el 03/12/2026 se guardaban en `carteles_partido`; la tabla queda inactiva.)
  */
 export function PaqueteDespues({
-  partidoId,
-  guardados: iniciales,
-  preparar,
-  firma,
-  antesDeGuardar,
-  texto,
-  motivo,
+  peticiones,
+  lista,
+  antesDePreparar,
+  formato,
+  soloResultado,
   showToast,
-  onCambio,
   previa,
 }: {
-  partidoId: string;
-  guardados: GuardadosDespues;
-  /** Las peticiones de las dos imágenes, o `null` si aún no se puede. */
-  preparar: () => Promise<Record<PasoDespues, PeticionCartel> | null>;
-  /** Guarda la colocación de O Noso 11. Devuelve el mensaje si falla. */
-  antesDeGuardar: () => Promise<string | null>;
-  firma: Record<PasoDespues, string>;
-  texto: string;
-  motivo?: string | null;
+  peticiones: Record<PasoDespues, PeticionCartel>;
+  /** `false` mientras falte algo para que la vista previa sea la definitiva (colores, acta). */
+  lista: boolean;
+  /** Guarda la colocación de O Noso 11 antes de preparar. Devuelve el mensaje si falla. */
+  antesDePreparar: () => Promise<string | null>;
+  formato: FormatoCartel;
+  soloResultado: boolean;
   showToast: (msg: string, type?: "success" | "error") => void;
-  onCambio?: (guardados: GuardadosDespues) => void;
   previa: (paso: PasoDespues) => ReactNode;
 }) {
-  const [guardados, setGuardados] = useState(iniciales);
-  const [generando, setGenerando] = useState(false);
-  const [compartiendo, setCompartiendo] = useState(false);
+  const pasos: readonly PasoDespues[] = soloResultado ? ["resultado"] : PASOS_DESPUES;
+  const clave = JSON.stringify(pasos.map((p) => peticiones[p]));
+  const [paquete, setPaquete] = useState<{ clave: string; archivos: File[] } | null>(null);
+  const [fallo, setFallo] = useState<{ clave: string; mensaje: string } | null>(null);
+  const [progreso, setProgreso] = useState<{ hecho: number; total: number } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const [viendo, setViendo] = useState<{ paso: PasoDespues; url: string } | null>(null);
-  // Los PNG ya bajados: compartir en iOS solo funciona justo tras el toque, sin esperar a la red.
-  const [descargados, setDescargados] = useState<{ clave: string; archivos: File[] } | null>(null);
-  const [firmaGenerada, setFirmaGenerada] = useState(firma);
-  const [error, setError] = useState<{ paso: PasoDespues; mensaje: string } | null>(null);
   const bloqueo = useRef(false);
+  const render = useRef<{ clave: string; control: AbortController } | null>(null);
+  const listo = paquete?.clave === clave ? paquete.archivos : null;
+  const falloActual = fallo?.clave === clave ? fallo.mensaje : null;
+  const que = soloResultado ? "resultado" : "carrusel";
 
-  const estados = PASOS_DESPUES.map((paso) => {
-    const estado = estadoPaso(guardados[paso]);
-    return estado === "hecho" && firma[paso] !== firmaGenerada[paso] ? "desactualizado" : estado;
-  });
-  const estado = estadoCarrusel(estados, JSON.stringify(firma), JSON.stringify(firmaGenerada));
-  const urls = PASOS_DESPUES.map((p) => guardados[p][0]?.url ?? null);
-  const claveUrls = urls.join("|");
-  const ficheros = archivosActuales(descargados, claveUrls);
+  // Si cambian los datos mientras se prepara, ese carrusel ya no vale: se corta.
+  useLayoutEffect(() => {
+    if (render.current && render.current.clave !== clave) render.current.control.abort();
+  }, [clave]);
+  useLayoutEffect(() => () => render.current?.control.abort(), []);
 
-  useEffect(() => {
-    if (estado === "pendiente") return;
-    let vigente = true;
-    void Promise.all(
-      PASOS_DESPUES.map(async (paso) => {
-        const url = guardados[paso][0]!.url;
-        const respuesta = await fetch(url, { cache: "no-store" });
-        if (!respuesta.ok) throw new Error(String(respuesta.status));
-        return new File([await respuesta.blob()], FICHERO[paso], { type: "image/png" });
-      }),
-    )
-      .then((lista) => {
-        if (vigente) setDescargados({ clave: claveUrls, archivos: lista });
-      })
-      .catch(() => {
-        if (vigente) setDescargados(null);
-      });
-    return () => {
-      vigente = false;
-    };
-    // `claveUrls` resume `guardados`: solo se vuelven a bajar si cambian los PNG.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claveUrls, estado]);
-
-  async function generar() {
-    if (bloqueo.current) return;
+  async function preparar() {
+    if (bloqueo.current || !lista) return;
     bloqueo.current = true;
-    setGenerando(true);
-    setError(null);
-    const firmaEnviada = firma;
-    const mensajeGeneracion = "No se pudo generar. Vuelve a intentarlo.";
-    let pasoEnCurso: PasoDespues | null = null;
+    setOcupado(true);
+    setFallo(null);
+    const control = new AbortController();
+    const claveNueva = clave;
+    render.current = { clave: claveNueva, control };
     try {
-      const peticiones = await preparar();
-      if (!peticiones) return;
-      pasoEnCurso = "noso11";
-      const errorColocacion = await antesDeGuardar();
-      if (errorColocacion) {
-        setError({ paso: pasoEnCurso, mensaje: errorColocacion });
-        return;
-      }
-      const nuevos = { ...guardados };
-      for (const paso of PASOS_DESPUES) {
-        pasoEnCurso = paso;
-        const respuesta = await fetch("/api/carteles/guardar", {
+      const errorColocacion = soloResultado ? null : await antesDePreparar();
+      if (errorColocacion) throw new Error(`${NOMBRE.noso11}: ${errorColocacion}`);
+      const archivos: File[] = [];
+      for (const [i, paso] of pasos.entries()) {
+        setProgreso({ hecho: i + 1, total: pasos.length });
+        const respuesta = await fetch("/api/carteles/png", {
           method: "POST",
+          signal: control.signal,
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ partidoId, paso, peticiones: [peticiones[paso]] }),
+          body: JSON.stringify(await exportable(peticiones[paso])),
         });
-        if (!respuesta.ok) {
-          const aviso = (await respuesta.json().catch(() => null)) as { error?: string } | null;
-          setError({ paso, mensaje: aviso?.error ?? mensajeGeneracion });
-          return;
+        if (respuesta.status === 422) {
+          const aviso = (await respuesta.json()) as { error: string };
+          throw new Error(`${NOMBRE[paso]}: ${aviso.error}`);
         }
-        nuevos[paso] = (await respuesta.json()) as CartelGuardado[];
-        setGuardados({ ...nuevos });
-        setFirmaGenerada((anterior) => ({ ...anterior, [paso]: firmaEnviada[paso] }));
+        if (!respuesta.ok) throw new Error(`No se pudo preparar el ${que}. Vuelve a intentarlo.`);
+        archivos.push(new File([await respuesta.blob()], FICHERO[paso], { type: "image/png" }));
       }
-      onCambio?.(nuevos);
-      showToast(estado === "pendiente" ? "Carrusel generado y guardado" : "Carrusel actualizado");
-    } catch {
-      if (pasoEnCurso) setError({ paso: pasoEnCurso, mensaje: mensajeGeneracion });
-      else showToast("No se pudo generar el carrusel. Vuelve a intentarlo.", "error");
+      if (!control.signal.aborted) {
+        setPaquete({ clave: claveNueva, archivos });
+        showToast(soloResultado ? "Resultado listo para compartir." : "Carrusel listo para compartir.");
+      }
+    } catch (e) {
+      if (!control.signal.aborted)
+        setFallo({
+          clave: claveNueva,
+          mensaje: e instanceof Error ? e.message : `No se pudo preparar el ${que}.`,
+        });
     } finally {
       bloqueo.current = false;
-      setGenerando(false);
+      render.current = null;
+      setOcupado(false);
+      setProgreso(null);
     }
   }
 
-  async function compartir() {
-    if (!ficheros || bloqueo.current) return;
-    bloqueo.current = true;
-    setCompartiendo(true);
-    try {
-      await compartirArchivos(ficheros, "UD Santiso", texto);
-    } finally {
-      bloqueo.current = false;
-      setCompartiendo(false);
-    }
+  function ver(paso: PasoDespues, archivo: File) {
+    setViendo({ paso, url: URL.createObjectURL(archivo) });
+  }
+  function cerrar() {
+    if (viendo) URL.revokeObjectURL(viendo.url);
+    setViendo(null);
   }
 
   return (
-    <section className={s.carrusel} aria-label="Después del partido: carrusel" data-estado={estado}>
+    <section className={s.carrusel} aria-label="Después del partido: carrusel">
       <ol className={s.piezas} aria-label="Imágenes del carrusel">
-        {PASOS_DESPUES.map((paso, i) => {
-          const nombre = PASOS[paso].nombre;
-          const url = urls[i];
-          const estadoPieza = estados[i]!;
+        {pasos.map((paso, i) => {
+          const archivo = listo?.[i];
           return (
             <li key={paso} className={s.pieza}>
-              <h3>{i + 1} · {nombre}</h3>
-              <p className={s.piezaEstado} role="status" data-estado={estadoPieza}>
-                {ESTADO[estadoPieza]}
-              </p>
-              {paso === "noso11" && motivo && <p className={s.motivo}>{motivo}</p>}
-              {error?.paso === paso && <p className={s.errorPieza} role="alert">{error.mensaje}</p>}
+              <h3>
+                {i + 1} · {NOMBRE[paso]}
+              </h3>
               {previa(paso)}
-              {url && (
+              {archivo && (
                 <div className={s.accionesPieza}>
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => setViendo({ paso, url })}
-                    aria-label={`Ver en grande: ${nombre}`}
+                    onClick={() => ver(paso, archivo)}
+                    aria-label={`Ver en grande: ${NOMBRE[paso]}`}
                   >
                     Ver
                   </Button>
@@ -185,41 +143,34 @@ export function PaqueteDespues({
           );
         })}
       </ol>
-      {estado === "desactualizado" && (
-        <p className={s.motivo}>Los archivos anteriores siguen disponibles hasta que actualices el carrusel.</p>
-      )}
       <div className={s.acciones}>
-        <Button
-          variant={estado === "hecho" ? "secondary" : "primary"}
-          onClick={() => void generar()}
-          disabled={generando || compartiendo || Boolean(motivo)}
-        >
-          {generando
-            ? "Generando…"
-            : estado === "pendiente"
-              ? "Generar carrusel"
-              : "Actualizar carrusel"}
-        </Button>
-        {estado !== "pendiente" && (
-          <Button
-            variant={estado === "desactualizado" ? "secondary" : "primary"}
-            onClick={() => void compartir()}
-            disabled={!ficheros || compartiendo || generando}
-          >
-            {compartiendo ? "Abriendo…" : "Compartir"}
+        {!listo && (
+          <Button onClick={() => void preparar()} disabled={ocupado || !lista}>
+            {ocupado
+              ? `Preparando ${que}…`
+              : falloActual
+                ? `Reintentar ${que}`
+                : `Preparar ${que}`}
           </Button>
         )}
+        <SalidaCartel archivos={listo} disabled={ocupado} showToast={showToast} />
       </div>
-      <Dialog
-        open={viendo !== null}
-        onClose={() => setViendo(null)}
-        title={viendo ? PASOS[viendo.paso].nombre : ""}
-      >
+      <div className={s.estado}>
+        <p role="status">
+          {progreso
+            ? `Preparando la imagen ${progreso.hecho} de ${progreso.total}…`
+            : listo
+              ? null
+              : "Prepara las imágenes para compartirlas. Si cambias algo, vuelve a prepararlas."}
+        </p>
+        {falloActual && <p role="alert">{falloActual}</p>}
+      </div>
+      <Dialog open={viendo !== null} onClose={cerrar} title={viendo ? NOMBRE[viendo.paso] : ""}>
         {viendo && (
           <img
             className={s.grande}
             src={viendo.url}
-            alt={`${PASOS[viendo.paso].nombre} · Publicación`}
+            alt={`${NOMBRE[viendo.paso]} · ${formato === "historia" ? "Historia" : "Publicación"}`}
           />
         )}
       </Dialog>

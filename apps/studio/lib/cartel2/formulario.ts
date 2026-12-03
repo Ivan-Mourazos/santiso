@@ -15,13 +15,10 @@ import type {
   Composicion,
   EquipoCartel,
   EventoCartel,
-  FotoCartel,
   JugadorOnce,
   PeticionCartel,
-  TemaAnuncio,
   TipoEvento,
 } from "./modelo";
-import { TEMAS_ANUNCIO } from "./modelo";
 import type { FormatoCartel } from "./modelo";
 import type { PreviaCartel } from "./previa";
 import { completar, depurar, type Colocacion } from "./tactica";
@@ -45,8 +42,6 @@ export interface OpcionesCartel {
   /** Color `#rrggbb` del escudo de esa URL (o el de reserva si no tiene). */
   color: (url: string | null) => string;
   composicion: Composicion;
-  /** Foto de la galería: fondo del cartel de resultado (con estilo). */
-  foto: FotoCartel | null;
   /** O Noso 11: sistema y huecos elegidos (por id de jugador o de fila). */
   colocacion?: Colocacion | null;
 }
@@ -196,63 +191,14 @@ export function peticionDeFormulario(
     };
   };
   switch (tipo) {
-    case "partido": {
-      const previa = contexto(
-        form.partido_id,
-        form.categoria,
-        form.rivalNombre,
-        partido.santisoLocal,
-        form.competicion,
-      );
-      return {
-        plantilla: "partido",
-        composicion: opciones.composicion,
-        formato: opciones.formato,
-        datos: {
-          ...logos,
-          ...cabecera,
-          local: partido.local,
-          visitante: partido.visitante,
-          fecha: form.fecha,
-          hora: form.hora,
-          campo: form.lugar,
-          ...previa,
-          localidad: form.localidad ?? previa.localidad ?? "",
-          foto: opciones.foto,
-        },
-      };
-    }
-    case "resumo": {
-      const goles = eventos(form.events, partido.santisoLocal).filter(
-        (e) => e.tipo === "gol" || e.tipo === "penalti" || e.tipo === "propia",
-      );
-      return {
-        plantilla: "resultado",
-        datos: {
-          ...logos,
-          ...cabecera,
-          local: partido.local,
-          visitante: partido.visitante,
-          golesLocal: numero(form.golesLocal),
-          golesVisitante: numero(form.golesRival),
-          goles: goles.map((g) => ({
-            minuto: g.minuto,
-            jugador: g.jugador,
-            lado: g.lado,
-            tipo: g.tipo as "gol" | "penalti" | "propia",
-          })),
-          fecha: form.fecha,
-          campo: form.estadio || form.lugar,
-          foto: opciones.foto,
-        },
-      };
-    }
     // El carrusel de después empieza por el Resultado (la línea de tiempo).
     case "despues":
     case "cronoloxia":
       return {
         plantilla: "cronoloxia",
+        formato: opciones.formato,
         datos: {
+          actaPendiente: form.actaPendiente,
           ...logos,
           ...cabecera,
           local: partido.local,
@@ -262,7 +208,6 @@ export function peticionDeFormulario(
           eventos: eventos(form.events, partido.santisoLocal),
           fecha: form.fecha,
           campo: form.estadio || form.lugar,
-          foto: opciones.foto,
         },
       };
     case "proximos":
@@ -324,8 +269,9 @@ export function peticionDeFormulario(
       const conMarcador = form.golesLocal.trim() !== "" && form.golesRival.trim() !== "";
       return {
         plantilla: "campo",
-        formato: "publicacion",
+        formato: opciones.formato ?? "publicacion",
         datos: {
+          oncePrevisto: form.oncePrevisto,
           ...logos,
           ...cabecera,
           momento: "final",
@@ -356,15 +302,10 @@ export function peticionDeFormulario(
     case "multiusos":
       return {
         plantilla: "anuncio",
+        formato: opciones.formato,
         datos: {
-          // Comunicados, partes médicos y fichajes van serios, sin logos de patrocinadores ni
-          // de instituciones (decisión del club, 18/10/2026). Las celebraciones sí los llevan.
-          ...(["formal", "medico", "fichaje"].includes(form.multiusosTema)
-            ? { institucionales: [], patrocinadores: [] }
-            : logos),
-          tema: (form.multiusosTema in TEMAS_ANUNCIO
-            ? form.multiusosTema
-            : "formal") as TemaAnuncio,
+          // Solo celebraciones (los avisos serios van en Comunicado): llevan todos los logos.
+          ...logos,
           titulo: form.multiusosTitulo.trim(),
           texto: form.multiusosTexto.trim(),
           imagenes: [form.multiusosImg1Url, form.multiusosImg2Url].filter(Boolean),
@@ -375,6 +316,7 @@ export function peticionDeFormulario(
       // Estilo de los clubs profesionales: foto completa y texto, sin logos.
       return {
         plantilla: "fichaxe",
+        formato: opciones.formato,
         datos: {
           tipo: form.fichaxeTipo,
           nombre: form.fichaxeNombre.trim(),
@@ -396,6 +338,7 @@ export function peticionDeFormulario(
     case "comunicado":
       return {
         plantilla: "comunicado",
+        formato: opciones.formato,
         datos: {
           tipo: form.comunicadoTipo,
           titulo: form.comunicadoTitulo.trim(),
@@ -408,6 +351,7 @@ export function peticionDeFormulario(
     case "loteria":
       return {
         plantilla: "loteria",
+        formato: opciones.formato,
         datos: {
           sorteo: form.loteriaSorteo,
           anio: form.loteriaAnio,
@@ -439,12 +383,14 @@ export function peticionDeFormulario(
         ...logos,
         categoria: form.categoria,
         titulo: form.clasificacionNombre.trim() || form.competicion,
+        ...(form.clasificacionJornada ? { jornada: form.clasificacionJornada } : {}),
         escudoClub: escudoClubDe(recursos, form.categoria) || null,
       };
       if (form.clasificacionTipo === "copa") {
         const rondas = form.clasificacionData as RondaCartel[];
         return {
           plantilla: "clasificacion",
+          formato: opciones.formato,
           datos: {
             ...base,
             tipo: "copa",
@@ -463,6 +409,7 @@ export function peticionDeFormulario(
       const filas = form.clasificacionData as FilaCartelClasificacion[];
       return {
         plantilla: "clasificacion",
+        formato: opciones.formato,
         datos: {
           ...base,
           tipo: "liga",
@@ -480,6 +427,7 @@ export function peticionDeFormulario(
               gc: f.gc,
               pts: f.pts,
               propio: esSantiso(f.nombre),
+              zona: f.zona ?? null,
             })),
         },
       };

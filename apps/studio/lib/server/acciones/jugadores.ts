@@ -31,6 +31,23 @@ export async function cargarJugadores(
   return listarJugadores(categoria, temporadaId);
 }
 
+/**
+ * Plantilla de la temporada activa (Senior y Veteranos) con lo justo para el cartel de fichaje:
+ * nombre, apodo, dorsal, demarcación y foto. Sin historial ni posiciones conocidas.
+ */
+export async function cargarPlantillaCartel() {
+  const jugadores = await listarJugadores();
+  return jugadores.map((j) => ({
+    id: j.id,
+    nombre: j.nombre,
+    apodo: j.apodo,
+    dorsal: j.dorsal,
+    categoria: j.categoria,
+    posicion: j.posicion && esValorDe(POSICIONES, j.posicion) ? j.posicion : null,
+    foto_url: j.foto_url,
+  }));
+}
+
 export async function cargarCandidatosJugadores(
   categoria: string,
   temporadaId?: string | null,

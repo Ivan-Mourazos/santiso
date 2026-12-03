@@ -1,67 +1,48 @@
-import { calcularClasificacion } from "@santiso/domain";
-import { cargarJornadasDeCompeticion } from "@/lib/server/acciones/calendario";
-import { cargarReglas } from "@/lib/server/acciones/competiciones";
-import { cargarPartidosDeCompeticion } from "@/lib/server/acciones/clasificacion";
-import { fetchCompeticiones, fetchTeamsForCompetition } from "@/lib/lecturas-cliente";
+import type { ReglaClasificacion } from "@santiso/domain";
+import { zonaDePuesto } from "@/lib/clasificacion/zonas";
+import type { FilaClasificacion, PantallaClasificacion } from "@/lib/dto";
+import type { FilaCartelClasificacion, RondaCartel } from "./types";
 
 /**
- * Datos del cartel de clasificación. El cálculo vive en `@santiso/domain`: aquí solo se leen
- * los partidos y se da forma a lo que espera la plantilla. Antes había aquí una copia del
- * cálculo con desempates propios, que divergía de la tabla que se veía en pantalla.
+ * Lo que el cartel de clasificación recibe del servidor. La liga es la misma tabla que enseña
+ * Liga (`leerClasificacion`: oficial de la federación si está al día; si no, calculada con los
+ * ajustes de puntos) con sus zonas; la copa, sus rondas.
  */
-export async function getClasificacionData(categoria: string, competicionId: string) {
-  try {
-    const [competiciones, partidos, equipos, jornadas, reglas] = [
-      await fetchCompeticiones(),
-      await cargarPartidosDeCompeticion(competicionId),
-      await fetchTeamsForCompetition(categoria, competicionId),
-      await cargarJornadasDeCompeticion(competicionId),
-      await cargarReglas(competicionId),
-    ];
+export type ClasificacionCartel =
+  | { tipo: "liga"; filas: FilaCartelClasificacion[]; fuente: PantallaClasificacion["fuente"] }
+  | { tipo: "copa"; rondas: RondaCartel[] };
 
-    const formato = competiciones.find((c) => c.id === competicionId)?.formato || "liga";
-
-    // En eliminatoria no hay tabla: la plantilla pinta el cuadro por rondas.
-    if (formato === "eliminatoria") {
-      const rondas = jornadas.map((jornada) => ({
-        id: jornada.id,
-        numero: jornada.numero,
-        nombre: jornada.nombre_fase || `Ronda ${jornada.numero}`,
-        partidos: partidos.filter((p) => p.jornada_id === jornada.id),
-      }));
-      return { formato, equipos: rondas, reglas };
-    }
-
-    const porId = new Map(equipos.map((e) => [e.id, e]));
-    const tabla = calcularClasificacion(
-      equipos.map((e) => e.id),
-      partidos.map((p) => ({
-        equipoLocalId: p.equipo_local_id,
-        equipoVisitanteId: p.equipo_visitante_id,
-        golesLocal: p.goles_local,
-        golesVisitante: p.goles_visitante,
-        estado: p.estado,
-      })),
-    );
-
+/**
+ * Filas de Liga en la forma del cartel. El puesto es el orden visible (como en la pantalla de
+ * Liga) y la zona, la de ese puesto: el cartel no recalcula nada.
+ */
+export function filasDeCartel(
+  filas: FilaClasificacion[],
+  reglas: ReglaClasificacion[],
+): FilaCartelClasificacion[] {
+  return filas.map((f, i) => {
+    const zona = zonaDePuesto(reglas, i + 1);
     return {
-      formato,
-      equipos: tabla.map((fila) => ({
-        equipo_id: fila.equipoId,
-        nombre: porId.get(fila.equipoId)?.nombre ?? "",
-        escudo_url: porId.get(fila.equipoId)?.escudo_url ?? null,
-        pj: fila.jugados,
-        pg: fila.ganados,
-        pe: fila.empatados,
-        pp: fila.perdidos,
-        gf: fila.golesFavor,
-        gc: fila.golesContra,
-        pts: fila.puntos,
-      })),
-      reglas,
+      id: f.equipoId,
+      equipo_id: f.equipoId,
+      posicion: i + 1,
+      nombre: f.nombre,
+      escudo_url: f.escudoUrl,
+      pj: f.jugados,
+      pg: f.ganados,
+      pe: f.empatados,
+      pp: f.perdidos,
+      gf: f.golesFavor,
+      gc: f.golesContra,
+      pts: f.puntos,
+      zona: zona ? { nombre: zona.nombre, color: zona.color } : null,
     };
-  } catch (error) {
-    console.error("getClasificacionData", error);
-    return { formato: "liga", equipos: [], reglas: [] };
-  }
+  });
+}
+
+/** «Tabla oficial · J12» o «Calculada en el Studio»: de dónde salen los puntos del cartel. */
+export function textoFuente(fuente: PantallaClasificacion["fuente"]) {
+  return fuente.tipo === "oficial"
+    ? `Tabla oficial de la federación, jornada ${fuente.jornada}.`
+    : `Calculada en el Studio con los marcadores${fuente.ajustes.length ? " y los ajustes de puntos" : ""}. ${fuente.motivo}`.trim();
 }

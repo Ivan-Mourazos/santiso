@@ -64,7 +64,7 @@ test("Once inicial mantiene el último foco y el pie visibles con borrador", asy
   const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
   expect(foco.y + foco.height).toBeLessThanOrEqual((await pestanas.boundingBox())!.y + 1);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const cartel = (await page.getByRole("region", { name: "Once inicial: carteles guardados" }).boundingBox())!;
+  const cartel = (await page.getByRole("region", { name: "Once inicial: cartel" }).boundingBox())!;
   expect(cartel.y + cartel.height).toBeLessThanOrEqual((await pestanas.boundingBox())!.y + 1);
 });
 
@@ -81,20 +81,35 @@ test("Adestramentos deja espacio entre Pasar lista de hoy y el listado", async (
   expect((await siguiente.boundingBox())!.y - (boton.y + boton.height)).toBeGreaterThanOrEqual(8);
 });
 
-test("Resultado y O Noso 11 muestran sus previsualizaciones y estados en orden", async ({ page }) => {
+test("Resultado y O Noso 11 muestran sus previsualizaciones en orden", async ({ page }) => {
   await page.goto("/admin/carteles?plantilla=despues");
   const jornadas = page.getByRole("combobox", { name: "Jornada", exact: true });
   await expect(jornadas).toBeVisible();
-  const jugada = jornadas.locator("option:not([value=''])").filter({ hasText: /J\d+/ }).first();
-  await expect(jugada).toBeAttached();
-  await jornadas.selectOption((await jugada.getAttribute("value"))!);
-  await page.locator("summary").filter({ hasText: /^Carteles$/ }).click();
+  const jugadas = jornadas.locator("option:not([value=''])").filter({ hasText: /J\d+/ });
+  await expect(jugadas.first()).toBeAttached();
+  const valores = await jugadas.evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   const piezas = page.getByRole("list", { name: "Imágenes del carrusel" }).locator(":scope > li");
+  // Con el acta pendiente solo sale el Resultado: se usa la jornada más reciente con acta.
+  let abierto = false;
+  for (const valor of valores) {
+    // Con un partido elegido, la jornada se cambia dentro de «Cambiar partido».
+    if (!(await jornadas.isVisible()))
+      await page.locator("summary").filter({ hasText: "Cambiar partido o editar datos" }).click();
+    await jornadas.selectOption(valor);
+    await page.waitForLoadState("networkidle");
+    if (!abierto) {
+      await page.locator("summary").filter({ hasText: /^Carteles$/ }).click();
+      abierto = true;
+    }
+    await expect(piezas.first()).toBeVisible();
+    if ((await piezas.count()) === 2) break;
+  }
   await expect(piezas).toHaveCount(2);
   for (const [i, nombre] of ["1 · Resultado", "2 · O Noso 11"].entries()) {
     const pieza = piezas.nth(i);
     await expect(pieza.getByRole("heading", { name: nombre })).toBeVisible();
-    await expect(pieza.getByRole("status")).toHaveText(/^(Falta|Lista|Hay cambios)$/);
     await expect(pieza.locator("[data-vista-cartel] [data-cartel]")).toBeVisible();
   }
+  // Sin guardado por partido: el carrusel se prepara al momento con lo que se ve.
+  await expect(page.getByRole("button", { name: "Preparar carrusel", exact: true })).toBeVisible();
 });

@@ -18,8 +18,9 @@ export default defineConfig({
     // Las pruebas de pantalla conservan su ámbito; el motor se verifica en los tres.
     testIgnore:
       p.name === "chromium"
-        ? // La subida de foto prepara el PNG sola solo en el móvil.
-          ["**/movil-carteles.spec.ts", "**/movil-axenda.spec.ts", "**/movil-carteles-subida.spec.ts"]
+        ? // Pantallas pensadas para el toque. La subida de foto (Fichaje) vale en los tres:
+          // en el PC se pulsa «Preparar» y en el móvil el PNG se prepara solo.
+          ["**/movil-carteles.spec.ts", "**/movil-axenda.spec.ts"]
         : ["**/carteles.spec.ts"],
   })),
   webServer: {

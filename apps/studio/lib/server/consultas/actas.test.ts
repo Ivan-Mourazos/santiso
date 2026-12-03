@@ -108,6 +108,35 @@ async function entorno() {
     { partidoId: sinActa!.id, jugadorId: apoio.id },
   ]);
 
+  await db
+    .update(s.partidos)
+    .set({ golesLocal: 1, golesVisitante: 2 })
+    .where(eq(s.partidos.id, sinActa!.id));
+  await db.insert(s.ligaEventos).values([
+    {
+      partidoId: sinActa!.id,
+      equipoId: local.id,
+      persona: "Brais",
+      personaClave: "brais",
+      tipo: "gol",
+      minuto: "45+2",
+    },
+    {
+      partidoId: sinActa!.id,
+      equipoId: visitante.id,
+      persona: "Rival",
+      personaClave: "rival",
+      tipo: "doble_amarilla",
+      minuto: "81",
+    },
+  ]);
+  await db.insert(s.partidoEventos).values({
+    partidoId: sinActa!.id,
+    jugadorId: brais.id,
+    tipo: "gol",
+    lado: "propio",
+    minuto: 45,
+  });
   cerrar();
   return { consultas: await import("./actas"), partidos };
 }
@@ -143,20 +172,49 @@ describe("participacionesDePartido", () => {
   });
 });
 
-describe("jugadoresDePartido", () => {
-  it("sin acta, propone el once guardado y de suplentes los convocados", async () => {
+describe("resultadoDePartido", () => {
+  it("solo marcador (acta sin acreditar): ni eventos ni once confirmado, propone el guardado", async () => {
     const { consultas, partidos } = await entorno();
-    const filas = await consultas.jugadoresDePartido(partidos.sinActa!);
+    const {
+      jugadores: filas,
+      deActa,
+      leida,
+      eventos,
+    } = await consultas.resultadoDePartido(partidos.sinActa!);
+    expect({ deActa, leida, eventos }).toEqual({ deActa: false, leida: false, eventos: [] });
     expect(filas).toEqual([
-      expect.objectContaining({ nombre: "Brais", titular: true, capitan: true, dorsal: 10 }),
+      expect.objectContaining({ nome: "Brais", titular: true, eCapitan: true, dorsal: "10" }),
       // Apoio no tiene inscripción en 2026/27: sale sin dorsal.
-      expect.objectContaining({ nombre: "Apoio", titular: false, capitan: false, dorsal: null }),
+      expect.objectContaining({ nome: "Apoio", titular: false, eCapitan: false, dorsal: "" }),
     ]);
   });
 
   it("con acta, manda el acta", async () => {
     const { consultas, partidos } = await entorno();
-    const filas = await consultas.jugadoresDePartido(partidos["2026/27"]!);
-    expect(filas.map((f) => f.nombre)).toEqual(["Brais"]);
+    const { jugadores: filas, deActa } = await consultas.resultadoDePartido(partidos["2026/27"]!);
+    expect(deActa).toBe(true);
+    expect(filas.map((f) => f.nome)).toEqual(["Brais"]);
   });
+});
+
+it("con acta acreditada conserva el descuento y la doble amarilla con Santiso visitante", async () => {
+  const { consultas, partidos } = await entorno();
+  const { db } = await (await import("../db")).obtenerDb();
+  const { schema } = await import("@santiso/db");
+  await db.insert(schema.ajustes).values({
+    id: "rfgf:marcador:" + partidos.sinActa,
+    valor: { local: 1, visitante: 2, cobertura: "leida" },
+  });
+  const { eventos, leida, santisoLocal, deActa } = await consultas.resultadoDePartido(
+    partidos.sinActa!,
+  );
+  expect({ leida, santisoLocal, deActa }).toEqual({
+    leida: true,
+    santisoLocal: false,
+    deActa: false,
+  });
+  expect(eventos).toEqual([
+    expect.objectContaining({ tipo: "gol", minuto: "45+2", equipo: "local" }),
+    expect.objectContaining({ tipo: "doble_amarela", minuto: "81", equipo: "rival" }),
+  ]);
 });

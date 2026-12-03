@@ -1,9 +1,9 @@
 /**
- * Alineación anunciada antes del partido: lo que se elige en pantalla (móvil) y el cartel en
- * formato historia que sale de ello. Puro: sin base de datos ni navegador.
+ * Alineación anunciada antes del partido: lo que se elige en pantalla (móvil) y el cartel que
+ * sale de ello (historia 9:16 o publicación 4:5). Puro: sin base de datos ni navegador.
  */
 import type { Posicion } from "@santiso/domain";
-import type { JugadorOnce, PeticionCartel } from "@/lib/cartel2/modelo";
+import type { FormatoCartel, JugadorOnce, PeticionCartel } from "@/lib/cartel2/modelo";
 import { completar, type Colocacion, type Huecos, type Sistema } from "@/lib/cartel2/tactica";
 import type { AvisoJugador } from "@/lib/liga/avisos";
 
@@ -204,7 +204,20 @@ export function listaDeCartel(
   });
 }
 
-/** El cartel del once inicial: el campo táctico en formato historia (9:16). */
+/**
+ * Aviso del once incompleto. No bloquea: se puede salir con diez (o menos). `null` si no falta
+ * nadie.
+ */
+export function avisoTitulares(titulares: number): string | null {
+  const faltan = Math.max(0, TITULARES - titulares);
+  if (!faltan) return null;
+  return faltan === 1 ? "Falta 1 titular" : `Faltan ${faltan} titulares`;
+}
+
+/**
+ * El cartel del once inicial: el campo táctico, en historia (9:16) por defecto o en publicación
+ * (4:5). Sale de lo guardado en Equipo → Once, no de un guardado propio del cartel.
+ */
 export function peticionDeAlineacion(
   categoria: string,
   partido: PartidoAlineacion,
@@ -212,11 +225,12 @@ export function peticionDeAlineacion(
   alineacion: Alineacion,
   recursos: RecursosAlineacion,
   colocacion: Colocacion | null = null,
+  formato: FormatoCartel = "historia",
 ): PeticionCartel {
   const { sistema, huecos } = colocacionDeAlineacion(jugadores, alineacion, colocacion);
   return {
     plantilla: "campo",
-    formato: "historia",
+    formato,
     datos: {
       ...cabeceraDePartido(categoria, partido, recursos),
       momento: "previa",

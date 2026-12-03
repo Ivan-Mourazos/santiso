@@ -6,9 +6,7 @@ import { z } from "zod";
 import { SISTEMAS } from "./tactica";
 import {
   COMPOSICIONES,
-  ESTILOS_FOTO,
   SORTEOS_LOTERIA,
-  TEMAS_ANUNCIO,
   TIPOS_COMUNICADO,
   TIPOS_EVENTO,
   TIPOS_FICHAXE,
@@ -58,13 +56,6 @@ const forma = z.object({
   racha: z.array(z.enum(["V", "E", "D"])).max(5),
 });
 const contexto = z.object({ local: forma, visitante: forma }).optional();
-const fotoFondo = z.object({
-  zoom: z.number().positive().max(4).optional(),
-  url: imagen,
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  estilo: z.enum(ESTILOS_FOTO.map((e) => e.id) as [string, ...string[]]),
-});
 
 const partido = z.object({
   plantilla: z.literal("partido"),
@@ -80,45 +71,20 @@ const partido = z.object({
     campo: texto(),
     localidad: texto().optional(),
     contexto,
-    foto: fotoFondo.nullable().optional(),
-  }),
-});
-
-const resultado = z.object({
-  plantilla: z.literal("resultado"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    local: equipo,
-    visitante: equipo,
-    golesLocal: entero,
-    golesVisitante: entero,
-    goles: z
-      .array(
-        z.object({
-          minuto: texto(10),
-          jugador: texto(120),
-          lado,
-          tipo: z.enum(["gol", "penalti", "propia"]),
-        }),
-      )
-      .max(40),
-    fecha: texto(10),
-    campo: texto(),
-    foto: fotoFondo.nullable(),
   }),
 });
 
 const cronoloxia = z.object({
   plantilla: z.literal("cronoloxia"),
+  formato,
   datos: z.object({
+    actaPendiente: z.boolean().optional(),
     ...logos,
     ...cabecera,
     local: equipo,
     visitante: equipo,
     golesLocal: entero,
     golesVisitante: entero,
-    foto: fotoFondo.nullable().optional(),
     eventos: z
       .array(
         z.object({
@@ -160,42 +126,6 @@ const proximos = z.object({
 });
 
 const jugador = z.object({ dorsal: texto(4), nombre: texto(120), capitan: z.boolean() });
-const once = z.object({
-  plantilla: z.literal("once"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    club: equipo,
-    rival: equipo.nullable(),
-    fecha: texto(10),
-    campo: texto(),
-    titulares: z.array(jugador).max(11),
-    suplentes: z.array(jugador).max(12),
-    foto: z
-      .object({ url: imagen, x: z.number(), y: z.number(), zoom: z.number().positive() })
-      .nullable(),
-    invertido: z.boolean(),
-    modoFoto: z.enum(["retrato", "fondo"]).optional(),
-  }),
-});
-
-const alineacion = z.object({
-  plantilla: z.literal("alineacion"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    club: equipo,
-    rival: equipo,
-    local: z.boolean(),
-    fecha: texto(10),
-    hora: texto(5),
-    campo: texto(),
-    titulares: z.array(jugador).max(11),
-    suplentes: z.array(jugador).max(12),
-    foto: fotoFondo.nullable().optional(),
-  }),
-});
-
 const campo = z.object({
   plantilla: z.literal("campo"),
   formato: z.enum(["publicacion", "historia"]),
@@ -203,6 +133,7 @@ const campo = z.object({
     ...logos,
     ...cabecera,
     momento: z.enum(["previa", "final"]),
+    oncePrevisto: z.boolean().optional(),
     club: equipo,
     rival: equipo,
     local: z.boolean(),
@@ -212,15 +143,14 @@ const campo = z.object({
     golesClub: entero.nullable(),
     golesRival: entero.nullable(),
     sistema: z.enum(SISTEMAS),
-    huecos: z
-      .array(jugador.extend({ portero: z.boolean() }).nullable())
-      .length(11),
+    huecos: z.array(jugador.extend({ portero: z.boolean() }).nullable()).length(11),
     suplentes: z.array(jugador).max(12),
   }),
 });
 
 const convocatoria = z.object({
   plantilla: z.literal("convocatoria"),
+  formato,
   datos: z.object({
     ...logos,
     ...cabecera,
@@ -240,9 +170,9 @@ const convocatoria = z.object({
 
 const anuncio = z.object({
   plantilla: z.literal("anuncio"),
+  formato,
   datos: z.object({
     ...logos,
-    tema: z.enum(Object.keys(TEMAS_ANUNCIO) as [string, ...string[]]),
     titulo: texto(200),
     texto: texto(1200),
     imagenes: z.array(imagen).max(2),
@@ -262,15 +192,18 @@ const fila = z.object({
   gc: entero,
   pts: z.number().int().min(-99).max(999),
   propio: z.boolean(),
+  zona: z.object({ nombre: texto(60), color }).nullable().optional(),
 });
 const clasificacionBase = {
   ...logos,
   categoria: texto(40),
   titulo: texto(200),
+  jornada: texto(10).optional(),
   escudoClub: imagen.nullable(),
 };
 const clasificacion = z.object({
   plantilla: z.literal("clasificacion"),
+  formato,
   datos: z.union([
     z.object({ ...clasificacionBase, tipo: z.literal("liga"), filas: z.array(fila).max(24) }),
     z.object({
@@ -299,6 +232,7 @@ const clasificacion = z.object({
 
 const fichaxe = z.object({
   plantilla: z.literal("fichaxe"),
+  formato,
   datos: z.object({
     tipo: z.enum(Object.keys(TIPOS_FICHAXE) as [string, ...string[]]),
     nombre: texto(60),
@@ -320,6 +254,7 @@ const fichaxe = z.object({
 
 const comunicado = z.object({
   plantilla: z.literal("comunicado"),
+  formato,
   datos: z.object({
     tipo: z.enum(Object.keys(TIPOS_COMUNICADO) as [string, ...string[]]),
     titulo: texto(120),
@@ -334,6 +269,7 @@ const importe = z.union([z.literal(""), z.string().regex(/^\d{1,4}(,\d{1,2})?$/)
 
 const loteria = z.object({
   plantilla: z.literal("loteria"),
+  formato,
   datos: z.object({
     sorteo: z.enum(Object.keys(SORTEOS_LOTERIA) as [string, ...string[]]),
     anio: z.number().int().min(2000).max(2100),
@@ -367,13 +303,10 @@ const peticion = z.discriminatedUnion("plantilla", [
   fichaxe,
   comunicado,
   partido,
-  resultado,
   cronoloxia,
   proximos,
-  once,
   anuncio,
   clasificacion,
-  alineacion,
   convocatoria,
   campo,
 ]);

@@ -1,8 +1,9 @@
 "use client";
 import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CartelesDelPaso } from "@/components/admin/cartel/CartelesDelPaso";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CartelEquipo } from "@/components/admin/cartel/CartelEquipo";
+import { SelectorPildora } from "@/components/admin/cartel/PaqueteAxenda";
 import { useCartelAssets } from "@/components/admin/cartel/useCartelAssets";
 import { useStudio, useUnsavedChanges } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -11,17 +12,17 @@ import { AvisosPartido, avisoDe, MarcaAviso } from "@/components/admin/liga/Avis
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import { nombreDeCartel } from "@/lib/alineacion/modelo";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
-import { fechaCorta } from "@/lib/cartel2/modelo";
-import type { CartelGuardado } from "@/lib/cartel2/pasos";
+import { fechaCorta, type FormatoCartel } from "@/lib/cartel2/modelo";
 import {
   convocatoriaInicial,
   errorDeConvocatoria,
   peticionDeConvocatoria,
+  textoInstagramConvocatoria,
   textoWhatsApp,
   type Convocatoria,
+  type ModoConvocatoria,
   type PantallaConvocatoria,
 } from "@/lib/convocatoria/modelo";
-import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
 import {
   cargarPantallaConvocatoria,
   guardarConvocatoria,
@@ -45,7 +46,9 @@ export default function AdminConvocatoria({
   const [persistida, setPersistida] = useState(false);
   const [ocupada, setOcupada] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [carteles, setCarteles] = useState<CartelGuardado[] | null>(null);
+  // El cartel no se guarda: se elige para quién y en qué formato, y se comparte al momento.
+  const [modo, setModo] = useState<ModoConvocatoria>("vestuario");
+  const [formato, setFormato] = useState<FormatoCartel>("publicacion");
   const generacion = useRef(0);
   const sucio = JSON.stringify(c) !== JSON.stringify(guardada);
   useUnsavedChanges(sucio);
@@ -66,12 +69,6 @@ export default function AdminConvocatoria({
         setC(r.datos.convocatoria);
         setGuardada(r.datos.convocatoria);
         setPersistida(r.datos.guardada);
-        setCarteles(null);
-        if (r.datos.partidoId) {
-          const guardados = await cargarCartelesPartido([r.datos.partidoId]);
-          if (turno !== generacion.current) return;
-          setCarteles(guardados.ok ? (guardados.datos[r.datos.partidoId]?.convocatoria ?? []) : []);
-        }
       } catch {
         if (turno === generacion.current) setError("No se pudo cargar la convocatoria.");
       } finally {
@@ -122,24 +119,28 @@ export default function AdminConvocatoria({
       if (turno === generacion.current) setOcupada(false);
     }
   }
-  /**
-   * La petición del cartel con lo que hay en pantalla. Antes se guarda la convocatoria: el
-   * cartel guardado tiene que corresponder a lo guardado, o el aviso de «desactualizado» mentiría.
-   */
-  async function prepararCartel() {
-    if (!partido || !pantalla || invalid) return null;
-    if (!bloqueada && (!persistida || sucio) && !(await guardar())) return null;
-    return [
-      peticionDeConvocatoria(categoria, partido, pantalla.jugadores, c, {
-        institucionales: (recursos.xuntaIsLeft
-          ? [recursos.xunta, recursos.rfgf]
-          : [recursos.rfgf, recursos.xunta]
-        ).filter(Boolean),
-        patrocinadores: recursos.sponsors,
-        colorRival: aHex(COLOR_RIVAL_RESERVA),
-      }),
-    ];
-  }
+  /** El cartel en vivo con lo que hay en pantalla; se comparte solo cuando ya está guardado. */
+  const peticion = useMemo(
+    () =>
+      partido && pantalla
+        ? peticionDeConvocatoria(
+            categoria,
+            partido,
+            pantalla.jugadores,
+            c,
+            {
+              institucionales: (recursos.xuntaIsLeft
+                ? [recursos.xunta, recursos.rfgf]
+                : [recursos.rfgf, recursos.xunta]
+              ).filter(Boolean),
+              patrocinadores: recursos.sponsors,
+              colorRival: aHex(COLOR_RIVAL_RESERVA),
+            },
+            { formato, modo },
+          )
+        : null,
+    [partido, pantalla, categoria, c, recursos, formato, modo],
+  );
   if (error)
     return (
       <ErrorState
@@ -166,6 +167,16 @@ export default function AdminConvocatoria({
     pantalla.avisos.filter((a) => a.situacion !== "apercibido").map((a) => a.jugadorId),
   );
   const noGuardar = ocupada || bloqueada || pantalla.migracionPendiente || Boolean(invalid);
+  const sinGuardar = !bloqueada && (!persistida || sucio);
+  const bloqueoCartel =
+    invalid ??
+    (pantalla.migracionPendiente
+      ? "Falta aplicar la migración."
+      : bloqueada && !persistida
+        ? "Partido ya jugado sin convocatoria guardada: no hay cartel que compartir."
+        : sinGuardar
+        ? "Guarda la convocatoria para compartir el cartel."
+        : null);
 
   return (
     <div className={s.panel}>
@@ -323,17 +334,56 @@ export default function AdminConvocatoria({
           {!persistida || sucio ? "Guardar y pasar al once inicial" : "Pasar al once inicial"}
         </Button>
       </div>
-      {carteles === null ? (
-        <LoadingState title="Cargando carteles guardados…" />
-      ) : (
-        <CartelesDelPaso
+      {peticion && (
+        <CartelEquipo
           key={partido.id}
-          partidoId={partido.id}
-          paso="convocatoria"
-          generarSecundario={!persistida || sucio}
-          guardados={carteles}
-          preparar={prepararCartel}
-          motivo={invalid ?? (pantalla.migracionPendiente ? "Falta aplicar la migración." : null)}
+          nombre="Convocatoria"
+          peticion={peticion}
+          nombrePng={`convocatoria-${modo}-${formato === "historia" ? "9x16" : "4x5"}.png`}
+          formato={formato}
+          onFormato={setFormato}
+          bloqueo={bloqueoCartel}
+          accion={
+            sinGuardar && !(bloqueada || pantalla.migracionPendiente || invalid)
+              ? {
+                  etiqueta: "Guardar convocatoria",
+                  pendiente: ocupada,
+                  onClick: () =>
+                    void ejecutar(async () => {
+                      if (await guardar()) showToast("Convocatoria guardada");
+                    }),
+                }
+              : null
+          }
+          opciones={
+            <>
+              <SelectorPildora
+                etiqueta="Para quién es el cartel"
+                opciones={[
+                  { id: "vestuario", nombre: "Vestuario", detalle: "WhatsApp" },
+                  { id: "publica", nombre: "Pública", detalle: "Instagram" },
+                ]}
+                valor={modo}
+                onChange={setModo}
+              />
+              {modo === "publica" && (
+                <Button
+                  variant="secondary"
+                  aria-label="Copiar texto para Instagram"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(textoInstagramConvocatoria(partido))
+                      .then(
+                        () => showToast("Texto copiado"),
+                        () => showToast("No se pudo copiar el texto.", "error"),
+                      )
+                  }
+                >
+                  Copiar texto
+                </Button>
+              )}
+            </>
+          }
           showToast={showToast}
         />
       )}

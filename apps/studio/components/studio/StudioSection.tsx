@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useSyncExternalStore, ViewTransition, type ReactNode } from "react";
 import type { Seccion } from "@/lib/navigation/contexto";
 import { categoriaDe } from "@/lib/navigation/contexto";
-import { plantillaDeDireccion } from "@/components/admin/cartel/types";
+import { destinoRetirado, plantillaDeDireccion } from "@/components/admin/cartel/types";
 import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
 import { useStudio } from "./StudioContext";
 import styles from "./StudioShell.module.css";
@@ -110,7 +110,23 @@ export function StudioSection({ section }: { section: Seccion }) {
         ? `${section}:${category}:${params.get("temporada") ?? ""}`
         : `${section}:${category}`;
   // Sin plantilla elegida, Carteles enseña el catálogo.
-  const template = plantillaDeDireccion(params.get("plantilla"))?.id ?? null;
+  const template = plantillaDeDireccion(params.get("plantilla"), params.get("tema"))?.id ?? null;
+  // Un enlace a una plantilla retirada se corrige en la dirección: «partido» pasa a Próximos
+  // (sin partido elegido, que ahí no se usa), Resultado o O Noso 11 sueltos, al carrusel, y los
+  // temas retirados del anuncio, a Comunicado (con su tipo) o a Fichaje.
+  const retirada =
+    section === "carteles" ? destinoRetirado(params.get("plantilla"), params.get("tema")) : null;
+  const destinoPlantilla = retirada?.plantilla ?? null;
+  const destinoTema = retirada?.tema ?? null;
+  useEffect(() => {
+    if (!destinoPlantilla) return;
+    setParams(
+      destinoPlantilla === "proximos"
+        ? { plantilla: destinoPlantilla, tema: null, partido: null }
+        : { plantilla: destinoPlantilla, tema: destinoTema },
+      true,
+    );
+  }, [destinoPlantilla, destinoTema, setParams]);
   if (!hydrated) {
     if (section === "directo") return loadingScoreboard();
     return <LoadingState title="Preparando sección…" />;

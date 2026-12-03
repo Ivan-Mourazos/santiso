@@ -7,6 +7,9 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1080, height: 1920 });
 });
 
+/** WebKit en Windows captura lienzos de 1920 px mucho más despacio: triple de margen. */
+const limite = (ms: number) => (test.info().project.use.browserName === "webkit" ? ms * 3 : ms);
+
 const escudo = (color: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><path fill="${color}" stroke="white" stroke-width="5" d="M10 5h100v80q0 40-50 60Q10 125 10 85Z"/><circle cx="60" cy="60" r="24" fill="white"/></svg>`)}`;
 const club: EquipoCartel = {
@@ -48,13 +51,11 @@ const jugadoresLectura = Array.from({ length: 22 }, (_, i) => ({
 }));
 type PlantillaLectura =
   | "proximos"
-  | "resultado"
   | "cronoloxia"
-  | "once"
+  | "campo"
   | "clasificacion"
   | "anuncio"
-  | "convocatoria"
-  | "alineacion";
+  | "convocatoria";
 
 function casoLectura(plantilla: PlantillaLectura, nombre: string): PeticionCartel {
   const otro = { ...rival(0), nombre };
@@ -83,22 +84,6 @@ function casoLectura(plantilla: PlantillaLectura, nombre: string): PeticionCarte
           })),
         },
       };
-    case "resultado":
-      return {
-        plantilla,
-        datos: {
-          ...partido,
-          golesLocal: 3,
-          golesVisitante: 8,
-          foto: null,
-          goles: jugadoresLectura.slice(0, 8).map((j, i) => ({
-            jugador: j.nombre,
-            minuto: String(i * 10),
-            lado: i < 3 ? "local" : "visitante",
-            tipo: "gol",
-          })),
-        },
-      };
     case "cronoloxia":
       return {
         plantilla,
@@ -115,25 +100,20 @@ function casoLectura(plantilla: PlantillaLectura, nombre: string): PeticionCarte
           })),
         },
       };
-    case "once":
+    // Once inicial en 4:5 con banquillo largo: el caso más justo de la alineación.
+    case "campo":
       return {
         plantilla,
+        formato: "publicacion",
         datos: {
           ...partido,
-          titulares: jugadoresLectura.slice(0, 11),
-          suplentes: jugadoresLectura.slice(11),
-          foto: null,
-          invertido: false,
-        },
-      };
-    case "alineacion":
-      return {
-        plantilla,
-        datos: {
-          ...partido,
+          momento: "previa",
           local: true,
-          titulares: jugadoresLectura.slice(0, 11),
-          suplentes: jugadoresLectura.slice(11),
+          golesClub: null,
+          golesRival: null,
+          sistema: "4-4-2",
+          huecos: jugadoresLectura.slice(0, 11).map((j, i) => ({ ...j, portero: i === 0 })),
+          suplentes: jugadoresLectura.slice(11, 18),
         },
       };
     case "convocatoria":
@@ -186,7 +166,6 @@ function casoLectura(plantilla: PlantillaLectura, nombre: string): PeticionCarte
         plantilla,
         datos: {
           ...logos,
-          tema: "formal",
           titulo: nombre,
           texto:
             "Domingo 18 de outubro · 17:00\nMunicipal de Santiso\nA nosa xente, a nosa forza.\nVémonos no campo.",
@@ -266,18 +245,16 @@ async function conflictosLectura(cartel: Locator) {
 
 for (const plantilla of [
   "proximos",
-  "resultado",
   "cronoloxia",
-  "once",
+  "campo",
   "clasificacion",
   "anuncio",
   "convocatoria",
-  "alineacion",
 ] as const) {
   test(`Lectura ${plantilla}: nombres cortos y largos y listas máximas nunca pisan siguiente bloque`, async ({
     page,
   }, info) => {
-    test.setTimeout(120000);
+    test.setTimeout(limite(120000));
     await page.goto("/render/cartel");
     await page.waitForFunction(() => typeof window.__pintarCartel === "function");
     for (const [i, nombre] of NOMBRES_LECTURA.entries()) {
@@ -286,7 +263,7 @@ for (const plantilla of [
       await expect(cartel.locator("[data-lectura-bloque]").first()).toBeVisible();
       await expect(cartel.locator("[data-cartel-aviso]")).toHaveCount(0);
       expect(await conflictosLectura(cartel)).toEqual([]);
-      await sinDesbordes(cartel, plantilla === "alineacion");
+      await sinDesbordes(cartel, false);
       await capturaCompleta(cartel, { path: info.outputPath(`${plantilla}-nombre-${i}.png`) });
     }
   });
@@ -295,7 +272,7 @@ for (const plantilla of [
 test("Lectura convocatoria: 22 jugadores y quedada nunca pisan siguiente bloque", async ({
   page,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const [i, nombre] of NOMBRES_LECTURA.entries()) {
@@ -313,64 +290,12 @@ test("Lectura convocatoria: 22 jugadores y quedada nunca pisan siguiente bloque"
   }
 });
 
-test("Lectura resultado: marcador centrado con uno o ambos escudos ausentes", async ({ page }) => {
-  await page.goto("/render/cartel");
-  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
-  for (const lado of ["local", "visitante", "ambos"] as const) {
-    const p = structuredClone(casoLectura("resultado", NOMBRES_LECTURA.at(-1)!));
-    if (p.plantilla !== "resultado") throw new Error("plantilla");
-    if (lado !== "visitante") p.datos.local.escudo = null;
-    if (lado !== "local") p.datos.visitante.escudo = null;
-    await page.evaluate((p) => window.__pintarCartel?.(p), p);
-    const cartel = page.locator("[data-listo] [data-cartel]");
-    const centro = await cartel.locator("[data-resultado-marcador]").evaluate((el) => {
-      const r = el.getBoundingClientRect(),
-        c = el.closest("[data-cartel]")!.getBoundingClientRect();
-      return r.left + r.width / 2 - c.left;
-    });
-    expect(centro).toBeCloseTo(540, 0);
-    expect(await conflictosLectura(cartel)).toEqual([]);
-    await sinDesbordes(cartel, false);
-  }
-});
-
-test("Lectura retrato: once y doce suplentes completos en ambos lados", async ({ page }, info) => {
-  // 32 variantes: WebKit tarda bastante más que Chromium en pintarlas.
-  test.setTimeout(360000);
-  await page.goto("/render/cartel");
-  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
-  // Con cuatro suplentes la lista lleva la letra grande; con doce, la pequeña.
-  for (const suplentes of [4, 12])
-    for (const invertido of [false, true])
-      for (const [i, nombre] of NOMBRES_LECTURA.entries()) {
-        const p = casoLectura("once", nombre);
-        if (p.plantilla !== "once") throw new Error("plantilla");
-        p.datos.modoFoto = "retrato";
-        p.datos.invertido = invertido;
-        p.datos.titulares = p.datos.titulares.map((j, k) => ({
-          ...j,
-          dorsal: k === 0 ? "26" : j.dorsal,
-        }));
-        p.datos.foto = { url: club.escudo!, x: 0.5, y: 0.5, zoom: 1 };
-        p.datos.suplentes.push({ nombre: "Manuel Vázquez Novas", dorsal: "23", capitan: false });
-        p.datos.suplentes = p.datos.suplentes.slice(0, suplentes);
-        await page.evaluate((p) => window.__pintarCartel?.(p), p);
-        const cartel = page.locator("[data-listo] [data-cartel]");
-        await expect(cartel.locator("ol li[data-lectura-fila]")).toHaveCount(11);
-        expect(await conflictosLectura(cartel)).toEqual([]);
-        await sinDesbordes(cartel, false);
-        await capturaCompleta(cartel, {
-          path: info.outputPath(`once-retrato-${suplentes}-${invertido}-nombre-${i}.png`),
-        });
-      }
-});
-
 test("Lectura capacidad: listas y anuncios excesivos avisan y no generan PNG recortado", async ({
   page,
   request,
   browserName,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   const casos: PeticionCartel[] = [];
   // La clasificación ya no desborda: la tabla encoge filas y nombres hasta con 20 equipos de
   // nombre largo, y el PNG sale.
@@ -411,55 +336,17 @@ test("Lectura capacidad: listas y anuncios excesivos avisan y no generan PNG rec
   }
 });
 
-test("Lectura resultado: goleadores del 8-3 no invaden fecha ni patrocinadores", async ({
-  page,
-  request,
-}, info) => {
-  const p = structuredClone(casoLectura("resultado", "C.D. Berres"));
-  if (p.plantilla !== "resultado") throw new Error("plantilla");
-  p.datos.goles = [
-    ...[
-      "GARCIA REY, ALEJANDRO",
-      "LOPEZ PEDREIRA, SERGIO",
-      "CERVANTES HERNANDEZ, GRECO SALOMON",
-      "SANCHEZ MUNERA, LUIS ALBEIRO",
-      "RAMOS GONZALEZ, RODRIGO",
-    ].map((jugador, i) => ({
-      jugador,
-      minuto: String(16 + i * 17),
-      lado: "local" as const,
-      tipo: "gol" as const,
-    })),
-    { jugador: "Fury", minuto: "57", lado: "visitante", tipo: "gol" },
-    { jugador: "Iago SR", minuto: "75", lado: "visitante", tipo: "gol" },
-    { jugador: "Iago SR", minuto: "85", lado: "visitante", tipo: "gol" },
-  ];
-  await page.goto("/render/cartel");
-  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
-  await page.evaluate((p) => window.__pintarCartel?.(p), p);
-  const cartel = page.locator("[data-listo] [data-cartel]");
-  expect(await conflictosLectura(cartel)).toEqual([]);
-  await expect(cartel.locator("[data-cartel-aviso]")).toHaveCount(0);
-  await sinDesbordes(cartel, false);
-  await capturaCompleta(cartel, { path: info.outputPath("resultado-goleadores-reales.png") });
-  const r = await request.post("/api/carteles/png", { data: p });
-  expect(r.ok()).toBe(true);
-});
-
-test("Lectura PNG: once, alineación y clasificación normales siguen exportando a doble resolución", async ({
+test("Lectura PNG: once y clasificación normales siguen exportando a doble resolución", async ({
   request,
 }) => {
-  test.setTimeout(60000);
-  for (const plantilla of ["once", "alineacion", "clasificacion"] as const) {
+  test.setTimeout(limite(60000));
+  for (const plantilla of ["campo", "clasificacion"] as const) {
     const r = await request.post("/api/carteles/png", {
       data: casoLectura(plantilla, "S.D.C. Recesende"),
     });
     expect(r.ok()).toBe(true);
     const png = await r.body();
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
-      2160,
-      plantilla === "alineacion" ? 3840 : 2700,
-    ]);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 2700]);
   }
 });
 
@@ -480,39 +367,10 @@ test("Lectura: comprobación detecta nombre agrandado que invade fila vecina", a
   expect((await conflictosLectura(cartel)).length).toBeGreaterThan(0);
 });
 
-test("Lectura fondos: campo a lienzo completo y texto sin colisiones sobre foto clara", async ({
-  page,
-}, info) => {
-  const campo =
-    "data:image/svg+xml," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#b8e49a"/><path d="M40 40h1520v820H40zM800 40v820" stroke="white" fill="none" stroke-width="20"/></svg>',
-    );
-  await page.goto("/render/cartel");
-  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
-  for (const plantilla of ["once", "alineacion"] as const) {
-    const p = casoLectura(plantilla, NOMBRES_LECTURA.at(-1)!);
-    if (p.plantilla === "once") {
-      p.datos.modoFoto = "fondo";
-      p.datos.foto = { url: campo, x: 0.3, y: 0.7, zoom: 1.2 };
-    } else if (p.plantilla === "alineacion")
-      p.datos.foto = { url: campo, x: 0.3, y: 0.7, estilo: "color" };
-    await page.evaluate((p) => window.__pintarCartel?.(p), p);
-    const cartel = page.locator("[data-listo] [data-cartel]");
-    await expect(cartel.locator("[data-foto-fondo] img")).toBeVisible();
-    const fondo = await cartel.locator("[data-foto-fondo]").boundingBox();
-    expect(fondo?.width).toBe(1080);
-    expect(fondo?.height).toBe(plantilla === "alineacion" ? 1920 : 1350);
-    expect(await conflictosLectura(cartel)).toEqual([]);
-    await sinDesbordes(cartel, plantilla === "alineacion");
-    await capturaCompleta(cartel, { path: info.outputPath(plantilla + "-campo-claro.png") });
-  }
-});
-
 test("PNG real de portada y lámina: doble resolución en publicación e historia", async ({
   request,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(limite(90000));
   for (const formato of ["publicacion", "historia"] as const)
     for (const plantilla of ["proximos", "partido"] as const) {
       const datos = {
@@ -588,7 +446,7 @@ async function sinDesbordes(cartel: Locator, historia: boolean) {
 test("Axenda: 1, 2, 3 y 4 partidos ocupan portada, nombres largos y zonas seguras", async ({
   page,
 }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -628,6 +486,67 @@ test("Axenda: 1, 2, 3 y 4 partidos ocupan portada, nombres largos y zonas segura
     }
 });
 
+test("Axenda: hora y campo por confirmar se dicen sin desbordar portada ni lámina", async ({
+  page,
+}, info) => {
+  test.setTimeout(limite(120000));
+  await page.goto("/render/cartel");
+  await page.waitForFunction(() => typeof window.__pintarCartel === "function");
+  for (const formato of ["publicacion", "historia"] as const) {
+    for (const cantidad of [1, 2, 4]) {
+      const p: PeticionCartel = {
+        plantilla: "proximos",
+        formato,
+        datos: {
+          ...logos,
+          partidos: Array.from({ length: cantidad }, (_, i) => ({
+            categoria: i % 2 ? "Veteranos" : "Senior",
+            local: club,
+            visitante: rival(i),
+            fecha: i === 1 ? "" : "2026-12-06",
+            hora: "",
+            campo: "",
+          })),
+        },
+      };
+      await page.evaluate((p) => window.__pintarCartel?.(p), p);
+      const cartel = page.locator("[data-listo] [data-cartel]");
+      await expect(cartel.locator("[data-axenda-partido]")).toHaveCount(cantidad);
+      await expect(cartel).toContainText("Hora por confirmar");
+      if (cantidad > 1) await expect(cartel).toContainText("Data e hora por confirmar");
+      await sinDesbordes(cartel, formato === "historia");
+      await capturaCompleta(cartel, {
+        path: info.outputPath(`portada-por-confirmar-${cantidad}-${formato}.png`),
+      });
+    }
+    const p: PeticionCartel = {
+      plantilla: "partido",
+      formato,
+      composicion: "diagonal",
+      datos: {
+        ...logos,
+        local: club,
+        visitante: rival(0),
+        categoria: "Senior",
+        competicion: "Terceira Galicia — Grupo Santiago de Compostela",
+        jornada: "12",
+        fecha: "2026-12-06",
+        hora: "",
+        campo: "",
+        localidad: "",
+        contexto,
+      },
+    };
+    await page.evaluate((p) => window.__pintarCartel?.(p), p);
+    const cartel = page.locator("[data-listo] [data-cartel]");
+    await expect(cartel).toContainText("Hora por confirmar");
+    await expect(cartel).toContainText("Campo por confirmar");
+    await sinDesbordes(cartel, formato === "historia");
+    await nombresSobreLaFecha(cartel);
+    await capturaCompleta(cartel, { path: info.outputPath(`partido-por-confirmar-${formato}.png`) });
+  }
+});
+
 /** Ningún nombre de equipo, por largo que sea, baja hasta la línea de fecha y hora. */
 async function nombresSobreLaFecha(cartel: Locator) {
   const medidas = await cartel.evaluate((el) => {
@@ -651,7 +570,7 @@ async function nombresSobreLaFecha(cartel: Locator) {
 }
 
 test("Partido: nombres de rival cortos y largos nunca pisan la fecha", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -689,7 +608,7 @@ test("Partido: nombres de rival cortos y largos nunca pisan la fecha", async ({ 
 });
 
 test("Partido: sin fecha, contexto completo, parcial o ausente", async ({ page }, info) => {
-  test.setTimeout(120000);
+  test.setTimeout(limite(120000));
   await page.goto("/render/cartel");
   await page.waitForFunction(() => typeof window.__pintarCartel === "function");
   for (const formato of ["publicacion", "historia"] as const)
@@ -742,7 +661,11 @@ test("Partido: sin fecha, contexto completo, parcial o ausente", async ({ page }
 
 /** Detecta también PNG de WebKit con la parte exterior del viewport transparente. */
 async function capturaCompleta(cartel: Locator, opciones: Parameters<Locator["screenshot"]>[0]) {
-  const png = await cartel.screenshot(opciones);
+  // WebKit, tras muchos minutos de suite, devuelve a veces un PNG vacío: se repite la captura.
+  let png = await cartel.screenshot(opciones);
+  for (let intento = 0; png.length === 0 && intento < 2; intento++)
+    png = await cartel.screenshot(opciones);
+  expect(png.length, "WebKit devolvió una captura vacía").toBeGreaterThan(0);
   const meta = await sharp(png).metadata();
   const { data, info } = await sharp(png)
     .extract({ left: meta.width! - 1, top: 0, width: 1, height: meta.height! })

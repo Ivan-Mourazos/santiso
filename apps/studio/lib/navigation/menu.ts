@@ -161,7 +161,6 @@ export const MENU: readonly PestanaMenu[] = [
       {
         titulo: "Antes del partido",
         entradas: [
-          cartel("partido", "Cartel de partido", "Día, hora y campo", I.megafono),
           cartel("proximos", "Próximos partidos", "Agenda del finde", I.calendario),
         ],
       },

@@ -33,7 +33,13 @@ const lineas = (texto: string) =>
  * en amarillo es el protagonista; con Baúl, el cartel va a dos columnas. Fondo del club, solo
  * el escudo: sin patrocinadores ni otros logos.
  */
-export function CartelLoteria({ datos }: { datos: DatosLoteria }) {
+export function CartelLoteria({
+  datos,
+  historia = false,
+}: {
+  datos: DatosLoteria;
+  historia?: boolean;
+}) {
   const sorteo = SORTEOS_LOTERIA[datos.sorteo];
   // El del Neno se juega en xaneiro: el ano seguinte ao da tempada.
   const anio = datos.sorteo === "neno" ? datos.anio + 1 : datos.anio;
@@ -109,22 +115,15 @@ export function CartelLoteria({ datos }: { datos: DatosLoteria }) {
     <Base
       compacto
       variante="club"
+      historia={historia}
+      className={historia ? s.historia : undefined}
       izquierda={{ escudo: datos.escudoClub, propio: true, color: "#f5c518" }}
+      cabecera={{ titulo, subtitulo }}
+      escudoEsquina={datos.escudoClub}
       institucionales={[]}
       patrocinadores={[]}
     >
       <div className={`${s.contenido} ${baul ? s.conBaul : ""}`}>
-        <header className={s.cabecera} data-lectura-bloque>
-          {datos.escudoClub && <img className={s.escudo} src={datos.escudoClub} alt="" />}
-          <div className={s.cabeceraTexto}>
-            <div className={s.club}>UNIÓN DEPORTIVA SANTISO</div>
-            <h1 className={`${b.display} ${s.titulo}`} data-lectura-columna>
-              {titulo.toUpperCase()}
-            </h1>
-            <div className={s.subtitulo}>{subtitulo.toUpperCase()}</div>
-          </div>
-        </header>
-
         <div className={s.cuerpo}>
           {loteria}
           {baul && (
