@@ -5,7 +5,12 @@ import { avisoTitulares, TITULARES } from "@/lib/alineacion/modelo";
 import { LIMITE_INSTAGRAM, textoInstagram } from "@/lib/cartel/instagram";
 
 // UI Components & Hooks
-import { TEMAS_MULTIUSOS, TEMPLATES, type MultiusosTema, type TemplateId } from "./cartel/types";
+import {
+  TEMPLATES,
+  TIPOS_COMUNICADO,
+  type TemplateId,
+  type TipoComunicado,
+} from "./cartel/types";
 import { useCartelForm } from "./cartel/useCartelForm";
 import { useOptionalStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -16,7 +21,7 @@ import { useCartelAssets } from "./cartel/useCartelAssets";
 import { FormCronoloxia } from "./cartel/FormCronoloxia";
 import { FormProximos } from "./cartel/FormProximos";
 import PilotoCartel from "./cartel/PilotoCartel";
-import { FormMultiusos, TEMAS } from "./cartel/FormMultiusos";
+import { FormMultiusos } from "./cartel/FormMultiusos";
 import { Toggle } from "./cartel/Common";
 import { FormClasificacion } from "./cartel/FormClasificacion";
 import { FormComunicado } from "./cartel/FormComunicado";
@@ -28,7 +33,6 @@ import { EditorTactico } from "./cartel/EditorTactico";
 import { useDespues } from "./cartel/useDespues";
 import { Flecha, Collapsible } from "@/components/ui/foundation/Collapsible";
 import { EventosPartido } from "./cartel/EventosPartido";
-import { Select } from "@/components/ui/foundation/Fields";
 import type { FormatoCartel } from "@/lib/cartel2/modelo";
 
 interface Props {
@@ -94,11 +98,11 @@ export default function GeneradorCartel({
     loadMatchFromDb(m);
     studio?.setParams({ partido: m.id }, true);
   };
-  // Fichajes, comunicados y celebraciones son el anuncio con su tema ya puesto.
+  // Un enlace antiguo de parte médico o comunicado llega a Comunicado con su tipo ya puesto.
   useEffect(() => {
-    if (tipo === "multiusos" && temaInicial && TEMAS_MULTIUSOS.includes(temaInicial))
-      set("multiusosTema", temaInicial as MultiusosTema);
-    // Solo al abrir: después el tema lo cambia quien hace el cartel.
+    if (tipo === "comunicado" && temaInicial && TIPOS_COMUNICADO.includes(temaInicial as never))
+      set("comunicadoTipo", temaInicial as TipoComunicado);
+    // Solo al abrir: después el tipo lo cambia quien hace el cartel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [copied, setCopied] = useState(false);
@@ -243,14 +247,12 @@ export default function GeneradorCartel({
                 </summary>
                 <div className={styles.seccionContenido}>
                   <SelectorFormato formato={formato} onChange={setFormato} />
-                  {despues.guardados ? (
+                  {despues.cargado ? (
                     <PaqueteDespues
                       key={despues.partidoId}
-                      partidoId={despues.partidoId!}
-                      guardados={despues.guardados}
-                      preparar={despues.preparar}
-                      firma={despues.firma}
-                      antesDeGuardar={despues.guardarFinal}
+                      peticiones={despues.peticiones}
+                      lista={despues.listo}
+                      antesDePreparar={despues.guardarFinal}
                       formato={formato}
                       soloResultado={Boolean(form.actaPendiente)}
                       showToast={showToast}
@@ -268,9 +270,9 @@ export default function GeneradorCartel({
                       )}
                     />
                   ) : (
-                    <LoadingState title="Cargando carteles del partido…" />
+                    <LoadingState title="Cargando el once del partido…" />
                   )}
-                  {despues.guardados && !form.actaPendiente && (
+                  {despues.cargado && !form.actaPendiente && (
                     <>
                       {despues.faltan > 0 && (
                         <p role="status">{avisoTitulares(TITULARES - despues.faltan)}</p>
@@ -294,10 +296,10 @@ export default function GeneradorCartel({
                       </details>
                     </>
                   )}
-                  {despues.guardados && textoGenerado && instagram}
+                  {despues.cargado && textoGenerado && instagram}
                 </div>
               </details>
-              {despues.guardados && !form.actaPendiente && (
+              {despues.cargado && !form.actaPendiente && (
                 <details className={styles.seccion} name="despues">
                   <summary>
                     <span>
@@ -381,20 +383,6 @@ export default function GeneradorCartel({
                   onClick={() => set("fichaxeConEscudo", !form.fichaxeConEscudo)}
                 />
               </div>
-            )}
-            {/* Celebración llega con su tema desde el catálogo; los demás, aquí. */}
-            {tipo === "multiusos" && (
-              <Select
-                label="Tema visual"
-                value={form.multiusosTema}
-                onChange={(e) => set("multiusosTema", e.target.value as MultiusosTema)}
-              >
-                {TEMAS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
             )}
             <div className={styles.acciones}>
               <Button variant="secondary" onClick={resetForm}>

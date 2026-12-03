@@ -13,7 +13,11 @@ export const PASOS_CARTEL_PARTIDO = [
 export type PasoCartelPartido = (typeof PASOS_CARTEL_PARTIDO)[number];
 export const FORMATOS_CARTEL_PARTIDO = ["publicacion", "historia"] as const;
 
-/** Un PNG por paso y formato; la petición permite reabrirlo sin perder los ajustes manuales. */
+/**
+ * Un PNG por paso y formato; la petición permite reabrirlo sin perder los ajustes manuales.
+ * Inactiva desde el 03/12/2026: los carteles se pintan en vivo y nada la lee ni la escribe. Se
+ * conserva, sin migración, con lo que ya tenía.
+ */
 export const cartelesPartido = sqliteTable(
   "carteles_partido",
   {

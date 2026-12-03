@@ -9,12 +9,10 @@ import type { Colocacion } from "@/lib/cartel2/tactica";
 import { claveJugador as clave, onceDespues } from "@/lib/cartel2/despues";
 import type { Player } from "@/lib/cartel/types";
 import { sinConexion } from "@/lib/resultado";
-import { cargarCartelesPartido } from "@/lib/server/acciones/carteles-guardados";
 import { cargarColocacion, guardarColocacion } from "@/lib/server/acciones/colocacion";
 import type { SelectorMatch } from "./Common";
 import type { JugadorTactico } from "./EditorTactico";
-import type { GuardadosDespues } from "./PaqueteDespues";
-import { exportable, useColoresEscudos } from "./PilotoCartel";
+import { useColoresEscudos } from "./PilotoCartel";
 import type { AssetUrls, FormState } from "./types";
 import type { CartelTeam } from "./useCartelForm";
 
@@ -22,9 +20,9 @@ import type { CartelTeam } from "./useCartelForm";
 const conNombre = (lista: Player[]) => lista.filter((j) => j.nome.trim());
 
 /**
- * Lo que necesita la pantalla «Después del partido»: los carteles guardados del Resultado y de
- * O Noso 11, el once colocado en el campo (el guardado después del partido; si no, el de antes,
- * ajustado a los titulares del acta) y las dos peticiones del carrusel.
+ * Lo que necesita la pantalla «Después del partido»: el once colocado en el campo (el guardado
+ * después del partido; si no, el de antes, ajustado a los titulares del acta) y las dos
+ * peticiones del carrusel, que se pinta en vivo (sin carteles guardados por partido).
  */
 export function useDespues({
   form,
@@ -47,7 +45,6 @@ export function useDespues({
   const partidoId = partido?.id ?? null;
   const [cargado, setCargado] = useState<{
     partidoId: string;
-    guardados: GuardadosDespues;
     final: Colocacion | null;
     previa: Colocacion | null;
   } | null>(null);
@@ -60,15 +57,12 @@ export function useDespues({
     const partidoId = partido.id;
     let vigente = true;
     void Promise.all([
-      cargarCartelesPartido([partidoId]).catch(sinConexion),
       cargarColocacion(partidoId, "final").catch(sinConexion),
       cargarColocacion(partidoId, "previa").catch(sinConexion),
-    ]).then(([carteles, final, previa]) => {
+    ]).then(([final, previa]) => {
       if (!vigente) return;
-      const deEste = carteles.ok ? (carteles.datos[partidoId] ?? {}) : {};
       setCargado({
         partidoId,
-        guardados: { resultado: deEste.resultado ?? [], noso11: deEste.noso11 ?? [] },
         final: final.ok ? final.datos : null,
         previa: previa.ok ? previa.datos : null,
       });
@@ -120,25 +114,12 @@ export function useDespues({
     resultado: peticionDeFormulario("cronoloxia", formulario, r, opciones),
     noso11: peticionDeFormulario("noso11", formulario, r, { ...opciones, colocacion }),
   };
-  const firma = {
-    resultado: JSON.stringify(peticiones.resultado.datos),
-    noso11: JSON.stringify(peticiones.noso11.datos),
-  };
   const listo =
     jugadoresPartidoId === partidoId &&
     datos !== null &&
     [form.rivalEscudoUrl, ...form.matches.map((m) => m.rivalEscudoUrl)]
       .filter(Boolean)
       .every((url) => url in colores);
-
-  async function preparar() {
-    if (!listo) return null;
-    const [resultado, noso11] = await Promise.all([
-      exportable(peticiones.resultado),
-      exportable(peticiones.noso11),
-    ]);
-    return { resultado, noso11 };
-  }
 
   /** Guarda la colocación de O Noso 11 (solo los jugadores de la base: los escritos a mano no). */
   async function guardarFinal(): Promise<string | null> {
@@ -154,14 +135,16 @@ export function useDespues({
 
   return {
     partidoId,
-    guardados: listo ? datos.guardados : null,
+    /** Colocaciones leídas: ya se puede enseñar el carrusel. */
+    cargado: datos !== null,
+    /** Todo leído (jugadores del acta y colores): la vista previa es la definitiva. */
+    listo,
+    peticiones,
     formulario,
-    firma,
     sinActa,
     colocacion,
     jugadores,
     cambiarColocacion,
-    preparar,
     guardarFinal,
     faltan: Math.max(0, 11 - titulares.length),
     sinMarcador: partido?.goles_local == null || partido.goles_visitante == null,

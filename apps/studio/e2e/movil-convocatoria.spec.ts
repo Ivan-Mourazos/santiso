@@ -142,9 +142,12 @@ test("once inicial con nombres largos y doce suplentes: se genera y se lee enter
     color: "#f5c518",
     relieve: false,
   };
+  // Once inicial en historia 9:16 (el cartel de alineación antiguo se retiró el 03/12/2026).
   const peticion: PeticionCartel = {
-    plantilla: "alineacion",
+    plantilla: "campo",
+    formato: "historia",
     datos: {
+      momento: "previa",
       institucionales: [],
       patrocinadores: [],
       categoria: "Senior",
@@ -156,10 +159,14 @@ test("once inicial con nombres largos y doce suplentes: se genera y se lee enter
       fecha: "2026-10-18",
       hora: "17:00",
       campo: "Municipal de Santiso",
-      titulares: Array.from({ length: 11 }, (_, i) => ({
+      golesClub: null,
+      golesRival: null,
+      sistema: "4-4-2",
+      huecos: Array.from({ length: 11 }, (_, i) => ({
         dorsal: String(10 + i),
         nombre: `Sergio Vázquez Lorenzo ${i}`,
         capitan: i === 0,
+        portero: i === 0,
       })),
       suplentes: Array.from({ length: 12 }, (_, i) => ({
         dorsal: String(30 + i),

@@ -81,7 +81,7 @@ test("Adestramentos deja espacio entre Pasar lista de hoy y el listado", async (
   expect((await siguiente.boundingBox())!.y - (boton.y + boton.height)).toBeGreaterThanOrEqual(8);
 });
 
-test("Resultado y O Noso 11 muestran sus previsualizaciones y estados en orden", async ({ page }) => {
+test("Resultado y O Noso 11 muestran sus previsualizaciones en orden", async ({ page }) => {
   await page.goto("/admin/carteles?plantilla=despues");
   const jornadas = page.getByRole("combobox", { name: "Jornada", exact: true });
   await expect(jornadas).toBeVisible();
@@ -94,7 +94,8 @@ test("Resultado y O Noso 11 muestran sus previsualizaciones y estados en orden",
   for (const [i, nombre] of ["1 · Resultado", "2 · O Noso 11"].entries()) {
     const pieza = piezas.nth(i);
     await expect(pieza.getByRole("heading", { name: nombre })).toBeVisible();
-    await expect(pieza.getByRole("status")).toHaveText(/^(Falta|Lista|Hay cambios)$/);
     await expect(pieza.locator("[data-vista-cartel] [data-cartel]")).toBeVisible();
   }
+  // Sin guardado por partido: el carrusel se prepara al momento con lo que se ve.
+  await expect(page.getByRole("button", { name: "Preparar carrusel", exact: true })).toBeVisible();
 });

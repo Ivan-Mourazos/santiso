@@ -94,10 +94,8 @@ const DEFAULT_FORM: FormState = {
   jugadorYOffset: 0.5,
   jugadorZoom: 1.0,
   showCarouselIndicator: true,
-  noso11Flip: false,
   titulares: Array.from({ length: 11 }, mkPlayer),
   suplentes: Array.from({ length: 5 }, mkPlayer),
-  multiusosTema: "celebracion",
   // Sin datos inventados: el ejemplo va de marcador de posición en el formulario.
   multiusosTitulo: "",
   multiusosTexto: "",
@@ -180,10 +178,6 @@ export function useCartelForm(
   const fotoDeFichaRef = useRef("");
   const fileUrlRef = useRef<string>("");
   const matchFileUrlsRef = useRef<Record<number, string>>({});
-  const multiImg1Ref = useRef<string>("");
-  const multiImg2Ref = useRef<string>("");
-  /** Fotos de la lotaría (décimo y Baúl) en memoria, por campo, para liberarlas. */
-  const fotosLoteriaRef = useRef<Partial<Record<FotoLoteria, string>>>({});
 
   useEffect(() => {
     catalogRef.current = competicionesCatalog;
@@ -246,9 +240,6 @@ export function useCartelForm(
       Object.values(escudosPartidos).forEach((url) => {
         if (url) URL.revokeObjectURL(url);
       });
-      if (multiImg1Ref.current) URL.revokeObjectURL(multiImg1Ref.current);
-      if (multiImg2Ref.current) URL.revokeObjectURL(multiImg2Ref.current);
-      Object.values(fotosLoteriaRef.current).forEach((url) => url && URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -290,16 +281,6 @@ export function useCartelForm(
       URL.revokeObjectURL(fileUrlRef.current);
       fileUrlRef.current = "";
     }
-    if (multiImg1Ref.current) {
-      URL.revokeObjectURL(multiImg1Ref.current);
-      multiImg1Ref.current = "";
-    }
-    if (multiImg2Ref.current) {
-      URL.revokeObjectURL(multiImg2Ref.current);
-      multiImg2Ref.current = "";
-    }
-    Object.values(fotosLoteriaRef.current).forEach((url) => url && URL.revokeObjectURL(url));
-    fotosLoteriaRef.current = {};
   }
 
   function handleRivalSelect(nombre: string) {
@@ -532,13 +513,7 @@ export function useCartelForm(
    * móvil entera (10–20 MB) no cabría en la petición del PNG y no se podría compartir.
    */
   async function handleMultiusosFile(num: 1 | 2, file: File | null) {
-    const ref = num === 1 ? multiImg1Ref : multiImg2Ref;
     const key = num === 1 ? "multiusosImg1Url" : "multiusosImg2Url";
-
-    if (ref.current) {
-      URL.revokeObjectURL(ref.current);
-      ref.current = "";
-    }
     if (!file) {
       set(key, "");
       return true;
@@ -553,9 +528,6 @@ export function useCartelForm(
 
   /** Foto del décimo o de la cesta del Baúl, reducida al tamaño del cartel. */
   async function handleLoteriaFile(campo: FotoLoteria, file: File | null) {
-    const anterior = fotosLoteriaRef.current[campo];
-    if (anterior) URL.revokeObjectURL(anterior);
-    fotosLoteriaRef.current[campo] = "";
     let url = "";
     try {
       url = file ? await prepararFotoSubida(file) : "";

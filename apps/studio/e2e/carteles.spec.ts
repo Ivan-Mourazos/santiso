@@ -76,6 +76,25 @@ test("un enlace antiguo al cartel de partido abre Próximos y corrige la direcci
   await expect(page.getByRole("region", { name: "Carrusel Axenda" })).toBeVisible();
 });
 
+test("los temas retirados del anuncio abren su cartel equivalente", async ({ page }) => {
+  test.setTimeout(60000);
+  for (const [tema, plantilla, titulo, tipo] of [
+    ["medico", "comunicado", "Comunicado", "medico"],
+    ["formal", "comunicado", "Comunicado", "oficial"],
+    ["despedida", "comunicado", "Comunicado", "oficial"],
+    ["fichaje", "fichaxe", "Fichaje", null],
+  ] as const) {
+    await page.goto(`/admin/carteles?plantilla=multiusos&tema=${tema}`);
+    await expect(page, tema).toHaveURL(new RegExp(`plantilla=${plantilla}`), { timeout: 20000 });
+    await expect(page.getByRole("heading", { level: 1, name: titulo }), tema).toBeVisible();
+    if (tipo) await expect(page.getByLabel("Qué es"), tema).toHaveValue(tipo);
+  }
+  // La celebración sigue siendo el anuncio, sin elegir tema.
+  await page.goto("/admin/carteles?plantilla=multiusos&tema=celebracion");
+  await expect(page.getByRole("heading", { level: 1, name: "Celebración" })).toBeVisible();
+  await expect(page.getByLabel("Tema visual")).toHaveCount(0);
+});
+
 // Solo escritorio (decisión del usuario, 28/09/2026): de monitor pequeño en adelante.
 for (const ancho of [1280, 1920]) {
   test(`la pantalla de carteles cabe a ${ancho}px`, async ({ page }) => {

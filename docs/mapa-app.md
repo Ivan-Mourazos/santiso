@@ -50,15 +50,15 @@ Subnavegación arriba: Partidos · Clasificación · Goleadores · Estadísticas
 | Código | Pantalla | Ruta | Qué se hace | Decisión |
 |---|---|---|---|---|
 | C0 | Catálogo | `carteles` | Lista de carteles por grupos || **se queda 18/11**: la Lotaría ya va la última de su grupo. **02/12**: «Convocatoria · Senior» y «Once · Senior»; desde Veteranos no salen |
-| C1 | Resultado e O Noso 11 | `carteles?plantilla=despues` | Resultado arriba (equipos → su ficha, ✎ cambiar partido) y dos desplegables: Carteles (vistas, descargar uno o los 2, once, texto) y Eventos | **hecho 15/11**: eventos en una línea con hoja para editar; fuera «Logos y patrocinadores» en todos los carteles |
+| C1 | Resultado e O Noso 11 | `carteles?plantilla=despues` | Resultado arriba (equipos → su ficha, ✎ cambiar partido) y dos desplegables: Carteles (vistas, descargar uno o los 2, once, texto) y Eventos | **hecho 15/11**: eventos en una línea con hoja para editar; fuera «Logos y patrocinadores» en todos los carteles. **03/12**: carrusel en vivo, sin guardado por partido («Preparar carrusel»); `carteles_partido` queda inactiva |
 | C2 | Cartel de partido | `?plantilla=partido` | Día, hora y campo || **retirado 02/12**: lo cubre el carrusel de C3 (una lámina por partido); el enlace abre Próximos |
 | C3 | Próximos partidos | `?plantilla=proximos` | Agenda del finde || **hecho 18/11**: se rellena solo al abrir si está vacío; fuera «Rellenar…» y «Ayuda para rellenar». **02/12**: formato 4:5 · 9:16 arriba; vista previa deslizable de portada y láminas; compartir el carrusel o una imagen suelta; subir, bajar y quitar partidos; «por confirmar» sin hora o campo |
 | C4 | Clasificación | `?plantilla=clasificacion` | Cartel de la tabla || **hecho 18/11**: Senior/Veteranos en dos botones; fuera «Modo de datos» y «Previsualización de datos»; «Hacerla a mano» al pie; ya no sale el «non cabe» falso en el móvil |
 | C5 | Fichaje | `?plantilla=fichaxe` | Altas y renovaciones || **hecho 18/11**: «Escudo pequeño arriba» a Más opciones; rótulo «En grande» |
 | C6 | Comunicado | `?plantilla=comunicado` | Aviso del club || **hecho 18/11**: fecha de hoy por defecto |
-| C7 | Celebración | `?plantilla=multiusos&tema=celebracion` | Títulos y fiestas || **hecho 18/11**: «Tema visual» a Más opciones; Senior/Veteranos en dos botones |
+| C7 | Celebración | `?plantilla=multiusos&tema=celebracion` | Títulos y fiestas || **hecho 18/11**: Senior/Veteranos en dos botones. **03/12**: solo celebraciones; los temas parte médico, fichaje y comunicado se retiraron y sus enlaces abren C6 (con su tipo) o C5 |
 | C8 | Lotaría | `?plantilla=loteria` | Nadal e Neno || **se queda 18/11**: solo los nombres de botón comunes |
-| C9 | Restos sin menú | `?plantilla=resumo` / `cronoloxia` / `noso11` | Plantillas viejas, solo por dirección | |
+| C9 | Restos sin menú | `?plantilla=resumo` / `cronoloxia` / `noso11` | Plantillas viejas, solo por dirección | **retirado 03/12**: sus enlaces abren C1; fuera las plantillas «resultado», «once» y «alineación» del motor |
 
 Todas comparten: formulario + vista previa + formato (4:5 / 9:16) + texto para Instagram.
 

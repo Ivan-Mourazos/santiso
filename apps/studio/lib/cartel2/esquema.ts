@@ -7,7 +7,6 @@ import { SISTEMAS } from "./tactica";
 import {
   COMPOSICIONES,
   SORTEOS_LOTERIA,
-  TEMAS_ANUNCIO,
   TIPOS_COMUNICADO,
   TIPOS_EVENTO,
   TIPOS_FICHAXE,
@@ -75,30 +74,6 @@ const partido = z.object({
   }),
 });
 
-const resultado = z.object({
-  plantilla: z.literal("resultado"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    local: equipo,
-    visitante: equipo,
-    golesLocal: entero,
-    golesVisitante: entero,
-    goles: z
-      .array(
-        z.object({
-          minuto: texto(10),
-          jugador: texto(120),
-          lado,
-          tipo: z.enum(["gol", "penalti", "propia"]),
-        }),
-      )
-      .max(40),
-    fecha: texto(10),
-    campo: texto(),
-  }),
-});
-
 const cronoloxia = z.object({
   plantilla: z.literal("cronoloxia"),
   formato,
@@ -151,41 +126,6 @@ const proximos = z.object({
 });
 
 const jugador = z.object({ dorsal: texto(4), nombre: texto(120), capitan: z.boolean() });
-const once = z.object({
-  plantilla: z.literal("once"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    club: equipo,
-    rival: equipo.nullable(),
-    fecha: texto(10),
-    campo: texto(),
-    titulares: z.array(jugador).max(11),
-    suplentes: z.array(jugador).max(12),
-    foto: z
-      .object({ url: imagen, x: z.number(), y: z.number(), zoom: z.number().positive() })
-      .nullable(),
-    invertido: z.boolean(),
-    modoFoto: z.enum(["retrato", "fondo"]).optional(),
-  }),
-});
-
-const alineacion = z.object({
-  plantilla: z.literal("alineacion"),
-  datos: z.object({
-    ...logos,
-    ...cabecera,
-    club: equipo,
-    rival: equipo,
-    local: z.boolean(),
-    fecha: texto(10),
-    hora: texto(5),
-    campo: texto(),
-    titulares: z.array(jugador).max(11),
-    suplentes: z.array(jugador).max(12),
-  }),
-});
-
 const campo = z.object({
   plantilla: z.literal("campo"),
   formato: z.enum(["publicacion", "historia"]),
@@ -232,7 +172,6 @@ const anuncio = z.object({
   plantilla: z.literal("anuncio"),
   datos: z.object({
     ...logos,
-    tema: z.enum(Object.keys(TEMAS_ANUNCIO) as [string, ...string[]]),
     titulo: texto(200),
     texto: texto(1200),
     imagenes: z.array(imagen).max(2),
@@ -359,13 +298,10 @@ const peticion = z.discriminatedUnion("plantilla", [
   fichaxe,
   comunicado,
   partido,
-  resultado,
   cronoloxia,
   proximos,
-  once,
   anuncio,
   clasificacion,
-  alineacion,
   convocatoria,
   campo,
 ]);

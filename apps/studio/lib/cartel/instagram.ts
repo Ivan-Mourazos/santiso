@@ -74,28 +74,6 @@ function cruce(categoria: string, rival: string, santisoLocal: boolean, sep = " 
 
 // ─── Por plantilla ──────────────────────────────────────────────────────────────────────
 
-function textoPrevia(f: FormState): string {
-  const santisoLocal = f.santisoSide === "left";
-  const data = dataLonga(f.fecha);
-  const linhas = [
-    `📣 ${etiquetaCategoria(f.categoria).toUpperCase()} · ${cabeceraCompeticion(f.jornada, f.competicion)}`.replace(
-      / · $/,
-      "",
-    ),
-    "",
-    `🆚 ${cruce(f.categoria, f.rivalNombre, santisoLocal)}`,
-    `🗓️ ${data || "Data por confirmar"}${f.hora ? ` · ${f.hora} h` : ""}`,
-  ];
-  if (f.lugar.trim()) linhas.push(`📍 ${f.lugar.trim()}`);
-  linhas.push(
-    "",
-    santisoLocal ? "Vémonos no campo. Todos a animar! 💛🖤" : "Toca saír fóra. Imos con todo! 💛🖤",
-    "",
-    hashtags(f.categoria, esCopa(f.competicion) ? "#Copa" : "#Previa"),
-  );
-  return linhas.join("\n");
-}
-
 function textoProximos(f: FormState): string {
   const partidos = f.matches.filter((m) => m.rival.trim()).slice(0, 4);
   if (partidos.length === 0) return "";
@@ -146,20 +124,11 @@ function textoOnce(f: FormState): string {
   ].join("\n");
 }
 
-const TEMAS: Record<string, { cabeza: string; tag: string }> = {
-  celebracion: { cabeza: "🎉", tag: "#Celebracion" },
-  medico: { cabeza: "🩹 PARTE MÉDICO", tag: "" },
-  fichaje: { cabeza: "✍️ NOVA INCORPORACIÓN", tag: "#Fichaxe" },
-  despedida: { cabeza: "💛🖤 COMUNICADO", tag: "" },
-  formal: { cabeza: "📢 COMUNICADO OFICIAL", tag: "#Comunicado" },
-};
-
-/** Compacto: cabeza con el título, el texto tal cual se escribió y la etiqueta del club. */
+/** Celebración, compacta: el título, el texto tal cual se escribió y la etiqueta del club. */
 function textoAnuncio(f: FormState): string {
-  const tema = TEMAS[f.multiusosTema] ?? TEMAS.formal!;
   const titulo = f.multiusosTitulo.trim();
   return [
-    titulo ? `${tema.cabeza} ${titulo.toUpperCase()}`.trim() : tema.cabeza,
+    titulo ? `🎉 ${titulo.toUpperCase()}` : "🎉",
     f.multiusosTexto.trim(),
     "#UDSantiso",
   ]
@@ -234,12 +203,8 @@ function textoLoteria(f: FormState): string {
 /** Texto para el pie de la publicación del cartel; vacío si aún no hay datos con qué hacerlo. */
 export function textoInstagram(tipo: TemplateId, f: FormState): string {
   switch (tipo) {
-    case "partido":
-      return textoPrevia(f);
     case "proximos":
       return textoProximos(f);
-    case "resumo":
-      return textoResultado(f);
     case "despues":
       return textoResultado(f);
     case "cronoloxia":

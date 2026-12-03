@@ -50,7 +50,7 @@ it("reutiliza medidas de historia y mantiene publicación por defecto", () => {
   expect(medidasDe("partido", "historia")).toEqual({ ancho: 1080, alto: 1920 });
   expect(medidasDe("proximos", "historia")).toEqual({ ancho: 1080, alto: 1920 });
   expect(medidasDe("partido")).toEqual({ ancho: 1080, alto: 1350 });
-  expect(medidasDe("alineacion")).toEqual({ ancho: 1080, alto: 1920 });
+  expect(medidasDe("campo", "historia")).toEqual({ ancho: 1080, alto: 1920 });
 });
 it("rechaza quinto partido, formato desconocido y rachas inválidas", () => {
   expect(leerPeticion(portada(5))).toBeNull();

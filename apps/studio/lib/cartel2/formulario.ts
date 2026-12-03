@@ -17,10 +17,8 @@ import type {
   EventoCartel,
   JugadorOnce,
   PeticionCartel,
-  TemaAnuncio,
   TipoEvento,
 } from "./modelo";
-import { TEMAS_ANUNCIO } from "./modelo";
 import type { FormatoCartel } from "./modelo";
 import type { PreviaCartel } from "./previa";
 import { completar, depurar, type Colocacion } from "./tactica";
@@ -193,55 +191,6 @@ export function peticionDeFormulario(
     };
   };
   switch (tipo) {
-    case "partido": {
-      const previa = contexto(
-        form.partido_id,
-        form.categoria,
-        form.rivalNombre,
-        partido.santisoLocal,
-        form.competicion,
-      );
-      return {
-        plantilla: "partido",
-        composicion: opciones.composicion,
-        formato: opciones.formato,
-        datos: {
-          ...logos,
-          ...cabecera,
-          local: partido.local,
-          visitante: partido.visitante,
-          fecha: form.fecha,
-          hora: form.hora,
-          campo: form.lugar,
-          ...previa,
-          localidad: form.localidad ?? previa.localidad ?? "",
-        },
-      };
-    }
-    case "resumo": {
-      const goles = eventos(form.events, partido.santisoLocal).filter(
-        (e) => e.tipo === "gol" || e.tipo === "penalti" || e.tipo === "propia",
-      );
-      return {
-        plantilla: "resultado",
-        datos: {
-          ...logos,
-          ...cabecera,
-          local: partido.local,
-          visitante: partido.visitante,
-          golesLocal: numero(form.golesLocal),
-          golesVisitante: numero(form.golesRival),
-          goles: goles.map((g) => ({
-            minuto: g.minuto,
-            jugador: g.jugador,
-            lado: g.lado,
-            tipo: g.tipo as "gol" | "penalti" | "propia",
-          })),
-          fecha: form.fecha,
-          campo: form.estadio || form.lugar,
-        },
-      };
-    }
     // El carrusel de después empieza por el Resultado (la línea de tiempo).
     case "despues":
     case "cronoloxia":
@@ -354,14 +303,8 @@ export function peticionDeFormulario(
       return {
         plantilla: "anuncio",
         datos: {
-          // Comunicados, partes médicos y fichajes van serios, sin logos de patrocinadores ni
-          // de instituciones (decisión del club, 18/10/2026). Las celebraciones sí los llevan.
-          ...(["formal", "medico", "fichaje"].includes(form.multiusosTema)
-            ? { institucionales: [], patrocinadores: [] }
-            : logos),
-          tema: (form.multiusosTema in TEMAS_ANUNCIO
-            ? form.multiusosTema
-            : "formal") as TemaAnuncio,
+          // Solo celebraciones (los avisos serios van en Comunicado): llevan todos los logos.
+          ...logos,
           titulo: form.multiusosTitulo.trim(),
           texto: form.multiusosTexto.trim(),
           imagenes: [form.multiusosImg1Url, form.multiusosImg2Url].filter(Boolean),

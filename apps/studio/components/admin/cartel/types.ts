@@ -6,13 +6,11 @@
 import type { CronEvent, DatosClasificacion, NextMatch, Player } from "@/lib/cartel/types";
 
 export const TEMPLATES = [
-  { id: "partido", label: "Cartel de partido", emoji: "⚽" },
-  { id: "resumo", label: "Resultado", emoji: "📊" },
   { id: "cronoloxia", label: "Cronoloxía", emoji: "📋" },
   { id: "proximos", label: "Próximos partidos", emoji: "📅" },
   { id: "noso11", label: "O Noso 11", emoji: "👕" },
   { id: "despues", label: "Resultado e O Noso 11", emoji: "📸" },
-  { id: "multiusos", label: "Anuncio", emoji: "📢" },
+  { id: "multiusos", label: "Celebración", emoji: "🎉" },
   { id: "clasificacion", label: "Clasificación", emoji: "📈" },
   { id: "fichaxe", label: "Fichaje", emoji: "✍️" },
   { id: "comunicado", label: "Comunicado", emoji: "📢" },
@@ -25,8 +23,8 @@ export type TemplateId = (typeof TEMPLATES)[number]["id"];
  * Plantilla que abre `?plantilla=`. Resultado, Cronoloxía y O Noso 11 sueltos se retiraron el
  * 18/11/2026 (eran restos sin menú): un enlace guardado abre «Resultado e O Noso 11», que los
  * hace. El cartel de partido suelto se retiró el 02/12/2026: lo cubre el carrusel de Próximos,
- * que lleva una lámina por partido. Siguen en `TEMPLATES` porque los carruseles los usan por
- * dentro para dibujar.
+ * que lleva una lámina por partido. Cronoloxía y O Noso 11 siguen en `TEMPLATES` porque el
+ * carrusel de después los usa por dentro para dibujar.
  */
 export const PLANTILLAS_RETIRADAS: Readonly<Record<string, TemplateId>> = {
   resumo: "despues",
@@ -34,20 +32,39 @@ export const PLANTILLAS_RETIRADAS: Readonly<Record<string, TemplateId>> = {
   noso11: "despues",
   partido: "proximos",
 };
-export function plantillaDeDireccion(valor: string | null) {
-  const id =
-    valor && Object.hasOwn(PLANTILLAS_RETIRADAS, valor) ? PLANTILLAS_RETIRADAS[valor] : valor;
+
+/**
+ * Temas del anuncio que repetían otro cartel (03/12/2026): el anuncio queda solo para
+ * celebraciones. Un enlace antiguo (`?plantilla=multiusos&tema=…`) abre su equivalente.
+ */
+export const TEMAS_RETIRADOS: Readonly<
+  Record<string, { plantilla: TemplateId; tema: TipoComunicado | null }>
+> = {
+  medico: { plantilla: "comunicado", tema: "medico" },
+  despedida: { plantilla: "comunicado", tema: "oficial" },
+  formal: { plantilla: "comunicado", tema: "oficial" },
+  fichaje: { plantilla: "fichaxe", tema: null },
+};
+
+/** Adónde lleva una dirección con plantilla (y tema) retirados; `null` si no hay que corregirla. */
+export function destinoRetirado(
+  plantilla: string | null,
+  tema: string | null,
+): { plantilla: TemplateId; tema: string | null } | null {
+  if (plantilla === "multiusos" && tema && Object.hasOwn(TEMAS_RETIRADOS, tema))
+    return TEMAS_RETIRADOS[tema]!;
+  if (plantilla && Object.hasOwn(PLANTILLAS_RETIRADAS, plantilla))
+    return { plantilla: PLANTILLAS_RETIRADAS[plantilla]!, tema: null };
+  return null;
+}
+
+export function plantillaDeDireccion(valor: string | null, tema: string | null = null) {
+  const id = destinoRetirado(valor, tema)?.plantilla ?? valor;
   return TEMPLATES.find((t) => t.id === id) ?? null;
 }
 
-export type MultiusosTema = "celebracion" | "medico" | "fichaje" | "despedida" | "formal";
-export const TEMAS_MULTIUSOS: readonly string[] = [
-  "celebracion",
-  "medico",
-  "fichaje",
-  "despedida",
-  "formal",
-] satisfies readonly MultiusosTema[];
+export type TipoComunicado = "oficial" | "medico" | "loito";
+export const TIPOS_COMUNICADO: readonly TipoComunicado[] = ["oficial", "medico", "loito"];
 
 export interface FormState {
   actaPendiente?: boolean;
@@ -85,12 +102,9 @@ export interface FormState {
   matches: NextMatch[];
   // O Noso 11
   jugadorFotoUrl: string;
-  noso11Flip: boolean;
-  noso11FotoModo?: "retrato" | "fondo";
   titulares: Player[];
   suplentes: Player[];
-  // Multiusos
-  multiusosTema: MultiusosTema;
+  // Celebración (el antiguo «anuncio multiusos»)
   multiusosTitulo: string;
   multiusosTexto: string;
   multiusosImg1Url: string;
@@ -106,7 +120,7 @@ export interface FormState {
   /** Jugador de la plantilla con el que se rellenó el fichaje; vacío si se escribió a mano. */
   fichaxeJugadorId: string;
   // Comunicado oficial, parte médico o loito
-  comunicadoTipo: "oficial" | "medico" | "loito";
+  comunicadoTipo: TipoComunicado;
   comunicadoTitulo: string;
   comunicadoTexto: string;
   comunicadoFecha: string;

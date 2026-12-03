@@ -37,13 +37,6 @@ import { useStudio } from "./StudioContext";
 import { SelectorTema } from "./SelectorTema";
 import { TarjetasMenu } from "./TarjetasMenu";
 import styles from "./StudioShell.module.css";
-const TITULO_TEMA: Record<string, string> = {
-  fichaje: "Fichaje",
-  formal: "Comunicado",
-  medico: "Parte médico",
-  celebracion: "Celebración",
-  despedida: "Despedida",
-};
 /** Las pantallas de la competición con la subnavegación de «Liga» encima. */
 const SUBNAV_LIGA = [
   { id: "partidos", label: "Partidos" },
@@ -149,12 +142,10 @@ export function StudioShell({
       ?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [section?.id]);
   const plantilla =
-    section?.id === "carteles" ? plantillaDeDireccion(params.get("plantilla")) : null;
-  // El anuncio abierto desde el catálogo se titula por lo que es, no «Anuncio».
-  const tituloCartel =
-    plantilla?.id === "multiusos"
-      ? (TITULO_TEMA[params.get("tema") ?? ""] ?? plantilla.label)
-      : plantilla?.label;
+    section?.id === "carteles"
+      ? plantillaDeDireccion(params.get("plantilla"), params.get("tema"))
+      : null;
+  const tituloCartel = plantilla?.label;
   const [, iniciarTransicion] = useTransition();
   const [destinoOptimista, marcarDestino] = useOptimistic({
     seccion: section?.id,

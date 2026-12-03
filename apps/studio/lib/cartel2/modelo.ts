@@ -25,13 +25,10 @@ export const MARGEN_HISTORIA = 250;
 
 export const PLANTILLAS = [
   "partido",
-  "resultado",
   "cronoloxia",
   "proximos",
-  "once",
   "anuncio",
   "clasificacion",
-  "alineacion",
   "convocatoria",
   "fichaxe",
   "comunicado",
@@ -43,11 +40,7 @@ export type Plantilla = (typeof PLANTILLAS)[number];
 /** Tamaño del lienzo de cada plantilla (antes de la exportación a ×2). */
 export type FormatoCartel = "publicacion" | "historia";
 export function medidasDe(plantilla: Plantilla, formato?: FormatoCartel) {
-  return plantilla === "alineacion" ||
-    (["partido", "proximos", "campo", "cronoloxia", "convocatoria"].includes(plantilla) &&
-      formato === "historia")
-    ? MEDIDAS_HISTORIA
-    : MEDIDAS;
+  return formato === "historia" ? MEDIDAS_HISTORIA : MEDIDAS;
 }
 
 export interface EquipoCartel {
@@ -95,24 +88,6 @@ export interface FormaEquipo {
 export interface ContextoDeportivo {
   local: FormaEquipo;
   visitante: FormaEquipo;
-}
-
-export interface GolCartel {
-  minuto: string;
-  jugador: string;
-  /** Equipo al que sube el gol al marcador. */
-  lado: "local" | "visitante";
-  tipo: "gol" | "penalti" | "propia";
-}
-
-export interface DatosResultado extends Logos, Competicion {
-  local: EquipoCartel;
-  visitante: EquipoCartel;
-  golesLocal: number;
-  golesVisitante: number;
-  goles: GolCartel[];
-  fecha: string;
-  campo: string;
 }
 
 export const TIPOS_EVENTO = [
@@ -169,34 +144,6 @@ export interface JugadorOnce {
   capitan: boolean;
 }
 
-export interface DatosOnce extends Logos, Competicion {
-  club: EquipoCartel;
-  rival: EquipoCartel | null;
-  fecha: string;
-  campo: string;
-  titulares: JugadorOnce[];
-  suplentes: JugadorOnce[];
-  /** Foto de un jugador o del equipo, con el encuadre del formulario (0–1 y zoom). */
-  foto: { url: string; x: number; y: number; zoom: number } | null;
-  /** La foto a la derecha y la lista a la izquierda. */
-  invertido: boolean;
-  /** «fondo» queda de carteles antiguos: ya no hay foto de fondo y se dibuja sin foto. */
-  modoFoto?: "retrato" | "fondo";
-}
-
-/** Alineación anunciada antes del partido, en formato historia. */
-export interface DatosAlineacion extends Logos, Competicion {
-  club: EquipoCartel;
-  rival: EquipoCartel;
-  /** El Santiso juega en casa. */
-  local: boolean;
-  fecha: string;
-  hora: string;
-  campo: string;
-  titulares: JugadorOnce[];
-  suplentes: JugadorOnce[];
-}
-
 /** Un titular dibujado en el campo: camiseta con su dorsal y su nombre debajo. */
 export interface JugadorCampo {
   dorsal: string;
@@ -229,7 +176,14 @@ export interface DatosCampo extends Logos, Competicion {
 }
 
 /** Convocatoria: la del vestuario (WhatsApp) lleva quedada y nota; la pública, no. */
-export interface DatosConvocatoria extends Omit<DatosAlineacion, "titulares" | "suplentes"> {
+export interface DatosConvocatoria extends Logos, Competicion {
+  club: EquipoCartel;
+  rival: EquipoCartel;
+  /** El Santiso juega en casa. */
+  local: boolean;
+  fecha: string;
+  hora: string;
+  campo: string;
   convocados: JugadorOnce[];
   horaQuedada: string;
   lugarQuedada: string;
@@ -237,17 +191,11 @@ export interface DatosConvocatoria extends Omit<DatosAlineacion, "titulares" | "
   nota: string;
 }
 
-export const TEMAS_ANUNCIO = {
-  celebracion: { etiqueta: "CELEBRACIÓN", acento: "#f5c518" },
-  medico: { etiqueta: "PARTE MÉDICO", acento: "#ef4444" },
-  fichaje: { etiqueta: "NOVA INCORPORACIÓN", acento: "#60a5fa" },
-  despedida: { etiqueta: "COMUNICADO OFICIAL", acento: "#d4d4d8" },
-  formal: { etiqueta: "COMUNICADO OFICIAL", acento: "#f5c518" },
-} as const;
-export type TemaAnuncio = keyof typeof TEMAS_ANUNCIO;
-
+/**
+ * Celebración (títulos, ascensos, fiestas). Hasta el 03/12/2026 el anuncio tenía también temas
+ * de parte médico, fichaje y comunicado: repetían Comunicado y Fichaje y se retiraron.
+ */
 export interface DatosAnuncio extends Logos {
-  tema: TemaAnuncio;
   titulo: string;
   texto: string;
   imagenes: string[];
@@ -367,13 +315,10 @@ export type DatosClasificacion = Logos & {
 
 export type PeticionCartel =
   | { plantilla: "partido"; composicion: Composicion; formato?: FormatoCartel; datos: DatosPartido }
-  | { plantilla: "resultado"; datos: DatosResultado }
   | { plantilla: "cronoloxia"; formato?: FormatoCartel; datos: DatosCronoloxia }
   | { plantilla: "proximos"; formato?: FormatoCartel; datos: DatosProximos }
-  | { plantilla: "once"; datos: DatosOnce }
   | { plantilla: "anuncio"; datos: DatosAnuncio }
   | { plantilla: "clasificacion"; datos: DatosClasificacion }
-  | { plantilla: "alineacion"; datos: DatosAlineacion }
   | { plantilla: "convocatoria"; formato?: FormatoCartel; datos: DatosConvocatoria }
   | { plantilla: "fichaxe"; datos: DatosFichaxe }
   | { plantilla: "comunicado"; datos: DatosComunicado }
@@ -431,10 +376,6 @@ export function cuerpo(texto: string, ancho: number, maximo: number, minimo: num
 }
 
 /**
- * Goles de un lado agrupados por jugador: «Bareto ×2». Sin minutos: el minuto a minuto es de la
- * Cronoloxía; el Resultado es el vistazo rápido. En propia lleva «(p.p.)».
- */
-/**
  * Nombre de un jugador como sale en el cartel. Las actas de la federación los dan como
  * «APELLIDOS, NOMBRE»: se deja nombre y primer apellido («FRANCISCO MENDEZ»), que cabe en una
  * línea. Los del Santiso ya llegan cortos (apodo o nombre y apellido).
@@ -460,16 +401,6 @@ export function nombreCompletoCorto(nombre: string) {
   const penultimo = partes[partes.length - 2]!;
   const apellido = PARTICULAS.has(penultimo.toLowerCase()) ? partes.at(-1)! : penultimo;
   return `${partes[0]} ${apellido}`;
-}
-
-export function goleadores(goles: GolCartel[], lado: "local" | "visitante") {
-  const porJugador = new Map<string, number>();
-  for (const g of goles) {
-    if (g.lado !== lado) continue;
-    const nombre = (nombreDeCartel(g.jugador) || "Gol") + (g.tipo === "propia" ? " (p.p.)" : "");
-    porJugador.set(nombre, (porJugador.get(nombre) ?? 0) + 1);
-  }
-  return [...porJugador.entries()].map(([nombre, goles]) => ({ nombre, goles }));
 }
 
 /** Cruces de una ronda que caben a la vez en el cuadro sin recortar el resto. */

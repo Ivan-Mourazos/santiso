@@ -53,15 +53,3 @@ export function onceDespues(
     suplentes: todos.filter((j) => !huecos.includes(claveJugador(j))),
   };
 }
-
-export function estadoCarrusel(estados: readonly ("pendiente" | "desactualizado" | "hecho")[]) {
-  if (estados.includes("pendiente")) return "pendiente";
-  return estados.includes("desactualizado") ? "desactualizado" : "hecho";
-}
-
-export function archivosActuales<T>(
-  descargados: { clave: string; archivos: T[] } | null,
-  clave: string,
-) {
-  return descargados?.clave === clave ? descargados.archivos : null;
-}

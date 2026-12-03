@@ -4,11 +4,11 @@ import type { FormState } from "@/components/admin/cartel/types";
 import { aHex, colorDominante, oscurecer } from "./color";
 import { dataLonga, textoInstagram } from "@/lib/cartel/instagram";
 import { leerPeticion } from "./esquema";
-import { peticionDeFormulario } from "./formulario";
+import { paqueteAxenda } from "./axenda";
+import { peticionDeFormulario, type OpcionesCartel, type RecursosCartel } from "./formulario";
 import {
   categoriaCartel,
   fechaCartel,
-  goleadores,
   medidasDe,
   MEDIDAS,
   MEDIDAS_HISTORIA,
@@ -110,7 +110,6 @@ function formulario(cambios: Partial<FormState> = {}): FormState {
       { id: "c", dorsal: "", nome: "  ", eCapitan: false },
     ],
     suplentes: [],
-    multiusosTema: "fichaje",
     multiusosTitulo: "Benvido, Hugo",
     multiusosTexto: "Chega do Arzúa.",
     multiusosImg1Url: "/media/a.webp",
@@ -175,6 +174,38 @@ const opciones = {
   composicion: "diagonal" as const,
 };
 
+/**
+ * La lámina de un partido del carrusel Próximos con el partido del formulario. El cartel de
+ * partido suelto se retiró (03/12/2026): solo existe como lámina del carrusel.
+ */
+function laminaPartido(f: FormState, r: RecursosCartel = recursos, o: OpcionesCartel = opciones) {
+  const portada = peticionDeFormulario(
+    "proximos",
+    {
+      ...f,
+      matches: [
+        {
+          partidoId: f.partido_id,
+          categoria: f.categoria,
+          rival: f.rivalNombre,
+          rivalEscudoUrl: f.rivalEscudoUrl,
+          santisoSide: f.santisoSide,
+          fecha: f.fecha,
+          hora: f.hora,
+          lugar: f.lugar,
+          localidad: f.localidad,
+          competicion: f.competicion,
+          jornada: f.jornada,
+        },
+      ],
+    },
+    r,
+    o,
+  );
+  if (portada.plantilla !== "proximos") throw new Error("plantilla");
+  return paqueteAxenda(portada)[1]!.peticion;
+}
+
 describe("colorDominante", () => {
   it("se queda con el color del club, no con el blanco del fondo ni el negro del contorno", async () => {
     const rgba = await pixeles([
@@ -209,23 +240,6 @@ describe("modelo", () => {
     expect(categoriaCartel("Veteranos")).toBe("VETERANOS");
   });
 
-  it("agrupa los goles por jugador, sin minutos y con la propia marcada", () => {
-    expect(
-      goleadores(
-        [
-          { minuto: "59", jugador: "Bareto", lado: "local", tipo: "gol" },
-          { minuto: "66", jugador: "Bareto", lado: "local", tipo: "penalti" },
-          { minuto: "80", jugador: "Rival", lado: "local", tipo: "propia" },
-          { minuto: "5", jugador: "Otro", lado: "visitante", tipo: "gol" },
-        ],
-        "local",
-      ),
-    ).toEqual([
-      { nombre: "Bareto", goles: 2 },
-      { nombre: "Rival (p.p.)", goles: 1 },
-    ]);
-  });
-
   it("acorta los nombres completos del acta sin coma", () => {
     expect(nombreCompletoCorto("Brahiam Daniel Gonzalez Benitez")).toBe("Brahiam Gonzalez");
     expect(nombreCompletoCorto("Xoel Amboage Rial")).toBe("Xoel Amboage");
@@ -239,12 +253,6 @@ describe("modelo", () => {
     expect(nombreDeCartel("VIEITES PENA, CESAR")).toBe("CESAR VIEITES");
     expect(nombreDeCartel("RODRIGUEZ MELLA, JOSE MANUEL")).toBe("JOSE RODRIGUEZ");
     expect(nombreDeCartel(" Bareto ")).toBe("Bareto");
-    expect(
-      goleadores(
-        [{ minuto: "36", jugador: "VIEITES PENA, CESAR", lado: "local", tipo: "gol" }],
-        "local",
-      ),
-    ).toEqual([{ nombre: "CESAR VIEITES", goles: 1 }]);
   });
 
   it("resultado: con pocas incidencias la letra crece sin partir nombres; con muchas, encoge", () => {
@@ -311,7 +319,7 @@ describe("modelo", () => {
 
 describe("peticionDeFormulario", () => {
   it("partido: el Santiso de visitante con su amarillo; el rival con el color de su escudo", () => {
-    const p = peticionDeFormulario("partido", formulario(), recursos, opciones);
+    const p = laminaPartido(formulario(), recursos, opciones);
     if (p.plantilla !== "partido") throw new Error("plantilla");
     expect(p.datos.local).toMatchObject({ nombre: "C.D. Berres", propio: false, color: "#d32f2f" });
     expect(p.datos.visitante).toMatchObject({
@@ -319,18 +327,6 @@ describe("peticionDeFormulario", () => {
       propio: true,
       color: "#f5c518",
     });
-  });
-
-  it("resultado: goles con el lado del marcador y solo los goles", () => {
-    const p = peticionDeFormulario("resumo", formulario(), recursos, opciones);
-    if (p.plantilla !== "resultado") throw new Error("plantilla");
-    expect([p.datos.golesLocal, p.datos.golesVisitante]).toEqual([1, 3]);
-    // El Santiso juega fuera: sus goles («local» en el formulario) son del visitante.
-    expect(p.datos.goles).toEqual([
-      { minuto: "10", jugador: "Rival Uno", lado: "local", tipo: "gol" },
-      { minuto: "20", jugador: "Bareto", lado: "visitante", tipo: "gol" },
-      { minuto: "30", jugador: "Bareto", lado: "visitante", tipo: "penalti" },
-    ]);
   });
 
   it("cronoloxía: todos los hechos con nombre, con los tipos traducidos", () => {
@@ -460,32 +456,13 @@ describe("peticionDeFormulario", () => {
     expect([p.datos.golesClub, p.datos.golesRival]).toEqual([null, null]);
   });
 
-  it("anuncio: tema e imágenes que hay", () => {
+  it("celebración: las imágenes que hay y todos los logos", () => {
     const p = peticionDeFormulario("multiusos", formulario(), recursos, opciones);
     if (p.plantilla !== "anuncio") throw new Error("plantilla");
-    expect(p.datos).toMatchObject({ tema: "fichaje", imagenes: ["/media/a.webp"] });
-  });
-
-  it("anuncio: fichajes y comunicados sin logos; celebraciones con ellos", () => {
-    for (const tema of ["fichaje", "formal", "medico"] as const) {
-      const p = peticionDeFormulario(
-        "multiusos",
-        formulario({ multiusosTema: tema }),
-        recursos,
-        opciones,
-      );
-      if (p.plantilla !== "anuncio") throw new Error("plantilla");
-      expect(p.datos.institucionales, tema).toEqual([]);
-      expect(p.datos.patrocinadores, tema).toEqual([]);
-    }
-    const fiesta = peticionDeFormulario(
-      "multiusos",
-      formulario({ multiusosTema: "celebracion" }),
-      recursos,
-      opciones,
-    );
-    if (fiesta.plantilla !== "anuncio") throw new Error("plantilla");
-    expect(fiesta.datos.institucionales).toEqual(recursos.institucionales);
+    expect(p.datos).toMatchObject({ imagenes: ["/media/a.webp"] });
+    expect(p.datos).not.toHaveProperty("tema");
+    expect(p.datos.institucionales).toEqual(recursos.institucionales);
+    expect(p.datos.patrocinadores).toEqual(recursos.patrocinadores);
   });
 
   it("fichaje y comunicado: sin logos; la foto, la subida con su encuadre", () => {
@@ -610,7 +587,7 @@ describe("escudos del club y relieve", () => {
       f.matches = [
         { ...f.matches[0]!, partidoId: "p", rival: "C.D. Berres", categoria: "Senior", localidad },
       ];
-      const partido = peticionDeFormulario("partido", f, recursos, { ...opciones, previas });
+      const partido = laminaPartido(f, recursos, { ...opciones, previas });
       expect(partido.datos).toMatchObject({ localidad });
       const axenda = peticionDeFormulario("proximos", f, recursos, { ...opciones, previas });
       if (axenda.plantilla !== "proximos") throw new Error("plantilla");
@@ -646,7 +623,7 @@ describe("escudos del club y relieve", () => {
       localidad: "A Estrada",
       contexto: { visitante: { posicion: 2 }, local: { posicion: 7 } },
     });
-    const otro = peticionDeFormulario("partido", { ...f, rivalNombre: "Otro" }, recursos, {
+    const otro = laminaPartido({ ...f, rivalNombre: "Otro" }, recursos, {
       ...opciones,
       previas: {
         p: {
@@ -661,25 +638,19 @@ describe("escudos del club y relieve", () => {
     expect(otro.datos).not.toHaveProperty("contexto");
   });
   it("el Santiso usa el escudo de su equipo de la categoría; si no hay, el del Senior", () => {
-    const vet = peticionDeFormulario(
-      "partido",
-      formulario({ categoria: "Veteranos" }),
+    const vet = laminaPartido(formulario({ categoria: "Veteranos" }),
       { ...recursos, escudosClub: { Veteranos: "/media/vet.webp", Senior: "/media/sen.webp" } },
       opciones,
     );
     if (vet.plantilla !== "partido") throw new Error("plantilla");
     expect(vet.datos.visitante.escudo).toBe("/media/vet.webp");
-    const vetSinEscudo = peticionDeFormulario(
-      "partido",
-      formulario({ categoria: "Veteranos" }),
+    const vetSinEscudo = laminaPartido(formulario({ categoria: "Veteranos" }),
       { ...recursos, escudosClub: { Senior: "/media/sen.webp" } },
       opciones,
     );
     if (vetSinEscudo.plantilla !== "partido") throw new Error("plantilla");
     expect(vetSinEscudo.datos.visitante.escudo).toBe("/media/sen.webp");
-    const sinEquipo = peticionDeFormulario(
-      "partido",
-      formulario(),
+    const sinEquipo = laminaPartido(formulario(),
       { ...recursos, escudosClub: {} },
       opciones,
     );
@@ -688,9 +659,7 @@ describe("escudos del club y relieve", () => {
   });
 
   it("el color elegido en Equipos manda sobre el del escudo", () => {
-    const p = peticionDeFormulario(
-      "partido",
-      formulario(),
+    const p = laminaPartido(formulario(),
       { ...recursos, coloresEquipo: { "c d berres": "#1d4ed8" } },
       opciones,
     );
@@ -701,9 +670,7 @@ describe("escudos del club y relieve", () => {
   });
 
   it("el segundo color del equipo llega al cartel y pasa la validación", () => {
-    const p = peticionDeFormulario(
-      "partido",
-      formulario(),
+    const p = laminaPartido(formulario(),
       {
         ...recursos,
         coloresEquipo: { "c d berres": "#b91c1c" },
@@ -721,9 +688,7 @@ describe("escudos del club y relieve", () => {
   });
 
   it("sin relieve los escudos marcados en 3D; con relieve el resto", () => {
-    const p = peticionDeFormulario(
-      "partido",
-      formulario(),
+    const p = laminaPartido(formulario(),
       { ...recursos, escudosEn3d: ["/media/escudos/berres.webp"] },
       opciones,
     );
@@ -794,33 +759,19 @@ describe("cartel de alineación en el campo", () => {
 
 describe("leerPeticion", () => {
   it("sin foto de fondo: la de un cartel antiguo se descarta al leerlo y no llega a dibujarse", () => {
-    const base = peticionDeFormulario("partido", formulario(), recursos, opciones);
+    const base = laminaPartido(formulario());
     if (base.plantilla !== "partido") throw new Error("plantilla");
     const foto = { url: "/media/campo.webp", x: 0.3, y: 0.8, estilo: "color", zoom: 1.2 };
-    const alineacion = {
-      plantilla: "alineacion",
-      datos: {
-        ...base.datos,
-        club: base.datos.local,
-        rival: base.datos.visitante,
-        local: true,
-        titulares: [],
-        suplentes: [],
-        foto,
-      },
-    };
-    for (const antigua of [alineacion, { ...base, datos: { ...base.datos, foto } }]) {
-      const leida = leerPeticion(antigua);
-      expect(leida, antigua.plantilla).not.toBeNull();
-      expect(leida!.datos, antigua.plantilla).not.toHaveProperty("foto");
-    }
-    const resultado = peticionDeFormulario("resumo", formulario(), recursos, opciones);
-    expect(resultado.datos).not.toHaveProperty("foto");
+    const leida = leerPeticion({ ...base, datos: { ...base.datos, foto } });
+    expect(leida).not.toBeNull();
+    expect(leida!.datos).not.toHaveProperty("foto");
+  });
+  it("las plantillas retiradas ya no se dibujan", () => {
+    for (const plantilla of ["resultado", "once", "alineacion"])
+      expect(leerPeticion({ plantilla, datos: {} }), plantilla).toBeNull();
   });
   it("acepta la petición de cada plantilla sacada del formulario", () => {
     const tipos = [
-      "partido",
-      "resumo",
       "cronoloxia",
       "proximos",
       "noso11",
@@ -835,16 +786,16 @@ describe("leerPeticion", () => {
       expect(leerPeticion(JSON.parse(JSON.stringify(p))), t).not.toBeNull();
       return p.plantilla;
     });
-    // La alineación no sale del formulario del Estudio: tiene su pantalla (lib/alineacion).
-    // «once» es la lista antigua de O Noso 11: solo para reabrir carteles viejos.
-    expect(plantillas.sort()).toEqual(
-      PLANTILLAS.filter((p) => !["alineacion", "convocatoria", "once"].includes(p)).sort(),
+    // La convocatoria tiene su pantalla (Equipo → Convocatoria); la lámina de partido sale del
+    // carrusel de Próximos.
+    expect([...new Set(plantillas)].sort()).toEqual(
+      PLANTILLAS.filter((p) => !["convocatoria", "partido"].includes(p)).sort(),
     );
   });
 
   it("solo admite imágenes de /media/ o data:, nunca otra máquina", () => {
-    const p = peticionDeFormulario("resumo", formulario(), recursos, opciones);
-    if (p.plantilla !== "resultado") throw new Error("plantilla");
+    const p = peticionDeFormulario("cronoloxia", formulario(), recursos, opciones);
+    if (p.plantilla !== "cronoloxia") throw new Error("plantilla");
     const conEscudo = (escudo: string) =>
       leerPeticion({ ...p, datos: { ...p.datos, local: { ...p.datos.local, escudo } } });
     for (const buena of [
@@ -878,7 +829,7 @@ describe("leerPeticion", () => {
   it("rechaza lo que no tiene forma de cartel", () => {
     expect(leerPeticion(null)).toBeNull();
     expect(leerPeticion({ plantilla: "otra", datos: {} })).toBeNull();
-    const p = peticionDeFormulario("partido", formulario(), recursos, opciones);
+    const p = laminaPartido(formulario(), recursos, opciones);
     expect(leerPeticion({ ...p, datos: { ...p.datos, local: { nombre: "x" } } })).toBeNull();
   });
 });
@@ -895,15 +846,6 @@ describe("texto de Instagram", () => {
   it("fecha en gallego, legible", () => {
     expect(dataLonga("2026-10-04")).toBe("Domingo 4 de outubro");
     expect(dataLonga("")).toBe("");
-  });
-
-  it("previa: cruce en su orden, fecha, hora y campo", () => {
-    const texto = textoInstagram("partido", formulario());
-    expect(texto).toContain("SÉNIOR · Xornada 2 · Tercera Futgal - Grupo 3");
-    expect(texto).toContain("🆚 C.D. Berres – UD Santiso FC");
-    expect(texto).toContain("Domingo 4 de outubro · 17:00 h");
-    expect(texto).toContain("📍 Pardiñeiro");
-    expect(texto).toContain("#UDSantiso #Senior");
   });
 
   it("resultado visitante compacto, pendiente y sin marcador", () => {
@@ -967,7 +909,7 @@ describe("texto de Instagram", () => {
     expect(
       textoInstagram(
         "multiusos",
-        formulario({ multiusosTema: "celebracion", multiusosTitulo: "Campións!" }),
+        formulario({ multiusosTitulo: "Campións!" }),
       ).split("\n"),
     ).toEqual(["🎉 CAMPIÓNS!", "Chega do Arzúa.", "#UDSantiso"]);
     expect(

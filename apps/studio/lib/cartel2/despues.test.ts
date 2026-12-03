@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Player } from "@/lib/cartel/types";
 import type { EventoDirecto } from "@/lib/directo/tipos";
-import { cambiosDelDirecto, archivosActuales, estadoCarrusel, onceDespues } from "./despues";
+import { cambiosDelDirecto, onceDespues } from "./despues";
 import type { Colocacion } from "./tactica";
 
 const jugador = (id: string): Player => ({
@@ -58,20 +58,6 @@ describe("once de después del partido", () => {
     };
     expect(onceDespues([], plantilla, final, null).titulares).toEqual([suplente]);
   });
-});
-
-it("carrusel requiere que todas las láminas estén al día", () => {
-  expect(estadoCarrusel(["hecho"])).toBe("hecho");
-  expect(estadoCarrusel(["hecho", "hecho"])).toBe("hecho");
-  expect(estadoCarrusel(["pendiente", "hecho"])).toBe("pendiente");
-  expect(estadoCarrusel(["hecho", "desactualizado"])).toBe("desactualizado");
-});
-
-it("no comparte los PNG anteriores mientras se descargan las URLs nuevas", () => {
-  const anteriores = { clave: "url1|url2", archivos: ["png1", "png2"] };
-  expect(archivosActuales(anteriores, "url3|url4")).toBeNull();
-  expect(archivosActuales(anteriores, anteriores.clave)).toEqual(anteriores.archivos);
-  expect(archivosActuales(null, anteriores.clave)).toBeNull();
 });
 
 it("solo importa cambios propios del Directo con identidad estable", () => {
