@@ -524,7 +524,9 @@ export function StudioShell({
                   if (section?.id !== "inicio") saltar("/admin/inicio", "inicio");
                 }}
               >
-                <Icono trazo={pestana.icono} />
+                <span className={styles.tabIcono}>
+                  <Icono trazo={pestana.icono} />
+                </span>
                 {pestana.label}
               </Link>
             ),
