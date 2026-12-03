@@ -609,9 +609,9 @@
   border: 0;
   border-radius: var(--ui-radius-control);
   background: var(--relleno);
-  color: var(--marca-texto);
+  color: var(--text);
   font-size: var(--ui-text-sm);
-  font-weight: 800;
+  font-weight: 600;
   transition:
     background-color var(--ui-duration) var(--ui-ease),
     transform var(--ui-duration) var(--ui-ease);
