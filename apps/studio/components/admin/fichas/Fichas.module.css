@@ -68,7 +68,7 @@
 }
 .chip {
   padding: 2px var(--ui-space-2);
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-sm);
   background: var(--relleno);
   color: var(--text);
   font-size: var(--ui-text-xs);
@@ -119,8 +119,11 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--marca-texto);
+  color: var(--text);
   font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--campo-borde);
+  text-underline-offset: 3px;
 }
 .vestuario dd {
   display: grid;
@@ -366,12 +369,32 @@
 .avisoDisciplina[data-situacion="apercibido"] {
   color: var(--pendiente);
 }
+/* Cifras de la temporada en rejilla, como en la F: rótulo pequeño y número grande. */
 .resumenActual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  padding: 0 var(--ui-space-1);
-  color: var(--text-muted);
-  font-size: var(--ui-text-sm);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
   font-variant-numeric: tabular-nums;
+}
+.resumenActual > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--ui-space-3) var(--ui-space-4);
+}
+.resumenActual > div + div {
+  border-left: 1px solid var(--linea);
+}
+.resumenActual dt {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+}
+.resumenActual dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 var(--ui-text-lg) / 1.2 var(--ui-font-mono);
 }
 .carrilVista {
   display: flex;
@@ -379,7 +402,7 @@
   width: fit-content;
   max-width: 100%;
   padding: 4px;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-lg);
   background: var(--relleno);
 }
 .carrilVista button {
@@ -390,7 +413,7 @@
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: transparent;
   color: var(--text-muted);
   font: 600 var(--ui-text-sm) var(--ui-font-body);
@@ -508,7 +531,7 @@
   min-height: 32px;
   margin-block: -6px;
   padding: 0 12px;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font-weight: 600;
@@ -680,7 +703,7 @@
   margin-top: var(--ui-space-2);
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--text);
   font: inherit;

@@ -377,11 +377,20 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
               <Vestuario jugadorId={j.id} datos={f.vestuario} />
             )}
             {ficha.partidos.length > 0 && (
-              <p className={styles.resumenActual}>
-                {ficha.partidos.filter((p) => p.jugo).length} PJ ·{" "}
-                {ficha.partidos.filter((p) => p.titular).length} titularidades ·{" "}
-                {ficha.partidos.reduce((n, p) => n + p.goles, 0)} goles
-              </p>
+              <dl className={styles.resumenActual}>
+                <div>
+                  <dt>Jugados</dt>
+                  <dd>{ficha.partidos.filter((p) => p.jugo).length}</dd>
+                </div>
+                <div>
+                  <dt>Titular</dt>
+                  <dd>{ficha.partidos.filter((p) => p.titular).length}</dd>
+                </div>
+                <div>
+                  <dt>Goles</dt>
+                  <dd>{ficha.partidos.reduce((n, p) => n + p.goles, 0)}</dd>
+                </div>
+              </dl>
             )}
             {ficha.partidos.length === 0 ? (
               <p className={styles.nota}>Todavía sin partidos con acta.</p>
