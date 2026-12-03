@@ -184,6 +184,12 @@ describe("acceso con usuario y contraseña", () => {
     expect(await equipos.cargarEquiposDeCompeticion("local")).toHaveLength(0);
     expect(await equipos.inscribirEquipo("local", rival!.id)).toMatchObject({ ok: true });
     expect(await equipos.cargarEquiposDeCompeticion("local")).toHaveLength(1);
+    // El equipo propio no se toca por esta vía, ni siquiera en una competición sin enlace.
+    const [propio] = await db.insert(schema.equipos)
+      .values({ nombre: "U.D. Santiso F.C.", clave: "propio", categoria: "Senior", esPropio: true })
+      .returning({ id: schema.equipos.id });
+    expect(await equipos.inscribirEquipo("local", propio!.id)).toMatchObject({ ok: false });
+    expect(await equipos.cargarEquiposDeCompeticion("local")).toHaveLength(1);
   });
 
   it("el primer administrador solo se puede crear cuando no hay nadie", async () => {

@@ -127,8 +127,12 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
 test("el míster crea, quita e inscribe un rival desde Amistosos", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, MISTER);
   await page.goto("/admin/calendario?categoria=Senior");
-  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Liga 26/27" });
   const abrir = page.getByRole("button", { name: "Rivales…" });
+  // En una competición con enlace federativo los rivales los trae la federación: no hay hoja.
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Copa Vestiario Ficticia" });
+  await expect(page.getByText("Competición federada")).toBeVisible();
+  await expect(abrir).toHaveCount(0);
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Liga 26/27" });
   await abrir.click();
   const hoja = page.getByRole("dialog");
   await hoja.getByLabel("Nombre del rival").fill("Rival Amistoso de Prueba");
