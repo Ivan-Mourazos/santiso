@@ -249,19 +249,26 @@ export async function traerClubes(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenClubesRfgf> {
-  return conCandadoRfgf("traer clubes", null, async () => {
-    const clubes = parsearClubesExcel(await descargador.html(urlClubesExcel()));
-    if (!clubes.length) throw new Error("El listado de clubes llegó vacío.");
-    await guardarClubes(clubes, ahora);
-    const enlace = await enlazarEquiposConClubes();
-    return { clubes: clubes.length, ...enlace, avisos: [] };
-  }, (aviso) => ({
+  return conCandadoRfgf(
+    "traer clubes",
+    null,
+    () => descargarListado(descargador, ahora),
+    (aviso) => ({
       clubes: 0,
       enlazados: 0,
       colores: 0,
       dudosos: [],
       avisos: [aviso],
-    }));
+    }),
+  );
+}
+
+async function descargarListado(descargador: DescargadorRfgf, ahora: Date) {
+  const clubes = parsearClubesExcel(await descargador.html(urlClubesExcel()));
+  if (!clubes.length) throw new Error("El listado de clubes llegó vacío.");
+  await guardarClubes(clubes, ahora);
+  const enlace = await enlazarEquiposConClubes();
+  return { clubes: clubes.length, ...enlace, avisos: [] };
 }
 
 declare global {
@@ -274,9 +281,16 @@ export async function traerClubesSiToca(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenClubesRfgf | null> {
-  if (!tocaTraerClubes(await ultimaLecturaClubes(), ahora)) return null;
-  const intento = globalThis.santisoClubesIntentoEn;
-  if (intento && ahora.getTime() - intento < 86_400_000) return null;
-  globalThis.santisoClubesIntentoEn = ahora.getTime();
-  return traerClubes(descargador, ahora);
+  return conCandadoRfgf(
+    "traer clubes",
+    null,
+    async () => {
+      if (!tocaTraerClubes(await ultimaLecturaClubes(), ahora)) return null;
+      const intento = globalThis.santisoClubesIntentoEn;
+      if (intento && ahora.getTime() - intento < 86_400_000) return null;
+      globalThis.santisoClubesIntentoEn = ahora.getTime();
+      return descargarListado(descargador, ahora);
+    },
+    () => null,
+  );
 }

@@ -140,6 +140,10 @@ describe("clubes de la federación", () => {
     const red = descargador();
     const resumen = await clubes.traerClubes(red, AHORA);
     expect(resumen.avisos).toHaveLength(1);
+    expect(await clubes.traerClubesSiToca(red, AHORA)).toBeNull();
     expect(red.llamadas).toHaveLength(0);
+    globalThis.santisoRedRfgfEnMarcha = undefined;
+    expect(await clubes.traerClubesSiToca(red, AHORA)).toMatchObject({ clubes: 2 });
+    expect(red.llamadas).toHaveLength(1);
   });
 });
