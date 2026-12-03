@@ -128,8 +128,24 @@
   min-width: 0;
 }
 .busquedaFila > :first-child {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+/* Lupa dentro del buscador, como en la F. */
+.busquedaFila > :first-child::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  bottom: 13px;
+  width: 18px;
+  height: 18px;
+  background: var(--text-muted);
+  mask: var(--icono-buscar) center / contain no-repeat;
+  pointer-events: none;
+}
+.busquedaFila input {
+  padding-inline-start: 38px;
 }
 .altaMovil {
   display: none;
@@ -633,7 +649,7 @@
     content: "";
     width: 14px;
     height: 14px;
-    background: var(--marca-texto);
+    background: var(--text-muted);
     mask: var(--icono-chevron) center / contain no-repeat;
     transition: transform var(--ui-duration) var(--ui-ease);
   }
