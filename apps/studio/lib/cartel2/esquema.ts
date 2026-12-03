@@ -170,6 +170,7 @@ const convocatoria = z.object({
 
 const anuncio = z.object({
   plantilla: z.literal("anuncio"),
+  formato,
   datos: z.object({
     ...logos,
     titulo: texto(200),
@@ -202,6 +203,7 @@ const clasificacionBase = {
 };
 const clasificacion = z.object({
   plantilla: z.literal("clasificacion"),
+  formato,
   datos: z.union([
     z.object({ ...clasificacionBase, tipo: z.literal("liga"), filas: z.array(fila).max(24) }),
     z.object({
@@ -230,6 +232,7 @@ const clasificacion = z.object({
 
 const fichaxe = z.object({
   plantilla: z.literal("fichaxe"),
+  formato,
   datos: z.object({
     tipo: z.enum(Object.keys(TIPOS_FICHAXE) as [string, ...string[]]),
     nombre: texto(60),
@@ -251,6 +254,7 @@ const fichaxe = z.object({
 
 const comunicado = z.object({
   plantilla: z.literal("comunicado"),
+  formato,
   datos: z.object({
     tipo: z.enum(Object.keys(TIPOS_COMUNICADO) as [string, ...string[]]),
     titulo: texto(120),
@@ -265,6 +269,7 @@ const importe = z.union([z.literal(""), z.string().regex(/^\d{1,4}(,\d{1,2})?$/)
 
 const loteria = z.object({
   plantilla: z.literal("loteria"),
+  formato,
   datos: z.object({
     sorteo: z.enum(Object.keys(SORTEOS_LOTERIA) as [string, ...string[]]),
     anio: z.number().int().min(2000).max(2100),

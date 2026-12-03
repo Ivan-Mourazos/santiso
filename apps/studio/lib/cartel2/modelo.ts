@@ -317,12 +317,12 @@ export type PeticionCartel =
   | { plantilla: "partido"; composicion: Composicion; formato?: FormatoCartel; datos: DatosPartido }
   | { plantilla: "cronoloxia"; formato?: FormatoCartel; datos: DatosCronoloxia }
   | { plantilla: "proximos"; formato?: FormatoCartel; datos: DatosProximos }
-  | { plantilla: "anuncio"; datos: DatosAnuncio }
-  | { plantilla: "clasificacion"; datos: DatosClasificacion }
+  | { plantilla: "anuncio"; formato?: FormatoCartel; datos: DatosAnuncio }
+  | { plantilla: "clasificacion"; formato?: FormatoCartel; datos: DatosClasificacion }
   | { plantilla: "convocatoria"; formato?: FormatoCartel; datos: DatosConvocatoria }
-  | { plantilla: "fichaxe"; datos: DatosFichaxe }
-  | { plantilla: "comunicado"; datos: DatosComunicado }
-  | { plantilla: "loteria"; datos: DatosLoteria }
+  | { plantilla: "fichaxe"; formato?: FormatoCartel; datos: DatosFichaxe }
+  | { plantilla: "comunicado"; formato?: FormatoCartel; datos: DatosComunicado }
+  | { plantilla: "loteria"; formato?: FormatoCartel; datos: DatosLoteria }
   | { plantilla: "campo"; formato: FormatoCartel; datos: DatosCampo };
 
 const DIAS = ["DOMINGO", "LUNS", "MARTES", "MÉRCORES", "XOVES", "VENRES", "SÁBADO"];

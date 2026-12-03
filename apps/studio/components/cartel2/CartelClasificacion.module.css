@@ -1,12 +1,13 @@
 /*
- * Clasificación, sobre `Base` (variante club). Cabecera 56–190 · tabla o cuadro 215–1180 ·
- * patrocinadores 1200–1310. `--fila` (alto de cada equipo) lo pone el componente.
+ * Clasificación, sobre `Base` (variante club). Cabecera común 24–200 · tabla o cuadro 225–1150 ·
+ * patrocinadores 1200–1310. En 9:16, tabla 540–1520. `--fila` (alto de cada equipo) lo pone el
+ * componente.
  */
 
 .tabla {
   position: absolute;
   z-index: 6;
-  top: 260px;
+  top: 225px;
   left: 64px;
   right: 64px;
   width: 952px;
@@ -225,4 +226,14 @@
    a la silueta lo recorta. En los de color no se aprecia. */
 .celdaEquipo img {
   filter: drop-shadow(0 0 1px rgb(255 255 255 / 80%)) drop-shadow(0 0 3px rgb(255 255 255 / 35%));
+}
+
+/* 9:16: la tabla y el cuadro bajan por debajo de la cabecera centrada y se apartan de lo que
+   tapa Instagram abajo. */
+.historia .tabla {
+  top: 540px;
+}
+.historia .cuadro {
+  top: 545px;
+  bottom: 420px;
 }

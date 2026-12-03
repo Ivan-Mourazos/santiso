@@ -1,14 +1,22 @@
 /* eslint-disable @next/next/no-img-element -- el cartel se exporta como imagen: sin optimizador */
-import { MEDIDAS, TIPOS_FICHAXE, urlFoto, type DatosFichaxe } from "@/lib/cartel2/modelo";
-import { anton, barlow } from "./fuentes";
+import { TIPOS_FICHAXE, urlFoto, type DatosFichaxe } from "@/lib/cartel2/modelo";
+import { Base } from "./Base";
 import b from "./Base.module.css";
 import s from "./CartelFichaxe.module.css";
 
 /**
  * Fichaje, renovación o vuelta al estilo de los clubs profesionales: la foto ocupa todo el
- * cartel y abajo va solo el texto. Sin logos ni patrocinadores; el escudo pequeño es opcional.
+ * cartel y abajo va solo el texto. Cabecera común con el tipo; sin logos ni patrocinadores, el
+ * escudo pequeño en la esquina es opcional. Sin foto, el fondo del club con el eco del escudo
+ * en gris, como el resto de la familia (nunca teñido del color del escudo).
  */
-export function CartelFichaxe({ datos }: { datos: DatosFichaxe }) {
+export function CartelFichaxe({
+  datos,
+  historia = false,
+}: {
+  datos: DatosFichaxe;
+  historia?: boolean;
+}) {
   const grande = (datos.apellido || datos.nombre || "NOME").toUpperCase();
   const pequeno = datos.apellido ? datos.nombre.toUpperCase() : "";
   // Una línea de 952 px con la display condensada.
@@ -16,12 +24,18 @@ export function CartelFichaxe({ datos }: { datos: DatosFichaxe }) {
   const { foto } = datos;
 
   return (
-    <div
-      className={`${b.cartel} ${anton.variable} ${barlow.variable}`}
-      style={{ width: MEDIDAS.ancho, height: MEDIDAS.alto }}
-      data-cartel
+    <Base
+      compacto
+      variante="club"
+      historia={historia}
+      className={historia ? s.historia : undefined}
+      izquierda={foto ? null : { escudo: datos.escudoClub, propio: true, color: "#f5c518" }}
+      cabecera={{ titulo: TIPOS_FICHAXE[datos.tipo], subtitulo: "Unión Deportiva Santiso" }}
+      escudoEsquina={datos.conEscudo ? datos.escudoClub : null}
+      institucionales={[]}
+      patrocinadores={[]}
     >
-      {foto ? (
+      {foto && (
         <img
           className={s.foto}
           src={urlFoto(foto.url)}
@@ -32,27 +46,16 @@ export function CartelFichaxe({ datos }: { datos: DatosFichaxe }) {
             transformOrigin: `${foto.x * 100}% ${foto.y * 100}%`,
           }}
         />
-      ) : (
-        datos.escudoClub && (
-          <div className={s.sinFoto}>
-            <img src={datos.escudoClub} alt="" />
-          </div>
-        )
       )}
-      <div className={s.sombra} />
-      {datos.conEscudo && datos.escudoClub && (
-        <img className={s.escudo} src={datos.escudoClub} alt="" />
-      )}
+      {foto && <div className={s.sombra} />}
       <div className={s.texto} data-lectura-bloque data-lectura-columna>
-        <div className={s.etiqueta}>{TIPOS_FICHAXE[datos.tipo]}</div>
         {pequeno && <div className={s.nombre}>{pequeno}</div>}
-        <h1 className={`${b.display} ${s.apellido}`} style={{ fontSize: cuerpo }}>
+        <h2 className={`${b.display} ${s.apellido}`} style={{ fontSize: cuerpo }}>
           {grande}
-        </h1>
+        </h2>
         {datos.detalle && <div className={s.detalle}>{datos.detalle.toUpperCase()}</div>}
         {datos.frase && <p className={s.frase}>«{datos.frase}»</p>}
       </div>
-      <div className={b.grano} />
-    </div>
+    </Base>
   );
 }

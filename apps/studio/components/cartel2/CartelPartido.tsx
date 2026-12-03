@@ -98,7 +98,17 @@ export function CartelPartido({
       derecha={datos.visitante}
       lineas
       historia={historia}
-      logosArriba="centro"
+      cabecera={{
+        titulo: historia ? "Hoxe xogamos" : "Día de partido",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.local.propio ? "Na casa" : "Fóra",
+          datos.jornada ? `Xornada ${datos.jornada}` : "",
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       // El nombre de la composición va también tal cual: una composición sin estilos propios
@@ -108,21 +118,6 @@ export function CartelPartido({
         .join(" ")}
     >
       <div className={s.contenido}>
-        <header className={s.cabecera}>
-          <div className={s.antetitulo}>
-            {historia ? "HOXE XOGAMOS" : "DÍA DE PARTIDO"} · {categoriaCartel(datos.categoria)} ·{" "}
-            {datos.local.propio ? "NA CASA" : "FÓRA"}
-          </div>
-          {datos.competicion && (
-            <div
-              className={s.competicion}
-              style={{ fontSize: cuerpo(datos.competicion, 1800, 30, 20, 0.55) }}
-            >
-              {datos.competicion}
-            </div>
-          )}
-          {datos.jornada && <div className={s.xornada}>XORNADA {datos.jornada}</div>}
-        </header>
         <div className={s.duelo}>
           <Equipo equipo={datos.local} />
           <div className={s.vs}>VS</div>

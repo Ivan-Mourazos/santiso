@@ -1,7 +1,6 @@
 import { categoriaCartel, fechaCorta, type DatosConvocatoria } from "@/lib/cartel2/modelo";
 import { Base } from "./Base";
 import { Escudo } from "./Escudo";
-import b from "./Base.module.css";
 import s from "./CartelConvocatoria.module.css";
 
 /**
@@ -22,8 +21,17 @@ export function CartelConvocatoria({
       compacto
       variante="club"
       historia={historia}
-      logosArriba={historia ? "centro" : "derecha"}
       izquierda={datos.club}
+      cabecera={{
+        titulo: "Convocatoria",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.jornada ? `Xornada ${datos.jornada}` : "",
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
     >
@@ -31,13 +39,6 @@ export function CartelConvocatoria({
         className={`${s.contenido} ${historia ? s.historia : ""}`}
         data-ampliada={datos.convocados.length > 16}
       >
-        <header data-lectura-bloque>
-          <div className={s.categoria}>{categoriaCartel(datos.categoria)}</div>
-          <h1 className={b.display}>CONVOCATORIA</h1>
-          <p>
-            {datos.competicion} · XORNADA {datos.jornada}
-          </p>
-        </header>
         <div className={s.cruce} data-lectura-bloque>
           {equipos.map((e, i) => (
             <div key={i} className={s.equipo} data-propio={e.propio}>

@@ -564,6 +564,20 @@ describe("peticionDeFormulario", () => {
     expect(p.datos.filas.map((f) => f.propio)).toEqual([false, true]);
     expect(p.datos.titulo).toBe("Tercera Futgal - Grupo 3");
   });
+
+  it("todas las piezas sueltas salen también en historia 9:16", () => {
+    for (const tipo of ["clasificacion", "fichaxe", "multiusos", "loteria", "comunicado"] as const) {
+      const p = peticionDeFormulario(tipo, formulario(), recursos, {
+        ...opciones,
+        formato: "historia",
+      });
+      expect(p, tipo).toMatchObject({ formato: "historia" });
+      expect(leerPeticion(JSON.parse(JSON.stringify(p))), tipo).toMatchObject({
+        formato: "historia",
+      });
+      expect(medidasDe(p.plantilla, "historia")).toEqual(MEDIDAS_HISTORIA);
+    }
+  });
 });
 
 describe("escudos del club y relieve", () => {

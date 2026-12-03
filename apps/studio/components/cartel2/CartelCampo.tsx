@@ -88,23 +88,22 @@ export function CartelCampo({ datos, formato }: { datos: DatosCampo; formato: Fo
       variante="club"
       historia={historia}
       izquierda={datos.club}
-      logosArriba={historia ? "centro" : "derecha"}
+      cabecera={{
+        titulo,
+        subtitulo: [
+          kicker,
+          // En 4:5 no hay línea de «cuándo»: antes del partido, el día y la hora van aquí.
+          !historia && datos.momento === "previa" && fechaHora,
+          datos.oncePrevisto && "Once proposto",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       className={`${s.cartel} ${historia ? s.historia : s.publicacion} ${bancoLargo ? s.bancoLargo : ""}`}
     >
       <header className={s.cabecera} data-lectura-bloque>
-        <div className={s.kicker}>
-          {[
-            kicker,
-            // En 4:5 no hay línea de «cuándo»: antes del partido, el día y la hora van aquí.
-            !historia && datos.momento === "previa" && fechaHora,
-            datos.oncePrevisto && "Once proposto",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        <div className={s.titulo}>{titulo}</div>
         {historia ? (
           <>
             <div className={s.cruce}>

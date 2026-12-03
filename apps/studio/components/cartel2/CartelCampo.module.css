@@ -8,7 +8,7 @@
   font-weight: 800;
 }
 
-/* ─── Cabecera ─── */
+/* ─── Cruce bajo la cabecera común (título y subtítulo los pone `Base`) ─── */
 .cabecera {
   position: absolute;
   z-index: 6;
@@ -16,38 +16,17 @@
   right: 64px;
 }
 .publicacion .cabecera {
-  top: 28px;
-  right: 380px;
+  top: 214px;
 }
 .historia .cabecera {
-  top: 330px;
+  top: 532px;
   text-align: center;
-}
-.kicker {
-  font-size: 30px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: #d8d8d8;
-}
-.titulo {
-  font-family: var(--f-display);
-  font-weight: 400;
-  font-size: 96px;
-  line-height: 1.5;
-  margin: -14px 0 -20px;
-  color: var(--amarillo);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.historia .titulo {
-  font-size: 104px;
 }
 
 .pastilla {
   display: inline-flex;
   align-items: center;
   gap: 16px;
-  margin-top: 18px;
   padding: 10px 22px;
   border-radius: 14px;
   background: rgb(255 255 255 / 7%);
@@ -74,7 +53,6 @@
   justify-content: center;
   align-items: center;
   gap: 40px;
-  margin-top: 26px;
 }
 .escudo {
   display: inline-block;
@@ -88,7 +66,7 @@
   color: #888;
 }
 .cuando {
-  margin-top: 10px;
+  margin-top: 6px;
   font-size: 34px;
   text-transform: uppercase;
   color: #d8d8d8;
@@ -154,11 +132,8 @@
   inset: 0 90px;
 }
 .historia .escudo {
-  width: 100px;
-  height: 100px;
-}
-.historia .cruce {
-  margin-top: 14px;
+  width: 92px;
+  height: 92px;
 }
 .linea {
   position: absolute;

@@ -1,37 +1,14 @@
+/* Bajo la cabecera común (24–200; en 9:16, 328–520). */
 .contenido {
   position: absolute;
   z-index: 6;
-  top: 180px;
+  top: 225px;
   bottom: 185px;
   left: 64px;
   right: 64px;
   display: flex;
   flex-direction: column;
   gap: 22px;
-}
-.cabecera {
-  text-align: center;
-  flex-shrink: 0;
-}
-.antetitulo {
-  color: var(--amarillo);
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
-}
-.competicion {
-  margin-top: 4px;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.xornada {
-  margin-top: 2px;
-  font-size: 23px;
-  line-height: 1.3;
-  letter-spacing: 0.12em;
-  color: rgb(255 255 255 / 75%);
 }
 .duelo {
   display: grid;
@@ -182,7 +159,7 @@
   background: #482626;
 }
 .historia .contenido {
-  top: 380px;
+  top: 545px;
   bottom: 420px;
   gap: 30px;
 }

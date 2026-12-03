@@ -157,17 +157,19 @@ export function CartelCronoloxia({
       variante="centro"
       izquierda={datos.local}
       derecha={datos.visitante}
+      cabecera={{
+        titulo: "Resultado",
+        subtitulo: [
+          categoriaCartel(datos.categoria),
+          datos.jornada && `Xornada ${datos.jornada}`,
+          datos.competicion,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
     >
-      <header className={`${b.cabecera} ${s.cabecera}`} data-lectura-bloque>
-        <div className={b.xornada}>RESULTADO</div>
-        <div className={b.competicion}>
-          {categoriaCartel(datos.categoria)}
-          {datos.jornada ? ` · XORNADA ${datos.jornada}` : ""}
-          {datos.competicion ? ` · ${datos.competicion.toUpperCase()}` : ""}
-        </div>
-      </header>
 
       <div className={s.marcador} data-denso={denso || undefined} data-lectura-bloque>
         {([datos.local, datos.visitante] as const).map((equipo, i) => (
@@ -193,11 +195,20 @@ export function CartelCronoloxia({
         </div>
       </div>
 
-      {eventos.length === 0 && (
-        <div className={s.vacia}>
-          {datos.actaPendiente ? "Acta pendente" : "SEN INCIDENCIAS REXISTRADAS"}
-        </div>
-      )}
+      {eventos.length === 0 &&
+        (datos.actaPendiente ? (
+          // Solo hay marcador: el aviso ocupa el sitio de la línea de tiempo, con presencia.
+          <div className={s.pendiente} data-lectura-bloque>
+            <div className={`${b.display} ${s.pendienteTitulo}`}>Acta pendente</div>
+            <p className={s.pendienteTexto}>
+              Goles e tarxetas, cando a federación publique a acta
+            </p>
+          </div>
+        ) : (
+          <div className={s.vacia} data-lectura-bloque>
+            SEN INCIDENCIAS REXISTRADAS
+          </div>
+        ))}
       {enColumnas && (
         <div
           className={s.columnas}

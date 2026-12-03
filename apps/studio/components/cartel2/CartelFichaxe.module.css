@@ -1,51 +1,26 @@
 /*
- * Fichaje / renovación: foto a sangre (1080 × 1350), sombra de abajo hacia arriba y el texto
- * apoyado abajo, de 64 a 1016. Escudo pequeño opcional arriba a la izquierda.
+ * Fichaje / renovación, sobre `Base` (variante club). Foto a sangre por encima del fondo y por
+ * debajo de la cabecera común, con sombra arriba (para leer la cabecera) y abajo (para el
+ * texto). El texto va apoyado abajo, de 64 a 1016; en 9:16, por encima de lo que tapa Instagram.
  */
 
 .foto {
   position: absolute;
   inset: 0;
+  z-index: 3;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-/* Sin foto: el escudo enorme y desenfocado, para que el cartel no quede vacío. */
-.sinFoto {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 50% 35%, rgb(245 197 24 / 22%), transparent 60%);
-}
-
-.sinFoto img {
-  width: 900px;
-  height: 900px;
-  object-fit: contain;
-  filter: blur(30px) saturate(1.3);
-  opacity: 0.35;
-}
-
 .sombra {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
+  pointer-events: none;
   background:
     linear-gradient(0deg, rgb(6 8 11 / 96%) 0%, rgb(6 8 11 / 80%) 24%, transparent 58%),
-    linear-gradient(180deg, rgb(6 8 11 / 45%) 0%, transparent 18%);
-}
-
-.escudo {
-  position: absolute;
-  z-index: 6;
-  top: 56px;
-  left: 64px;
-  width: 110px;
-  height: 110px;
-  object-fit: contain;
-  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 55%));
+    linear-gradient(180deg, rgb(6 8 11 / 75%) 0%, transparent 22%);
 }
 
 .texto {
@@ -56,18 +31,7 @@
   bottom: 84px;
 }
 
-.etiqueta {
-  display: inline-block;
-  padding: 10px 20px 8px;
-  font-weight: 800;
-  font-size: 30px;
-  letter-spacing: 0.22em;
-  color: var(--negro);
-  background: var(--amarillo);
-}
-
 .nombre {
-  margin-top: 30px;
   font-weight: 600;
   font-size: 54px;
   letter-spacing: 0.08em;
@@ -75,7 +39,7 @@
 }
 
 .apellido {
-  margin: 12px 0 0;
+  margin: 0;
   font-weight: 400;
   line-height: 1.5;
   /* Anton necesita 1,5 de línea para que el control de lectura no la dé por desbordada; el
@@ -102,4 +66,16 @@
   font-size: 36px;
   line-height: 1.25;
   color: rgb(255 255 255 / 88%);
+}
+
+.historia .texto {
+  bottom: 300px;
+}
+
+/* 9:16: la foto (casi siempre vertical 4:5) empieza bajo la cabecera centrada para que el
+   título no tape la cara; su borde de arriba se funde con el fondo, sin línea. */
+.historia .foto {
+  top: 400px;
+  height: calc(100% - 400px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 220px);
 }

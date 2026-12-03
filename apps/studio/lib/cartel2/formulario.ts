@@ -302,6 +302,7 @@ export function peticionDeFormulario(
     case "multiusos":
       return {
         plantilla: "anuncio",
+        formato: opciones.formato,
         datos: {
           // Solo celebraciones (los avisos serios van en Comunicado): llevan todos los logos.
           ...logos,
@@ -315,6 +316,7 @@ export function peticionDeFormulario(
       // Estilo de los clubs profesionales: foto completa y texto, sin logos.
       return {
         plantilla: "fichaxe",
+        formato: opciones.formato,
         datos: {
           tipo: form.fichaxeTipo,
           nombre: form.fichaxeNombre.trim(),
@@ -336,6 +338,7 @@ export function peticionDeFormulario(
     case "comunicado":
       return {
         plantilla: "comunicado",
+        formato: opciones.formato,
         datos: {
           tipo: form.comunicadoTipo,
           titulo: form.comunicadoTitulo.trim(),
@@ -348,6 +351,7 @@ export function peticionDeFormulario(
     case "loteria":
       return {
         plantilla: "loteria",
+        formato: opciones.formato,
         datos: {
           sorteo: form.loteriaSorteo,
           anio: form.loteriaAnio,
@@ -386,6 +390,7 @@ export function peticionDeFormulario(
         const rondas = form.clasificacionData as RondaCartel[];
         return {
           plantilla: "clasificacion",
+          formato: opciones.formato,
           datos: {
             ...base,
             tipo: "copa",
@@ -404,6 +409,7 @@ export function peticionDeFormulario(
       const filas = form.clasificacionData as FilaCartelClasificacion[];
       return {
         plantilla: "clasificacion",
+        formato: opciones.formato,
         datos: {
           ...base,
           tipo: "liga",

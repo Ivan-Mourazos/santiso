@@ -343,7 +343,12 @@ export default function GeneradorCartel({
       <div className={styles.columnas}>
         <section className={styles.formulario} aria-label="Datos del cartel">
           {/* Template-specific fields */}
-          {tipo === "proximos" && <SelectorFormato formato={formato} onChange={setFormato} />}
+          {/* Todas las piezas sueltas salen en 4:5 (publicación) y 9:16 (historia). */}
+          <SelectorFormato
+            formato={formato}
+            onChange={setFormato}
+            etiqueta={tipo === "proximos" ? undefined : "Formato del cartel"}
+          />
           {tipo === "proximos" && (
             <FormProximos
               form={form}
@@ -410,6 +415,7 @@ export default function GeneradorCartel({
               form={form}
               recursos={assetUrls}
               equipos={equipos}
+              formato={formato}
               showToast={showToast}
             />
           )}

@@ -85,15 +85,14 @@ export function CartelProximos({
       compacto
       variante="club"
       historia={historia}
-      logosArriba="centro"
+      cabecera={{
+        titulo: deHoy ? "Día de fútbol" : "Próximos encontros",
+        subtitulo: deHoy ? "Hoxe xogamos" : "Axenda da fin de semana",
+      }}
       institucionales={datos.institucionales}
       patrocinadores={datos.patrocinadores}
       className={`${s.cartel} ${historia ? s.historia : ""}`}
     >
-      <header className={s.cabecera} data-lectura-bloque>
-        <div className={s.antetitulo}>{deHoy ? "HOXE XOGAMOS" : "AXENDA DA FIN DE SEMANA"}</div>
-        <h1 className={s.titulo}>{deHoy ? "DÍA DE FÚTBOL" : "PRÓXIMOS ENCONTROS"}</h1>
-      </header>
       <div
         data-axenda-bandas
         data-cantidad={partidos.length}

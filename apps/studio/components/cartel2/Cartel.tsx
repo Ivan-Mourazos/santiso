@@ -26,9 +26,9 @@ export function Cartel({ peticion }: { peticion: PeticionCartel }) {
     case "proximos":
       return <CartelProximos datos={peticion.datos} formato={peticion.formato} />;
     case "anuncio":
-      return <CartelAnuncio datos={peticion.datos} />;
+      return <CartelAnuncio datos={peticion.datos} historia={peticion.formato === "historia"} />;
     case "clasificacion":
-      return <CartelClasificacion datos={peticion.datos} />;
+      return <CartelClasificacion datos={peticion.datos} historia={peticion.formato === "historia"} />;
     case "campo":
       return <CartelCampo datos={peticion.datos} formato={peticion.formato} />;
     case "convocatoria":
@@ -36,10 +36,10 @@ export function Cartel({ peticion }: { peticion: PeticionCartel }) {
         <CartelConvocatoria datos={peticion.datos} historia={peticion.formato === "historia"} />
       );
     case "fichaxe":
-      return <CartelFichaxe datos={peticion.datos} />;
+      return <CartelFichaxe datos={peticion.datos} historia={peticion.formato === "historia"} />;
     case "comunicado":
-      return <CartelComunicado datos={peticion.datos} />;
+      return <CartelComunicado datos={peticion.datos} historia={peticion.formato === "historia"} />;
     case "loteria":
-      return <CartelLoteria datos={peticion.datos} />;
+      return <CartelLoteria datos={peticion.datos} historia={peticion.formato === "historia"} />;
   }
 }
