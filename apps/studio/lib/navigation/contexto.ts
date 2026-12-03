@@ -14,7 +14,7 @@ export const SECCIONES = [
   { id: "jugador", label: "Ficha de jugador", oculta: true },
   { id: "jugadores", label: "Plantilla" },
   { id: "tecnicos", label: "Técnicos" },
-  { id: "directiva", label: "Directiva" },
+  { id: "directiva", label: "Directiva", admin: true },
   { id: "adestramentos", label: "Adestramentos" },
   { id: "multas", label: "Multas" },
   { id: "convocatoria", label: "Convocatoria" },
@@ -26,8 +26,8 @@ export const SECCIONES = [
   // Siguen teniendo dirección propia (enlaces desde Jornada, lote, calendario PDF), pero se
   // entra por «Importar»: no salen en el menú.
   // La mesa del partido vive ahora en Liga → Partidos; la dirección sigue para enlaces viejos.
-  { id: "equipos", label: "Equipos" },
-  { id: "patrocinadores", label: "Patrocinadores y logos" },
+  { id: "equipos", label: "Equipos", admin: true },
+  { id: "patrocinadores", label: "Patrocinadores y logos", admin: true },
   { id: "temporadas", label: "Temporadas", admin: true },
   { id: "ajustes-graficos", label: "Ajustes gráficos", admin: true },
   { id: "usuarios", label: "Usuarios", admin: true },

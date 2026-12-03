@@ -11,6 +11,7 @@ import {
   type CandidatosStaff,
 } from "@/lib/server/consultas/staff";
 import { obtenerDb } from "@/lib/server/db";
+import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { guardarImagenOpcional } from "@/lib/server/imagen";
 import { resolverTemporada } from "@/lib/server/temporada";
 import { normalizarTipoStaff } from "@/lib/server/tipos-staff";
@@ -39,6 +40,8 @@ export async function cargarCandidatosStaff(
  * - `inscripcionId` es el papel de esa temporada: vacío lo crea; con valor, lo reescribe entero.
  */
 export async function guardarMiembroStaff(formulario: FormData): Promise<Resultado<StaffDto>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const id = String(formulario.get("id") ?? "").trim();
   const inscripcionId = String(formulario.get("inscripcionId") ?? "").trim();
   const nombre = String(formulario.get("nombre") ?? "").trim();
@@ -150,6 +153,8 @@ export async function incorporarStaff(entrada: {
   temporadaId?: string | null;
   inscripciones: string[];
 }): Promise<Resultado<number>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const temporada = await resolverTemporada(entrada.temporadaId);
   if (!temporada) return fallo("No hay temporada de destino.");
   if (entrada.inscripciones.length === 0) return exito(0);
@@ -189,6 +194,8 @@ export async function incorporarStaff(entrada: {
 export async function quitarMiembroStaffDeTemporada(
   inscripcionId: string,
 ): Promise<Resultado<null>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const { db } = await obtenerDb();
   const resultado = await capturar("No se pudo quitar al miembro del staff.", async () =>
     db.transaction(async (tx) => {

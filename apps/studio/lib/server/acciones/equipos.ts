@@ -1,6 +1,6 @@
 "use server";
 
-import { schema } from "@santiso/db";
+import { type ConexionDb, schema } from "@santiso/db";
 import {
   claveNombre,
   esEquipoPropio,
@@ -55,6 +55,8 @@ export async function cargarPantallaEquipos(
 
 /** Alta o edición de un equipo. `id` vacío es alta. `competicionId` lo inscribe tras guardarlo. */
 export async function guardarEquipo(formulario: FormData): Promise<Resultado<EquipoDto>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   const id = String(formulario.get("id") ?? "").trim();
   const escrito = String(formulario.get("nombre") ?? "").trim();
   const competicionId = String(formulario.get("competicionId") ?? "").trim();
@@ -161,39 +163,68 @@ export async function guardarEquipo(formulario: FormData): Promise<Resultado<Equ
   });
 }
 
-/** Inscribe un equipo en una competición. Repetirlo no falla ni duplica. */
-export async function inscribirEquipo(
+type Tx = Parameters<Parameters<ConexionDb["db"]["transaction"]>[0]>[0];
+
+/** Comprueba el enlace dentro de la misma transacción que escribe la inscripción. */
+async function conCompeticion<T>(
   competicionId: string,
-  equipoId: string,
-): Promise<Resultado<null>> {
+  mensaje: string,
+  operar: (tx: Tx, categoria: ReturnType<typeof normalizarCategoria>, esTecnico: boolean) => Promise<Resultado<T>>,
+): Promise<Resultado<T>> {
   const { db } = await obtenerDb();
-  const resultado = await capturar("No se pudo inscribir el equipo.", async () => {
-    await db
-      .insert(schema.competicionEquipos)
-      .values({ competicionId, equipoId })
-      .onConflictDoNothing();
-    return null;
-  });
-  return resultado.ok ? exito(null) : resultado;
+  const permiso = await soloAdmin();
+  const resultado = await capturar(mensaje, () => db.transaction(async (tx) => {
+    const [destino] = await tx.select({
+      categoria: schema.competiciones.categoria,
+      enlace: schema.rfgfCompeticiones.competicionId,
+    }).from(schema.competiciones)
+      .leftJoin(schema.rfgfCompeticiones, eq(schema.rfgfCompeticiones.competicionId, schema.competiciones.id))
+      .where(eq(schema.competiciones.id, competicionId));
+    if (!destino) return fallo("La competición no existe.");
+    if (destino.enlace && permiso) return permiso;
+    return operar(tx, destino.categoria, Boolean(permiso));
+  }));
+  return resultado.ok ? resultado.datos : resultado;
 }
 
-export async function quitarEquipoDeCompeticion(
-  competicionId: string,
-  equipoId: string,
-): Promise<Resultado<null>> {
-  const { db } = await obtenerDb();
-  const resultado = await capturar("No se pudo quitar el equipo de la competición.", async () => {
-    await db
-      .delete(schema.competicionEquipos)
-      .where(
-        and(
-          eq(schema.competicionEquipos.competicionId, competicionId),
-          eq(schema.competicionEquipos.equipoId, equipoId),
-        ),
-      );
-    return null;
+export async function crearRivalLocal(competicionId: string, escrito: string): Promise<Resultado<null>> {
+  return conCompeticion(competicionId, "No se pudo crear el rival.", async (tx, categoria) => {
+    const nombre = normalizarNombreEquipo(escrito.trim(), categoria);
+    if (!nombre || esEquipoPropio(nombre)) return fallo("Escribe el nombre de un rival.");
+    const [rival] = await tx.insert(schema.equipos)
+      .values({ nombre, clave: claveNombre(nombre), categoria, esPropio: false })
+      .onConflictDoNothing().returning({ id: schema.equipos.id });
+    if (!rival) return fallo("Ese rival ya existe. Inscríbelo desde la lista.");
+    await tx.insert(schema.competicionEquipos).values({ competicionId, equipoId: rival.id });
+    return exito(null);
   });
-  return resultado.ok ? exito(null) : resultado;
+}
+
+async function cambiarInscripcion(competicionId: string, equipoId: string, alta: boolean) {
+  return conCompeticion(competicionId, "No se pudo cambiar la inscripción.", async (tx, categoria, esTecnico) => {
+    if (esTecnico) {
+      const [rival] = await tx.select({ propio: schema.equipos.esPropio, categoria: schema.equipos.categoria })
+        .from(schema.equipos).where(eq(schema.equipos.id, equipoId));
+      if (!rival || rival.propio || rival.categoria !== categoria) return fallo("Elige un rival de esta categoría.");
+    }
+    if (alta) {
+      await tx.insert(schema.competicionEquipos).values({ competicionId, equipoId }).onConflictDoNothing();
+    } else {
+      await tx.delete(schema.competicionEquipos).where(and(
+        eq(schema.competicionEquipos.competicionId, competicionId),
+        eq(schema.competicionEquipos.equipoId, equipoId),
+      ));
+    }
+    return exito(null);
+  });
+}
+
+export async function inscribirEquipo(competicionId: string, equipoId: string): Promise<Resultado<null>> {
+  return cambiarInscripcion(competicionId, equipoId, true);
+}
+
+export async function quitarEquipoDeCompeticion(competicionId: string, equipoId: string): Promise<Resultado<null>> {
+  return cambiarInscripcion(competicionId, equipoId, false);
 }
 
 /**

@@ -108,17 +108,38 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await expect(menu.getByRole("link", { name: "Multas" })).toBeVisible();
   await menu.getByText("Más", { exact: true }).click();
   await expect(menu.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
-  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios"]) {
+  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios", "Directiva", "Equipos", "Patrocinadores y logos"]) {
     await expect(menu.getByRole("link", { name: reservada, exact: true })).toHaveCount(0);
   }
-  await page.goto("/admin/usuarios");
-  await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
+  for (const seccion of ["usuarios", "directiva", "equipos", "patrocinadores"]) {
+    await page.goto(`/admin/${seccion}`);
+    await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
+  }
   await expect(page.getByRole("heading", { name: "Quién puede entrar" })).toHaveCount(0);
 
   // Lo suyo sí funciona: los datos cargan con su sesión.
   expect((await contexto.request.get("/api/estado")).status()).toBe(200);
   await page.goto("/admin/multas");
   await expect(page.getByRole("heading", { name: "Multas", level: 1 })).toBeVisible();
+  await contexto.close();
+});
+
+test("el míster crea, quita e inscribe un rival desde Amistosos", async ({ browser }) => {
+  const { contexto, page } = await sesionDe(browser, MISTER);
+  await page.goto("/admin/calendario?categoria=Senior");
+  await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Liga 26/27" });
+  const abrir = page.getByRole("button", { name: "Rivales…" });
+  await abrir.click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByLabel("Nombre del rival").fill("Rival amistoso de prueba");
+  await hoja.getByRole("button", { name: "Crear e inscribir rival" }).click();
+  await expect(hoja).toHaveCount(0);
+  for (const alta of [false, true]) {
+    await abrir.click();
+    await hoja.getByLabel("Rival", { exact: true }).selectOption({ label: alta ? "Rival amistoso de prueba" : "Rival amistoso de prueba · inscrito" });
+    await hoja.getByRole("button", { name: alta ? "Inscribir rival" : "Quitar de la competición", exact: true }).click();
+    await expect(hoja).toHaveCount(0);
+  }
   await contexto.close();
 });
 
@@ -180,7 +201,7 @@ test("Archivo y Veteranos conservan los permisos de ambos roles", async ({ brows
 });
 
 test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
-  const movil = { viewport: { width: 360, height: 780 }, hasTouch: true };
+  const movil = { viewport: { width: 360, height: 800 }, hasTouch: true };
   for (const [quien, esperadas, ausente] of [
     [MISTER, ["Liga", "Equipo", "Más"], "Carteles"],
     [ADMIN, ["Liga", "Equipo", "Carteles", "Más"], "Multas"],
@@ -207,6 +228,17 @@ test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
       .locator("a, button")
       .evaluateAll((items) => items.filter((i) => i.scrollWidth > i.clientWidth + 1).length);
     expect(desbordadas).toBe(0);
+    await pestanas.getByRole("button", { name: "Más", exact: true }).click();
+    const hoja = page.getByRole("dialog");
+    await expect(hoja.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
+    for (const nombre of [/Directiva/i, /^Equipos$/, /Patrocinadores|Logos/i]) {
+      const enlace = hoja.getByRole("link", { name: nombre });
+      if (quien === ADMIN) await expect(enlace).toBeVisible();
+      else await expect(enlace).toHaveCount(0);
+    }
+    if (process.env.STUDIO_CAPTURAS_SEGURIDAD) {
+      await page.screenshot({ path: `../../tmp-capturas/seguridad/mas-${quien === ADMIN ? "admin" : "tecnico"}.png`, animations: "disabled" });
+    }
     await contexto.close();
   }
 });

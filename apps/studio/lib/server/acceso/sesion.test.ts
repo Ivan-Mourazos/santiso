@@ -154,6 +154,38 @@ describe("acceso con usuario y contraseña", () => {
     expect((await acceso.cargarUsuarios()).ok).toBe(true);
   });
 
+  it("el técnico solo gestiona rivales en competiciones sin enlace", async () => {
+    const { acceso, servidor, bd } = await entorno();
+    await acceso.entrar("dani", "mister-2026");
+    const { db } = await servidor.obtenerDb();
+    const { schema } = bd;
+    await db.insert(schema.temporadas).values({ id: "temporada", nombre: "2026/27", activa: true });
+    await db.insert(schema.competiciones).values(["local", "federada"].map(id => ({
+      id, nombre: id, categoria: "Senior" as const, temporadaId: "temporada",
+    })));
+    await db.insert(schema.rfgfCompeticiones).values({ competicionId: "federada", enlace: "enlace" });
+    const equipos = await import("@/lib/server/acciones/equipos");
+    const logos = await import("@/lib/server/acciones/patrocinadores");
+    const staff = await import("@/lib/server/acciones/staff");
+    const denegado = { ok: false, error: "Solo el administrador puede hacer eso." };
+    const f = new FormData();
+    for (const resultado of [
+      await logos.guardarPatrocinador(f), await logos.borrarPatrocinador("p"), await logos.moverPatrocinador("p", 1),
+      await equipos.guardarEquipo(f), await equipos.borrarEquipo("r"),
+      await staff.guardarMiembroStaff(f), await staff.incorporarStaff({ inscripciones: [] }),
+      await staff.quitarMiembroStaffDeTemporada("s"),
+      await equipos.crearRivalLocal("federada", "Rival federado"),
+      await equipos.inscribirEquipo("federada", "r"), await equipos.quitarEquipoDeCompeticion("federada", "r"),
+    ]) expect(resultado).toEqual(denegado);
+    expect(await equipos.crearRivalLocal("local", "U.D. Santiso F.C.")).toMatchObject({ ok: false });
+    expect(await equipos.crearRivalLocal("local", "Rival local")).toMatchObject({ ok: true });
+    const [rival] = await db.select().from(schema.equipos);
+    expect(await equipos.quitarEquipoDeCompeticion("local", rival!.id)).toMatchObject({ ok: true });
+    expect(await equipos.cargarEquiposDeCompeticion("local")).toHaveLength(0);
+    expect(await equipos.inscribirEquipo("local", rival!.id)).toMatchObject({ ok: true });
+    expect(await equipos.cargarEquiposDeCompeticion("local")).toHaveLength(1);
+  });
+
   it("el primer administrador solo se puede crear cuando no hay nadie", async () => {
     const { acceso } = await entorno();
     expect(
