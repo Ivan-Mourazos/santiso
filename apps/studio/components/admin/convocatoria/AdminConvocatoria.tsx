@@ -13,7 +13,8 @@ import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui
 import { nombreDeCartel } from "@/lib/alineacion/modelo";
 import { nombreDePuesto } from "@/lib/plantilla/modelo";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
-import { fechaCorta, type FormatoCartel } from "@/lib/cartel2/modelo";
+import { type FormatoCartel } from "@/lib/cartel2/modelo";
+import { diaCorto } from "@/lib/jornada/fecha";
 import {
   convocatoriaInicial,
   errorDeConvocatoria,
@@ -205,7 +206,7 @@ export default function AdminConvocatoria({
             : `${partido.rival.nombre} – ${partido.santiso.nombre}`}
         </h3>
         <p>
-          {[fechaCorta(partido.fecha?.slice(0, 10) ?? ""), partido.fecha?.slice(11), partido.campo]
+          {[diaCorto(partido.fecha), partido.fecha?.slice(11), partido.campo]
             .filter(Boolean)
             .join(" · ")}
         </p>

@@ -24,3 +24,19 @@ export function fechaPrevista(fecha: string | null | undefined) {
   const texto = diaPrevisto.format(dia).replaceAll(".", "").replace(",", "");
   return `Previsto: ${texto}${hora ? `, ${hora}` : ""}`;
 }
+
+const diaCortoFormato = new Intl.DateTimeFormat("es-ES", {
+  weekday: "long",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** Día de un partido para la interfaz, en castellano: «Martes 8 dic». Sin fecha, "". */
+export function diaCorto(fecha: string | null | undefined) {
+  if (!fecha) return "";
+  const dia = new Date(`${fecha.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(dia.getTime())) return "";
+  const texto = diaCortoFormato.format(dia).replaceAll(".", "").replace(",", "");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
