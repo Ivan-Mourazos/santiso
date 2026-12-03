@@ -5,14 +5,13 @@ import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { iniciales } from "@/lib/iniciales";
-import { fechaPartido } from "@/lib/jornada/fecha";
+import { diaCorto, fechaPartido } from "@/lib/jornada/fecha";
 import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
 import { Select } from "@/components/ui/foundation/Fields";
-import { Toast } from "@/components/ui/foundation/Toast";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { agruparPartidosJornada, textoMinuto } from "@/lib/liga/partidos-orden";
 import { cargarPartidosLiga, ubicarPartido } from "@/lib/server/acciones/liga";
@@ -100,7 +99,33 @@ function ContextoPartido({ partido: p, id }: { partido: PartidoDeLiga; id?: stri
   );
 }
 
-/** Goles o tarjetas del partido, en columnas de minuto, equipo y suceso. */
+/** Icono del suceso con las formas de la app: balón de línea y tarjetas en su color. */
+function IconoSuceso({ tipo }: { tipo: PartidoDeLiga["eventos"][number]["tipo"] }) {
+  if (tipo === "gol" || tipo === "gol_propia")
+    return (
+      <svg className={styles.icono} viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m12 7.5 4 2.9-1.5 4.7h-5L8 10.4z" />
+      </svg>
+    );
+  return (
+    <span className={styles.icono} aria-hidden="true">
+      {tipo === "doble_amarilla" ? (
+        <>
+          <span className={styles.tarjeta} data-color="amarilla" />
+          <span className={styles.tarjeta} data-color="roja" data-encima />
+        </>
+      ) : (
+        <span className={styles.tarjeta} data-color={tipo === "amarilla" ? "amarilla" : "roja"} />
+      )}
+    </span>
+  );
+}
+
+/**
+ * Goles o tarjetas del partido (estilo F): minuto, icono, jugador y, debajo, su equipo con el
+ * escudo pequeño. En los goles, el marcador de ese momento si el acta cuadra con el resultado.
+ */
 function Eventos({
   titulo,
   eventos,
@@ -111,39 +136,58 @@ function Eventos({
   partido: PartidoDeLiga;
 }) {
   if (eventos.length === 0) return null;
+  const goles = eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia");
+  const cuadra =
+    goles.length === eventos.length &&
+    p.golesLocal !== null &&
+    p.golesVisitante !== null &&
+    goles.filter((e) => e.lado === "local").length === p.golesLocal &&
+    goles.filter((e) => e.lado === "visitante").length === p.golesVisitante;
+  // Marcador tras cada gol, calculado antes de pintar.
+  const parciales: string[] = [];
+  let local = 0;
+  let visitante = 0;
+  for (const e of eventos) {
+    if (e.lado === "local") local += 1;
+    else visitante += 1;
+    parciales.push(`${local}–${visitante}`);
+  }
   return (
     <section className={styles.eventos} aria-label={titulo}>
-      <p className={styles.etiqueta}>{titulo}</p>
+      <h4 className={styles.etiqueta}>{titulo}</h4>
       <ol>
         {eventos.map((e, i) => {
           const equipo = e.lado === "local" ? p.local : p.visitante;
           const evento = EVENTO[e.tipo];
           return (
-            <li key={i} data-propio={equipo.propio || undefined}>
+            <li key={i} data-propio={equipo.propio || undefined} data-lado={e.lado}>
               <span className={styles.minuto}>{textoMinuto(e.minuto)}</span>
-              <span className={styles.lado}>
-                <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
-                {equipo.nombre}
-              </span>
+              <IconoSuceso tipo={e.tipo} />
               <span className={styles.suceso}>
-                <span aria-hidden="true">{evento.icono}</span>
-                <span>
-                  {evento.nombre}
-                  {e.persona &&
-                    (e.jugadorId ? (
-                      <>
-                        {" "}
-                        ·{" "}
-                        <Link href={`/admin/jugador?id=${encodeURIComponent(e.jugadorId)}`}>
-                          {e.persona}
-                        </Link>
-                      </>
+                <span className={styles.sucesoNombre}>
+                  {e.persona && <span className={styles.oculto}>{evento.nombre}: </span>}
+                  {e.persona ? (
+                    e.jugadorId ? (
+                      <Link href={`/admin/jugador?id=${encodeURIComponent(e.jugadorId)}`}>
+                        {e.persona}
+                      </Link>
                     ) : (
-                      ` · ${e.persona}`
-                    ))}
+                      e.persona
+                    )
+                  ) : (
+                    evento.nombre
+                  )}
                   {e.tecnico && " · Técnico"}
                 </span>
+                <span className={styles.lado}>
+                  {e.persona && (e.tipo === "gol_propia" || e.tipo === "doble_amarilla") && (
+                    <span>{evento.nombre} ·</span>
+                  )}
+                  <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
+                  {equipo.nombre}
+                </span>
               </span>
+              {cuadra && <span className={styles.parcial}>{parciales[i]}</span>}
             </li>
           );
         })}
@@ -182,7 +226,33 @@ function FilaPartido({
   const puedeTraer = senior && competicion.enlazada && acceso?.rol !== "tecnico";
   const goles = p.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia");
   const tarjetas = p.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia");
-
+  const resultado = marcadorDe(p);
+  const { hora } = fechaPartido(p.fecha);
+  const actaLeida = p.federacion && p.cobertura === "leida";
+  const estado = rotulo
+    ? { clave: "interrumpido", texto: rotulo }
+    : p.motivoProvisional
+      ? { clave: "provisional", texto: "Provisional" }
+      : resultado
+        ? { clave: "final", texto: actaLeida ? "Final · acta leída" : "Final" }
+        : { clave: "pendiente", texto: "Por jugar" };
+  // Lo técnico (de dónde sale el marcador, qué falta del acta), en un solo aviso discreto.
+  const notas = [
+    rotulo && p.federacion ? "Según la federación, que no indica el motivo" : null,
+    p.motivoProvisional ? "Resultado provisional, pendiente del acta completa" : null,
+    p.origen === "manual"
+      ? "Marcador del Studio"
+      : p.origen === "libreta"
+        ? `Libreta · ${p.marcadorLibreta?.join("–")}`
+        : null,
+    p.federacion && (p.golesLocal !== null || p.cobertura === "revisar") && !actaLeida
+      ? p.cobertura === "revisar"
+        ? "Acta por revisar. Faltan datos del acta"
+        : "Faltan datos del acta"
+      : null,
+  ].filter((n): n is string => Boolean(n));
+  const sinSucesos =
+    actaLeida && p.eventos.length === 0 && p.golesLocal === 0 && p.golesVisitante === 0;
   return (
     <article
       className={styles.item}
@@ -220,13 +290,15 @@ function FilaPartido({
             }
           }}
         >
-          <div className={styles.fichasEquipos}>
-            {[p.local, p.visitante].map((equipo) => (
+          {/* Marcador grande (estilo F): cada equipo abre su ficha; en medio, el resultado. */}
+          <div className={styles.cabeceraDetalle}>
+            {[p.local, p.visitante].map((equipo, i) => (
               <button
                 type="button"
                 aria-haspopup="dialog"
                 key={equipo.id}
-                className={styles.enlaceFicha}
+                className={styles.equipoDetalle}
+                style={{ order: i === 0 ? 0 : 2 }}
                 onClick={() => setEquipoEnFicha(equipo)}
                 aria-label={`Ficha de ${equipo.nombre}`}
                 data-propio={equipo.propio || undefined}
@@ -235,39 +307,47 @@ function FilaPartido({
                 <span>{equipo.nombre}</span>
               </button>
             ))}
+            <div className={styles.resultadoDetalle}>
+              {resultado ? (
+                <strong className={styles.tantosDetalle}>{resultado}</strong>
+              ) : (
+                <strong className={styles.tantosDetalle} data-sin-jugar>
+                  {rotulo ? "—" : hora || "—"}
+                </strong>
+              )}
+              <span className={styles.estadoDetalle} data-estado={estado.clave}>
+                {estado.texto}
+              </span>
+            </div>
           </div>
-          {rotulo && p.federacion && (
-            <small className={styles.arbitro}>
-              {rotulo} según la federación. La federación no indica el motivo.
-            </small>
+          <dl className={styles.datosDetalle}>
+            <div>
+              <dt>Fecha</dt>
+              <dd>{diaCorto(p.fecha) || "Por confirmar"}</dd>
+            </div>
+            <div>
+              <dt>Hora</dt>
+              <dd data-cifra={(hora && !p.horaPendiente) || undefined}>
+                {hora && !p.horaPendiente ? hora : "Por confirmar"}
+              </dd>
+            </div>
+            <div>
+              <dt>Campo</dt>
+              <dd>{p.campo && !p.campoPendiente ? p.campo : "Por confirmar"}</dd>
+            </div>
+            {p.arbitro && (
+              <div>
+                <dt>Árbitro</dt>
+                <dd>{p.arbitro}</dd>
+              </div>
+            )}
+          </dl>
+          {notas.length > 0 && (
+            <p className={styles.avisoDetalle} data-aviso-tecnico>
+              {notas.join(" · ")}
+            </p>
           )}
-          {p.origen && (
-            <small className={styles.arbitro}>
-              {p.origen === "federacion"
-                ? "Marcador de la federación"
-                : p.origen === "libreta"
-                  ? `Libreta · ${p.marcadorLibreta?.join("–")}`
-                  : "Marcador del Studio"}
-            </small>
-          )}
-          {p.horaPendiente && <small className={styles.arbitro}>Hora por confirmar</small>}
-          {p.campoPendiente && <small className={styles.arbitro}>Campo por confirmar</small>}
-          {p.federacion && (p.golesLocal !== null || p.cobertura === "revisar") && (
-            <small className={styles.arbitro}>
-              {p.cobertura === "leida"
-                ? p.eventos.length === 0 && p.golesLocal === 0 && p.golesVisitante === 0
-                  ? "Sin goles ni tarjetas"
-                  : "Acta leída"
-                : p.cobertura === "revisar"
-                  ? "Acta por revisar. Faltan datos del acta"
-                  : "Faltan datos del acta"}
-            </small>
-          )}
-          {p.arbitro && <small className={styles.arbitro}>Árbitro: {p.arbitro}</small>}
-          {p.motivoProvisional && (
-            <Toast kind="warning" message="Resultado provisional. Pendiente de acta completa." />
-          )}
-          {(puedeAbrirDirecto || puedeTraer) && (
+          {(puedeAbrirDirecto || (propio && puedeTraer)) && (
             <div className={styles.acciones}>
               {puedeAbrirDirecto && (
                 <Link
@@ -277,7 +357,7 @@ function FilaPartido({
                   Directo
                 </Link>
               )}
-              {puedeTraer && (
+              {propio && puedeTraer && (
                 <TraerPartidoRfgf
                   key={p.id}
                   partidoId={p.id}
@@ -303,39 +383,64 @@ function FilaPartido({
           )}
           <Eventos titulo="Goles" eventos={goles} partido={p} />
           <Eventos titulo="Tarjetas" eventos={tarjetas} partido={p} />
+          {sinSucesos && <p className={styles.nota}>Sin goles ni tarjetas</p>}
           {p.alineaciones && (
             <details className={styles.alineaciones}>
               <summary>Alineaciones</summary>
-              {[p.local, p.visitante].map((equipo, i) => {
-                const jugadores = i === 0 ? p.alineaciones!.local : p.alineaciones!.visitante;
-                if (!jugadores.length) return null;
-                return (
-                  <section key={equipo.id} aria-label={equipo.nombre}>
-                    <h4>{equipo.nombre}</h4>
-                    <ul>
-                      {jugadores.map((j, indice) => (
-                        <li key={indice}>
-                          <span>{j.dorsal ?? "—"}</span>{" "}
-                          {j.jugadorId ? (
-                            <Link href={`/admin/jugador?id=${encodeURIComponent(j.jugadorId)}`}>
-                              {j.persona}
-                            </Link>
-                          ) : (
-                            j.persona
-                          )}
-                          {j.titular && " · Titular"}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
+              <div className={styles.alineacionesEquipos}>
+                {[p.local, p.visitante].map((equipo, i) => {
+                  // Titulares primero; los suplentes, debajo y en gris.
+                  const jugadores = [
+                    ...(i === 0 ? p.alineaciones!.local : p.alineaciones!.visitante),
+                  ].sort((a, b) => Number(b.titular) - Number(a.titular));
+                  if (!jugadores.length) return null;
+                  return (
+                    <section key={equipo.id} aria-label={equipo.nombre}>
+                      <h4>
+                        <Escudo url={equipo.escudoUrl} nombre={equipo.nombre} />
+                        {equipo.nombre}
+                      </h4>
+                      <ul>
+                        {jugadores.map((j, indice) => (
+                          <li key={indice} data-titular={j.titular || undefined}>
+                            <span>{j.dorsal ?? "—"}</span>
+                            <span>
+                              {j.jugadorId ? (
+                                <Link href={`/admin/jugador?id=${encodeURIComponent(j.jugadorId)}`}>
+                                  {j.persona}
+                                </Link>
+                              ) : (
+                                j.persona
+                              )}
+                              {j.titular && <span className={styles.oculto}> · Titular</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
             </details>
           )}
-          {p.enlaceActa && (
-            <a className={styles.externo} href={p.enlaceActa} target="_blank" rel="noreferrer">
-              Acta en futgal.es ↗
-            </a>
+          {(p.enlaceActa || (!propio && puedeTraer)) && (
+            <div className={styles.pieDetalle}>
+              {p.enlaceActa && (
+                <a className={styles.externo} href={p.enlaceActa} target="_blank" rel="noreferrer">
+                  Acta en futgal.es ↗
+                </a>
+              )}
+              {!propio && puedeTraer && (
+                <TraerPartidoRfgf
+                  key={p.id}
+                  partidoId={p.id}
+                  competicionId={competicion.id}
+                  onNovedades={onNovedades}
+                  className={styles.traerDiscreto}
+                  enDialogo
+                />
+              )}
+            </div>
           )}
         </section>
       )}

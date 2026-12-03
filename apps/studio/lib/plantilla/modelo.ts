@@ -1,5 +1,6 @@
 import { filasDeHistorial, textoDeHistorial } from "./historial";
-import { claveNombre, POSICIONES } from "@santiso/domain";
+import { claveNombre, POSICIONES, type Posicion } from "@santiso/domain";
+import { lineaDe, type Linea } from "@/lib/cartel2/tactica";
 import type { JugadorDto, StaffDto } from "@/lib/dto";
 
 /**
@@ -22,6 +23,26 @@ export const ETIQUETAS_POSICION: Record<(typeof POSICIONES)[number], string> = {
   DC: "Delantero centro",
 };
 export { POSICIONES };
+
+const NOMBRE_LINEA: Record<Linea, string> = {
+  POR: "Portero",
+  DEF: "Defensa",
+  MED: "Centrocampista",
+  DEL: "Delantero",
+};
+
+/**
+ * La demarcación tal como se lee en la interfaz: solo el nombre del puesto («Lateral izquierdo»),
+ * sin el código. Si el puesto no tiene nombre, el de su línea («Defensa»).
+ */
+export function nombreDePuesto(posicion: string | null): string {
+  if (!posicion) return "Sin puesto";
+  const nombre = ETIQUETAS_POSICION[posicion as Posicion];
+  if (nombre) return nombre;
+  const linea =
+    posicion in NOMBRE_LINEA ? (posicion as Linea) : lineaDe(posicion as Posicion);
+  return (linea && NOMBRE_LINEA[linea]) ?? "Sin puesto";
+}
 
 // ─── Filtrado ──────────────────────────────────────────────────────────────────────────────
 

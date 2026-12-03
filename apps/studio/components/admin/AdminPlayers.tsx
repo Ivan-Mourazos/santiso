@@ -13,6 +13,7 @@ import {
   FILTRO_VACIO,
   compararPorDorsal,
   filtrarJugadores,
+  nombreDePuesto,
   POSICIONES,
   type FiltroJugadores,
 } from "@/lib/plantilla/modelo";
@@ -484,7 +485,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                             <strong>{apodo(j)}</strong>{" "}
                             {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
                             <small title={nombrePosicion(j.posicion)}>
-                              {j.posicion ? `${linea(j)} · ${j.posicion}` : "Sin puesto"}
+                              {nombreDePuesto(j.posicion)}
                             </small>
                             {estado && (
                               <small data-estado={estado.situacion} title={estado.motivo}>

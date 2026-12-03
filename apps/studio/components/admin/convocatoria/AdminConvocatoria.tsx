@@ -11,10 +11,10 @@ import { Field, Select, Textarea } from "@/components/ui/foundation/Fields";
 import { AvisosPartido, avisoDe, MarcaAviso } from "@/components/admin/liga/AvisosPartido";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import { nombreDeCartel } from "@/lib/alineacion/modelo";
-import { lineaDe } from "@/lib/cartel2/tactica";
-import { ETIQUETAS_POSICION } from "@/lib/plantilla/modelo";
+import { nombreDePuesto } from "@/lib/plantilla/modelo";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
-import { fechaCorta, type FormatoCartel } from "@/lib/cartel2/modelo";
+import { type FormatoCartel } from "@/lib/cartel2/modelo";
+import { diaCorto } from "@/lib/jornada/fecha";
 import {
   convocatoriaInicial,
   errorDeConvocatoria,
@@ -206,7 +206,7 @@ export default function AdminConvocatoria({
             : `${partido.rival.nombre} – ${partido.santiso.nombre}`}
         </h3>
         <p>
-          {[fechaCorta(partido.fecha?.slice(0, 10) ?? ""), partido.fecha?.slice(11), partido.campo]
+          {[diaCorto(partido.fecha), partido.fecha?.slice(11), partido.campo]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -260,11 +260,7 @@ export default function AdminConvocatoria({
                       <b>{j.dorsal ?? "—"}</b>
                       <span className={s.identidad}>
                         <span className={s.nombre}>{nombreDeCartel(j)}</span>
-                        <small className={s.puesto}>
-                          {j.posicion
-                            ? `${lineaDe(j.posicion)} · ${ETIQUETAS_POSICION[j.posicion as keyof typeof ETIQUETAS_POSICION] ?? j.posicion}`
-                            : "Sin puesto"}
-                        </small>
+                        <small className={s.puesto}>{nombreDePuesto(j.posicion)}</small>
                         <MarcaAviso aviso={aviso} />
                       </span>
                       <span className={s.marcaSeleccion} aria-hidden="true">

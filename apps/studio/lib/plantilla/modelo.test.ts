@@ -10,6 +10,7 @@ import {
   FILTRO_VACIO,
   filtrarJugadores,
   filtrarStaff,
+  nombreDePuesto,
   formularioDeJugador,
   formularioDeStaff,
   hayCambios,
@@ -241,5 +242,17 @@ describe("cambios y errores", () => {
     ).toHaveProperty("dorsal");
     expect(erroresJugador({ ...borradorDeJugador(null), nombre: "A", dorsal: " 9 " })).toEqual({});
     expect(erroresStaff({ ...borradorDeStaff(null), nombre: "A" })).toHaveProperty("cargo");
+  });
+});
+
+describe("nombreDePuesto", () => {
+  it("da solo el nombre del puesto, sin el código", () => {
+    expect(nombreDePuesto("POR")).toBe("Portero");
+    expect(nombreDePuesto("LI")).toBe("Lateral izquierdo");
+  });
+  it("sin nombre de puesto usa el de la línea, y sin puesto lo dice", () => {
+    expect(nombreDePuesto("DEF")).toBe("Defensa");
+    expect(nombreDePuesto("XYZ")).toBe("Sin puesto");
+    expect(nombreDePuesto(null)).toBe("Sin puesto");
   });
 });

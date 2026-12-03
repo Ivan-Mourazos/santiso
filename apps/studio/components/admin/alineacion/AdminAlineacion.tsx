@@ -22,7 +22,8 @@ import {
   type PantallaAlineacion,
 } from "@/lib/alineacion/modelo";
 import { aHex, COLOR_RIVAL_RESERVA } from "@/lib/cartel2/color";
-import { fechaCorta, type FormatoCartel } from "@/lib/cartel2/modelo";
+import { type FormatoCartel } from "@/lib/cartel2/modelo";
+import { diaCorto } from "@/lib/jornada/fecha";
 import type { Colocacion } from "@/lib/cartel2/tactica";
 import { cargarPantallaAlineacion, guardarAlineacion } from "@/lib/server/acciones/alineacion";
 import styles from "./Alineacion.module.css";
@@ -166,7 +167,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
     );
   }
 
-  const cuando = [fechaCorta((partido.fecha ?? "").slice(0, 10)), (partido.fecha ?? "").slice(11)]
+  const cuando = [diaCorto(partido.fecha), (partido.fecha ?? "").slice(11)]
     .filter(Boolean)
     .join(" · ");
   const nombrePartido = partido.santisoLocal
@@ -189,7 +190,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
           >
             {pantalla.partidos.map((p) => (
               <option key={p.id} value={p.id}>
-                J{p.jornada} · {p.fecha ? fechaCorta(p.fecha.slice(0, 10)) : "Sin fecha"} · {p.rival.nombre}
+                J{p.jornada} · {p.fecha ? diaCorto(p.fecha) : "Sin fecha"} · {p.rival.nombre}
                 {p.finalizado ? " (jugado)" : ""}
               </option>
             ))}
