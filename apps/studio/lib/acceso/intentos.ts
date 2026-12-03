@@ -1,8 +1,17 @@
 /** Límites compartidos por Entrar y Mi cuenta en este proceso. */
 export const MAX_FALLOS = 5;
+/** Lo que hay que esperar tras `MAX_FALLOS`, contado desde el último intento. */
 export const ESPERA_MS = 15 * 60_000;
+/** Tope de comprobaciones de contraseña por minuto entre todos los usuarios. */
 export const MAX_POR_MINUTO = 60;
 
+/**
+ * Freno a quien prueba contraseñas. Cada intento se **reserva antes** de comprobar la clave,
+ * así que varias peticiones a la vez no se cuelan: con `MAX_FALLOS` pendientes o fallidos, ese
+ * usuario espera `ESPERA_MS`; y nadie pasa de `MAX_POR_MINUTO`. Un acierto libera sus intentos
+ * y los anteriores. Vive en memoria: reiniciar el servidor lo borra (suficiente dentro de
+ * Tailscale; fuera haría falta uno persistente).
+ */
 export function crearFreno() {
   const cuentas = new Map<string, { ultimo: number; intentos: number[] }>();
   const minuto: number[] = [];
