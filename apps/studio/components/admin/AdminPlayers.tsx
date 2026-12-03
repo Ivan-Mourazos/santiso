@@ -34,7 +34,6 @@ import EditorJugador from "./plantilla/EditorJugador";
 import IncorporarDeTemporada, { type Elegido } from "./plantilla/IncorporarDeTemporada";
 import PlantillaFrenteActas from "./plantilla/PlantillaFrenteActas";
 import styles from "./plantilla/Plantilla.module.css";
-import { iniciales } from "@/lib/iniciales";
 
 interface AdminPlayersProps {
   showToast: (msg: string, type?: "success" | "error") => void;
@@ -435,6 +434,9 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
               <caption>Según actas</caption>
               <thead>
                 <tr>
+                  <th>
+                    <abbr title="Dorsal">#</abbr>
+                  </th>
                   <th>Jugador</th>
                   <th>PJ</th>
                   <th>G</th>
@@ -453,6 +455,9 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                     ) ?? f?.disciplina.find((d) => d.situacion);
                   return (
                     <tr key={j.id}>
+                      <td className={styles.dorsal} data-linea={linea(j)}>
+                        {j.dorsal ?? "—"}
+                      </td>
                       <td>
                         <Link
                           className={styles.filaFantasy}
@@ -475,14 +480,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                           aria-label={`Ver ficha de ${apodo(j)}`}
                           transitionTypes={["nav-forward"]}
                         >
-                          <span className={styles.escudete} data-linea={linea(j)}>
-                            {j.foto_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- foto local de plantilla
-                              <img src={j.foto_url} alt="" />
-                            ) : (
-                              (j.dorsal ?? iniciales(apodo(j)))
-                            )}
-                          </span>
                           <span>
                             <strong>{apodo(j)}</strong>{" "}
                             {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}

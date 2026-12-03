@@ -23,6 +23,7 @@ const partido = (cambios: Partial<PartidoDeLaSemana> = {}): PartidoDeLaSemana =>
   federacion: false,
   cambioFederacion: null,
   clasificacion: null,
+  clasificacionRival: null,
   preparacion: { convocatoria: null, titulares: 0, capitan: false },
   ...cambios,
 });

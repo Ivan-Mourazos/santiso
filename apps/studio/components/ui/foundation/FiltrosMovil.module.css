@@ -7,7 +7,7 @@
   min-height: 44px;
   padding: 0.4rem 0.75rem;
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--ui-text);
   font: 700 var(--ui-text-body) var(--ui-font-body);

@@ -154,13 +154,13 @@
   position: relative;
   isolation: isolate;
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-lg);
   background: var(--relleno);
 }
 .categories button {
   min-height: 44px;
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   color: var(--ui-muted);
   font-weight: 600;
 }
@@ -199,7 +199,7 @@
   position: relative;
   width: fit-content;
   max-width: 100%;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-lg);
   background: var(--relleno);
   border-bottom: 0;
 }
@@ -215,7 +215,7 @@
 .subnav {
   max-width: 100%;
   padding: 4px;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-lg);
   display: flex;
   gap: var(--ui-space-1);
   overflow-x: auto;
@@ -223,7 +223,7 @@
 }
 .subnav a {
   isolation: isolate;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   position: relative;
   flex: none;
   display: inline-flex;
@@ -349,7 +349,7 @@
   flex-shrink: 0;
   padding: 0.35rem 0.85rem;
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--ui-text);
   font: inherit;
@@ -381,7 +381,7 @@
     padding: 6px max(0.5rem, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
       max(0.5rem, env(safe-area-inset-left));
     border-top: 1px solid var(--ui-line);
-    background: var(--ui-bg);
+    background: var(--surface);
   }
   /* Safari pinta la página también detrás de su barra de direcciones: el fondo de la barra sigue
      hacia abajo para que ahí tampoco asome nada. */
@@ -392,8 +392,10 @@
     left: 0;
     right: 0;
     height: 200px;
-    background: var(--ui-bg);
+    background: var(--surface);
   }
+  /* Estilo F: la pestaña encendida no se rellena entera; su icono va en una pastilla amarilla
+     suave y el texto pasa a color normal. */
   .tab {
     display: grid;
     justify-items: center;
@@ -402,32 +404,40 @@
     min-height: 52px;
     padding: 4px 2px;
     border: 0;
-    border-radius: var(--ui-radius-pill);
+    border-radius: var(--ui-radius);
     background: none;
     box-shadow: none;
     color: var(--ui-muted);
-    font: 700 var(--ui-text-xs)/1.1 var(--ui-font-body);
+    font: 500 var(--ui-text-xs)/1.1 var(--ui-font-body);
+    text-decoration: none;
     cursor: pointer;
     transition:
       color var(--ui-duration) var(--ui-ease),
-      background-color var(--ui-duration-md) var(--ui-ease),
       transform var(--ui-duration) var(--ui-ease);
   }
   .tab:active {
     transform: scale(0.96);
-    background: color-mix(in oklch, var(--ui-control) 75%, transparent);
   }
   .tab[data-activa="true"] {
-    background: var(--ui-accent-soft);
-    color: var(--marca-texto);
+    color: var(--ui-text);
+    font-weight: 600;
   }
   .tab:focus-visible {
     outline: 2px solid var(--marca);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
   .tabIcono {
     position: relative;
     display: grid;
+    place-items: center;
+    width: 52px;
+    height: 28px;
+    border-radius: var(--ui-radius-control);
+    transition: background-color var(--ui-duration-md) var(--ui-ease);
+  }
+  .tab[data-activa="true"] .tabIcono {
+    background: var(--ui-accent-soft);
+    color: var(--marca-texto);
   }
   /* Lo que mide la cabecera fija: quien se quede pegado debajo (pestañas, cabeceras de tabla)
      lo usa para no esconderse tras ella. */
@@ -597,7 +607,7 @@
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   background: var(--relleno);
   color: var(--marca-texto);
   font-size: var(--ui-text-sm);

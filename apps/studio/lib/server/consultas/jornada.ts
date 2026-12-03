@@ -52,6 +52,8 @@ export interface PartidoDeLaSemana {
   preparacion: { convocatoria: number | null; titulares: number; capitan: boolean };
   /** Solo en competiciones de liga y si el Santiso está en la tabla. */
   clasificacion: { posicion: number; puntos: number; jugados: number; equipos: number } | null;
+  /** Puesto y puntos del rival en la misma tabla, para la ficha del partido en Inicio. */
+  clasificacionRival: { posicion: number; puntos: number } | null;
 }
 
 export interface DescansoDeLaSemana {
@@ -302,6 +304,9 @@ export async function pantallaJornada(
     const tabla = tablas.get(f.competicionId);
     const indice = tabla ? tabla.findIndex((fila) => fila.equipoId === idSantiso) : -1;
     const filaSantiso = tabla && indice >= 0 ? tabla[indice] : undefined;
+    const idRival = santisoLocal ? f.visitanteId : f.localId;
+    const indiceRival = tabla ? tabla.findIndex((fila) => fila.equipoId === idRival) : -1;
+    const filaRival = tabla && indiceRival >= 0 ? tabla[indiceRival] : undefined;
     const cambio = cambios.find(
       (c) => c.partidoId === f.id && c.cambio && c.cambioEn && c.cambioEn >= haceCincoDias,
     );
@@ -347,6 +352,9 @@ export async function pantallaJornada(
               equipos: tabla.length,
             }
           : null,
+      clasificacionRival: filaRival
+        ? { posicion: indiceRival + 1, puntos: filaRival.puntos }
+        : null,
     };
   };
 

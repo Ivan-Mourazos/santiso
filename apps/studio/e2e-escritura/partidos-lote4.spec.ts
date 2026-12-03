@@ -197,10 +197,14 @@ test("Inicio ordena los equipos, prioriza el próximo y anuncia descanso y marca
     "href",
     `${urlPartidos}&partido=l4-domingo`,
   );
-  await expect(page.locator("[data-secundario-inicio]")).toContainText("2–1");
-  await expect(
-    page.getByRole("link", { name: /Preparar convocatoria|Preparar once inicial/ }),
-  ).toHaveCount(0);
+  // Cada ficha lleva su último resultado en una línea; el del Senior es el de entre semana.
+  const ultimoSenior = page.locator("[data-destacada] [data-secundario-inicio]");
+  await expect(ultimoSenior).toHaveAttribute("href", /partido=l4-entre-semana/);
+  await expect(ultimoSenior).toContainText("2–1");
+  // Como mucho una tarea (la del Senior), con su aviso de una línea encima.
+  const tareas = await page.locator("[data-accion-principal]").count();
+  expect(tareas).toBeLessThanOrEqual(1);
+  await expect(page.locator("[data-aviso-tarea]")).toHaveCount(tareas);
 
   await irInicio(page, 10, "16:00");
   await expect(page.getByRole("link", { name: /Abrir libreta/ })).toHaveAttribute(

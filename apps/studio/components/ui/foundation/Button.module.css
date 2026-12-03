@@ -1,6 +1,7 @@
 /*
  * Tres niveles: principal (color de marca, uno por pantalla), secundario (gris) y de texto.
- * En píldora; al pulsar se encogen un 3 %. En pantallas táctiles, 48 px de alto; los pequeños, 44 px.
+ * Esquinas de 8 px; al pulsar se encogen un 3 %. 44 px de alto; los pequeños, 40 px (de verdad:
+ * es lo que se toca).
  */
 .button {
   position: relative;
@@ -8,12 +9,12 @@
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-2);
-  min-height: 40px;
+  min-height: 44px;
   max-width: 100%;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-pill);
-  font: 800 var(--ui-text-body) / 1.2 var(--ui-font-body);
+  border-radius: var(--ui-radius-control);
+  font: 600 var(--ui-text-body) / 1.2 var(--ui-font-body);
   cursor: pointer;
   overflow-wrap: anywhere;
   -webkit-tap-highlight-color: transparent;
@@ -24,7 +25,7 @@
 }
 /* Acciones de fila: más bajas para que quepan más filas por pantalla. */
 .sm {
-  min-height: 32px;
+  min-height: 40px;
   padding: 0 var(--ui-space-3);
   font-size: var(--ui-text-sm);
 }

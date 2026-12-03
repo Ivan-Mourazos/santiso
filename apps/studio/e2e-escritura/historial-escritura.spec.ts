@@ -43,7 +43,8 @@ test.describe("estadísticas de la temporada pasada", () => {
   test("cifras por competición, orden y búsqueda", async ({page}) => {
     await abrir(page);
     await page.getByRole("button",{name:"Goles",exact:true}).click();
-    const goles = tabla(page).locator("tbody tr td:nth-child(3)");
+    // Columnas: dorsal, jugador, PJ, goles…
+    const goles = tabla(page).locator("tbody tr td:nth-child(4)");
     await expect(goles).toHaveText(["3","1"]);
     const copa = page.getByLabel("Competición",{exact:true});
     await copa.selectOption({label:"Copa Histórica"});
