@@ -30,7 +30,16 @@ declare global {
 
 export function avisoRfgfOcupada(): string | null {
   const activa = globalThis.santisoRedRfgfEnMarcha;
-  return activa ? `Ocupada: ${activa.operacion} desde ${activa.iniciadaEn}` : null;
+  return activa ? `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}` : null;
+}
+
+function horaMadrid(iso: string): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(iso));
 }
 
 /** Prueba y toma la reserva antes del primer await. La segunda operación nunca espera. */

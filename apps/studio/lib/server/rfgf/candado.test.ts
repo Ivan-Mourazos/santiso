@@ -34,7 +34,7 @@ it("identifica al titular y rechaza otra operación en cuanto llega", async () =
     ];
     for (const operacion of operaciones) {
       expect(await conCandadoRfgf(operacion, null, tarea, (aviso) => aviso)).toBe(
-        `Ocupada: traer acta desde ${fecha}`,
+        "Ocupada: traer acta desde las 11:00",
       );
     }
     expect(tarea).not.toHaveBeenCalled();
