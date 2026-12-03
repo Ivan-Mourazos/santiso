@@ -34,6 +34,7 @@ export default defineConfig({
       SANTISO_E2E_DIR: DIR,
       PORT: String(PUERTO),
       STUDIO_ACCESO: "1",
+      STUDIO_RFGF_RED: "0",
       STUDIO_RFGF_AUTO: "",
       STUDIO_COPIA_DIARIA: "",
     },

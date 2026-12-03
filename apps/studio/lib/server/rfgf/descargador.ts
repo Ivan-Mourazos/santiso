@@ -23,13 +23,55 @@ const MAXIMO_BYTES = 15 * 1024 * 1024;
 const esDeLaFederacion = (url: URL) =>
   url.protocol === "https:" && /(^|\.)futgal\.es$/i.test(url.hostname);
 
-/**
- * Descargas de futgal.es con la sesión que la web exige (una cookie que da en la primera
- * visita) y una pausa entre consulta y consulta. Solo sale hacia la federación.
- */
-export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
-  const galletas = new Map<string, string>();
-  let ultima = 0;
+const PRESUPUESTO = 24;
+const CORTE_MS = 10 * 60_000;
+
+interface RelojRfgf {
+  ahora(): number;
+  esperar(ms: number): Promise<void>;
+}
+
+declare global {
+  var santisoTransporteRfgf: ReturnType<typeof nuevoTransporte> | undefined;
+  // El simulador de escritura adelanta únicamente el reloj de las descargas.
+  var santisoRelojRfgf: RelojRfgf | undefined;
+}
+
+const relojReal: RelojRfgf = {
+  ahora: () => Date.now(),
+  esperar: (ms) => new Promise((resolver) => setTimeout(resolver, ms)),
+};
+
+function nuevoTransporte() {
+  return {
+    galletas: new Map<string, string>(),
+    ultima: -Infinity,
+    corteHasta: 0,
+    fallosPdf: 0,
+    libre: Promise.resolve(),
+  };
+}
+
+/** Cada operación recibe su contador. Sesión, cadencia y corte pertenecen al proceso. */
+export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & DescargadorEscudos {
+  const transporte = (globalThis.santisoTransporteRfgf ??= nuevoTransporte());
+  const reloj = globalThis.santisoRelojRfgf ?? relojReal;
+  let restantes = presupuesto;
+
+  // También separa descargas paralelas dentro de una misma operación.
+  function descargar<T>(tarea: () => Promise<T>): Promise<T> {
+    const resultado = transporte.libre.then(tarea);
+    transporte.libre = resultado.then(
+      () => {},
+      () => {},
+    );
+    return resultado;
+  }
+
+  function cortar() {
+    transporte.corteHasta = reloj.ahora() + CORTE_MS;
+    transporte.fallosPdf = 0;
+  }
 
   async function pedir(direccion: string, saltos = 0, imagen = false): Promise<Response> {
     const url = new URL(direccion);
@@ -37,17 +79,25 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
     if (!federacion && !(imagen && esEscudoCdnRfgf(url))) {
       throw new Error("Dirección fuera de la federación.");
     }
-    const espera = ultima + PAUSA_MS - Date.now();
-    if (espera > 0) await new Promise((resolver) => setTimeout(resolver, espera));
-    ultima = Date.now();
+    if (process.env.STUDIO_RFGF_RED !== "1") throw new Error("Red de la federación desactivada.");
+    if (reloj.ahora() < transporte.corteHasta)
+      throw new Error("Descargas de la federación en pausa.");
+    if (restantes <= 0) throw new Error("Presupuesto de peticiones a la federación agotado.");
+    restantes--;
+    const espera = transporte.ultima + PAUSA_MS - reloj.ahora();
+    if (espera > 0) await reloj.esperar(espera);
+    transporte.ultima = reloj.ahora();
 
     const respuesta = await fetch(url, {
       headers: {
         "user-agent": AGENTE,
         ...(federacion && {
-          cookie: [...galletas].map(([nombre, valor]) => `${nombre}=${valor}`).join("; "),
+          cookie: [...transporte.galletas]
+            .map(([nombre, valor]) => `${nombre}=${valor}`)
+            .join("; "),
         }),
       },
+      cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(ESPERA_MS),
     }).catch((cause: unknown) => {
@@ -56,7 +106,8 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
     for (const galleta of federacion ? respuesta.headers.getSetCookie() : []) {
       const par = galleta.split(";")[0] ?? "";
       const corte = par.indexOf("=");
-      if (corte > 0) galletas.set(par.slice(0, corte).trim(), par.slice(corte + 1).trim());
+      if (corte > 0)
+        transporte.galletas.set(par.slice(0, corte).trim(), par.slice(corte + 1).trim());
     }
     if (respuesta.status >= 300 && respuesta.status < 400) {
       await respuesta.body?.cancel();
@@ -64,54 +115,80 @@ export function crearDescargador(): DescargadorRfgf & DescargadorEscudos {
       if (!destino || saltos >= MAXIMO_SALTOS) throw new Error("Redirección sin salida.");
       return pedir(new URL(destino, url).href, saltos + 1, imagen);
     }
-    if (!respuesta.ok) throw new Error(`La federación respondió ${respuesta.status}.`);
+    if (!respuesta.ok) {
+      if (respuesta.status === 429 || respuesta.status === 503) cortar();
+      await respuesta.body?.cancel();
+      throw new Error(`La federación respondió ${respuesta.status}.`);
+    }
     return respuesta;
   }
 
-  async function cuerpo(url: string): Promise<Uint8Array> {
-    const bytes = new Uint8Array(await (await pedir(url)).arrayBuffer());
+  async function cuerpo(url: string) {
+    const respuesta = await pedir(url);
+    const bytes = new Uint8Array(await respuesta.arrayBuffer());
     if (bytes.length > MAXIMO_BYTES) throw new Error("Respuesta demasiado grande.");
-    return bytes;
+    return { bytes, conCookie: respuesta.headers.has("set-cookie") };
+  }
+
+  async function imagen(url: string) {
+    const respuesta = await pedir(url, 0, true);
+    const maximo = 2 * 1024 * 1024;
+    if (!respuesta.headers.get("content-type")?.toLowerCase().startsWith("image/")) {
+      await respuesta.body?.cancel();
+      throw new Error("La federación no devolvió una imagen.");
+    }
+    const lector = respuesta.body?.getReader();
+    const trozos: Uint8Array[] = [];
+    let total = 0;
+    if (lector) {
+      while (true) {
+        const { done, value } = await lector.read();
+        if (done) break;
+        total += value.length;
+        if (total > maximo) {
+          await lector.cancel();
+          throw new Error("El escudo de la federación supera los 2 MB.");
+        }
+        trozos.push(value);
+      }
+    }
+    if (!total) throw new Error("La federación devolvió una imagen vacía.");
+    return Buffer.concat(trozos, total);
   }
 
   return {
-    async imagen(url) {
-      const respuesta = await pedir(url, 0, true);
-      const maximo = 2 * 1024 * 1024;
-      if (!respuesta.headers.get("content-type")?.toLowerCase().startsWith("image/")) {
-        await respuesta.body?.cancel();
-        throw new Error("La federación no devolvió una imagen.");
-      }
-      const lector = respuesta.body?.getReader();
-      const trozos: Uint8Array[] = [];
-      let total = 0;
-      if (lector) {
-        while (true) {
-          const { done, value } = await lector.read();
-          if (done) break;
-          total += value.length;
-          if (total > maximo) {
-            await lector.cancel();
-            throw new Error("El escudo de la federación supera los 2 MB.");
-          }
-          trozos.push(value);
+    imagen: (url) => descargar(() => imagen(url)),
+    html: (url) =>
+      descargar(async () => {
+        const primera = await cuerpo(url);
+        const decodificar = (bytes: Uint8Array) => new TextDecoder("iso-8859-15").decode(bytes);
+        const html = decodificar(primera.bytes);
+        // Solo repetir la apertura de sesión si vino una cookie y una página vacía.
+        if (
+          primera.conCookie &&
+          primera.bytes.length < 2000 &&
+          !html.replace(/<\/?(?:html|head|body)\s*>/gi, "").trim()
+        ) {
+          return decodificar((await cuerpo(url)).bytes);
         }
-      }
-      if (!total) throw new Error("La federación devolvió una imagen vacía.");
-      return Buffer.concat(trozos, total);
-    },
-    async html(url) {
-      let bytes = await cuerpo(url);
-      // La primera visita solo abre la sesión y devuelve una página casi vacía: se repite.
-      if (bytes.length < 2000) bytes = await cuerpo(url);
-      return new TextDecoder("iso-8859-15").decode(bytes);
-    },
-    async pdf(url) {
-      let bytes = await cuerpo(url);
-      const esPdf = (b: Uint8Array) => new TextDecoder().decode(b.subarray(0, 4)) === "%PDF";
-      if (!esPdf(bytes)) bytes = await cuerpo(url);
-      if (!esPdf(bytes)) throw new Error("La federación no devolvió un PDF.");
-      return bytes;
-    },
+        return html;
+      }),
+    pdf: (url) =>
+      descargar(async () => {
+        // Una primera respuesta HTML puede ser la apertura de sesión.
+        while (true) {
+          const { bytes } = await cuerpo(url);
+          if (new TextDecoder().decode(bytes.subarray(0, 4)) === "%PDF") {
+            transporte.fallosPdf = 0;
+            return bytes;
+          }
+          if (++transporte.fallosPdf >= 2) {
+            cortar();
+            throw new Error(
+              "La federación no devolvió un PDF dos veces seguidas. Descargas en pausa.",
+            );
+          }
+        }
+      }),
   };
 }

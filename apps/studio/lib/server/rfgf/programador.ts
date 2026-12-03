@@ -31,19 +31,22 @@ declare global {
  * En el mismo tic, dos páginas de repaso (lo que falta de las actas de esta temporada y, con
  * eso al día, las temporadas pasadas) y, una vez por semana, el listado de clubes.
  *
- * Solo se activa con `STUDIO_RFGF_AUTO=1`, que lleva la copia de uso diario: ni desarrollo ni
- * pruebas salen nunca a la red por su cuenta.
+ * Necesita tanto automatización como permiso de red en la copia de uso diario.
  */
 export function iniciarProgramadorRfgf() {
-  if (process.env.STUDIO_RFGF_AUTO !== "1" || globalThis.santisoProgramadorRfgf) return;
+  if (
+    process.env.STUDIO_RFGF_AUTO !== "1" ||
+    process.env.STUDIO_RFGF_RED !== "1" ||
+    globalThis.santisoProgramadorRfgf
+  )
+    return;
   let comprobando = false;
   const comprobar = async () => {
-    const descargador = crearDescargador();
     try {
       // No viene de ninguna petición: se ejecuta como el propio servidor.
       const resumenes = await comoSistema(async () => {
         if (!tocaPasadaDiaria(new Date(), await ultimaComprobacion())) return [];
-        return sincronizarTodo(descargador, new Date());
+        return sincronizarTodo(crearDescargador(), new Date());
       });
       for (const r of resumenes) {
         if (r.actas || r.resultados || r.horarios.length || r.revisar.length || r.errores.length) {
@@ -59,7 +62,7 @@ export function iniciarProgramadorRfgf() {
     // (jugadores del club y alineaciones); cuando eso está al día, las temporadas pasadas.
     let repasadas = 0;
     try {
-      const repaso = await comoSistema(() => avanzarRepasoActas(descargador, new Date()));
+      const repaso = await comoSistema(() => avanzarRepasoActas(crearDescargador(), new Date()));
       repasadas = repaso.paginas;
       if (repaso.jugadores || repaso.alineaciones || repaso.errores.length) {
         console.info(
@@ -71,14 +74,14 @@ export function iniciarProgramadorRfgf() {
     }
     if (!repasadas) {
       try {
-        await comoSistema(() => avanzarHistorico(descargador, new Date()));
+        await comoSistema(() => avanzarHistorico(crearDescargador(), new Date()));
       } catch (error) {
         console.error("[rfgf] El repaso de temporadas pasadas falló.", error);
       }
     }
     // Y una vez por semana, el listado de clubes (una sola petición): datos y colores de cada rival.
     try {
-      const clubes = await comoSistema(() => traerClubesSiToca(descargador, new Date()));
+      const clubes = await comoSistema(() => traerClubesSiToca(crearDescargador(), new Date()));
       if (clubes?.clubes) {
         console.info(
           `[rfgf] Clubes: ${clubes.clubes} leídos, ${clubes.enlazados} equipos enlazados, ${clubes.colores} con colores, ${clubes.dudosos.length} por elegir`,
@@ -92,7 +95,7 @@ export function iniciarProgramadorRfgf() {
     await recuperarEscudosHuerfanos(db);
     const temporada = await temporadaActiva();
     const codigo = temporada && codigoTemporadaEscudos(temporada.nombre);
-    if (codigo) await descargarEscudos(db, descargador, codigo);
+    if (codigo) await descargarEscudos(db, crearDescargador(), codigo);
     await generarSiguienteEscudo(db, process.env.STUDIO_ESCUDOS_IA === "1" ? generadorCodex : null);
   };
   const pasar = async () => {

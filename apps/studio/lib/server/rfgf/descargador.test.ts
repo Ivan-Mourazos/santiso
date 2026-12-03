@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { crearDescargador } from "./descargador";
+
+const url = "https://www.futgal.es/prueba";
+let ahora: number;
+const red = vi.fn<typeof fetch>();
+beforeEach(() => {
+  ahora = 0;
+  red.mockReset();
+  vi.stubGlobal("fetch", red);
+  vi.stubGlobal("santisoTransporteRfgf", undefined);
+  vi.stubGlobal("santisoRelojRfgf", {
+    ahora: () => ahora,
+    esperar: async (ms: number) => {
+      ahora += ms;
+    },
+  });
+  vi.stubEnv("STUDIO_RFGF_RED", "1");
+  vi.stubEnv("STUDIO_RFGF_AUTO", "0");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it("comparte sesión y pausa incluso entre operaciones simultáneas, sin duplicar un HTML corto", async () => {
+  const tiempos: number[] = [];
+  red.mockImplementation(async () => {
+    tiempos.push(ahora);
+    return new Response("<b>Club</b>", { headers: { "set-cookie": "sesion=prueba" } });
+  });
+  await Promise.all([crearDescargador().html(url), crearDescargador().html(url)]);
+  expect(tiempos).toEqual([0, 1500]);
+  expect(red.mock.calls[1]?.[1]?.headers).toMatchObject({ cookie: "sesion=prueba" });
+});
+
+it("descuenta redirecciones y reintentos del presupuesto de la operación", async () => {
+  red.mockResolvedValueOnce(Response.redirect(url + "/destino"));
+  red.mockResolvedValueOnce(
+    new Response("<html></html>", { headers: { "set-cookie": "sesion=1" } }),
+  );
+  red.mockResolvedValueOnce(new Response("Club"));
+  await expect(crearDescargador(2).html(url)).rejects.toThrow("Presupuesto");
+  expect(red).toHaveBeenCalledTimes(2);
+  await expect(crearDescargador(1).html(url)).resolves.toBe("Club");
+});
+
+it.each([429, 503])(
+  "corta todo el transporte después de HTTP %i y vuelve a abrirlo",
+  async (status) => {
+    red.mockResolvedValueOnce(new Response(null, { status }));
+    red.mockResolvedValueOnce(new Response("Club"));
+    await expect(crearDescargador().pdf(url)).rejects.toThrow(String(status));
+    ahora += 599_999;
+    await expect(crearDescargador().html(url)).rejects.toThrow("en pausa");
+    expect(red).toHaveBeenCalledTimes(1);
+    ahora++;
+    await expect(crearDescargador().html(url)).resolves.toBe("Club");
+  },
+);
+
+it("dos respuestas sin firma PDF abren el corte, incluso entre operaciones", async () => {
+  red.mockImplementation(async () => new Response("<html>error</html>"));
+  await expect(crearDescargador(1).pdf(url)).rejects.toThrow("Presupuesto");
+  await expect(crearDescargador().pdf(url)).rejects.toThrow("dos veces seguidas");
+  await expect(crearDescargador().imagen(url)).rejects.toThrow("en pausa");
+  expect(red).toHaveBeenCalledTimes(2);
+});
+
+it("un PDF válido interrumpe la racha de fallos", async () => {
+  for (const cuerpo of ["HTML", "%PDF-1", "HTML", "%PDF-2"]) {
+    red.mockResolvedValueOnce(new Response(cuerpo));
+  }
+  await crearDescargador().pdf(url);
+  expect(new TextDecoder().decode(await crearDescargador().pdf(url))).toBe("%PDF-2");
+});
+
+it("activar el programador por sí solo no da permiso de red", async () => {
+  vi.stubEnv("STUDIO_RFGF_RED", "0");
+  vi.stubEnv("STUDIO_RFGF_AUTO", "1");
+  await expect(crearDescargador().html(url)).rejects.toThrow("desactivada");
+  expect(red).not.toHaveBeenCalled();
+});
