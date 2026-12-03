@@ -439,6 +439,15 @@ describe("pantallaJornada", () => {
     expect(p!.clasificacion).toEqual({ posicion: 1, puntos: 3, jugados: 1, equipos: 3 });
   });
 
+  it("da también el puesto y los puntos del rival, de la misma tabla", async () => {
+    const [p] = (await pantallaJornada("2026-09-23")).categorias[0]!.partidos;
+    const { filas } = await leerClasificacion("liga");
+    const nombreRival = p!.rival.nombre;
+    const indice = filas.findIndex((f) => f.nombre === nombreRival);
+    expect(indice).toBeGreaterThanOrEqual(0);
+    expect(p!.clasificacionRival).toEqual({ posicion: indice + 1, puntos: filas[indice]!.puntos });
+  });
+
   it("Inicio y la tabla muestran el mismo puesto cuando la federación resuelve el empate", async () => {
     const { filas } = await leerClasificacion("liga");
     const fecha = "2026-09-28T12:00:00Z";
