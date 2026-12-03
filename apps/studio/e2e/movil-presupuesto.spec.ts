@@ -159,7 +159,8 @@ for (const ancho of [360, 390]) {
         );
         expect(Math.max(...altos)).toBeLessThanOrEqual(64);
         await filas.first().tap();
-        expect((await datos.boundingBox())!.height).toBeLessThanOrEqual(1100);
+        // Con un partido abierto, sus campos de 44 px (estilo F) suman algo más.
+        expect((await datos.boundingBox())!.height).toBeLessThanOrEqual(1150);
       }
       // Sin pestañas: la vista previa va debajo de los datos, en la misma pantalla.
       await page.locator("[data-vista-cartel]").first().scrollIntoViewIfNeeded();
