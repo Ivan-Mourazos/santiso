@@ -92,6 +92,9 @@ test("Resultado y O Noso 11 muestran sus previsualizaciones en orden", async ({ 
   // Con el acta pendiente solo sale el Resultado: se usa la jornada más reciente con acta.
   let abierto = false;
   for (const valor of valores) {
+    // Con un partido elegido, la jornada se cambia dentro de «Cambiar partido».
+    if (!(await jornadas.isVisible()))
+      await page.locator("summary").filter({ hasText: "Cambiar partido o editar datos" }).click();
     await jornadas.selectOption(valor);
     await page.waitForLoadState("networkidle");
     if (!abierto) {
