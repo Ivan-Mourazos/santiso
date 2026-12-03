@@ -263,6 +263,9 @@ it("el alta, la previa, el cambio de enlace y los escudos respetan una operació
     expect(await crearCompeticionDesdeEnlace({ enlace: ENLACE, categoria: "Senior" })).toEqual(fallo);
     expect(await traerCalendarioRfgf(ligaId)).toEqual(fallo);
     expect(await acciones.guardarEnlaceRfgf(ligaId, "")).toEqual(fallo);
+    expect(await acciones.comprobarRfgfAhora()).toEqual(fallo);
+    expect(await acciones.completarCompeticionRfgf(ligaId)).toEqual(fallo);
+    expect(await acciones.actualizarClasificacionRfgf(ligaId)).toEqual(fallo);
     expect(await descargarEscudos(db, red, "1")).toMatch(/^Ocupada: traer jornada desde /);
     expect(red.html).not.toHaveBeenCalled();
     expect(red.imagen).not.toHaveBeenCalled();

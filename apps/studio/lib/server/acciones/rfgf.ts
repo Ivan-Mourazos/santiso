@@ -251,9 +251,9 @@ export async function guardarEnlaceRfgf(
 export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
+  const aviso = avisoRfgfOcupada();
+  if (aviso) return fallo(aviso);
   return capturar("No se pudo consultar la federación.", async () => {
-    const aviso = avisoRfgfOcupada();
-    if (aviso) return aviso;
     // A mano se trae todo: resultados, horarios y dos jornadas atrasadas de goles y tarjetas.
     const resumenes = await sincronizarTodo(crearDescargador(), new Date(), false, true);
     if (resumenes.length === 0)
@@ -285,9 +285,9 @@ export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
 export async function completarCompeticionRfgf(competicionId: string): Promise<Resultado<string>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
+  const aviso = avisoRfgfOcupada();
+  if (aviso) return fallo(aviso);
   return capturar("No se pudo completar la competición.", async () => {
-    const aviso = avisoRfgfOcupada();
-    if (aviso) return aviso;
     const r = await sincronizarCompeticion(
       competicionId,
       crearDescargador(),
@@ -420,6 +420,8 @@ export async function actualizarClasificacionRfgf(
 ): Promise<Resultado<ResultadoClasificacionRfgf>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
+  const aviso = avisoRfgfOcupada();
+  if (aviso) return fallo(aviso);
   return capturar("No se pudo actualizar la clasificación oficial.", () =>
     actualizarClasificacion(competicionId, crearDescargador()),
   );
