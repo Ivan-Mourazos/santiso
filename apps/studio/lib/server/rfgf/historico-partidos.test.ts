@@ -79,7 +79,7 @@ beforeEach(async () => {
 afterEach(() => {
   conexion?.cerrar();
   globalThis.santisoConexionDb = undefined;
-  globalThis.santisoRedRfgfEnMarcha = false;
+  globalThis.santisoRedRfgfEnMarcha = undefined;
   simulacion.calendario = null;
   vi.unstubAllGlobals();
 });
@@ -255,7 +255,11 @@ it("cifras y archivo comparten dos páginas incluso con errores y candado ocupad
   expect((await leerGrupo("300")).resumen.listos).toBeGreaterThan(0);
   expect(await db.select().from(s.competiciones)).toHaveLength(1);
   expect((await db.select().from(s.competiciones))[0]?.id).toBe(c!.id);
-  globalThis.santisoRedRfgfEnMarcha = true;
+  globalThis.santisoRedRfgfEnMarcha = {
+    operacion: "traer clubes",
+    competicionId: null,
+    iniciadaEn: "2026-12-01T10:00:00.000Z",
+  };
   const antes = d.llamadas.length;
   expect(await tic(d, 6)).toBe(0);
   expect(d.llamadas).toHaveLength(antes);

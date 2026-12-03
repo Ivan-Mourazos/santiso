@@ -50,6 +50,7 @@ it("exige host federativo, MIME de imagen y un máximo de 2 MB durante la descar
         headers: { "content-type": "image/png" },
       }),
     );
+  vi.stubEnv("STUDIO_RFGF_RED", "1");
   vi.stubGlobal("fetch", fetchSimulado);
   await expect(
     crearDescargador().imagen("https://futgal.es.example.test/escudo.png"),
@@ -67,6 +68,7 @@ it("admite el CDN de escudos solo para imágenes en la ruta federativa", async (
         headers: { "content-type": "image/jpeg" },
       }),
   );
+  vi.stubEnv("STUDIO_RFGF_RED", "1");
   vi.stubGlobal("fetch", fetchSimulado);
   const d = crearDescargador();
   await expect(d.html(URL_JORNADA)).rejects.toThrow("fuera de la federación");

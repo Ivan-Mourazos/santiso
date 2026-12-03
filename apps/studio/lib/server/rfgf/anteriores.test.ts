@@ -66,7 +66,7 @@ beforeEach(async () => {
 afterEach(() => {
   c.cerrar();
   globalThis.santisoConexionDb = undefined;
-  globalThis.santisoRedRfgfEnMarcha = false;
+  globalThis.santisoRedRfgfEnMarcha = undefined;
   vi.unstubAllGlobals();
 });
 it("empareja inequívoco, ambiguo, ausente; omite propio y líneas sin temporada; conserva elección e historial", async () => {

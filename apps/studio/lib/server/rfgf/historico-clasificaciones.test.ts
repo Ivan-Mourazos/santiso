@@ -61,7 +61,7 @@ beforeEach(async () => {
 afterEach(() => {
   c.cerrar();
   globalThis.santisoConexionDb = undefined;
-  globalThis.santisoRedRfgfEnMarcha = false;
+  globalThis.santisoRedRfgfEnMarcha = undefined;
   vi.unstubAllGlobals();
 });
 it("liga: una web y un PDF, límite global dos y no repite lo guardado", async () => {

@@ -10,7 +10,7 @@ import { partidosDeJornada } from "@/lib/rfgf/jornada";
 import { estaInterrumpido, partidoDeActa } from "@/lib/rfgf/plan";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
-import { AVISO_RFGF_OCUPADA, conCandadoRfgf } from "./candado";
+import { conCandadoRfgf, type OperacionRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { sincronizarJugadores, sincronizarUnJugador } from "./jugadores";
 import {
@@ -83,46 +83,47 @@ const resumenVacio = (competicionId: string): ResumenPeticionRfgf => ({
   avisos: [],
 });
 
-/** La reserva se toma antes de consultar o descargar. Las peticiones concretas no aplazan la pasada diaria. */
-async function pedir(
-  competicionId: string,
-  operacion: (
-    competicion: Awaited<ReturnType<typeof competicionEnlazada>>,
-    resumen: ResumenPeticionRfgf,
-  ) => Promise<void>,
-): Promise<ResumenPeticionRfgf> {
-  return (
-    (await conCandadoRfgf(async () => {
-      const resumen = resumenVacio(competicionId);
-      const competicion = await competicionEnlazada(competicionId);
-      resumen.competicion = competicion.nombre;
-      try {
-        await operacion(competicion, resumen);
-      } catch (error) {
-        resumen.errores.push(detalleError(error));
-      }
-      const texto = [
-        resumen.actas ? `${resumen.actas} actas guardadas` : "",
-        resumen.actasTratadas ? `${resumen.actasTratadas} actas tratadas` : "",
-        resumen.resultados ? `${resumen.resultados} resultados` : "",
-        ...resumen.horarios,
-        resumen.jugadores ? `${resumen.jugadores} jugadores leídos` : "",
-        ...resumen.revisar,
-        ...resumen.errores,
-        ...resumen.avisos,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      if (texto) {
-        const { db } = await obtenerDb();
-        await db
-          .update(schema.rfgfCompeticiones)
-          .set({ resumen: texto })
-          .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-      }
-      return resumen;
-    })) ?? { ...resumenVacio(competicionId), avisos: [AVISO_RFGF_OCUPADA] }
-  );
+type PeticionRfgf = (
+  competicion: Awaited<ReturnType<typeof competicionEnlazada>>,
+  resumen: ResumenPeticionRfgf,
+) => Promise<void>;
+
+async function pedirSinCandado(competicionId: string, operacion: PeticionRfgf) {
+  const resumen = resumenVacio(competicionId);
+  const competicion = await competicionEnlazada(competicionId);
+  resumen.competicion = competicion.nombre;
+  try {
+    await operacion(competicion, resumen);
+  } catch (error) {
+    resumen.errores.push(detalleError(error));
+  }
+  const texto = [
+    resumen.actas ? `${resumen.actas} actas guardadas` : "",
+    resumen.actasTratadas ? `${resumen.actasTratadas} actas tratadas` : "",
+    resumen.resultados ? `${resumen.resultados} resultados` : "",
+    ...resumen.horarios,
+    resumen.jugadores ? `${resumen.jugadores} jugadores leídos` : "",
+    ...resumen.revisar,
+    ...resumen.errores,
+    ...resumen.avisos,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (texto) {
+    const { db } = await obtenerDb();
+    await db
+      .update(schema.rfgfCompeticiones)
+      .set({ resumen: texto })
+      .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+  }
+  return resumen;
+}
+
+/** Reserva antes de consultar o descargar; las peticiones concretas no aplazan la pasada diaria. */
+function pedir(tipo: OperacionRfgf, competicionId: string, operacion: PeticionRfgf) {
+  return conCandadoRfgf(tipo, competicionId,
+    () => pedirSinCandado(competicionId, operacion),
+    (aviso) => ({ ...resumenVacio(competicionId), avisos: [aviso] }));
 }
 
 /** Un PDF y la página de esa jornada; después solo las actas jugadas que faltan o tienen problemas. */
@@ -132,7 +133,7 @@ export async function traerJornada(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (competicion, resumen) => {
+  return pedir("traer jornada", competicionId, async (competicion, resumen) => {
     const { db } = await obtenerDb();
     const [jornada] = await db
       .select({ id: schema.jornadas.id })
@@ -168,7 +169,7 @@ export async function traerActa(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (competicion, resumen) => {
+  return pedir("traer acta", competicionId, async (competicion, resumen) => {
     const partidos = await partidosDeCompeticion(competicionId);
     const partido = partidos.find((p) => p.id === partidoId);
     if (!partido) throw new Error("Ese partido no pertenece a la competición.");
@@ -245,7 +246,7 @@ export async function traerActaPorCodigo(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (competicion, resumen) => {
+  return pedir("traer acta", competicionId, async (competicion, resumen) => {
     const pdf = await descargador.pdf(urlActaPdf(competicion.grupo, codActa));
     const ficha = await parsearFichaPdf(pdf);
     const candidatos = (await partidosDeCompeticion(competicionId)).filter(
@@ -321,7 +322,7 @@ export async function traerHorarios(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (competicion, resumen) => {
+  return pedir("traer horarios", competicionId, async (competicion, resumen) => {
     const partidos = await partidosDeCompeticion(competicionId);
     const numeros = [...new Set(partidos.map((p) => p.jornada))]
       .filter(
@@ -357,7 +358,18 @@ export async function traerCifrasDeJugador(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (_competicion, resumen) => {
+  return conCandadoRfgf("traer cifras", competicionId,
+    () => traerCifrasDeJugadorSinCandado(competicionId, codigo, descargador, ahora),
+    (aviso) => ({ ...resumenVacio(competicionId), avisos: [aviso] }));
+}
+
+export async function traerCifrasDeJugadorSinCandado(
+  competicionId: string,
+  codigo: string,
+  descargador: DescargadorRfgf,
+  ahora = new Date(),
+) {
+  return pedirSinCandado(competicionId, async (_competicion, resumen) => {
     if (await sincronizarUnJugador(competicionId, codigo, descargador, ahora)) resumen.jugadores = 1;
     else resumen.avisos.push("La federación aún no tiene a ese jugador en ninguna acta leída.");
   });
@@ -368,7 +380,7 @@ export async function traerCifrasJugadores(
   descargador: DescargadorRfgf,
   ahora = new Date(),
 ): Promise<ResumenPeticionRfgf> {
-  return pedir(competicionId, async (competicion, resumen) => {
+  return pedir("traer cifras", competicionId, async (competicion, resumen) => {
     resumen.jugadores = await sincronizarJugadores(
       competicionId,
       competicion.categoria,
@@ -428,8 +440,10 @@ export async function actualizarClasificacion(
     avisos: [],
     errores: [],
   };
-  return (
-    (await conCandadoRfgf(async () => {
+  return conCandadoRfgf(
+    "comparar clasificación",
+    competicionId,
+    async () => {
       const competicion = await competicionEnlazada(competicionId);
       if (competicion.formato !== "liga")
         return { ...vacio, avisos: ["Esta competición no tiene clasificación de liga."] };
@@ -501,6 +515,7 @@ export async function actualizarClasificacion(
       } catch (error) {
         return { ...vacio, errores: [...errores, detalleError(error)] };
       }
-    })) ?? { ...vacio, avisos: [AVISO_RFGF_OCUPADA] }
+    },
+    (aviso) => ({ ...vacio, avisos: [aviso] }),
   );
 }

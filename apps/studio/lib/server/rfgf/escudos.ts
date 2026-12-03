@@ -12,6 +12,7 @@ import { exigirSesion } from "@/lib/server/db";
 import { guardarImagen, resolverRutaMedia, type CarpetaMedia } from "@/lib/server/media";
 import { exito, fallo } from "@/lib/resultado";
 import { direccionesEscudo } from "@/lib/rfgf/jornada";
+import { conCandadoRfgf } from "./candado";
 import type { DescargadorEscudos } from "./descargador";
 import { dibujarEscudoGenerico } from "./escudo-generico";
 import { nombreParaEscudo, parecidoParaEscudo } from "./escudos-hermanos";
@@ -364,6 +365,20 @@ export async function descargarEscudos(
   raiz = DIR_MEDIA,
 ) {
   await exigirSesion();
+  return conCandadoRfgf(
+    "traer escudos",
+    null,
+    () => descargarEscudosSinCandado(db, d, codTemporada, raiz),
+    (aviso) => aviso,
+  );
+}
+
+async function descargarEscudosSinCandado(
+  db: Db,
+  d: DescargadorEscudos,
+  codTemporada: string,
+  raiz: string,
+) {
   await resolverEscudosHermanos(db);
   await cerrarSustitucionesSinGenerico(db);
   const pendientes = await clubesSinOriginal(db);

@@ -1016,8 +1016,9 @@ export async function sincronizarCompeticion(
   soloRecientes = false,
   completa = false,
 ): Promise<ResumenRfgf | null> {
-  return conCandadoRfgf(() =>
+  return conCandadoRfgf("comprobar competición", competicionId, () =>
     sincronizarCompeticionSinCandado(competicionId, descargador, ahora, soloRecientes, completa),
+    () => null,
   );
 }
 
@@ -1028,8 +1029,10 @@ export async function sincronizarTodo(
   soloRecientes = false,
   completa = false,
 ): Promise<ResumenRfgf[]> {
-  return (
-    (await conCandadoRfgf(async () => {
+  return conCandadoRfgf(
+    "comprobar competiciones",
+    null,
+    async () => {
       const { db } = await obtenerDb();
       const enlazadas = await db
         .select({ id: schema.rfgfCompeticiones.competicionId })
@@ -1052,7 +1055,8 @@ export async function sincronizarTodo(
         if (resumen) resumenes.push(resumen);
       }
       return resumenes;
-    })) ?? []
+    },
+    () => [],
   );
 }
 

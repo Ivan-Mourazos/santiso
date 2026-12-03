@@ -19,7 +19,7 @@ import {
 import { filasDeHistorial, normalizarTemporada, textoDeHistorial } from "@/lib/plantilla/historial";
 import { obtenerDb } from "@/lib/server/db";
 import type { DescargadorRfgf } from "@/lib/server/rfgf/descargador";
-import { AVISO_RFGF_OCUPADA, conCandadoRfgf } from "./candado";
+import { conCandadoRfgf } from "./candado";
 import {
   avanzarPartidosHistoricosSinCandado,
   resumenPartidosHistoricos,
@@ -380,8 +380,10 @@ export async function avanzarHistorico(
   ahora = new Date(),
   maximo = 2,
 ): Promise<number> {
-  return (
-    (await conCandadoRfgf(async () => {
+  return conCandadoRfgf(
+    "repaso histórico",
+    null,
+    async () => {
       const opciones: OpcionesPaso = { gruposVistos: [], jugadoresVistos: [], errores: [] };
       const limite = Number.isFinite(maximo) ? Math.max(0, Math.min(2, Math.floor(maximo))) : 2;
       // Alterna prioridad por tic para que ninguna cola espere a que se agote la otra.
@@ -410,7 +412,8 @@ export async function avanzarHistorico(
           : await avanzarPartidosHistoricosSinCandado(descargador, ahora, limite - paginas);
       for (const error of opciones.errores) console.warn(`[rfgf] Histórico: ${error}`);
       return paginas;
-    })) ?? 0
+    },
+    () => 0,
   );
 }
 
@@ -547,40 +550,44 @@ export async function traerTemporadasDeJugador(
     avisos: [],
     errores: [],
   };
-  const resultado = await conCandadoRfgf(async () => {
-    const { db } = await obtenerDb();
-    const [conocido] = await db
-      .select({ codigo: schema.rfgfJugadores.codigo })
-      .from(schema.rfgfJugadores)
-      .where(eq(schema.rfgfJugadores.jugadorId, jugadorId))
-      .limit(1);
-    if (!conocido)
+  return conCandadoRfgf(
+    "traer temporadas de jugador",
+    null,
+    async () => {
+      const { db } = await obtenerDb();
+      const [conocido] = await db
+        .select({ codigo: schema.rfgfJugadores.codigo })
+        .from(schema.rfgfJugadores)
+        .where(eq(schema.rfgfJugadores.jugadorId, jugadorId))
+        .limit(1);
+      if (!conocido)
+        return {
+          ...vacio,
+          avisos: ["La federación aún no tiene identificado a este jugador en esta temporada."],
+        };
+      const antes = await leidasDeJugador(jugadorId);
+      const opciones: OpcionesPaso = {
+        jugadorId,
+        gruposVistos: [],
+        jugadoresVistos: [],
+        errores: [],
+      };
+      const paginas = await avanzarSinCandado(descargador, ahora, 2, opciones);
+      const pendientes = await pendientesDeJugador(jugadorId);
       return {
         ...vacio,
-        avisos: ["La federación aún no tiene identificado a este jugador en esta temporada."],
+        paginas,
+        leidas: (await leidasDeJugador(jugadorId)) - antes,
+        pendientes,
+        avisos:
+          paginas || pendientes
+            ? []
+            : ["Ya están leídas todas las temporadas pasadas que la federación tiene de él."],
+        errores: opciones.errores,
       };
-    const antes = await leidasDeJugador(jugadorId);
-    const opciones: OpcionesPaso = {
-      jugadorId,
-      gruposVistos: [],
-      jugadoresVistos: [],
-      errores: [],
-    };
-    const paginas = await avanzarSinCandado(descargador, ahora, 2, opciones);
-    const pendientes = await pendientesDeJugador(jugadorId);
-    return {
-      ...vacio,
-      paginas,
-      leidas: (await leidasDeJugador(jugadorId)) - antes,
-      pendientes,
-      avisos:
-        paginas || pendientes
-          ? []
-          : ["Ya están leídas todas las temporadas pasadas que la federación tiene de él."],
-      errores: opciones.errores,
-    };
-  });
-  return resultado ?? { ...vacio, avisos: [AVISO_RFGF_OCUPADA] };
+    },
+    (aviso) => ({ ...vacio, avisos: [aviso] }),
+  );
 }
 
 /** Estado local, también de los grupos sin jugadores o que no tienen acta de referencia. */
@@ -630,8 +637,10 @@ export async function traerTemporadaHistorica(
     avisos: [],
     errores: [],
   };
-  return (
-    (await conCandadoRfgf(async () => {
+  return conCandadoRfgf(
+    "traer temporada histórica",
+    null,
+    async () => {
       const antes = (await estadoHistorico()).find((g) => g.codGrupo === codGrupo);
       if (!antes) throw new Error("Ese grupo histórico no está guardado.");
       if (antes.estado === "sin_acta")
@@ -657,6 +666,7 @@ export async function traerTemporadaHistorica(
             ],
         errores: opciones.errores,
       };
-    })) ?? { ...vacio, avisos: [AVISO_RFGF_OCUPADA] }
+    },
+    (aviso) => ({ ...vacio, avisos: [aviso] }),
   );
 }

@@ -19,6 +19,7 @@ import { temporadaActivaId } from "@/lib/server/consultas/temporadas";
 import { obtenerDb } from "@/lib/server/db";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { leerCalendarioFederacion } from "@/lib/server/rfgf/calendario";
+import { conCandadoRfgf } from "@/lib/server/rfgf/candado";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
 
 export async function cargarCompeticiones(): Promise<Resultado<CompeticionDto[]>> {
@@ -111,24 +112,31 @@ export async function crearCompeticionDesdeEnlace(entrada: {
       "Ese enlace no vale. Pega el del calendario o el de una jornada de la competición en futgal.es.",
     );
   }
-  let nombre = entrada.nombre?.trim() ?? "";
-  let formato: (typeof FORMATOS_COMPETICION)[number];
-  try {
-    const calendario = await leerCalendarioFederacion(grupo, crearDescargador());
-    nombre ||= normalizarNombreCompeticion(calendario.competicion);
-    formato = calendario.jornadas.some((j) => j.fase) ? "eliminatoria" : "liga";
-  } catch (error) {
-    const detalle = error instanceof Error ? error.message : "motivo desconocido";
-    return fallo(`No se pudo leer esa competición en la federación: ${detalle}`);
-  }
+  return conCandadoRfgf(
+    "alta desde enlace",
+    null,
+    async () => {
+      let nombre = entrada.nombre?.trim() ?? "";
+      let formato: (typeof FORMATOS_COMPETICION)[number];
+      try {
+        const calendario = await leerCalendarioFederacion(grupo, crearDescargador());
+        nombre ||= normalizarNombreCompeticion(calendario.competicion);
+        formato = calendario.jornadas.some((j) => j.fase) ? "eliminatoria" : "liga";
+      } catch (error) {
+        const detalle = error instanceof Error ? error.message : "motivo desconocido";
+        return fallo(`No se pudo leer esa competición en la federación: ${detalle}`);
+      }
 
-  const creada = await crearCompeticion({ nombre, categoria: entrada.categoria, formato });
-  if (!creada.ok) return creada;
-  const { db } = await obtenerDb();
-  const enlazada = await capturar("Competición creada, pero no se pudo guardar el enlace.", () =>
-    db.insert(schema.rfgfCompeticiones).values({ competicionId: creada.datos.id, enlace }),
+      const creada = await crearCompeticion({ nombre, categoria: entrada.categoria, formato });
+      if (!creada.ok) return creada;
+      const { db } = await obtenerDb();
+      const enlazada = await capturar("Competición creada, pero no se pudo guardar el enlace.", () =>
+        db.insert(schema.rfgfCompeticiones).values({ competicionId: creada.datos.id, enlace }),
+      );
+      return enlazada.ok ? creada : enlazada;
+    },
+    fallo,
   );
-  return enlazada.ok ? creada : enlazada;
 }
 
 /** Borra una competición vacía. Con jornadas se niega: el borrado en cascada se llevaría partidos. */
