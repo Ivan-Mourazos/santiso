@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Lo que el navegador mandaría y recibiría: la cookie de sesión. */
-const navegador = { cookie: undefined as string | undefined, opciones: undefined as unknown };
+const navegador = { cookie: undefined as string | undefined, opciones: undefined as unknown, cabeceras: new Headers() };
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -17,7 +17,7 @@ vi.mock("next/headers", () => ({
       navegador.cookie = undefined;
     },
   }),
-  headers: async () => ({ get: () => "https" }),
+  headers: async () => navegador.cabeceras,
 }));
 
 /** BD migrada con un administrador y un técnico, y el acceso encendido. */
@@ -29,6 +29,7 @@ async function entorno() {
   globalThis.santisoConexionDb = undefined;
   globalThis.santisoFrenoAcceso = undefined;
   navegador.cookie = undefined;
+  navegador.cabeceras = new Headers({ "x-forwarded-proto": "https" });
   const bd = await import("@santiso/db");
   const inicial = await bd.abrirDb(bd.urlArchivo(path.join(dir, "santiso.db")));
   await bd.migrarBd(inicial.db);
@@ -104,6 +105,18 @@ describe("acceso con usuario y contraseña", () => {
     expect(guardada?.id).toMatch(/^[0-9a-f]{64}$/);
     expect(await sesion.usuarioActual()).toMatchObject({ usuario: "mou", rol: "admin" });
     expect(await sesion.respuestaSinSesion()).toBeNull();
+  });
+
+  it("avisa del acceso HTTP externo sin registrar credenciales ni advertir en localhost", async () => {
+    const { acceso } = await entorno();
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    navegador.cabeceras = new Headers({ host: "127.0.0.1:3100" });
+    expect((await acceso.entrar("mou", "portero-2026")).ok).toBe(true);
+    expect(aviso).not.toHaveBeenCalled();
+    navegador.cabeceras.set("x-forwarded-host", "studio.example");
+    expect((await acceso.entrar("mou", "portero-2026")).ok).toBe(true);
+    expect(navegador.opciones).toMatchObject({ secure: false });
+    expect(aviso).toHaveBeenCalledExactlyOnceWith("[acceso] Sesión abierta sin HTTPS fuera de localhost. Comprueba el proxy.");
   });
 
   it("salir, caducar o perder el acceso dejan la sesión sin valor", async () => {

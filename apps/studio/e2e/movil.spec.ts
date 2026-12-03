@@ -43,11 +43,21 @@ async function comprobarAncho(page: Page) {
 }
 
 for (const seccion of SECCIONES) {
-  test(`${seccion}: sin desbordamiento ni errores de consola`, async ({ page }) => {
+  test(`${seccion}: sin desbordamiento ni errores de consola`, async ({ page, browserName }) => {
     const errores: string[] = [];
     page.on("pageerror", (error) => errores.push(error.message));
     page.on("console", (mensaje) => {
-      if (mensaje.type() === "error") errores.push(mensaje.text());
+      if (mensaje.type() !== "error") return;
+      const texto = mensaje.text();
+      // WebKit saca como errores los avisos de la CSP en ensayo (`Report-Only`), que no
+      // bloquea nada. Una CSP obligatoria o una excepción de la página siguen haciendo fallar.
+      if (browserName === "webkit" && (
+        texto.startsWith("[Report Only] ") ||
+        texto === "The Content Security Policy directive 'frame-ancestors' is ignored when delivered in a report-only policy." ||
+        (texto.startsWith("The Content Security Policy '") &&
+         texto.includes("was delivered in report-only mode, but does not specify a 'report-to'"))
+      )) return;
+      errores.push(texto);
     });
     await abrir(page, seccion);
     await comprobarAncho(page);

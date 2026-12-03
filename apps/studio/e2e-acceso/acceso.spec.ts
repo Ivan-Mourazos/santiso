@@ -75,6 +75,32 @@ test("la primera vez se crea el administrador y se entra", async ({ page }) => {
   await otro.close();
 });
 
+test("el proxy HTTPS recibe una cookie Secure y las cabeceras de protección", async ({ browser }) => {
+  const contexto = await browser.newContext({ extraHTTPHeaders: { "X-Forwarded-Proto": "https" } });
+  try {
+    const page = await contexto.newPage();
+    await entrar(page, ADMIN.usuario, ADMIN.clave);
+    await expect(page).toHaveURL(/\/admin\/inicio/);
+    const cookie = (await contexto.cookies()).find(c => c.name === "santiso_sesion");
+    expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: "Lax" });
+    for (const ruta of ["/admin/inicio", "/api/estado"]) {
+      const respuesta = await page.goto(ruta);
+      expect(respuesta?.status()).toBe(200);
+      expect(new URL(page.url()).pathname).toBe(ruta);
+      const h = (await respuesta!.allHeaders());
+      expect(h["x-powered-by"]).toBeUndefined();
+      expect(h["x-content-type-options"]).toBe("nosniff");
+      expect(h["referrer-policy"]).toBe("same-origin");
+      expect(h["x-frame-options"]).toBe("DENY");
+      expect(h["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+      expect(h["content-security-policy"]).toBeUndefined();
+      expect(h["content-security-policy-report-only"]).toContain("frame-ancestors 'none'");
+    }
+  } finally {
+    await contexto.close();
+  }
+});
+
 test("el administrador crea al míster", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, ADMIN);
   // Con sesión, la pantalla de entrada manda al panel.
