@@ -1,0 +1,148 @@
+.portada {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+.panel {
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 10px;
+  box-shadow: var(--sombra-panel);
+  overflow-wrap: anywhere;
+}
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--linea);
+}
+.panel h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.panel header span,
+.cuerpo p,
+.salud dt,
+.salud small {
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+}
+.panel p {
+  margin: 0;
+}
+.repaso {
+  padding: 8px 16px 14px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+}
+.cuerpo {
+  container: federacion / inline-size;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.cuerpo button {
+  justify-self: start;
+}
+.salud {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 4px 16px 8px;
+  column-gap: 16px;
+}
+.salud div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.salud div:nth-last-child(-n + 2) {
+  border: 0;
+}
+.salud dd {
+  margin: 3px 0 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.salud small {
+  display: block;
+  font-weight: 400;
+}
+.ajustes {
+  border-top: 1px solid var(--linea);
+}
+.ajustes summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 500;
+}
+.ajustes summary::-webkit-details-marker {
+  display: none;
+}
+.ajustes summary::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--text-muted);
+  mask: var(--icono-chevron) center / contain no-repeat;
+}
+.ajustes[open] summary::after {
+  rotate: 180deg;
+}
+.ajustes[open] summary {
+  margin-bottom: 4px;
+}
+.ajustes form {
+  display: grid;
+  gap: 10px;
+}
+/* Escudos, clubes por enlazar e histórico: filas separadas por una línea, sin cajas dentro. */
+.enlaces > * + * {
+  border-top: 1px solid var(--linea);
+}
+.enlaces > a {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+}
+.enlaces > a::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--text-muted);
+  mask: var(--icono-chevron) center / contain no-repeat;
+  rotate: -90deg;
+}
+.enlaces > a:hover {
+  background: var(--relleno);
+}
+/* «Clubes por enlazar» es una fila más del panel, no una caja dentro de otra. */
+.enlaces > section {
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* La entrada escalonada de los paneles la pone StudioShell (animación 3 del estilo). */
+@media (min-width: 880px) {
+  .portada {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

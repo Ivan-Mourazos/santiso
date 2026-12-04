@@ -13,7 +13,7 @@ import { completarCompeticionRfgf } from "@/lib/server/acciones/rfgf";
 import s from "./Federacion.module.css";
 
 /**
- * «Calendario completo», dentro de «Volver a traer»: trae de la federación equipos, jornadas y
+ * Primera carga de la competición: trae de la federación equipos, jornadas y
  * partidos, enseña lo que va a crear y, al confirmar, lo crea y baja horarios, resultados y actas.
  */
 export default function TraerCalendario({

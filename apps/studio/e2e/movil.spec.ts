@@ -278,17 +278,15 @@ for (const ancho of [360, 390]) {
 }
 
 for (const ancho of [360, 390]) {
-  test(`federación: jornadas, botones y temporadas pasadas caben a ${ancho}px`, async ({
+  test(`federación: salud, ajustes de competición e incidencias caben a ${ancho}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: ancho, height: 844 });
     await abrir(page, "federacion");
-    const jornadas = page.getByRole("region", { name: "Jornadas", exact: true });
-    await jornadas.locator("summary").first().click({ timeout: 30000 });
-    await expect(jornadas.locator("details[data-estado]").first()).toBeVisible({ timeout: 30000 });
-    // Se abre la primera jornada para ver sus partidos. Ningún «Traer»: saldría a la red.
-    await jornadas.locator("details[data-estado] > summary").first().click();
-    await page.locator("main details:not([open]) > summary").filter({ hasText: "Enlaces" }).click();
+    await expect(page.getByRole("heading", { name: "Salud de la sincronización" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Incidencias" })).toBeVisible();
+    const ajustes = page.locator("main details").filter({ has: page.getByText("Ajustes de la competición", { exact: true }) });
+    if (await ajustes.count() && await ajustes.getAttribute("open") === null) await ajustes.locator("summary").click();
     for (const control of await page.locator("main input:visible, main button:visible").all()) {
       const caja = (await control.boundingBox())!;
       expect(Math.round(caja.height)).toBeGreaterThanOrEqual(44);

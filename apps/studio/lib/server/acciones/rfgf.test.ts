@@ -89,7 +89,7 @@ it("enlaza, valida y desenlaza una competición; solo lista la temporada activa"
   expect(await acciones.cargarPantallaFederacion("Senior", ligaId)).toMatchObject({ ok: true, datos: { competiciones: [{ enlace: "" }] } });
 });
 
-it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede reintentar", async () => {
+it("un acta por revisar sigue visible aunque ya haya participaciones", async () => {
   const { s, acciones, leer, ligaId, partidoId, jugadorId } = await preparar();
   const db = await leer();
   await db.insert(s.rfgfCompeticiones).values({ competicionId: ligaId, enlace: ENLACE });
@@ -144,7 +144,7 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
   expect(await acciones.reintentarActaRfgf("2")).toMatchObject({ ok: false });
   expect(await db.select().from(s.rfgfActas)).toHaveLength(2);
 
-  // Con el acta ya guardada a mano, deja de pedirse revisión.
+  // Una participación local no resuelve una incidencia federativa.
   await db
     .insert(s.rfgfActas)
     .values({ codActa: "3", competicionId: ligaId, partidoId, estado: "revisar", detalle: "x" });
@@ -152,7 +152,7 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     .insert(s.partidoParticipaciones)
     .values({ partidoId, jugadorId, titular: true, jugo: true });
   const final = await acciones.cargarPantallaFederacion("Senior", ligaId);
-  expect(final.ok && final.datos.competiciones[0]?.revisar).toEqual([]);
+  expect(final.ok && final.datos.competiciones[0]?.revisar.map(r => r.codActa)).toEqual(["1", "3"]);
 });
 
 it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con su explicación", async () => {
@@ -214,7 +214,7 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
   expect(await db.select().from(s.rfgfActas)).toEqual(apuntes);
 });
 
-it("carga en bloque la competición elegida, las incidencias, el selector y los escudos sin red", async () => {
+it("carga en bloque la competición, las incidencias y la salud sin red", async () => {
   const { s, acciones, leer, ligaId, partidoId, jugadorId } = await preparar();
   const db = await leer();
   await db.insert(s.rfgfCompeticiones).values({ competicionId: ligaId, enlace: ENLACE });
@@ -231,15 +231,21 @@ it("carga en bloque la competición elegida, las incidencias, el selector y los 
     codActa: "123",
     nombre: "NOMBRE OFICIAL",
   });
+  const fecha = "2026-10-12T10:00:00.000Z";
+  const hasta = "2026-10-12T10:10:00.000Z";
+  await db.insert(s.ajustes).values([
+    { id: "rfgf:salud:exito", valor: { fecha, competicionId: ligaId } },
+    { id: "rfgf:salud:fallo", valor: { fecha, errores: ["PDF ilegible"] } },
+    { id: "rfgf:salud:corte", valor: { fecha, hasta, motivo: "503" } },
+  ]);
   const peticiones = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Red desactivada"));
   try {
     expect(await acciones.cargarPantallaFederacion("Senior", "ausente")).toMatchObject({
       ok: true,
       datos: {
         actualId: ligaId,
-        competiciones: [{ revisar: [{ codActa: "123", partidoId, competicionId: ligaId }] }],
-        estado: { jornadas: [{ encuentros: [{ id: partidoId, acta: { codActa: "123" } }] }] },
-        jugadores: [{ codigo: "10", nombre: "Iago" }],
+        competiciones: [{ partidos: 1, revisar: [{ codActa: "123", partidoId, competicionId: ligaId, competicion: "Tercera", jornada: 2 }] }],
+        salud: { automatico: false, exito: fecha, fallo: fecha, motivoFallo: "PDF ilegible", corte: fecha, hasta, motivoCorte: "503" },
         porDecidir: 0,
       },
     });
@@ -247,6 +253,24 @@ it("carga en bloque la competición elegida, las incidencias, el selector y los 
   } finally {
     peticiones.mockRestore();
   }
+});
+
+it("una comparación antigua solo produce incidencias de tabla en una liga", async () => {
+  const { s, acciones, leer, ligaId } = await preparar();
+  const db = await leer();
+  const [liga] = await db.select().from(s.competiciones);
+  const [copa] = await db.insert(s.competiciones).values({
+    temporadaId: liga!.temporadaId, categoria: "Senior", nombre: "Copa", formato: "eliminatoria",
+  }).returning();
+  const clasificacion = { jornada: 1, comparadaEn: "2026-10-12", diferencias: ["Un punto de diferencia"], sanciones: [] };
+  await db.insert(s.rfgfCompeticiones).values([
+    { competicionId: ligaId, enlace: ENLACE, clasificacion },
+    { competicionId: copa!.id, enlace: ENLACE.replace("27576591", "72"), clasificacion },
+  ]);
+  const r = await acciones.cargarPantallaFederacion("Senior", copa!.id);
+  if (!r.ok) throw new Error(r.error);
+  expect(r.datos.competiciones.find(c => c.competicionId === copa!.id)?.diferencias).toEqual([]);
+  expect(r.datos.competiciones.find(c => c.competicionId === ligaId)?.diferencias).toEqual(clasificacion.diferencias);
 });
 
 it("el alta, la previa, el cambio de enlace y los escudos respetan una operación en curso", async () => {
@@ -263,9 +287,8 @@ it("el alta, la previa, el cambio de enlace y los escudos respetan una operació
     expect(await crearCompeticionDesdeEnlace({ enlace: ENLACE, categoria: "Senior" })).toEqual(fallo);
     expect(await traerCalendarioRfgf(ligaId)).toEqual(fallo);
     expect(await acciones.guardarEnlaceRfgf(ligaId, "")).toEqual(fallo);
-    expect(await acciones.comprobarRfgfAhora()).toEqual(fallo);
+    expect(await acciones.comprobarCompeticionRfgf(ligaId)).toEqual(fallo);
     expect(await acciones.completarCompeticionRfgf({ competicionId: ligaId, enlace: ENLACE, temporadaId: "activa" })).toEqual(fallo);
-    expect(await acciones.actualizarClasificacionRfgf(ligaId)).toEqual(fallo);
     expect(await descargarEscudos(db, red, "1")).toMatch(/^Ocupada: traer jornada desde /);
     expect(red.html).not.toHaveBeenCalled();
     expect(red.imagen).not.toHaveBeenCalled();

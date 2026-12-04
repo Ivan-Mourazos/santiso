@@ -221,19 +221,21 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
       {c.competicionesEnCategoria.length === 0 ? (
         <EmptyState
           title={`${categoria} no tiene competiciones en esta temporada.`}
-          detail="Puedes crearlos en Equipos o traerlos con el calendario desde Federación."
+          detail={acceso?.rol === "tecnico" ? "El administrador puede añadir una competición." : "Puedes crearlas en Equipos o traerlas desde Federación."}
         />
       ) : c.cargando && c.jornadas.length === 0 ? (
         <LoadingState title="Cargando jornadas…" />
       ) : c.competicionEnlazada ? (
         <EmptyState
           title="Competición federada"
-          detail="Consulta sus partidos en Liga y actualiza sus datos en Federación."
-          action={
+          detail={acceso?.rol === "tecnico" ? "Consulta sus partidos en Liga." : "Consulta sus partidos en Liga y actualiza sus datos en Federación."}
+          action={acceso?.rol === "tecnico" ? (
+            <StateLink href={`/admin/partidos?competicion=${encodeURIComponent(c.selectedCompetitionId ?? "")}&categoria=${encodeURIComponent(categoria)}`}>Ver partidos en Liga</StateLink>
+          ) : (
             <StateLink href={`/admin/federacion?competicion=${encodeURIComponent(c.selectedCompetitionId ?? "")}&categoria=${encodeURIComponent(categoria)}`}>
               Abrir Federación
             </StateLink>
-          }
+          )}
         />
       ) : c.vista === "santiso" ? (
         <section className={styles.bloque} aria-label="Partidos del Santiso">

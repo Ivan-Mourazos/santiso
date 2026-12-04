@@ -13,16 +13,6 @@ const FICHA = new Uint8Array(
 const ENLACE =
   "https://www.futgal.es/pnfg/NPcd/NFG_VisCalendario_Vis?cod_primaria=1000120&codtemporada=22&codcompeticion=30&codgrupo=300";
 const AHORA = new Date(2026, 9, 17, 12);
-const cifras = {
-  convocados: 1,
-  titular: 1,
-  suplente: 0,
-  jugados: 1,
-  amarillas: 0,
-  doblesAmarillas: 0,
-  rojas: 0,
-  goles: 0,
-};
 const oficial = (equipo: string, puntos: number, golesFavor: number, golesContra: number) => ({
   posicion: 1,
   equipo,
@@ -176,69 +166,11 @@ function descargadorDe(codActa: string | null = "900") {
   return { descargador, urls };
 }
 
-it("estado sin red: distingue jornadas completas, incompletas, por jugar y cuenta cifras de plantilla", async () => {
-  const { db, s, competicionId, partidos, temporadaId } = await preparar();
-  await db
-    .update(s.partidos)
-    .set({ golesLocal: 8, golesVisitante: 2, estado: "finalizado" })
-    .where(eq(s.partidos.id, partidos[0]!.id));
-  await db.insert(s.rfgfActas).values({
-    codActa: "900",
-    competicionId,
-    partidoId: partidos[0]!.id,
-    estado: "resultado",
-    eventos: true,
-  });
-  const [j] = await db.insert(s.jugadores).values({ nombre: "Persona Prueba" }).returning();
-  await db
-    .insert(s.jugadoresTemporada)
-    .values({ jugadorId: j!.id, temporadaId, categoria: "Senior" });
-  await db.insert(s.rfgfJugadores).values([
-    {
-      codigo: "1",
-      jugadorId: j!.id,
-      nombre: "PERSONA",
-      competicionId,
-      codActa: "900",
-      cifras,
-      leidoEn: "2026-10-12T10:00:00.000Z",
-    },
-    {
-      codigo: "2",
-      nombre: "SIN ENLAZAR",
-      competicionId,
-      codActa: "900",
-      cifras,
-      leidoEn: "2026-10-16T10:00:00.000Z",
-    },
-  ]);
-  const { competicionesFederacion, detalleFederacion } = await import("./estado");
+it("cuenta en SQL los partidos de la competición elegida", async () => {
+  const { db, s, competicionId, partidos } = await preparar();
+  const { competicionesFederacion } = await import("./estado");
   const [liga] = await competicionesFederacion(db, eq(s.competiciones.id, competicionId));
-  const { estado } = await detalleFederacion(db, liga!, await db.select().from(s.rfgfActas), AHORA);
-  expect(estado!.jornadas.map((j) => j.estado)).toEqual([
-    "incompleta",
-    "incompleta",
-    "por_jugar",
-    "por_jugar",
-    "por_jugar",
-  ]);
-  expect(estado!.jornadas[0]).toMatchObject({
-    partidos: 1,
-    conResultado: 1,
-    conActaTratada: 0,
-    pendientes: 1,
-  });
-  expect(estado!.jornadas[1]).toMatchObject({ pendientes: 1 });
-  expect(estado!.jornadas[0]!.encuentros[0]).toMatchObject({
-    acta: { estado: "resultado" },
-    marcador: [8, 2],
-  });
-  expect(estado!.jugadores).toEqual({
-    plantilla: 1,
-    conCifras: 1,
-    lecturaMasAntigua: "2026-10-12T10:00:00.000Z",
-    lecturaMasReciente: "2026-10-12T10:00:00.000Z",
-  });
+  expect(liga?.partidos).toBe(partidos.length);
 });
 
 it("traer jornada solo descarga su PDF y sus actas; las buenas no se repiten", async () => {

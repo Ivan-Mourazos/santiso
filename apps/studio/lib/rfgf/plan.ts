@@ -101,10 +101,10 @@ export const JORNADAS_ATRASADAS = 2;
  * las tablas de la liga. Lo último primero: las sanciones para el siguiente partido salen de la
  * jornada recién jugada. Pocas cada vez: son siete actas por jornada.
  */
-export function jornadasSinEventos(partidos: readonly PartidoLocal[], ahora: string): number[] {
+export function jornadasSinEventos(partidos: readonly PartidoLocal[], ahora: string, incluirTratadas = false): number[] {
   const jornadas = new Set(
     partidos
-      .filter((p) => p.conMarcador && !p.actaTratada && !p.conEventos && p.fecha && p.fecha <= ahora)
+      .filter((p) => p.conMarcador && !p.conEventos && !estaInterrumpido(p) && (incluirTratadas || !p.actaTratada) && (p.fecha ? p.fecha <= ahora : incluirTratadas))
       .map((p) => p.jornada),
   );
   return [...jornadas].sort((a, b) => b - a).slice(0, JORNADAS_ATRASADAS);

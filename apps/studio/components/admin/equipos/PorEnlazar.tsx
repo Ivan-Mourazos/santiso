@@ -1,4 +1,5 @@
 "use client";
+import { useStudio } from "@/components/studio/StudioContext";
 import { sinConexion } from "@/lib/resultado";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
@@ -13,46 +14,60 @@ import styles from "./Equipos.module.css";
 export default function PorEnlazar({
   categoria,
   showToast,
+  total,
+  alResolver,
 }: {
   categoria: string;
+  total?: number;
+  alResolver?: () => Promise<void>;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
+  const { acceso } = useStudio();
+  const administrador = acceso?.rol !== "tecnico";
+  const [abierto, setAbierto] = useState(false);
+  const consultar = administrador && (total === undefined || abierto);
   const [dudosos, setDudosos] = useState<EquipoPorEnlazar[]>([]);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [codigos, setCodigos] = useState<Record<string, string>>({});
   useEffect(() => {
+    if (!consultar) return;
     let vigente = true;
     void cargarEquiposPorEnlazarRfgf()
       .catch(sinConexion)
       .then((r) => {
-        if (vigente && r.ok) setDudosos(r.datos);
+        if (!vigente) return;
+        if (r.ok) setDudosos(r.datos);
+        else showToast(r.error, "error");
       });
     return () => {
       vigente = false;
     };
-  }, []);
+  }, [consultar, showToast]);
   const deLaCategoria = dudosos.filter((d) => d.categoria === categoria);
-  if (deLaCategoria.length === 0) return null;
+  if (!administrador || (total ?? deLaCategoria.length) === 0) return null;
 
   async function elegir(equipo: EquipoPorEnlazar, codigo: string | null) {
     setGuardando(`${equipo.equipoId}:${codigo ?? "ninguno"}`);
-    const r = await enlazarEquipoConClubRfgf(equipo.equipoId, codigo);
+    const r = await enlazarEquipoConClubRfgf(equipo.equipoId, codigo).catch(sinConexion);
     setGuardando(null);
     if (!r.ok) return showToast(r.error, "error");
     showToast(
       codigo ? `${equipo.nombre} enlazado con su club.` : `${equipo.nombre} queda sin club.`,
     );
     setDudosos((lista) => lista.filter((d) => d.equipoId !== equipo.equipoId));
+    await alResolver?.();
   }
 
   return (
     <section className={styles.porEnlazar} aria-label="Equipos por enlazar con la federación">
       {/* Plegado: la lista de equipos sigue siendo lo primero de la pantalla. */}
-      <details>
+      <details onToggle={(e) => setAbierto(e.currentTarget.open)}>
         <summary>
-          {deLaCategoria.length === 1
-            ? "1 equipo por enlazar con su club de la federación"
-            : `${deLaCategoria.length} equipos por enlazar con su club de la federación`}
+          {total !== undefined
+            ? `Clubes por enlazar · ${total}`
+            : deLaCategoria.length === 1
+              ? "1 equipo por enlazar con su club de la federación"
+              : `${deLaCategoria.length} equipos por enlazar con su club de la federación`}
         </summary>
         <p className={styles.detalle}>
           Con el club enlazado, su ficha y sus carteles llevan su localidad, su campo y sus colores.

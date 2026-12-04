@@ -509,9 +509,15 @@ export async function recuperarEscudosHuerfanos(db: Db) {
 }
 
 /** Con la cuota de ChatGPT agotada no se lanza Codex hasta esta hora (ms). */
-let pausaHasta = 0;
+declare global {
+  var santisoPausaCodexHasta: number | undefined;
+}
+export function pausaCodexHasta() {
+  const pausaHasta = globalThis.santisoPausaCodexHasta ?? 0;
+  return pausaHasta > Date.now() ? new Date(pausaHasta).toISOString() : null;
+}
 export const reiniciarPausaEscudos = () => {
-  pausaHasta = 0;
+  globalThis.santisoPausaCodexHasta = undefined;
 };
 
 export async function generarSiguienteEscudo(
@@ -521,7 +527,7 @@ export async function generarSiguienteEscudo(
   ahora = Date.now(),
 ) {
   await resolverEscudosHermanos(db);
-  const puedeUsarIa = generador && ahora >= pausaHasta;
+  const puedeUsarIa = generador && ahora >= (globalThis.santisoPausaCodexHasta ?? 0);
   const activo = alias(escudos, "escudo_activo");
   const candidato = db
     .select({ codigo: escudos.clubCodigo })
@@ -601,7 +607,7 @@ export async function generarSiguienteEscudo(
     // Cuota agotada: no es culpa del escudo, no cuenta como intento y se espera a que vuelva.
     if (causa instanceof LimiteCodex) {
       limite = true;
-      pausaHasta = causa.hasta.getTime();
+      globalThis.santisoPausaCodexHasta = causa.hasta.getTime();
     }
   }
   const intentos = Math.min(3, fila.intentos + Number(error !== null && !limite));

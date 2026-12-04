@@ -3,9 +3,9 @@
   display: grid;
   gap: var(--ui-space-2);
   padding: var(--ui-space-3) var(--ui-space-4);
-  border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
+  border: 0;
   border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--pendiente) 10%, transparent);
+  background: var(--aviso-fondo);
 }
 
 .rfgfAviso ul {
@@ -35,10 +35,10 @@
 
 .incidenciaMeta {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 3ch 6ch minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--ui-space-2);
-  color: var(--pendiente);
+  color: var(--aviso-texto);
   font-size: var(--ui-text-sm);
   font-family: var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
