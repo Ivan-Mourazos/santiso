@@ -75,6 +75,7 @@ export interface ResumenRfgf {
   resultados: number;
   /** Actas del Santiso guardadas enteras en esta pasada. */
   actas: number;
+  actasTratadas?: number;
   /** Cruces de copa añadidos tras un sorteo. */
   crucesNuevos?: number;
   /** Cambios de día, hora o campo traídos de la federación, uno por línea. */
@@ -783,25 +784,29 @@ async function sincronizarEnlazada(
 
   // Además de lo pendiente, con la cadencia de los horarios se van completando las jornadas
   // ya jugadas cuyos goles y tarjetas aún no estén en las tablas de la liga.
+  // A petición del administrador se reabren también actas antiguas con cobertura parcial.
+  const manual = completa && !primeraCarga;
+  const incompletas = new Set(mirarHorarios
+    ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora), manual)
+    : []);
   const jornadasActas = new Set([
     ...partidos.filter((p) => p.pendiente && jornadasPdf.has(p.jornada)).map((p) => p.jornada),
     ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora)),
-    ...(mirarHorarios
-      ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora))
-      : []),
+    ...incompletas,
   ]);
   for (const jornada of jornadasActas) {
-    await tratarActasJornada(
+    const tratadas = await tratarActasJornada(
       jornada,
       grupo,
       { id: competicionId, categoria: fila.categoria },
       partidos,
       descargador,
       resumen,
-      false,
+      manual && incompletas.has(jornada),
       ahora,
       leerPagina,
     );
+    resumen.actasTratadas = (resumen.actasTratadas ?? 0) + tratadas;
   }
 
   // Con todo ya guardado, la clasificación del Studio se contrasta con la oficial de la última
@@ -962,8 +967,8 @@ export async function tratarActasJornada(
       );
     const hechas = new Set(tratadas.map((t) => t.codActa));
     for (const acta of enLaWeb) {
-      if (hechas.has(acta.codActa)) continue;
       const partido = partidoDeActa(acta.local, acta.visitante, candidatos);
+      if (hechas.has(acta.codActa) && !(reintentarProblemas && partido?.conMarcador && !partido.conEventos)) continue;
       if (partido && !puedeHaberTerminado(partido.fecha, ahora)) continue;
       if (
         reintentarProblemas &&

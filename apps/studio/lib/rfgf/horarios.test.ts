@@ -103,7 +103,13 @@ describe("horarios de la federación", () => {
     const jugado = (jornada: number, conEventos = false) =>
       partido(jornada, `2026-09-${10 + jornada}T17:00`, { conMarcador: true, conEventos });
     const partidos = [jugado(3), jugado(1), jugado(2, true), jugado(4), partido(5, "2026-10-18")];
+    partidos.push(
+      { ...jugado(6), actaTratada: true },
+      { ...jugado(7), estado: "cancelado" },
+      { ...jugado(8, true), actaTratada: true },
+    );
     expect(jornadasSinEventos(partidos, "2026-10-12T22:00")).toEqual([4, 3]);
+    expect(jornadasSinEventos(partidos, "2026-10-12T22:00", true)).toEqual([6, 4]);
   });
 
   it("la comprobación diaria se hace una vez, a partir de las 21:00", () => {
