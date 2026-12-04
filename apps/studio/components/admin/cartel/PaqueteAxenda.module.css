@@ -33,7 +33,9 @@
 }
 
 .opcionFormato:active {
-  transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.97);
+  }
 }
 
 .opcionFormato:focus-visible {
