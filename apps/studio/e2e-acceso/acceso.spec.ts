@@ -325,6 +325,51 @@ test("el cartel se exporta a PNG con la sesión de quien lo pide", async ({ brow
   await contexto.close();
 });
 
+test("la ficha «UD Santiso»: los dos la ven, solo el administrador la edita", async ({
+  browser,
+}) => {
+  const movil = { viewport: { width: 360, height: 800 }, hasTouch: true };
+  for (const quien of [ADMIN, MISTER]) {
+    const contexto = await browser.newContext(movil);
+    const page = await contexto.newPage();
+    try {
+      await entrar(page, quien.usuario, quien.clave);
+      await expect(page).toHaveURL(/\/admin\/inicio/);
+      // Desde «Más».
+      await page
+        .getByRole("navigation", { name: "Accesos rápidos" })
+        .getByRole("button", { name: "Más", exact: true })
+        .click();
+      await page.getByRole("dialog").getByRole("link", { name: "UD Santiso" }).click();
+      await expect(page).toHaveURL(/\/admin\/equipo/);
+      const directiva = page.getByRole("region", { name: "Directiva" });
+      await expect(directiva.getByRole("heading", { name: /^Directiva · 2026\/27/ })).toBeVisible();
+      const editar = page.getByRole("button", { name: "Editar escudo y colores" });
+      const anadir = directiva.getByRole("button", { name: "Añadir" });
+      if (quien === ADMIN) {
+        await expect(editar).toBeVisible();
+        await expect(anadir).toBeVisible();
+        await editar.click();
+        const hoja = page.getByRole("dialog");
+        // El nombre lo manda la federación: «Editar» no lo ofrece.
+        await expect(hoja.getByRole("textbox", { name: /Nombre/ })).toHaveCount(0);
+        await hoja.getByRole("button", { name: "Cancelar" }).click();
+        await expect(hoja).toHaveCount(0);
+      } else {
+        await expect(editar).toHaveCount(0);
+        await expect(anadir).toHaveCount(0);
+      }
+      // Desde la Plantilla.
+      await page.goto("/admin/jugadores?categoria=Senior");
+      await page.getByRole("link", { name: "UD Santiso", exact: true }).click();
+      await expect(page).toHaveURL(/\/admin\/equipo\?categoria=Senior/);
+      await expect(directiva).toBeVisible();
+    } finally {
+      await contexto.close();
+    }
+  }
+});
+
 test("cada uno se cambia su contraseña y sale", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, MISTER);
   await page.getByRole("navigation", { name: "Navegación principal" }).getByText("Más", { exact: true }).click();
