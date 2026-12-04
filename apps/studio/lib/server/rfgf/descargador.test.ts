@@ -4,10 +4,17 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { crearDescargador } from "./descargador";
 
+import { crearDbPrueba } from "@santiso/db/testing";
+import { schema, type ConexionDb } from "@santiso/db";
+
+let conexion: ConexionDb;
+
 const url = "https://www.futgal.es/prueba";
 let ahora: number;
 const red = vi.fn<typeof fetch>();
-beforeEach(() => {
+beforeEach(async () => {
+  conexion = await crearDbPrueba();
+  globalThis.santisoConexionDb = Promise.resolve(conexion);
   ahora = 0;
   red.mockReset();
   vi.stubGlobal("fetch", red);
@@ -22,6 +29,8 @@ beforeEach(() => {
   vi.stubEnv("STUDIO_RFGF_AUTO", "0");
 });
 afterEach(() => {
+  conexion.cerrar();
+  globalThis.santisoConexionDb = undefined;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -54,6 +63,11 @@ it.each([429, 503])(
     red.mockResolvedValueOnce(new Response(null, { status }));
     red.mockResolvedValueOnce(new Response("Club"));
     await expect(crearDescargador().pdf(url)).rejects.toThrow(String(status));
+    expect(await conexion.db.select().from(schema.ajustes)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "rfgf:salud:corte", valor: {
+        fecha: new Date(0).toISOString(), hasta: new Date(600_000).toISOString(), motivo: `HTTP ${status}`,
+      } }),
+    ]));
     ahora += 599_999;
     await expect(crearDescargador().html(url)).rejects.toThrow("en pausa");
     expect(red).toHaveBeenCalledTimes(1);
