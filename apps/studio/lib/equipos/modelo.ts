@@ -58,3 +58,17 @@ export function formularioDeEquipo(
   if (escudo) form.set("escudo", escudo);
   return form;
 }
+
+/** «Editar» de la ficha: escudo, 3D y colores. Sin nombre ni categoría: los manda la federación. */
+export function formularioDeAspecto(
+  aspecto: { id: string; escudo3d: boolean; color: string; color2: string },
+  escudo: Blob | null,
+): FormData {
+  const form = new FormData();
+  form.set("id", aspecto.id);
+  form.set("escudo3d", aspecto.escudo3d ? "1" : "0");
+  form.set("color", aspecto.color);
+  form.set("color2", aspecto.color ? aspecto.color2 : "");
+  if (escudo) form.set("escudo", escudo);
+  return form;
+}

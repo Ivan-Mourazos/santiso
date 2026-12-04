@@ -38,6 +38,12 @@ export async function cargarEquiposDeCategoria(categoria: string): Promise<Equip
   return listarEquiposDeCategoria(categoria);
 }
 
+/** El equipo propio de una categoría (la ficha «UD Santiso» sin `id`); `null` si no hay. */
+export async function cargarIdEquipoPropio(categoria: string): Promise<string | null> {
+  const equipos = await listarEquiposDeCategoria(categoria);
+  return equipos.find((e) => e.es_propio)?.id ?? null;
+}
+
 /**
  * Carga de la pantalla de equipos en una sola acción: la librería de la categoría y los
  * inscritos en la competición. Dos acciones separadas serían dos viajes en serie.
@@ -81,6 +87,70 @@ export async function guardarEquipo(formulario: FormData): Promise<Resultado<Equ
     return fallo("Ya existe un equipo con ese nombre en esta categoría.", { nombre: "Repetido" });
   }
 
+  const aspecto = await leerAspecto(formulario);
+  if (!aspecto.ok) return aspecto;
+
+  const guardado = await capturar("No se pudo guardar el equipo.", async () => {
+    // «Es propio» se decide al crearlo. Al editar no se recalcula por el nombre: renombrar al
+    // Santiso lo dejaba como rival.
+    const valores = { nombre, clave, categoria, ...aspecto.datos };
+    const [fila] = id
+      ? await db
+          .update(schema.equipos)
+          .set({ ...valores, colorFederacion: colorFederacionTras(aspecto.datos) })
+          .where(eq(schema.equipos.id, id))
+          .returning(COLUMNAS)
+      : await db
+          .insert(schema.equipos)
+          .values({ ...valores, esPropio: esEquipoPropio(nombre) })
+          .returning(COLUMNAS);
+    if (!fila) throw new Error("La operación no devolvió ninguna fila");
+    return fila;
+  });
+  if (!guardado.ok) return guardado;
+
+  if (competicionId) {
+    const inscrito = await inscribirEquipo(competicionId, guardado.datos.id);
+    if (!inscrito.ok) return inscrito;
+  }
+  return exito(aDto(guardado.datos));
+}
+
+/**
+ * «Editar» desde la ficha del equipo: escudo, 3D y colores. **Nunca el nombre** (lo manda la
+ * federación) ni «es propio». Solo el administrador, también para los rivales.
+ */
+export async function guardarAspectoEquipo(formulario: FormData): Promise<Resultado<EquipoDto>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
+  const id = String(formulario.get("id") ?? "").trim();
+  if (!id) return fallo("Falta el equipo.");
+  const aspecto = await leerAspecto(formulario);
+  if (!aspecto.ok) return aspecto;
+  const { db } = await obtenerDb();
+  const guardado = await capturar("No se pudo guardar el equipo.", async () => {
+    const [fila] = await db
+      .update(schema.equipos)
+      .set({ ...aspecto.datos, colorFederacion: colorFederacionTras(aspecto.datos) })
+      .where(eq(schema.equipos.id, id))
+      .returning(COLUMNAS);
+    return fila ?? null;
+  });
+  if (!guardado.ok) return guardado;
+  if (!guardado.datos) return fallo("Ese equipo ya no está.");
+  return exito(aDto(guardado.datos));
+}
+
+/** Lo que cambia «Editar»: lo que el formulario no trae se queda como estaba. */
+type Aspecto = {
+  escudo?: string;
+  escudo3d?: boolean;
+  color?: string | null;
+  color2?: string | null;
+};
+
+/** Escudo, 3D y colores del formulario, ya comprobados. */
+async function leerAspecto(formulario: FormData): Promise<Resultado<Aspecto>> {
   // Color del equipo: vacío lo quita (vuelve a sacarse del escudo).
   const colorEscrito = formulario.has("color")
     ? String(formulario.get("color") ?? "").trim()
@@ -100,58 +170,47 @@ export async function guardarEquipo(formulario: FormData): Promise<Resultado<Equ
 
   const imagen = await guardarImagenOpcional(formulario, "escudo", "escudos");
   if (!imagen.ok) return imagen;
-
-  const guardado = await capturar("No se pudo guardar el equipo.", async () => {
-    const valores = {
-      nombre,
-      clave,
-      categoria,
-      esPropio: esEquipoPropio(nombre),
-      ...(imagen.datos ? { escudo: imagen.datos } : {}),
-      // Solo si el formulario lo trae: quien no lo manda no lo cambia.
-      ...(formulario.has("escudo3d") ? { escudo3d: formulario.get("escudo3d") === "1" } : {}),
-      ...(colorEscrito !== null ? { color: colorEscrito.toLowerCase() || null } : {}),
-      ...(color2Escrito !== null || sinPrimero
-        ? { color2: sinPrimero ? null : color2Escrito?.toLowerCase() || null }
-        : {}),
-    };
-    const columnas = {
-      id: schema.equipos.id,
-      nombre: schema.equipos.nombre,
-      categoria: schema.equipos.categoria,
-      escudo: schema.equipos.escudo,
-      esPropio: schema.equipos.esPropio,
-      escudo3d: schema.equipos.escudo3d,
-      color: schema.equipos.color,
-      color2: schema.equipos.color2,
-    };
-    // Un color cambiado a mano deja de ser el de la federación: ya no se vuelve a escribir.
-    const nuevo = (columna: "color" | "color2") => {
-      const valor: string | null | undefined = (
-        valores as { color?: string | null; color2?: string | null }
-      )[columna];
-      return valor === undefined ? schema.equipos[columna] : sql`${valor}`;
-    };
-    const colorFederacion = sql<boolean>`case when ${schema.equipos.color} is ${nuevo("color")} and ${schema.equipos.color2} is ${nuevo("color2")} then ${schema.equipos.colorFederacion} else 0 end`;
-    const [fila] = id
-      ? await db
-          .update(schema.equipos)
-          .set({ ...valores, colorFederacion })
-          .where(eq(schema.equipos.id, id))
-          .returning(columnas)
-      : await db.insert(schema.equipos).values(valores).returning(columnas);
-    if (!fila) throw new Error("La operación no devolvió ninguna fila");
-    return fila;
-  });
-  if (!guardado.ok) return guardado;
-
-  if (competicionId) {
-    const inscrito = await inscribirEquipo(competicionId, guardado.datos.id);
-    if (!inscrito.ok) return inscrito;
-  }
-
-  const fila = guardado.datos;
   return exito({
+    ...(imagen.datos ? { escudo: imagen.datos } : {}),
+    ...(formulario.has("escudo3d") ? { escudo3d: formulario.get("escudo3d") === "1" } : {}),
+    ...(colorEscrito !== null ? { color: colorEscrito.toLowerCase() || null } : {}),
+    ...(color2Escrito !== null || sinPrimero
+      ? { color2: sinPrimero ? null : color2Escrito?.toLowerCase() || null }
+      : {}),
+  });
+}
+
+/** Un color cambiado a mano deja de ser el de la federación: ya no se vuelve a escribir. */
+function colorFederacionTras(valores: Aspecto) {
+  const nuevo = (columna: "color" | "color2") => {
+    const valor = valores[columna];
+    return valor === undefined ? schema.equipos[columna] : sql`${valor}`;
+  };
+  return sql<boolean>`case when ${schema.equipos.color} is ${nuevo("color")} and ${schema.equipos.color2} is ${nuevo("color2")} then ${schema.equipos.colorFederacion} else 0 end`;
+}
+
+const COLUMNAS = {
+  id: schema.equipos.id,
+  nombre: schema.equipos.nombre,
+  categoria: schema.equipos.categoria,
+  escudo: schema.equipos.escudo,
+  esPropio: schema.equipos.esPropio,
+  escudo3d: schema.equipos.escudo3d,
+  color: schema.equipos.color,
+  color2: schema.equipos.color2,
+};
+
+function aDto(fila: {
+  id: string;
+  nombre: string;
+  categoria: string;
+  escudo: string | null;
+  esPropio: boolean;
+  escudo3d: boolean;
+  color: string | null;
+  color2: string | null;
+}): EquipoDto {
+  return {
     id: fila.id,
     nombre: fila.nombre,
     categoria: fila.categoria,
@@ -160,7 +219,7 @@ export async function guardarEquipo(formulario: FormData): Promise<Resultado<Equ
     escudo_3d: fila.escudo3d,
     color: fila.color,
     color_2: fila.color2,
-  });
+  };
 }
 
 type Tx = Parameters<Parameters<ConexionDb["db"]["transaction"]>[0]>[0];
