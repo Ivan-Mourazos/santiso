@@ -38,13 +38,6 @@ describe("jornadasPendientes", () => {
     expect(jornadasPendientes([{ ...nuestro, conActa: true }], ahora)).toEqual([]);
   });
 
-  it("con fecha de corte deja fuera lo viejo, que se mira solo de vez en cuando", () => {
-    const viejo = partido({ jornada: 1, fecha: "2026-09-01T17:00" });
-    const reciente = partido({ jornada: 2 });
-    expect(jornadasPendientes([viejo, reciente], ahora, "2026-09-25T00:00")).toEqual([2]);
-    expect(jornadasPendientes([viejo, reciente], ahora)).toEqual([1, 2]);
-  });
-
   it("las más antiguas primero y sin pasar del tope por pasada", () => {
     const muchas = [7, 3, 5, 1, 9].map((jornada) => partido({ jornada }));
     const pendientes = jornadasPendientes(muchas, ahora);

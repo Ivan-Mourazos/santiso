@@ -262,7 +262,7 @@ export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
   if (aviso) return fallo(aviso);
   return capturar("No se pudo consultar la federación.", async () => {
     // A mano se trae todo: resultados, horarios y dos jornadas atrasadas de goles y tarjetas.
-    const resumenes = await sincronizarTodo(crearDescargador(), new Date(), false, true);
+    const resumenes = await sincronizarTodo(crearDescargador(), new Date(), true);
     if (resumenes.length === 0)
       return "No hay competiciones enlazadas.";
     const actas = resumenes.reduce((n, r) => n + r.actas, 0);
@@ -299,7 +299,6 @@ export async function completarCompeticionRfgf(vinculo: Vinculo): Promise<Result
       vinculo.competicionId,
       crearDescargador(),
       new Date(),
-      false,
       true,
       vinculo,
     );

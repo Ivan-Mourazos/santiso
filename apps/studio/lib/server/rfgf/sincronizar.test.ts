@@ -888,7 +888,7 @@ it("apunta a los jugadores del club con su código y trae sus cifras oficiales",
   );
 
   // Pedida a mano: guarda el acta y, con ella, mira quién jugó y lee sus páginas.
-  const resumen = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const resumen = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(resumen?.errores).toEqual([]);
   const db = await leer();
   const jugadores = await db.select().from(s.rfgfJugadores);
@@ -902,7 +902,7 @@ it("apunta a los jugadores del club con su código y trae sus cifras oficiales",
   expect(pedidas.jugadores.filter((url) => url.includes("NFG_CmpPartido"))).toHaveLength(1);
 
   // Otra pasada con el mismo último partido no vuelve a pedir su página.
-  await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(pedidas.jugadores.filter((url) => url.includes("NFG_CmpPartido"))).toHaveLength(1);
 });
 
@@ -911,7 +911,7 @@ it("repasa una temporada pasada poco a poco y apunta el año en el historial del
   const jornada = paginaJornada("EQUIPO LOCAL", "EQUIPO VISITANTE", "900");
   const { descargador } = descargadorDe(jornada);
   // Primero la pasada normal: deja identificado al jugador 21 del club.
-  await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  await sincronizarCompeticion(competicionId, descargador, AHORA, true);
 
   const competiciones = `<h4>&nbsp;2025-2026</h4><table><tr><td><a href='NFG_VisCompeticiones_Vis?&codcompeticion=30'>LIGA</a></td>
     <td><a href='NFG_VisGrupos_Vis?cod_primaria=1&codgrupo=300'>GRUPO ACTUAL</a></td></tr></table>
@@ -979,7 +979,7 @@ it("un partido recién importado toma día y campo junto con su marcador, y así
     "EQUIPO LOCAL",
     "Campo: Campo Nuevo - Hierba Artificial",
   ]);
-  await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10), false, true);
+  await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10), true);
   const partido = await leerPartido();
   expect(partido).toMatchObject({ golesLocal: 2, golesVisitante: 1, fecha: "2025-09-20T17:00" });
   expect(partido.campoId).not.toBeNull();
@@ -995,11 +995,11 @@ it("en una copa añade los cruces que se van sorteando, con su equipo nuevo", as
   const calendario = `<h4>COPA<br><br>Temporada 2025-2026</h4><table><tr><th colspan=4>Final , 30-05-2026</th></tr>
     <tr>${celda("right", "EQUIPO LOCAL")}<td width="6%"></td>${celda("left", "EQUIPO SORTEADO")}</tr></table>`;
   const { descargador } = descargadorDe(calendario);
-  const primera = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const primera = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(primera?.crucesNuevos).toBe(1);
   const nuevo = (await db.select().from(s.equipos)).find((e) => e.nombre === "Equipo Sorteado");
   expect(nuevo).toBeDefined();
-  const segunda = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const segunda = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(segunda?.crucesNuevos).toBe(0);
 });
 

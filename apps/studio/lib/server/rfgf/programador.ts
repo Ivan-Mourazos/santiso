@@ -1,13 +1,12 @@
 import "server-only";
 
-import { tocaPasadaDiaria } from "@/lib/rfgf/plan";
 import { comoSistema, obtenerDb } from "@/lib/server/db";
 import { temporadaActiva } from "@/lib/server/temporada";
 import { crearDescargador } from "./descargador";
 import { traerClubesSiToca } from "./clubes";
 import { avanzarHistorico } from "./historico";
 import { avanzarRepasoActas } from "./repaso-actas";
-import { sincronizarTodo, ultimaComprobacion } from "./sincronizar";
+import { sincronizarTodo } from "./sincronizar";
 import {
   codigoTemporadaEscudos,
   descargarEscudos,
@@ -44,10 +43,7 @@ export function iniciarProgramadorRfgf() {
   const comprobar = async () => {
     try {
       // No viene de ninguna petición: se ejecuta como el propio servidor.
-      const resumenes = await comoSistema(async () => {
-        if (!tocaPasadaDiaria(new Date(), await ultimaComprobacion())) return [];
-        return sincronizarTodo(crearDescargador(), new Date());
-      });
+      const resumenes = await comoSistema(() => sincronizarTodo(crearDescargador(), new Date()));
       for (const r of resumenes) {
         if (r.actas || r.resultados || r.horarios.length || r.revisar.length || r.errores.length) {
           console.info(
