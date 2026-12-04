@@ -1,45 +1,5 @@
 /* Plan del calendario de la federación. */
 
-.panel {
-  display: grid;
-  gap: var(--ui-space-4);
-  background: var(--surface);
-  box-shadow: var(--sombra-panel);
-  border: 0;
-  border-radius: var(--ui-radius-lg);
-  padding: 1.25rem 1.5rem;
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
-}
-
-.cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--ui-space-3);
-}
-
-.cabecera h3 {
-  margin: 0;
-  font: 700 var(--ui-text-xl) var(--ui-font-title);
-}
-
-.cabecera p {
-  margin: 0.25rem 0 0;
-  color: var(--text-muted);
-  font-size: var(--ui-text-sm);
-}
-
-.modelo {
-  align-self: flex-start;
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--ui-radius-pill);
-  background: var(--marca-suave);
-  color: var(--marca-texto);
-  font-size: var(--ui-text-xs);
-  font-weight: 700;
-}
-
 .titulo {
   margin: 0 0 var(--ui-space-3);
   font-size: var(--ui-text-xs);
@@ -55,84 +15,11 @@
   font-size: var(--ui-text-sm);
 }
 
-.fila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--ui-space-3);
-  align-items: end;
-}
-
 .accion {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-2);
   align-items: center;
-}
-
-.unificado {
-  display: grid;
-  gap: var(--ui-space-4);
-}
-
-.decision {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-3);
-  padding: var(--ui-space-3) var(--ui-space-4);
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--marca-suave);
-}
-
-.otros {
-  display: grid;
-  gap: var(--ui-space-2);
-}
-
-.otros .titulo {
-  margin: 0;
-}
-
-.nota a {
-  color: var(--marca-texto);
-  font-weight: 600;
-}
-
-@media (max-width: 900px) {
-  .decision button,
-  .otros button {
-    min-height: 44px;
-  }
-}
-
-.dropzone {
-  display: grid;
-  gap: var(--ui-space-2);
-  padding: var(--ui-space-4);
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--relleno);
-}
-
-.vistaPrevia {
-  max-height: 26rem;
-  overflow: auto;
-  border-radius: var(--ui-radius);
-  background: var(--visor-oscuro);
-}
-
-.vistaPrevia img {
-  display: block;
-  margin: 0 auto;
-  max-width: 100%;
-}
-
-.vistaPrevia iframe {
-  width: 100%;
-  height: 26rem;
-  border: 0;
 }
 
 .avisos {
@@ -144,101 +31,6 @@
   background: color-mix(in srgb, var(--pendiente) 10%, transparent);
   color: var(--pendiente);
   font-size: var(--ui-text-sm);
-}
-
-.tarjetas {
-  display: grid;
-  gap: var(--ui-space-3);
-}
-
-.tarjeta {
-  display: grid;
-  gap: var(--ui-space-3);
-  padding: var(--ui-space-4);
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--relleno);
-}
-
-.tarjeta[data-seleccionada="false"] {
-  opacity: 0.6;
-}
-
-.tarjetaCabecera {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ui-space-2);
-}
-
-.casilla {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  min-height: 44px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.casilla input {
-  width: auto;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--marca);
-}
-
-.leido {
-  color: var(--text-muted);
-  font-size: var(--ui-text-sm);
-}
-
-.confianza {
-  padding: 0.15rem 0.55rem;
-  border-radius: var(--ui-radius-pill);
-  font-size: var(--ui-text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.confianza[data-nivel="alta"] {
-  background: color-mix(in srgb, var(--ok) 15%, transparent);
-  color: var(--ok);
-}
-
-.confianza[data-nivel="media"] {
-  background: color-mix(in srgb, var(--pendiente) 15%, transparent);
-  color: var(--pendiente);
-}
-
-.confianza[data-nivel="baja"] {
-  background: color-mix(in srgb, var(--problema) 15%, transparent);
-  color: var(--problema);
-}
-
-.cruce {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: var(--ui-space-3);
-  align-items: end;
-}
-
-.goles {
-  display: flex;
-  gap: var(--ui-space-2);
-  align-items: end;
-}
-
-.goles input {
-  width: 3.5rem;
-  text-align: center;
-  font-family: var(--ui-font-mono);
-  font-weight: 700;
-}
-
-.descansa {
-  font-weight: 700;
-  color: var(--text-muted);
 }
 
 /* ─── Plan del calendario ─── */
@@ -299,66 +91,8 @@
 }
 
 @media (max-width: 640px) {
-  .panel {
-    padding: var(--ui-space-4);
-  }
   .jornadas {
     max-height: none;
     overflow-y: visible;
-  }
-  .tarjetas {
-    gap: var(--ui-space-2);
-  }
-  .tarjeta {
-    gap: var(--ui-space-2);
-    padding: var(--ui-space-3);
-  }
-  .cruce {
-    grid-template-columns: minmax(0, 1fr) 3.5rem;
-    gap: var(--ui-space-2);
-  }
-  .goles {
-    display: contents;
-  }
-  .cruce > .equipo:first-child {
-    grid-area: 1 / 1;
-  }
-  .cruce > .equipo:last-child {
-    grid-area: 2 / 1;
-  }
-  .goles > :first-child {
-    grid-area: 1 / 2;
-  }
-  .goles > :last-child {
-    grid-area: 2 / 2;
-  }
-  .goles input {
-    width: 100%;
-    padding-inline: 0;
-  }
-  .cruce label,
-  .detalle label,
-  .detalle p {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .equipo[data-enlazado="true"] .leido {
-    display: none;
-  }
-  .equipo .leido {
-    margin: 0 0 0.25rem;
-  }
-  .detalle {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ui-space-2);
-  }
-  .detalle > :nth-child(-n + 2) {
-    grid-column: 1 / -1;
   }
 }

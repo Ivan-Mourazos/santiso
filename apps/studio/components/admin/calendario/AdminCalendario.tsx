@@ -221,7 +221,7 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
       {c.competicionesEnCategoria.length === 0 ? (
         <EmptyState
           title={`${categoria} no tiene competiciones en esta temporada.`}
-          detail="Se crean en Equipos, o al cargar el calendario desde el PDF de la federación."
+          detail="Puedes crearlos en Equipos o traerlos con el calendario desde Federación."
         />
       ) : c.cargando && c.jornadas.length === 0 ? (
         <LoadingState title="Cargando jornadas…" />
