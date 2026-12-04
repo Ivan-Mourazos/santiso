@@ -1,11 +1,3 @@
-.panel {
-  container: federacion / inline-size;
-  display: grid;
-  gap: 16px;
-  padding-bottom: 32px;
-}
-
-.accesoEscudos,
 .revisionEscudos {
   padding: 16px;
   border: 0;
@@ -14,21 +6,6 @@
   box-shadow: var(--sombra-panel);
   --ui-field-face: var(--relleno);
   --ui-field-shadow: none;
-}
-
-.accesoEscudos {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  font-weight: 600;
-  color: var(--text);
-  text-decoration: none;
-  transition: background-color 140ms ease;
-}
-
-.accesoEscudos:hover {
-  background: var(--relleno);
 }
 
 .cabeceraEscudos,
@@ -221,17 +198,6 @@
   cursor: default;
 }
 
-.cabecera {
-  display: grid;
-  gap: 6px;
-}
-
-.cabecera h2 {
-  margin: 0;
-  font-size: var(--ui-text-lg);
-  font-weight: 700;
-}
-
 .nota {
   margin: 0;
   color: var(--text-muted);
@@ -247,17 +213,6 @@
   font-size: var(--ui-text-sm);
 }
 
-.cifras {
-  margin: 0;
-  font-size: var(--ui-text-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.cifras strong {
-  font-family: var(--ui-font-mono);
-}
-
-/* Cada bloque, plegable sobre superficie limpia: la página entera se recorre de un vistazo. */
 .bloque {
   display: grid;
   gap: 10px;
@@ -333,54 +288,27 @@
   border-top: 1px solid var(--linea);
 }
 
-.opcion > div,
-.historico li > div {
+.opcion > div {
   display: grid;
   gap: 2px;
   flex: 1 1 14rem;
   min-width: 0;
 }
 
-.opcion span,
-.historico span {
+.opcion span {
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
 }
 
-.opcion small,
-.historico small {
+.opcion small {
   color: var(--text-muted);
   font-size: var(--ui-text-sm);
 }
 
-.opcion button,
-.historico button {
+.opcion button {
   min-height: 44px;
 }
 
-/* «Volver a traer»: siempre abierto, una fila por cosa, de lo grande a lo pequeño. */
-.traer {
-  display: grid;
-  gap: 10px;
-  padding: 6px 16px 16px;
-  border: 0;
-  border-radius: var(--ui-radius-lg);
-  background: var(--surface);
-  box-shadow: var(--sombra-panel);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
-}
-
-.traer > h3 {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  margin: 0;
-  font-size: var(--ui-text-base);
-  font-weight: 700;
-}
-
-/* Selectores y botón de cada fila: en línea si caben, si no uno debajo de otro. */
 .opcion > .controles {
   display: flex;
   flex-wrap: wrap;
@@ -404,176 +332,6 @@
   }
 }
 
-.detalle {
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--pendiente) 45%, transparent);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--pendiente) 10%, transparent);
-  font-size: var(--ui-text-sm);
-}
-
-.detalle ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-
-.detalle em {
-  color: var(--text-muted);
-}
-
-.jornadas,
-.partidos,
-.historico {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.jornada {
-  border: 0;
-  border-radius: var(--ui-radius);
-  background: var(--relleno);
-}
-
-.jornada[data-estado="incompleta"] {
-  background: color-mix(in srgb, var(--pendiente) 12%, var(--relleno));
-}
-
-.jornada summary {
-  display: grid;
-  grid-template-columns: 3ch 6ch minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 10px;
-  min-height: 48px;
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: var(--ui-text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.numero {
-  font-family: var(--ui-font-mono);
-  font-weight: 700;
-}
-
-.fecha,
-.resumen {
-  color: var(--text-muted);
-}
-
-.estado {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.jornada[data-estado="completa"] .estado {
-  color: var(--ok);
-}
-
-.jornada[data-estado="incompleta"] .estado {
-  color: var(--pendiente);
-}
-
-.jornada[open] {
-  padding-bottom: 10px;
-}
-
-.partidos {
-  padding: 4px 12px;
-}
-
-.partidos li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 2px 10px;
-  padding: 6px 0;
-  border-top: 1px solid var(--linea);
-  font-size: var(--ui-text-sm);
-}
-
-.partidos li[data-propio="true"] .cruce {
-  font-weight: 600;
-}
-
-.cruce {
-  overflow-wrap: anywhere;
-}
-
-.acta {
-  grid-column: 1;
-  color: var(--text-muted);
-  font-size: var(--ui-text-sm);
-}
-
-.acta[data-acta="revisar"],
-.acta[data-acta="error"] {
-  color: var(--pendiente);
-}
-
-.historico li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--linea);
-}
-
-.enlace {
-  display: grid;
-  gap: 6px;
-}
-
-.enlace button {
-  justify-self: start;
-  min-height: 44px;
-}
-
-@container federacion (width <= 25rem) {
-  .jornada summary {
-    grid-template-columns: 3ch 6ch minmax(0, 1fr);
-  }
-  .jornada .resumen {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-}
-
-.archivo {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  font-size: var(--ui-text-sm);
-}
-
-.archivo > button {
-  justify-self: start;
-}
-
-.archivo > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  justify-self: start;
-  color: var(--marca-texto);
-}
-
 .controles > button {
   min-inline-size: 10.5rem;
-}
-
-.progreso {
-  display: grid;
-  align-items: center;
-  block-size: var(--ui-space-2);
-  margin-block-start: calc(-1 * var(--ui-space-2));
-}
-
-.progreso progress {
-  width: 100%;
-  height: 100%;
-  accent-color: var(--marca);
 }

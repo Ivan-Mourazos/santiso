@@ -134,10 +134,10 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await expect(menu.getByRole("link", { name: "Multas" })).toBeVisible();
   await menu.getByText("Más", { exact: true }).click();
   await expect(menu.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
-  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios", "Directiva", "Equipos", "Patrocinadores y logos"]) {
+  for (const reservada of ["Temporadas", "Ajustes gráficos", "Usuarios", "Directiva", "Equipos", "Federación", "Patrocinadores y logos"]) {
     await expect(menu.getByRole("link", { name: reservada, exact: true })).toHaveCount(0);
   }
-  for (const seccion of ["usuarios", "directiva", "equipos", "patrocinadores"]) {
+  for (const seccion of ["usuarios", "directiva", "equipos", "federacion", "patrocinadores"]) {
     await page.goto(`/admin/${seccion}`);
     await expect(page.getByText("Esta sección es solo para el administrador.")).toBeVisible();
   }

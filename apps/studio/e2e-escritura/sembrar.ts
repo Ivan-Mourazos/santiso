@@ -717,6 +717,18 @@ async function sembrar() {
     equipoVisitanteId: "escudo-8002-Senior",
     fecha: "2099-06-07T18:00",
   });
+  // Incidencia de un cruce futuro: reintentar devuelve un aviso sin descargar un acta abierta.
+  await db.insert(schema.rfgfActas).values({
+    codActa: "94001",
+    competicionId: "vestiario-copa",
+    partidoId: "federacion-ajeno-e2e",
+    estado: "error",
+    detalle: "No llegó el acta de prueba.",
+  });
+  await db.insert(schema.ajustes).values({
+    id: "rfgf:salud:exito",
+    valor: { fecha: "2026-12-01T10:00:00Z", competicionId: "vestiario-copa" },
+  });
   await db.insert(schema.rfgfPartidos).values({
     partidoId: "vestiario-sin-nada",
     fecha: "2099-06-07T17:00",

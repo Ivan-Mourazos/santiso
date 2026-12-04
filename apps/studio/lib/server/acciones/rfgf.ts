@@ -2,40 +2,35 @@
 
 import { schema, type Db } from "@santiso/db";
 import { CATEGORIAS, esValorDe } from "@santiso/domain";
-import { aliasedTable, and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { capturar, fallo, type Resultado } from "@/lib/resultado";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { previaDeCalendario, olvidarPrevia } from "@/lib/server/rfgf/calendario";
-import { conResultadoDeVinculo, ErrorDeVinculo, exigirGrupoLibre, mismoGrupo, type Vinculo } from "@/lib/server/rfgf/vinculo";
+import {
+  conResultadoDeVinculo,
+  ErrorDeVinculo,
+  exigirGrupoLibre,
+  mismoGrupo,
+  type Vinculo,
+} from "@/lib/server/rfgf/vinculo";
 import { obtenerDb } from "@/lib/server/db";
 import { avisoRfgfOcupada, conCandadoRfgf } from "@/lib/server/rfgf/candado";
+import { pendientesRepasoActas } from "../rfgf/repaso-actas";
+import { leerSalud } from "../rfgf/salud";
 import { crearDescargador } from "@/lib/server/rfgf/descargador";
-import { sincronizarCompeticion, sincronizarTodo } from "@/lib/server/rfgf/sincronizar";
+import { sincronizarCompeticion } from "@/lib/server/rfgf/sincronizar";
+import { competicionesFederacion } from "@/lib/server/rfgf/estado";
 import {
-  competicionesFederacion,
-  detalleFederacion,
-} from "@/lib/server/rfgf/estado";
-import {
-  actualizarClasificacion,
   traerActa,
   traerActaPorCodigo,
-  traerCifrasDeJugador,
   traerCifrasDeJugadorSinCandado,
-  traerCifrasJugadores,
-  traerJornada,
   type ResumenPeticionRfgf,
-  type ResultadoClasificacionRfgf,
 } from "@/lib/server/rfgf/demanda";
-import {
-  estadoHistorico,
-  traerTemporadaHistorica,
-  type ResumenHistoricoRfgf,
-} from "@/lib/server/rfgf/historico";
 import { contarEscudosPropuestos } from "@/lib/server/rfgf/escudos";
 import { soloAdmin } from "@/lib/server/acceso/permisos";
 import { codigosDeJugador } from "@/lib/server/rfgf/jugadores";
-import { pedirPartidosHistoricos } from "@/lib/server/rfgf/historico-partidos";
 import {
+  contarEquiposPorEnlazar,
   elegirClubDeEquipo,
   equiposPorEnlazar,
   type EquipoPorEnlazar,
@@ -46,6 +41,10 @@ export interface ActaPorRevisar {
   partidoId: string | null;
   competicionId: string;
   partido: string;
+  jornada: number | null;
+  fecha: string | null;
+  competicion: string;
+  categoria: string;
   motivo: string;
   /** `acta`: el acta del Santiso no se pudo guardar. `datos`: faltan goles y tarjetas. `red`: no llegó. */
   tipo: "acta" | "datos" | "red";
@@ -63,17 +62,15 @@ export interface CompeticionRfgf {
   comprobadoEn: string | null;
   /** Lo último que se trajo, en una frase. */
   resumen: string;
+  partidos: number;
+  diferencias: string[];
   revisar: ActaPorRevisar[];
 }
 
-function leerActasFederacion(db: Db, competiciones: string[], actualId?: string) {
+function leerActasFederacion(db: Db, competiciones: string[]) {
   if (!competiciones.length) return Promise.resolve([]);
   const pendiente = or(
-    and(
-      eq(schema.rfgfActas.estado, "revisar"),
-      // Deja de estar pendiente en cuanto el partido tiene su acta, venga de donde venga.
-      sql`not exists (select 1 from ${schema.partidoParticipaciones} where ${schema.partidoParticipaciones.partidoId} = ${schema.rfgfActas.partidoId})`,
-    ),
+    eq(schema.rfgfActas.estado, "revisar"),
     eq(schema.rfgfActas.estado, "error"),
     ne(schema.rfgfActas.aviso, ""),
   );
@@ -85,7 +82,8 @@ function leerActasFederacion(db: Db, competiciones: string[], actualId?: string)
       competicionId: schema.rfgfActas.competicionId,
       detalle: schema.rfgfActas.detalle,
       partidoId: schema.rfgfActas.partidoId,
-      pendiente: sql`(${pendiente})`.mapWith(Boolean),
+      jornada: schema.jornadas.numero,
+      fecha: schema.partidos.fecha,
       aviso: schema.rfgfActas.aviso,
       estado: schema.rfgfActas.estado,
       local: local.nombre,
@@ -93,14 +91,10 @@ function leerActasFederacion(db: Db, competiciones: string[], actualId?: string)
     })
     .from(schema.rfgfActas)
     .leftJoin(schema.partidos, eq(schema.partidos.id, schema.rfgfActas.partidoId))
+    .leftJoin(schema.jornadas, eq(schema.jornadas.id, schema.partidos.jornadaId))
     .leftJoin(local, eq(local.id, schema.partidos.equipoLocalId))
     .leftJoin(visitante, eq(visitante.id, schema.partidos.equipoVisitanteId))
-    .where(
-      and(
-        inArray(schema.rfgfActas.competicionId, competiciones),
-        or(pendiente, actualId ? eq(schema.rfgfActas.competicionId, actualId) : undefined),
-      ),
-    )
+    .where(and(inArray(schema.rfgfActas.competicionId, competiciones), pendiente))
     .orderBy(asc(schema.rfgfActas.actualizadoEn), asc(schema.rfgfActas.codActa));
 }
 
@@ -108,7 +102,6 @@ function resumirCompeticiones(
   competiciones: Awaited<ReturnType<typeof competicionesFederacion>>,
   actas: Awaited<ReturnType<typeof leerActasFederacion>>,
 ): CompeticionRfgf[] {
-  const pendientes = actas.filter((p) => p.pendiente);
   return competiciones.map((c) => ({
     competicionId: c.id,
     nombre: c.nombre,
@@ -116,7 +109,9 @@ function resumirCompeticiones(
     enlace: c.enlace ?? "",
     comprobadoEn: c.comprobadoEn ?? null,
     resumen: c.resumen ?? "",
-    revisar: pendientes
+    partidos: c.partidos,
+    diferencias: c.enlace && c.formato === "liga" ? (c.clasificacion?.diferencias ?? []) : [],
+    revisar: actas
       .filter((p) => p.competicionId === c.id)
       .map((p) => {
         const grupo = grupoDeEnlace(c.enlace ?? "");
@@ -125,6 +120,10 @@ function resumirCompeticiones(
         return {
           codActa: p.codActa,
           partidoId: p.partidoId,
+          jornada: p.jornada,
+          fecha: p.fecha,
+          competicion: c.nombre,
+          categoria: c.categoria,
           competicionId: c.id,
           partido:
             p.local && p.visitante
@@ -146,41 +145,37 @@ function resumirCompeticiones(
 }
 
 export async function cargarPantallaFederacion(categoria: string, competicionId: string | null) {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
   if (!esValorDe(CATEGORIAS, categoria)) return fallo("Categoría no válida.");
   return capturar("No se pudo cargar el estado de la federación.", async () => {
     const { db } = await obtenerDb();
-    const [competiciones, sinPermiso] = await Promise.all([
-      competicionesFederacion(
-        db,
-        and(eq(schema.temporadas.activa, true), eq(schema.competiciones.categoria, categoria))!,
-      ),
-      soloAdmin(),
-    ]);
+    const competiciones = await competicionesFederacion(
+      db,
+      and(eq(schema.temporadas.activa, true), eq(schema.competiciones.categoria, categoria))!,
+    );
     const actual =
       competiciones.find((c) => c.id === competicionId) ??
       competiciones.find((c) => c.enlace) ??
       competiciones[0];
-    const [actas, porDecidir] = await Promise.all([
+    const [actas, porDecidir, salud, clubes, repaso] = await Promise.all([
       leerActasFederacion(
         db,
-        competiciones.map((c) => c.id),
-        actual?.id,
+        competiciones.filter((c) => c.enlace).map((c) => c.id),
       ),
-      sinPermiso ? null : contarEscudosPropuestos(db),
+      contarEscudosPropuestos(db),
+      leerSalud(db),
+      contarEquiposPorEnlazar(categoria),
+      pendientesRepasoActas(),
     ]);
-    const detalle = actual
-      ? await detalleFederacion(
-          db,
-          actual,
-          actas.filter((a) => a.competicionId === actual.id),
-        )
-      : null;
     return {
       competiciones: resumirCompeticiones(competiciones, actas),
       actualId: actual?.id ?? null,
-      estado: detalle?.estado ?? null,
-      previa: !sinPermiso && actual?.enlace && detalle?.estado.jornadas.every((j) => !j.partidos) ? previaDeCalendario(actual.id, actual.enlace) : null,
-      jugadores: sinPermiso ? [] : (detalle?.jugadores ?? []),
+      previa:
+        actual?.enlace && !actual.partidos ? previaDeCalendario(actual.id, actual.enlace) : null,
+      salud,
+      repaso,
+      clubes,
       porDecidir,
     };
   });
@@ -215,12 +210,15 @@ export async function guardarEnlaceRfgf(
         );
       }
       return conResultadoDeVinculo("No se pudo guardar el enlace.", async () => {
-        await db.transaction(async tx => {
+        await db.transaction(async (tx) => {
           await exigirGrupoLibre(tx, grupo, competicionId);
-          const [previo] = await tx.select({ enlace: schema.rfgfCompeticiones.enlace })
-            .from(schema.rfgfCompeticiones).where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+          const [previo] = await tx
+            .select({ enlace: schema.rfgfCompeticiones.enlace })
+            .from(schema.rfgfCompeticiones)
+            .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
           const conservaGrupo = previo && mismoGrupo(grupoDeEnlace(previo.enlace), grupo);
-          await tx.insert(schema.rfgfCompeticiones)
+          await tx
+            .insert(schema.rfgfCompeticiones)
             .values({ competicionId, enlace: texto })
             .onConflictDoUpdate({
               target: schema.rfgfCompeticiones.competicionId,
@@ -235,34 +233,22 @@ export async function guardarEnlaceRfgf(
   );
 }
 
-/** Mira ahora mismo la federación, sin esperar a la siguiente comprobación periódica. */
-export async function comprobarRfgfAhora(): Promise<Resultado<string>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
+/** Repasa únicamente la competición seleccionada, dentro de la reserva de Federación. */
+export async function comprobarCompeticionRfgf(competicionId: string) {
+  const denegado = await soloAdmin();
+  if (denegado) return denegado;
   const aviso = avisoRfgfOcupada();
   if (aviso) return fallo(aviso);
-  return capturar("No se pudo consultar la federación.", async () => {
-    // A mano se trae todo: resultados, horarios y dos jornadas atrasadas de goles y tarjetas.
-    const resumenes = await sincronizarTodo(crearDescargador(), new Date(), true);
-    if (resumenes.length === 0)
-      return "No hay competiciones enlazadas.";
-    const actas = resumenes.reduce((n, r) => n + r.actas, 0);
-    const resultados = resumenes.reduce((n, r) => n + r.resultados, 0);
-    const horarios = resumenes.reduce((n, r) => n + r.horarios.length, 0);
-    const revisar = resumenes.reduce((n, r) => n + r.revisar.length, 0);
-    const errores = resumenes.reduce((n, r) => n + r.errores.length, 0);
-    if (!actas && !resultados && !horarios && !revisar && !errores) {
-      return "Sin novedades en la federación.";
-    }
-    return [
-      actas ? `${actas} acta${actas > 1 ? "s" : ""}` : "",
-      resultados ? `${resultados} resultado${resultados > 1 ? "s" : ""}` : "",
-      horarios ? `${horarios} horario${horarios > 1 ? "s" : ""} al día` : "",
-      revisar ? `${revisar} por revisar` : "",
-      errores ? `${errores} con error` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+  return conResultadoDeVinculo("No se pudo comprobar la competición.", async () => {
+    const resumen = await sincronizarCompeticion(
+      competicionId,
+      crearDescargador(),
+      new Date(),
+      true,
+    );
+    if (!resumen)
+      throw new ErrorDeVinculo(avisoRfgfOcupada() ?? "La competición no tiene un enlace vigente.");
+    return resumen;
   });
 }
 
@@ -300,15 +286,15 @@ export async function reintentarActaRfgf(codActa: string): Promise<Resultado<Res
   if (sinPermiso) return sinPermiso;
   const { db } = await obtenerDb();
   const [acta] = await db
-    .select({ competicionId: schema.rfgfActas.competicionId, partidoId: schema.rfgfActas.partidoId })
+    .select({
+      competicionId: schema.rfgfActas.competicionId,
+      partidoId: schema.rfgfActas.partidoId,
+    })
     .from(schema.rfgfActas)
     .where(
       and(
         eq(schema.rfgfActas.codActa, codActa),
-        or(
-          inArray(schema.rfgfActas.estado, ["revisar", "error"]),
-          ne(schema.rfgfActas.aviso, ""),
-        ),
+        or(inArray(schema.rfgfActas.estado, ["revisar", "error"]), ne(schema.rfgfActas.aviso, "")),
       ),
     );
   if (!acta) return fallo("El acta ya no está pendiente de revisión.");
@@ -316,17 +302,6 @@ export async function reintentarActaRfgf(codActa: string): Promise<Resultado<Res
     acta.partidoId
       ? traerActa(acta.competicionId, acta.partidoId, crearDescargador())
       : traerActaPorCodigo(acta.competicionId, codActa, crearDescargador()),
-  );
-}
-
-export async function traerJornadaRfgf(
-  competicionId: string,
-  numero: number,
-): Promise<Resultado<ResumenPeticionRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudo traer la jornada de la federación.", () =>
-    traerJornada(competicionId, numero, crearDescargador()),
   );
 }
 
@@ -341,28 +316,6 @@ export async function traerActaRfgf(
   );
 }
 
-export async function traerCifrasJugadoresRfgf(
-  competicionId: string,
-): Promise<Resultado<ResumenPeticionRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron traer las cifras de los jugadores.", () =>
-    traerCifrasJugadores(competicionId, crearDescargador()),
-  );
-}
-
-/** Las cifras oficiales de un jugador concreto, por su código en la federación. */
-export async function traerCifrasDeJugadorRfgf(
-  competicionId: string,
-  codigo: string,
-): Promise<Resultado<ResumenPeticionRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron traer las cifras de ese jugador.", () =>
-    traerCifrasDeJugador(competicionId, codigo, crearDescargador()),
-  );
-}
-
 /**
  * Las cifras oficiales de esta temporada de un jugador de la plantilla, desde su ficha: una
  * petición por competición en la que salga (normalmente una). Devuelve en cuántas se leyó.
@@ -370,59 +323,23 @@ export async function traerCifrasDeJugadorRfgf(
 export async function traerCifrasDelJugadorRfgf(jugadorId: string): Promise<Resultado<number>> {
   const sinPermiso = await soloAdmin();
   if (sinPermiso) return sinPermiso;
-  return conCandadoRfgf("traer cifras", null, () =>
-    capturar("No se pudieron traer sus cifras de la federación.", async () => {
-      const descargador = crearDescargador();
-      let leidas = 0;
-      for (const { competicionId, codigo } of await codigosDeJugador(jugadorId)) {
-        const r = await traerCifrasDeJugadorSinCandado(competicionId, codigo, descargador);
-        if (r.errores.length) throw new Error(r.errores[0]);
-        if (r.avisos.length && !r.jugadores) throw new Error(r.avisos[0]);
-        leidas += r.jugadores;
-      }
-      return leidas;
-    }), fallo);
-}
-
-export async function actualizarClasificacionRfgf(
-  competicionId: string,
-): Promise<Resultado<ResultadoClasificacionRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  const aviso = avisoRfgfOcupada();
-  if (aviso) return fallo(aviso);
-  return capturar("No se pudo actualizar la clasificación oficial.", () =>
-    actualizarClasificacion(competicionId, crearDescargador()),
+  return conCandadoRfgf(
+    "traer cifras",
+    null,
+    () =>
+      capturar("No se pudieron traer sus cifras de la federación.", async () => {
+        const descargador = crearDescargador();
+        let leidas = 0;
+        for (const { competicionId, codigo } of await codigosDeJugador(jugadorId)) {
+          const r = await traerCifrasDeJugadorSinCandado(competicionId, codigo, descargador);
+          if (r.errores.length) throw new Error(r.errores[0]);
+          if (r.avisos.length && !r.jugadores) throw new Error(r.avisos[0]);
+          leidas += r.jugadores;
+        }
+        return leidas;
+      }),
+    fallo,
   );
-}
-
-export async function cargarEstadoHistoricoRfgf(): Promise<
-  Resultado<Awaited<ReturnType<typeof estadoHistorico>>>
-> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudo cargar el estado de las temporadas pasadas.", () =>
-    estadoHistorico(),
-  );
-}
-
-export async function traerTemporadaHistoricaRfgf(
-  codGrupo: string,
-): Promise<Resultado<ResumenHistoricoRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudo avanzar en esa temporada pasada.", () =>
-    traerTemporadaHistorica(codGrupo, crearDescargador()),
-  );
-}
-
-export async function pedirPartidosHistoricosRfgf(codGrupo: string): Promise<Resultado<null>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron encolar los partidos de esa temporada.", async () => {
-    await pedirPartidosHistoricos(codGrupo);
-    return null;
-  });
 }
 
 /** Los equipos sin club con candidatos para elegir. Solo lee, pero es cosa del administrador. */
