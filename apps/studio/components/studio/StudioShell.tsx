@@ -209,6 +209,8 @@ export function StudioShell({
   }
   function esActual(entrada: EntradaMenu, seccionId = section?.id) {
     if (entrada.seccion !== seccionId) return false;
+    // «UD Santiso» (ficha sin `id`) no es la ficha de un rival abierta desde Liga.
+    if (entrada.seccion === "equipo" && params.get("id")) return false;
     return !entrada.extra?.plantilla || entrada.extra.plantilla === params.get("plantilla");
   }
   function ir(entrada: EntradaMenu, alElegir?: () => void) {

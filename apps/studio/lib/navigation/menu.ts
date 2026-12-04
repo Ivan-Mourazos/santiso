@@ -221,6 +221,12 @@ export const MENU: readonly PestanaMenu[] = [
             icono: I.calendario,
           },
           { seccion: "directiva", label: "Directiva", detalle: "Del club", icono: I.directiva },
+          {
+            seccion: "equipo",
+            label: "UD Santiso",
+            detalle: "Directiva, escudo y colores",
+            icono: I.escudo,
+          },
         ],
       },
       {
@@ -250,10 +256,13 @@ const PESTANA_DE_OCULTA: Partial<Record<Seccion, IdPestana>> = {
 /** La pestaña que se enciende estando en esa sección. */
 export function pestanaDe(seccion: Seccion | undefined): IdPestana {
   if (!seccion || seccion === "inicio") return "inicio";
+  // Las fichas siguen en Liga aunque «UD Santiso» tenga entrada en Más.
+  const oculta = PESTANA_DE_OCULTA[seccion];
+  if (oculta) return oculta;
   for (const pestana of MENU)
     if (pestana.grupos?.some((g) => g.entradas.some((e) => e.seccion === seccion)))
       return pestana.id;
-  return PESTANA_DE_OCULTA[seccion] ?? "mas";
+  return "mas";
 }
 
 /** Los grupos de una pestaña con solo las entradas que quien mira puede abrir. */

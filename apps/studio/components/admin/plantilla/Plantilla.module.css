@@ -548,6 +548,22 @@
 .masFiltros {
   display: none;
 }
+/* Entrada a la ficha «UD Santiso» desde la Plantilla. */
+.fichaEquipo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-start: auto;
+  color: var(--marca-texto);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.fichaEquipo:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
 @media (max-width: 640px) {
   /* En móvil sobra el marco exterior; la tabla lleva su propia superficie limpia. */
   .panel {
