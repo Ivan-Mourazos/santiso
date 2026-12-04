@@ -109,7 +109,8 @@ for (const ancho of [360, 390]) {
     const menuBox = (await menuButton.boundingBox())!;
     expect(menuBox.height).toBeGreaterThanOrEqual(44);
     expect(menuBox.y).toBeGreaterThan(650);
-    // La barra va pegada abajo, de lado a lado y opaca: no deja ver nada del contenido.
+    // La barra va pegada abajo, de lado a lado y translúcida (estilo G): 92 % de fondo y lo de
+    // debajo desenfocado, para que el contenido no se lea a través de ella.
     const barra = await menuButton.evaluate((boton) => {
       const caja = boton.parentElement!;
       const rect = caja.getBoundingClientRect();
@@ -118,12 +119,15 @@ for (const ancho of [360, 390]) {
         derecha: rect.right,
         fondo: rect.bottom,
         color: getComputedStyle(caja).backgroundColor,
+        desenfoque: getComputedStyle(caja).backdropFilter,
       };
     });
     expect(barra.izquierda).toBe(0);
     expect(barra.derecha).toBe(ancho);
     expect(barra.fondo).toBe(844);
-    expect(barra.color).toMatch(/^rgb\(/);
+    const alfa = Number(/,\s*([\d.]+)\)$/.exec(barra.color)?.[1] ?? 1);
+    expect(alfa).toBeGreaterThanOrEqual(0.9);
+    expect(barra.desenfoque).toContain("blur");
     const categories = page.getByRole("group", { name: "Categoría deportiva" });
     for (const category of ["Senior", "Veteranos"]) {
       expect(
