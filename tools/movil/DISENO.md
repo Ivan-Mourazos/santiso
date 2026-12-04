@@ -22,7 +22,8 @@ Proyectos_Mou\
 │   └── tools\movil\                 versionado: supervisor.ps1, instalar.cmd, solicitar.ps1, DISENO.md
 └── santiso-movil\                   raíz de ejecución (fuera de git)
     ├── supervisor.ps1               copia instalada (la tarea ejecuta ESTA, no la del repo)
-    ├── produccion.env               secretos y SANTISO_DATA_DIR real (sin STUDIO_RFGF_AUTO/COPIA_DIARIA)
+    ├── produccion.env               secretos, SANTISO_DATA_DIR real, STUDIO_ACCESO=1 y STUDIO_RFGF_RED=1
+    │                                (sin STUDIO_RFGF_AUTO/COPIA_DIARIA, que pone el supervisor)
     ├── control.json                 confirmado {slot, sha}, anterior, fase pendiente (escritura atómica)
     ├── logs\                        supervisor.log (rotado) y <uuid>.log por despliegue
     └── slots\a\ , slots\b\          dos worktrees git (detached) con su node_modules y apps\studio\.next

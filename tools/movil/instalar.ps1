@@ -49,6 +49,8 @@ if (!(Test-Path "$Raiz\produccion.env")) {
 }
 $map=Entorno
 if ($map.STUDIO_ACCESO -ne '1') { throw 'Revise STUDIO_ACCESO en produccion.env' }
+# Sin permiso de red, la federacion no descarga nada y la pasada diaria no arranca.
+if ($map.STUDIO_RFGF_RED -ne '1') { throw 'Revise STUDIO_RFGF_RED=1 en produccion.env' }
 if (!(Test-Path "$Raiz\control.json")) {
     $log="$Raiz\logs\inicial.log"
     $sha=Nativo git @('-C',$estable,'rev-parse','HEAD') $log -Salida
