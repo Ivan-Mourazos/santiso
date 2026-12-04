@@ -147,6 +147,8 @@ export interface FichaDeEquipo {
     escudoUrl: string | null;
     escudoPorRevisar: boolean;
     propio: boolean;
+    /** El escudo ya viene en 3D: los carteles no le añaden relieve. */
+    escudo3d: boolean;
     color: string | null;
     color2: string | null;
     /** Los colores salieron de la federación (no se pusieron a mano). */
@@ -311,6 +313,7 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
       escudo: schema.equipos.escudo,
       estadoEscudo: schema.rfgfEscudos.estado,
       propio: schema.equipos.esPropio,
+      escudo3d: schema.equipos.escudo3d,
       color: schema.equipos.color,
       color2: schema.equipos.color2,
       colorFederacion: schema.equipos.colorFederacion,
@@ -496,6 +499,7 @@ export async function fichaDeEquipo(equipoId: string): Promise<FichaDeEquipo | n
         equipo.estadoEscudo === "propuesto" &&
         !(await soloAdmin()),
       propio: equipo.propio,
+      escudo3d: equipo.escudo3d,
       color: equipo.color,
       color2: equipo.color2,
       colorFederacion: equipo.colorFederacion,

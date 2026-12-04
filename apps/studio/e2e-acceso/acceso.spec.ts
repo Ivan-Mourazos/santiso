@@ -20,8 +20,23 @@ async function sesionDe(browser: Browser, quien: { usuario: string; clave: strin
   const contexto = await browser.newContext();
   const page = await contexto.newPage();
   await entrar(page, quien.usuario, quien.clave);
-  await expect(page).toHaveURL(/\/admin\/inicio/);
+  // Con `next dev`, la primera redirección tras entrar puede tardar más de los 5 s por defecto.
+  await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
   return { contexto, page };
+}
+
+/**
+ * Abre la hoja «Más» de la barra del móvil. Con `next dev` la pantalla puede tardar en estar
+ * lista para responder y el primer toque perderse: se repite hasta que la hoja se abre.
+ */
+async function abrirMasMovil(page: Page) {
+  const boton = page
+    .getByRole("navigation", { name: "Accesos rápidos" })
+    .getByRole("button", { name: "Más", exact: true });
+  await expect(async () => {
+    if ((await page.getByRole("dialog").count()) === 0) await boton.click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 test("sin sesión no se ve nada: ni pantallas, ni datos, ni imágenes", async ({ page, request }) => {
@@ -63,7 +78,7 @@ test("la primera vez se crea el administrador y se entra", async ({ page }) => {
   await expect(page.locator('p[role="alert"]')).toHaveText("Las dos contraseñas no coinciden.");
   await page.getByLabel("Repite la contraseña").fill(ADMIN.clave);
   await page.getByRole("button", { name: "Crear y entrar" }).click();
-  await expect(page).toHaveURL(/\/admin\/inicio/);
+  await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
   await expect(page.getByText(ADMIN.nombre)).toBeVisible();
 
   // Ya hay alguien: la pantalla de entrada deja de ofrecer crear el administrador.
@@ -80,7 +95,7 @@ test("el proxy HTTPS recibe una cookie Secure y las cabeceras de protección", a
   try {
     const page = await contexto.newPage();
     await entrar(page, ADMIN.usuario, ADMIN.clave);
-    await expect(page).toHaveURL(/\/admin\/inicio/);
+    await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
     const cookie = (await contexto.cookies()).find(c => c.name === "santiso_sesion");
     expect(cookie).toMatchObject({ secure: true, httpOnly: true, sameSite: "Lax" });
     for (const ruta of ["/admin/inicio", "/api/estado"]) {
@@ -105,7 +120,7 @@ test("el administrador crea al míster", async ({ browser }) => {
   const { contexto, page } = await sesionDe(browser, ADMIN);
   // Con sesión, la pantalla de entrada manda al panel.
   await page.goto("/entrar");
-  await expect(page).toHaveURL(/\/admin\/inicio/);
+  await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
   await page.getByText("Más", { exact: true }).filter({ visible: true }).click();
   await page.getByRole("link", { name: "Usuarios" }).click();
   await expect(page.getByRole("heading", { name: "Quién puede entrar" })).toBeVisible();
@@ -128,7 +143,7 @@ test("el míster entra, usa el día a día y no ve lo del administrador", async 
   await expect(page).toHaveURL(/\/entrar$/);
   await page.getByLabel("Contraseña").fill(MISTER.clave);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page).toHaveURL(/\/admin\/inicio/);
+  await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
 
   const menu = page.getByRole("navigation", { name: "Navegación principal" });
   await expect(menu.getByRole("link", { name: "Multas" })).toBeVisible();
@@ -239,7 +254,7 @@ test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
     const contexto = await browser.newContext(movil);
     const page = await contexto.newPage();
     await entrar(page, quien.usuario, quien.clave);
-    await expect(page).toHaveURL(/\/admin\/inicio/);
+    await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
     const pestanas = page.getByRole("navigation", { name: "Accesos rápidos" });
     await expect(pestanas.getByRole("link", { name: "Inicio", exact: true })).toHaveCount(1);
     // Cada pestaña abre su hoja; los carteles son del administrador y Multas va en «Más».
@@ -258,7 +273,7 @@ test("en el móvil cada uno tiene sus pestañas", async ({ browser }) => {
       .locator("a, button")
       .evaluateAll((items) => items.filter((i) => i.scrollWidth > i.clientWidth + 1).length);
     expect(desbordadas).toBe(0);
-    await pestanas.getByRole("button", { name: "Más", exact: true }).click();
+    await abrirMasMovil(page);
     const hoja = page.getByRole("dialog");
     await expect(hoja.getByRole("link", { name: "Mi cuenta" })).toBeVisible();
     for (const nombre of [/Directiva/i, /^Equipos$/, /Patrocinadores|Logos/i]) {
@@ -323,6 +338,51 @@ test("el cartel se exporta a PNG con la sesión de quien lo pide", async ({ brow
   const png = await respuesta.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([2160, 2700]);
   await contexto.close();
+});
+
+test("la ficha «UD Santiso»: los dos la ven, solo el administrador la edita", async ({
+  browser,
+}) => {
+  const movil = { viewport: { width: 360, height: 800 }, hasTouch: true };
+  for (const quien of [ADMIN, MISTER]) {
+    const contexto = await browser.newContext(movil);
+    const page = await contexto.newPage();
+    try {
+      await entrar(page, quien.usuario, quien.clave);
+      await expect(page).toHaveURL(/\/admin\/inicio/, { timeout: 15_000 });
+      // Desde «Más».
+      await abrirMasMovil(page);
+      await page.getByRole("dialog").getByRole("link", { name: "UD Santiso" }).click();
+      await expect(page).toHaveURL(/\/admin\/equipo/);
+      const directiva = page.getByRole("region", { name: "Directiva" });
+      await expect(directiva.getByRole("heading", { name: /^Directiva · 2026\/27/ })).toBeVisible();
+      // Que la ficha y la directiva hayan cargado: si no, «no hay botón» no probaría nada.
+      await expect(page.getByText("Nuestro", { exact: true })).toBeVisible();
+      await expect(directiva.getByText(/Sin directiva apuntada|Presidente/)).toBeVisible();
+      const editar = page.getByRole("button", { name: "Editar escudo y colores" });
+      const anadir = directiva.getByRole("button", { name: "Añadir" });
+      if (quien === ADMIN) {
+        await expect(editar).toBeVisible();
+        await expect(anadir).toBeVisible();
+        await editar.click();
+        const hoja = page.getByRole("dialog");
+        // El nombre lo manda la federación: «Editar» no lo ofrece.
+        await expect(hoja.getByRole("textbox", { name: /Nombre/ })).toHaveCount(0);
+        await hoja.getByRole("button", { name: "Cancelar" }).click();
+        await expect(hoja).toHaveCount(0);
+      } else {
+        await expect(editar).toHaveCount(0);
+        await expect(anadir).toHaveCount(0);
+      }
+      // Desde la Plantilla.
+      await page.goto("/admin/jugadores?categoria=Senior");
+      await page.getByRole("link", { name: "UD Santiso", exact: true }).click();
+      await expect(page).toHaveURL(/\/admin\/equipo\?categoria=Senior/);
+      await expect(directiva).toBeVisible();
+    } finally {
+      await contexto.close();
+    }
+  }
 });
 
 test("cada uno se cambia su contraseña y sale", async ({ browser }) => {

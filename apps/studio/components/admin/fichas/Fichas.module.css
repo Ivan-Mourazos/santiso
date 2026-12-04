@@ -721,3 +721,49 @@
   outline: 2px solid var(--marca);
   outline-offset: 2px;
 }
+
+/* Ficha «UD Santiso»: Directiva de la temporada y «Editar» (escudo y colores). */
+.bloqueCabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  min-height: 40px;
+}
+.lista li:has(> .filaBoton) {
+  padding: 0;
+}
+.filaBoton {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: var(--ui-row);
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.filaBoton > span {
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .filaBoton:hover {
+    background: var(--relleno);
+  }
+}
+.filaBoton:active {
+  background: var(--relleno);
+}
+.filaBoton:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: -2px;
+}
+.accionesCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-2);
+}

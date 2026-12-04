@@ -405,6 +405,14 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                   ? `${jugadores.length} jugadores`
                   : `${visibles.length} de ${jugadores.length} jugadores`}
               </p>
+              {/* Ficha del club: Directiva de la temporada, escudo y colores. */}
+              <Link
+                className={styles.fichaEquipo}
+                href={`/admin/equipo?categoria=${encodeURIComponent(categoria)}`}
+                transitionTypes={["nav-forward"]}
+              >
+                UD Santiso
+              </Link>
               {/* Solo en móvil: temporada, competición y filtros extra se pliegan para empezar antes. */}
               <button
                 type="button"

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   borradorDeEquipo,
   filtrarEquipos,
+  formularioDeAspecto,
   formularioDeEquipo,
   type EquipoCatalogo,
 } from "./modelo";
@@ -68,5 +69,18 @@ describe("modelo de equipos", () => {
         null,
       ).get("competicionId"),
     ).toBe("liga");
+  });
+  it("«Editar» de la ficha nunca manda nombre ni categoría", () => {
+    const form = formularioDeAspecto(
+      { id: "santiso", escudo3d: true, color: "", color2: "#ffffff" },
+      null,
+    );
+    expect(form.get("id")).toBe("santiso");
+    expect(form.has("nombre")).toBe(false);
+    expect(form.has("categoria")).toBe(false);
+    expect(form.get("escudo3d")).toBe("1");
+    // Sin primer color no viaja el segundo.
+    expect(form.get("color2")).toBe("");
+    expect(form.has("escudo")).toBe(false);
   });
 });

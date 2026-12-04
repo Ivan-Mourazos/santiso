@@ -3,13 +3,19 @@
 import { sinConexion } from "@/lib/resultado";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useStudio } from "@/components/studio/StudioContext";
+import { Button } from "@/components/ui/foundation/Button";
 import { EmptyState, LoadingState } from "@/components/ui/foundation/States";
+import { categoriaDe } from "@/lib/navigation/contexto";
+import { cargarIdEquipoPropio } from "@/lib/server/acciones/equipos";
 import { cargarFichaDeEquipo } from "@/lib/server/acciones/fichas-rfgf";
 import type { FichaDeEquipo } from "@/lib/server/consultas/fichas-rfgf";
 import { Resultado, fechaCorta } from "./comunes";
 import styles from "./Fichas.module.css";
 import { MarcaResultadoProvisional } from "../MarcaResultadoProvisional";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
+import DirectivaDelClub from "./DirectivaDelClub";
+import EditorAspectoEquipo from "./EditorAspectoEquipo";
 
 /**
  * Una lista larga, recortada a sus primeras filas con «Ver todos»: la ficha medía más de tres
@@ -67,12 +73,32 @@ function Equipacion({ club }: { club: NonNullable<FichaDeEquipo["club"]> }) {
  * Ficha de un equipo: de dónde es, sus colores y su campo (de la federación y de sus partidos),
  * qué tal le va esta temporada y todo lo que ha jugado contra el Santiso.
  */
-export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | null }) {
+export default function FichaEquipoPantalla({ equipoId: pedido }: { equipoId: string | null }) {
+  const { acceso, params } = useStudio();
+  // Sin `id` (Más → UD Santiso, Plantilla): la ficha del equipo propio de la categoría.
+  const categoria = categoriaDe(params);
+  const [propio, setPropio] = useState<{ categoria: string; id: string | null } | null>(null);
+  const equipoId = pedido ?? (propio?.categoria === categoria ? propio.id : null);
   const [estado, setEstado] = useState<{
     id: string;
+    version: number;
     ficha: FichaDeEquipo | null;
     error: string | null;
   } | null>(null);
+  const [version, setVersion] = useState(0);
+  const [editando, setEditando] = useState(false);
+  useEffect(() => {
+    if (pedido) return;
+    let vigente = true;
+    void cargarIdEquipoPropio(categoria)
+      .catch(() => null)
+      .then((id) => {
+        if (vigente) setPropio({ categoria, id });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [pedido, categoria]);
   useEffect(() => {
     if (!equipoId) return;
     let vigente = true;
@@ -80,14 +106,21 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
       .catch(sinConexion)
       .then((r) => {
         if (!vigente) return;
-        setEstado({ id: equipoId, ficha: r.ok ? r.datos : null, error: r.ok ? null : r.error });
+        setEstado({
+          id: equipoId,
+          version,
+          ficha: r.ok ? r.datos : null,
+          error: r.ok ? null : r.error,
+        });
       });
     return () => {
       vigente = false;
     };
-  }, [equipoId]);
+  }, [equipoId, version]);
 
+  if (!pedido && propio?.categoria !== categoria) return <LoadingState title="Cargando la ficha…" />;
   if (!equipoId) return <EmptyState title="Elige un equipo desde la clasificación o Partidos." />;
+  // Al volver a cargar tras «Editar» se queda la ficha vieja a la vista, sin parpadeo.
   if (!estado || estado.id !== equipoId) return <LoadingState title="Cargando la ficha…" />;
   if (estado.error) return <EmptyState title={estado.error} />;
   const f = estado.ficha;
@@ -111,8 +144,34 @@ export default function FichaEquipoPantalla({ equipoId }: { equipoId: string | n
             <span className={`${styles.chip} ${styles.chipAcento}`}>{f.equipo.categoria}</span>
             {f.equipo.propio && <span className={styles.chip}>Nuestro</span>}
           </div>
+          {/* Solo el administrador; el servidor lo vuelve a comprobar al guardar. */}
+          {acceso?.rol !== "tecnico" && (
+            <div className={styles.accionesCabecera}>
+              <Button size="sm" variant="secondary" onClick={() => setEditando(true)}>
+                Editar escudo y colores
+              </Button>
+            </div>
+          )}
         </div>
       </header>
+      {editando && (
+        <EditorAspectoEquipo
+          equipo={{
+            id: f.equipo.id,
+            nombre: f.equipo.nombre,
+            escudoUrl: f.equipo.escudoUrl,
+            escudo3d: f.equipo.escudo3d,
+            color: f.equipo.color,
+            color2: f.equipo.color2,
+          }}
+          onCerrar={() => setEditando(false)}
+          onGuardado={() => {
+            setEditando(false);
+            setVersion((v) => v + 1);
+          }}
+        />
+      )}
+      {f.equipo.propio && <DirectivaDelClub categoria={f.equipo.categoria} />}
       {f.equipo.escudoPorRevisar && (
         <p className={styles.chip}>
           <Link href="/admin/escudos">Escudo pendiente de revisión en Escudos</Link>

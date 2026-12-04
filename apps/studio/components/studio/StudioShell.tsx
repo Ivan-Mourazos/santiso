@@ -78,7 +78,11 @@ export function StudioShell({
   const { params, navigate, setParams, showToast } = useStudio();
   const section = SECCIONES.find((item) => pathname === `/admin/${item.id}`);
   const category = section?.id === "veteranos" ? "Veteranos" : categoriaDe(params);
-  const visibles = new Set<Seccion>(seccionesDelMenu(acceso).map((item) => item.id));
+  // La ficha «UD Santiso» no sale en el menú lateral, pero sí en la hoja «Más» de todos.
+  const visibles = new Set<Seccion>([
+    ...seccionesDelMenu(acceso).map((item) => item.id),
+    "equipo",
+  ]);
   const tecnico = acceso?.rol === "tecnico";
   const pestanas = pestanasVisibles(visibles, tecnico);
   const sinPermiso = !!section && reservada(section.id, acceso);
@@ -209,6 +213,8 @@ export function StudioShell({
   }
   function esActual(entrada: EntradaMenu, seccionId = section?.id) {
     if (entrada.seccion !== seccionId) return false;
+    // «UD Santiso» (ficha sin `id`) no es la ficha de un rival abierta desde Liga.
+    if (entrada.seccion === "equipo" && params.get("id")) return false;
     return !entrada.extra?.plantilla || entrada.extra.plantilla === params.get("plantilla");
   }
   function ir(entrada: EntradaMenu, alElegir?: () => void) {

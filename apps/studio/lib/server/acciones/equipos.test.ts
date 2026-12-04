@@ -353,3 +353,61 @@ it("el catálogo distingue homónimos y cuenta partidos sin multiplicarlos por i
     competiciones: [],
   });
 });
+
+describe("«Editar» de la ficha", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete process.env.SANTISO_DATA_DIR;
+    vi.doUnmock("@/lib/server/acceso/permisos");
+    vi.restoreAllMocks();
+  });
+
+  it("cambia escudo, 3D y colores sin tocar el nombre ni «es propio»", async () => {
+    const { acciones } = await entorno();
+    const creado = await acciones.guardarEquipo(
+      formulario({ id: "", nombre: "U.D. Santiso", categoria: "Senior" }),
+    );
+    if (!creado.ok) throw new Error(creado.error);
+    const escudo = new File([new Uint8Array(await pngRojo())], "e.png", { type: "image/png" });
+    const guardado = await acciones.guardarAspectoEquipo(
+      formulario(
+        // Aunque llegue un nombre, «Editar» no lo usa.
+        { id: creado.datos.id, nombre: "Otro Club", escudo3d: "1", color: "#FFCC00", color2: "" },
+        escudo,
+      ),
+    );
+    expect(guardado).toMatchObject({
+      ok: true,
+      datos: { nombre: "U.D. Santiso", es_propio: true, escudo_3d: true, color: "#ffcc00", color_2: null },
+    });
+    expect(guardado.ok && guardado.datos.escudo_url).toBeTruthy();
+    expect(
+      await acciones.guardarAspectoEquipo(formulario({ id: "no-existe", color: "" })),
+    ).toMatchObject({ ok: false, error: "Ese equipo ya no está." });
+  });
+
+  it("renombrar desde Equipos ya no le quita «es propio»", async () => {
+    const { acciones } = await entorno();
+    const creado = await acciones.guardarEquipo(
+      formulario({ id: "", nombre: "U.D. Santiso", categoria: "Senior" }),
+    );
+    if (!creado.ok) throw new Error(creado.error);
+    expect(
+      await acciones.guardarEquipo(
+        formulario({ id: creado.datos.id, nombre: "Club Renombrado", categoria: "Senior" }),
+      ),
+    ).toMatchObject({ ok: true, datos: { es_propio: true } });
+  });
+
+  it("el técnico no puede guardarlo aunque llame a la acción", async () => {
+    vi.doMock("@/lib/server/acceso/permisos", () => ({
+      soloAdmin: async () => ({ ok: false, error: "Solo el administrador." }),
+    }));
+    const { acciones } = await entorno();
+    expect(
+      await acciones.guardarAspectoEquipo(formulario({ id: "cualquiera", color: "#000000" })),
+    ).toEqual({ ok: false, error: "Solo el administrador." });
+  });
+});
