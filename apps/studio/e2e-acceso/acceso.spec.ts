@@ -344,6 +344,9 @@ test("la ficha «UD Santiso»: los dos la ven, solo el administrador la edita", 
       await expect(page).toHaveURL(/\/admin\/equipo/);
       const directiva = page.getByRole("region", { name: "Directiva" });
       await expect(directiva.getByRole("heading", { name: /^Directiva · 2026\/27/ })).toBeVisible();
+      // Que la ficha y la directiva hayan cargado: si no, «no hay botón» no probaría nada.
+      await expect(page.getByText("Nuestro", { exact: true })).toBeVisible();
+      await expect(directiva.getByText(/Sin directiva apuntada|Presidente/)).toBeVisible();
       const editar = page.getByRole("button", { name: "Editar escudo y colores" });
       const anadir = directiva.getByRole("button", { name: "Añadir" });
       if (quien === ADMIN) {
