@@ -11,7 +11,6 @@ import {
   partidoDeActa,
 } from "@/lib/rfgf/plan";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
-import { obtenerDb } from "@/lib/server/db";
 import { jugadoresApuntados } from "./jugadores";
 import { horaLocal, partidosDeCompeticion } from "./sincronizar";
 
@@ -88,22 +87,6 @@ export function competicionesFederacion(db: Db, filtro: SQL) {
 
 type FilaCompeticion = Awaited<ReturnType<typeof competicionesFederacion>>[number];
 type Acta = Pick<typeof schema.rfgfActas.$inferSelect, "partidoId" | "codActa" | "estado" | "detalle" | "aviso">;
-
-/** Solo consulta datos locales. `null` si la competición no existe; no necesita estar enlazada. */
-export async function estadoFederacion(
-  competicionId: string,
-  ahora = new Date(),
-): Promise<EstadoFederacion | null> {
-  const { db } = await obtenerDb();
-  const [fila] = await competicionesFederacion(db, eq(schema.competiciones.id, competicionId));
-  if (!fila) return null;
-  const actas = await db
-    .select()
-    .from(schema.rfgfActas)
-    .where(eq(schema.rfgfActas.competicionId, competicionId))
-    .orderBy(asc(schema.rfgfActas.actualizadoEn), asc(schema.rfgfActas.codActa));
-  return (await detalleFederacion(db, fila, actas, ahora)).estado;
-}
 
 export async function detalleFederacion(
   db: Db,

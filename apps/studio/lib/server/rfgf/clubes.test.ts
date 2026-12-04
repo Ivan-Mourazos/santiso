@@ -66,7 +66,7 @@ describe("clubes de la federación", () => {
     const rival = await equipo("S.D. Touro", "Senior");
     const red = descargador();
 
-    const resumen = await clubes.traerClubes(red, AHORA);
+    const resumen = await clubes.traerClubesSiToca(red, AHORA);
 
     expect(red.llamadas).toHaveLength(1);
     expect(red.llamadas[0]).not.toContain("nclub");
@@ -91,10 +91,10 @@ describe("clubes de la federación", () => {
 
   it("lo elegido a mano manda, también dejar un equipo sin club", async () => {
     const senior = await equipo("U.D. Santiso F.C.", "Senior");
-    await clubes.traerClubes(descargador(), AHORA);
+    await clubes.traerClubesSiToca(descargador(), AHORA);
     await clubes.elegirClubDeEquipo(senior.id, null);
     expect(await leer(senior.id)).toMatchObject({ clubCodigo: null, clubManual: true });
-    await clubes.traerClubes(descargador(), AHORA);
+    await clubes.traerClubesSiToca(descargador(), new Date(AHORA.getTime() + 8 * 86400_000));
     expect((await leer(senior.id)).clubCodigo).toBeNull();
     await clubes.elegirClubDeEquipo(senior.id, "5006");
     expect((await leer(senior.id)).clubCodigo).toBe("5006");
@@ -102,7 +102,7 @@ describe("clubes de la federación", () => {
   });
 
   it("ofrece candidatos cuando hay donde elegir", async () => {
-    await clubes.traerClubes(descargador(), AHORA);
+    await clubes.traerClubesSiToca(descargador(), AHORA);
     const solo = await equipo("Solaina", "Veteranos");
     const dudas = await clubes.equiposPorEnlazar();
     expect(dudas).toEqual([
@@ -138,8 +138,6 @@ describe("clubes de la federación", () => {
       iniciadaEn: "2026-12-01T10:00:00.000Z",
     };
     const red = descargador();
-    const resumen = await clubes.traerClubes(red, AHORA);
-    expect(resumen.avisos).toHaveLength(1);
     expect(await clubes.traerClubesSiToca(red, AHORA)).toBeNull();
     expect(red.llamadas).toHaveLength(0);
     globalThis.santisoRedRfgfEnMarcha = undefined;

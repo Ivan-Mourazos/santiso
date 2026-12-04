@@ -480,11 +480,6 @@
   padding-bottom: 10px;
 }
 
-.jornada[open] > button {
-  margin: 4px 12px 0;
-  min-height: 44px;
-}
-
 .partidos {
   padding: 4px 12px;
 }
@@ -516,12 +511,6 @@
 .acta[data-acta="revisar"],
 .acta[data-acta="error"] {
   color: var(--pendiente);
-}
-
-.partidos li > button {
-  grid-column: 2;
-  grid-row: 2;
-  min-height: 44px;
 }
 
 .historico li {

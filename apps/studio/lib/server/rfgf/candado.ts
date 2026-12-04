@@ -6,7 +6,6 @@ export type OperacionRfgf =
   | "traer calendario"
   | "traer jornada"
   | "traer acta"
-  | "traer horarios"
   | "traer cifras"
   | "comparar clasificación"
   | "comprobar competición"

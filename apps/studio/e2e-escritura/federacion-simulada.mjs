@@ -32,6 +32,30 @@ async function responderFixture(url) {
       }) + "\n",
     );
   const pdf = url.searchParams.get("NPcd_Pdf") === "1";
+  // Una copa con un único cruce. Su PDF solo aporta catálogo y el cuadro viene en el HTML.
+  if (
+    url.origin === "https://www.futgal.es" &&
+    url.pathname === "/pnfg/NPcd/NFG_VisCalendario_Vis" &&
+    url.searchParams.get("codgrupo") === "72"
+  ) {
+    anotar(pdf ? "pdf" : "html");
+    if (pdf)
+      return new Response(await fixture("jornada-1.pdf"), {
+        headers: { "content-type": "application/pdf" },
+      });
+    return new Response(
+      '<h4>COPA DEL ENLACE<br>Temporada 2026-2027</h4><table><tr><th colspan=4>Final , 31-05-2027</th></tr><tr><td width="47%" align=right>ALFA FICTICIO</td><td width="47%" align=left>BETA FICTICIO</td></tr></table>',
+    );
+  }
+  if (
+    url.origin === "https://www.futgal.es" &&
+    url.pathname === "/pnfg/NPcd/NFG_CmpJornada" &&
+    url.searchParams.get("CodGrupo") === "72" &&
+    url.searchParams.get("CodJornada") === "1"
+  ) {
+    anotar(pdf ? "pdf" : "html");
+    return pdf ? new Response(await fixture("jornada-1.pdf")) : new Response("<html></html>");
+  }
   if (
     url.origin === "https://www.futgal.es" &&
     url.pathname === "/pnfg/NPcd/NFG_CmpJornada" &&

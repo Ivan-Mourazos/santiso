@@ -2,13 +2,15 @@ import "server-only";
 
 import { parsearFichaPdf } from "@santiso/actas";
 import { schema } from "@santiso/db";
-import { aliasedTable, and, asc, desc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
+import { partidoDeActa } from "@/lib/rfgf/plan";
+import { ErrorDeVinculo, conVinculo, escribirConVinculo } from "./vinculo";
 import { obtenerDb } from "@/lib/server/db";
 import { conCandadoRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { apuntarJugadoresDeActa } from "./jugadores";
-import { guardarAlineacionesDeLiga, puedeHaberTerminado } from "./sincronizar";
+import { guardarAlineacionesDeLiga, partidosDeCompeticion, puedeHaberTerminado } from "./sincronizar";
 
 /**
  * Páginas por pasada del repaso. Las mismas que el de temporadas pasadas: tras una ráfaga de
@@ -46,12 +48,11 @@ async function actasDeLaTemporada() {
       codActa: schema.rfgfActas.codActa,
       competicionId: schema.rfgfActas.competicionId,
       categoria: schema.competiciones.categoria,
+      temporadaId: schema.temporadas.id,
       enlace: schema.rfgfCompeticiones.enlace,
       partidoId: schema.partidos.id,
       fecha: schema.partidos.fecha,
-      localId: local.id,
       localPropio: local.esPropio,
-      visitanteId: visitante.id,
       visitantePropio: visitante.esPropio,
       jugadoresEn: schema.rfgfActas.jugadoresEn,
       alineacionesEn: schema.rfgfActas.alineacionesEn,
@@ -71,6 +72,7 @@ async function actasDeLaTemporada() {
       and(
         eq(schema.temporadas.activa, true),
         isNotNull(schema.rfgfActas.partidoId),
+        inArray(schema.rfgfActas.estado, ["guardada", "resultado"]),
         notInArray(schema.partidos.estado, ["cancelado", "aplazado"]),
       ),
     )
@@ -138,40 +140,42 @@ export async function avanzarRepasoActas(
         if (!grupo) continue;
         resumen.paginas++;
         try {
-          if (tipo === "jugadores") {
-            await apuntarJugadoresDeActa(
-              acta.competicionId,
-              acta.categoria,
-              grupo,
-              { codActa: acta.codActa, lado: acta.localPropio ? "local" : "visitante" },
-              descargador,
-              ahora,
-            );
-            resumen.jugadores++;
-          } else {
-            const pdf = await descargador.pdf(urlActaPdf(grupo, acta.codActa));
-            // Un acta que no se sabe leer tampoco mejora releyéndola: se marca igual.
-            const ficha = await parsearFichaPdf(pdf).catch(() => null);
-            if (ficha) {
-              await guardarAlineacionesDeLiga(
-                {
-                  id: acta.partidoId,
-                  equipos: { local: acta.localId, visitante: acta.visitanteId },
-                },
-                ficha,
+          await conVinculo(db, acta, descargador, async (red) => {
+            if (tipo === "jugadores") {
+              await apuntarJugadoresDeActa(
+                acta.competicionId,
+                acta.categoria,
+                grupo,
+                { codActa: acta.codActa, lado: acta.localPropio ? "local" : "visitante" },
+                red,
+                ahora,
               );
-              resumen.alineaciones++;
+              resumen.jugadores++;
+            } else {
+              const pdf = await red.pdf(urlActaPdf(grupo, acta.codActa));
+              // Un acta que no se sabe leer tampoco mejora releyéndola: se marca igual.
+              const ficha = await parsearFichaPdf(pdf).catch(() => null);
+              await escribirConVinculo(db, async (tx) => {
+                const candidatos = ficha
+                  ? (await partidosDeCompeticion(acta.competicionId, tx)).filter((p) => p.jornada === ficha.jornada)
+                  : [];
+                const partido = ficha && partidoDeActa(ficha.local.nombre, ficha.visitante.nombre, candidatos);
+                if (ficha && partido?.id !== acta.partidoId)
+                  throw new Error("El cruce o la jornada del PDF no corresponde al partido.");
+                if (ficha && partido) await guardarAlineacionesDeLiga(partido, ficha, tx);
+                await tx.update(schema.rfgfActas)
+                  .set({ alineacionesEn: ahora.toISOString() })
+                  .where(eq(schema.rfgfActas.codActa, acta.codActa));
+              });
+              if (ficha) resumen.alineaciones++;
             }
-            await db
-              .update(schema.rfgfActas)
-              .set({ alineacionesEn: ahora.toISOString() })
-              .where(eq(schema.rfgfActas.codActa, acta.codActa));
-          }
+          });
         } catch (error) {
-          // Fallo de red: no se marca nada y pasa detrás de las demás.
+          // Conserva la tarea pendiente y da paso a las demás.
           resumen.errores.push(
             `Acta ${acta.codActa}: ${error instanceof Error ? error.message : "fallo desconocido"}`,
           );
+          if (error instanceof ErrorDeVinculo) continue;
           await db
             .update(schema.rfgfActas)
             .set({ actualizadoEn: ahora.toISOString() })

@@ -1,7 +1,5 @@
 import "server-only";
 
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import {
   marcadorDeFichaPdf,
   parsearClasificacionPdf,
@@ -9,7 +7,7 @@ import {
   parsearJornadaPdf,
   type Ficha,
 } from "@santiso/actas";
-import { DIR_DATOS, schema } from "@santiso/db";
+import { schema, type Db } from "@santiso/db";
 import { aliasedTable, and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { enlazarActa } from "@/lib/actas/enlazar";
 import { actaDeFicha } from "@/lib/actas/ficha-a-acta";
@@ -35,6 +33,7 @@ import {
 import { partidosDeJornada, type PartidoRfgf } from "@/lib/rfgf/jornada";
 import { alineacionesDeFicha, eventosDeFicha } from "@/lib/liga/eventos";
 import {
+  tocaPasadaDiaria,
   estaInterrumpido,
   jornadasSinEventos,
   jornadasPendientes,
@@ -54,7 +53,8 @@ import {
   cambiarFechaPartido,
   guardarMarcador,
 } from "@/lib/server/partidos";
-import { asegurarCampo } from "@/lib/server/acciones/campos";
+import { escribirCampo } from "@/lib/server/campos";
+import { comprobarVinculoEnCurso, conVinculo, escribirConVinculo, exigirVinculo, leerVinculo, type Vinculo } from "./vinculo";
 import { listarCampos } from "@/lib/server/consultas/campos";
 import { leerClasificacion } from "@/lib/server/consultas/clasificacion";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
@@ -62,6 +62,7 @@ import { obtenerDb } from "@/lib/server/db";
 import type { DescargadorRfgf } from "./descargador";
 import { actualizarCrucesDeCopa } from "./calendario";
 import { sincronizarJugadores } from "./jugadores";
+import { guardarSalud } from "./salud";
 import { conCandadoRfgf } from "./candado";
 import { registrarEscudosObservados } from "./escudos";
 
@@ -103,9 +104,6 @@ export function jornadasJugadasRecientes(
   ].sort((a, b) => b - a);
 }
 
-/** Carpeta donde queda el PDF de un acta que hay que revisar a mano. */
-export const DIR_RFGF = path.join(DIR_DATOS, "rfgf");
-
 /** Hora local de pared con el formato de `partidos.fecha`. */
 export function horaLocal(ahora: Date): string {
   const dos = (n: number) => String(n).padStart(2, "0");
@@ -134,8 +132,8 @@ export type PartidoConEquipos = PartidoLocal & {
   arbitro: string | null;
 };
 
-export async function partidosDeCompeticion(competicionId: string): Promise<PartidoConEquipos[]> {
-  const { db } = await obtenerDb();
+export async function partidosDeCompeticion(competicionId: string, tx?: Transaccion): Promise<PartidoConEquipos[]> {
+  const db = tx ?? (await obtenerDb()).db;
   const local = aliasedTable(schema.equipos, "local");
   const visitante = aliasedTable(schema.equipos, "visitante");
   const filas = await db
@@ -199,7 +197,7 @@ export async function registrarInterrupcion(
   const motivo = `La federación marca el partido como ${publicado}.`;
   const conActa = "Se conserva el acta del Santiso. Revísala.";
   const { db } = await obtenerDb();
-  const { cambiado, actaPropia } = await db.transaction(async (tx) => {
+  const { cambiado, actaPropia } = await escribirConVinculo(db, async (tx) => {
     const [fila] = await tx
       .update(schema.partidos)
       .set({ estado, golesLocal: null, golesVisitante: null })
@@ -261,22 +259,36 @@ export async function anotar(
   /** Solo una lectura completa acredita los eventos. */
   eventos = false,
   transaccion?: Transaccion,
+  alineacionesEn?: string,
 ) {
-  const conexion = transaccion ?? (await obtenerDb()).db;
-  const valores = { competicionId, partidoId, estado, detalle: detalle.slice(0, 500), eventos };
-  await conexion
+  const valores = { competicionId, partidoId, estado, detalle: detalle.slice(0, 500), eventos, ...(alineacionesEn && { alineacionesEn }) };
+  const escribir = (conexion: Transaccion) => conexion
     .insert(schema.rfgfActas)
     .values({ codActa, ...valores })
     .onConflictDoUpdate({ target: schema.rfgfActas.codActa, set: valores });
+  if (transaccion) await escribir(transaccion);
+  else await escribirConVinculo((await obtenerDb()).db, escribir);
 }
 
 /** El campo del catálogo si ya está; si no, se da de alta con las reglas de siempre. */
-async function campoDeFederacion(nombre: string): Promise<string> {
-  const conocido = mejorCampo(nombre, "", await listarCampos());
+async function campoDeFederacion(nombre: string, tx: Transaccion): Promise<string> {
+  const conocido = mejorCampo(nombre, "", await listarCampos(tx));
   if (conocido) return conocido;
-  const creado = await asegurarCampo(nombre, null);
-  if (!creado.ok) throw new Error(creado.error);
-  return creado.datos.id;
+  const campo = await escribirCampo(tx, nombre, null);
+  return campo.id;
+}
+
+/** Comparte la página oficial entre horarios y actas durante una sola operación. */
+export function paginasDeJornada(grupo: GrupoRfgf, red: DescargadorRfgf) {
+  const paginas = new Map<number, Promise<PartidoRfgf[]>>();
+  return (numero: number) => {
+    let pagina = paginas.get(numero);
+    if (!pagina) {
+      pagina = red.html(urlJornada(grupo, numero)).then(partidosDeJornada);
+      paginas.set(numero, pagina);
+    }
+    return pagina;
+  };
 }
 
 /**
@@ -294,6 +306,7 @@ export async function tratarJornada(
   actualizarResultados = false,
   ahora = new Date(),
   peticion?: { partidoId: string; pagina: PartidoRfgf[] },
+  leerPagina = paginasDeJornada(grupo, descargador),
 ): Promise<number> {
   const leida = await parsearJornadaPdf(await descargador.pdf(urlJornadaPdf(grupo, jornada)));
   // Una ronda de copa no va numerada: ahí responde el cruce, que debe ser de esta jornada.
@@ -319,7 +332,7 @@ export async function tratarJornada(
     // federación lo corrige después, manda lo suyo: ya se tiene el PDF y no cuesta nada.
     const arbitro = enPdf.arbitro ? nombreDeArbitro(enPdf.arbitro) : null;
     if (arbitro && arbitro !== partido.arbitro) {
-      await db.update(schema.partidos).set({ arbitro }).where(eq(schema.partidos.id, partido.id));
+      await escribirConVinculo(db, (tx) => tx.update(schema.partidos).set({ arbitro }).where(eq(schema.partidos.id, partido.id)));
     }
     if (partido.conMarcador && !actualizarResultados) continue;
 
@@ -331,7 +344,7 @@ export async function tratarJornada(
       const distinto = partido.golesLocal !== local || partido.golesVisitante !== visitante;
       if (partido.pendiente === `${local}–${visitante}`) continue;
       if (partido.pendiente || (distinto && (partido.conActa || partido.actaTratada))) {
-        await db.transaction(async (tx) => {
+        await escribirConVinculo(db, async (tx) => {
           await esperarCorreccion(tx, partido.id, local, visitante);
           await tx
             .update(schema.rfgfActas)
@@ -342,30 +355,30 @@ export async function tratarJornada(
         continue;
       }
       if (!distinto && partido.marcadorOficial && !partido.pendiente) continue;
-      await db.transaction(async (tx) => {
+      await escribirConVinculo(db, async (tx) => {
         if (distinto) {
           const guardado = await guardarMarcador(partido.id, String(local), String(visitante), tx);
           if (!guardado.ok) throw new Error(guardado.error);
         }
         await acreditarMarcador(tx, partido.id, local, visitante);
+        // Recién importado, un partido ya jugado no tiene ni día ni campo: sin ellos no se buscaría
+        // su acta. Solo se rellena; lo que ya tuviera lo pone al día la pasada de horarios.
+        if (distinto && !partido.fecha) {
+          const fecha = await cambiarFechaPartido(
+            partido.id,
+            fechaDeFederacion(enPdf.fecha, enPdf.hora), tx,
+          );
+          if (!fecha.ok) throw new Error(fecha.error);
+          if (enPdf.campo && !partido.campoId) {
+            const campoId = await campoDeFederacion(enPdf.campo, tx);
+            const campo = await cambiarCampoPartido(partido.id, campoId, tx);
+            if (!campo.ok) throw new Error(campo.error);
+          }
+        }
       });
       if (!distinto) continue;
       resumen.resultados += 1;
       cambios += 1;
-      // Recién importado, un partido ya jugado no tiene ni día ni campo: sin ellos no se buscaría
-      // su acta. Solo se rellena; lo que ya tuviera lo pone al día la pasada de horarios.
-      if (!partido.fecha) {
-        const fecha = await cambiarFechaPartido(
-          partido.id,
-          fechaDeFederacion(enPdf.fecha, enPdf.hora),
-        );
-        if (!fecha.ok) throw new Error(fecha.error);
-        if (enPdf.campo && !partido.campoId) {
-          const campoId = await campoDeFederacion(enPdf.campo);
-          const campo = await cambiarCampoPartido(partido.id, campoId);
-          if (!campo.ok) throw new Error(campo.error);
-        }
-      }
       continue;
     }
     // La ausencia de resultado en el PDF no borra uno que ya estuviera guardado.
@@ -383,53 +396,45 @@ export async function tratarJornada(
         .from(schema.rfgfPartidos)
         .where(eq(schema.rfgfPartidos.partidoId, partido.id));
       if (anterior?.fecha === federacion.fecha) continue;
-      pagina ??= partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+      pagina ??= await leerPagina(jornada);
       const cruces = pagina.filter(
         (c) => partidoDeActa(c.local, c.visitante, candidatos)?.id === partido.id,
       );
       if (cruces.length !== 1 || cruces[0]!.estado || cruces[0]!.codActa) continue;
-      await db
-        .update(schema.partidos)
-        .set({ estado: "programado", fecha: federacion.fecha })
-        .where(eq(schema.partidos.id, partido.id));
     }
-    let aviso: { cambio: string; cambioEn: string } | null = null;
-    // Solo es un cambio del que avisar si pisa algo que ya había; poner fecha a un partido
-    // que no la tenía es rellenar.
-    let pisa = false;
-    {
-      const dicho: string[] = [];
+    const dicho = await escribirConVinculo(db, async (tx) => {
+      if (estaInterrumpido(partido)) {
+        await tx.update(schema.partidos).set({ estado: "programado" }).where(eq(schema.partidos.id, partido.id));
+      }
+      const detalle: string[] = [];
+      let pisa = false;
       if (cambio.fecha) {
-        const fecha = await cambiarFechaPartido(partido.id, cambio.fecha);
+        const fecha = await cambiarFechaPartido(partido.id, cambio.fecha, tx);
         if (!fecha.ok) throw new Error(fecha.error);
-        dicho.push(fechaBreve(cambio.fecha));
+        detalle.push(fechaBreve(cambio.fecha));
         if (partido.fecha) pisa = true;
       }
       if (cambio.campo) {
-        const campoId = await campoDeFederacion(cambio.campo);
+        const campoId = await campoDeFederacion(cambio.campo, tx);
         if (campoId !== partido.campoId) {
-          const campo = await cambiarCampoPartido(partido.id, campoId);
+          const campo = await cambiarCampoPartido(partido.id, campoId, tx);
           if (!campo.ok) throw new Error(campo.error);
-          dicho.push(cambio.campo);
+          detalle.push(cambio.campo);
           if (partido.campoId) pisa = true;
         }
       }
-      if (dicho.length) {
-        const linea = `J${jornada} ${partido.local} – ${partido.visitante}: ${dicho.join(" · ")}`;
-        // Los del Santiso, delante: en el panel solo caben los primeros.
-        if (partido.propio) resumen.horarios.unshift(linea);
-        else resumen.horarios.push(linea);
-        if (pisa) aviso = { cambio: dicho.join(" · "), cambioEn: new Date().toISOString() };
-        cambios += 1;
-      }
+      const aviso = pisa ? { cambio: detalle.join(" · "), cambioEn: ahora.toISOString() } : {};
+      await tx.insert(schema.rfgfPartidos)
+        .values({ partidoId: partido.id, ...federacion, ...aviso })
+        .onConflictDoUpdate({ target: schema.rfgfPartidos.partidoId, set: { ...federacion, ...aviso } });
+      return detalle;
+    });
+    if (dicho.length) {
+      const linea = `J${jornada} ${partido.local} – ${partido.visitante}: ${dicho.join(" · ")}`;
+      if (partido.propio) resumen.horarios.unshift(linea);
+      else resumen.horarios.push(linea);
+      cambios += 1;
     }
-    await db
-      .insert(schema.rfgfPartidos)
-      .values({ partidoId: partido.id, ...federacion, ...aviso })
-      .onConflictDoUpdate({
-        target: schema.rfgfPartidos.partidoId,
-        set: { ...federacion, ...aviso },
-      });
   }
   return cambios;
 }
@@ -457,22 +462,15 @@ type Transaccion = Parameters<
 export async function guardarAlineacionesDeLiga(
   partido: { id: string; equipos: { local: string; visitante: string } },
   ficha: Ficha,
-  tx?: Transaccion,
+  tx: Transaccion,
 ) {
   const alineados = alineacionesDeFicha(ficha).map(({ lado, ...alineado }) => ({
     partidoId: partido.id,
     equipoId: partido.equipos[lado],
     ...alineado,
   }));
-  const escribir = async (t: Transaccion) => {
-    await t
-      .delete(schema.ligaAlineaciones)
-      .where(eq(schema.ligaAlineaciones.partidoId, partido.id));
-    if (alineados.length) await t.insert(schema.ligaAlineaciones).values(alineados);
-  };
-  if (tx) return escribir(tx);
-  const { db } = await obtenerDb();
-  await db.transaction(escribir);
+  await tx.delete(schema.ligaAlineaciones).where(eq(schema.ligaAlineaciones.partidoId, partido.id));
+  if (alineados.length) await tx.insert(schema.ligaAlineaciones).values(alineados);
 }
 
 /**
@@ -522,16 +520,12 @@ export async function tratarActa(
     resumen.revisar.push(motivo);
     return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
   }
+  const alineacionesEn = ficha ? undefined : ahora.toISOString();
   if (!ficha) salida.aviso = `No pude leer sus goles y tarjetas (${tropiezo}).`;
   const leido = ficha?.marcador ?? (await marcadorDeFichaPdf(pdf).catch(() => null));
-  const dejarPdf = async () => {
-    await mkdir(DIR_RFGF, { recursive: true });
-    await writeFile(path.join(DIR_RFGF, `${codActa}.pdf`), pdf);
-  };
   if (!leido) {
-    await dejarPdf();
     resumen.revisar.push(`${cruce}: no supe leer el marcador del PDF.`);
-    return anotar(codActa, competicion.id, partido.id, "revisar", "no supe leer el PDF");
+    return anotar(codActa, competicion.id, partido.id, "revisar", "no supe leer el PDF", false, undefined, alineacionesEn);
   }
   const [golesLocal, golesVisitante] = leido;
   const { db } = await obtenerDb();
@@ -566,6 +560,7 @@ export async function tratarActa(
       (completa ? "Acta leída. " : "Solo marcador. ") + `${golesLocal}–${golesVisitante}`,
       completa,
       tx,
+      alineacionesEn,
     );
   };
   if (
@@ -574,15 +569,14 @@ export async function tratarActa(
   ) {
     const motivo = "El marcador del acta no coincide con la corrección de jornada.";
     resumen.revisar.push(motivo);
-    return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
+    return anotar(codActa, competicion.id, partido.id, "revisar", motivo, false, undefined, alineacionesEn);
   }
   if (!ficha && (partido.conActa || partido.conEventos || partido.pendiente || (partido.conMarcador && cambiado))) {
-    await dejarPdf();
     resumen.revisar.push(salida.aviso);
-    return anotar(codActa, competicion.id, partido.id, "revisar", salida.aviso);
+    return anotar(codActa, competicion.id, partido.id, "revisar", salida.aviso, false, undefined, alineacionesEn);
   }
   if (!partido.propio || !ficha) {
-    await db.transaction((tx) => guardarPublicacion(tx, ficha !== null));
+    await escribirConVinculo(db, (tx) => guardarPublicacion(tx, ficha !== null));
     if (cambiado || forzar) resumen.resultados += 1;
     novedad();
     return;
@@ -600,10 +594,9 @@ export async function tratarActa(
   if (dudas.length > 0) {
     // El marcador sí se guarda: no depende de reconocer a nadie.
     if (!partido.conMarcador && !partido.conActa) {
-      await db.transaction((tx) => guardarPublicacion(tx, false));
+      await escribirConVinculo(db, (tx) => guardarPublicacion(tx, false));
       resumen.resultados += 1;
     }
-    await dejarPdf();
     const motivo = `no reconozco a ${dudas.join(", ")}`;
     resumen.revisar.push(`${cruce}: ${motivo}.`);
     return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
@@ -613,6 +606,7 @@ export async function tratarActa(
   const campoId = mejorCampo(acta.campoNombre, acta.campoPoblacion, await listarCampos());
   const lista = campoId ? { ...acta, campoId, campoNombre: "", campoPoblacion: "" } : acta;
   const guardado = await guardarActaCompleta(partido.id, lista, async (tx) => {
+    await comprobarVinculoEnCurso(tx);
     await guardarEventosDeLiga(partido, ficha, tx);
     await acreditarMarcador(tx, partido.id, golesLocal, golesVisitante, "leida");
     await anotar(
@@ -687,29 +681,31 @@ async function sincronizarCompeticionSinCandado(
   competicionId: string,
   descargador: DescargadorRfgf,
   ahora = new Date(),
-  /** Solo partidos de los últimos días: es la comprobación frecuente. Sin él, todos. */
-  soloRecientes = false,
   /** Pedida a mano: mira también horarios y jornadas atrasadas aunque se hayan mirado hace poco. */
   completa = false,
+  primeraCarga?: Vinculo,
 ): Promise<ResumenRfgf | null> {
   const { db } = await obtenerDb();
-  const [fila] = await db
-    .select({
-      enlace: schema.rfgfCompeticiones.enlace,
-      horariosEn: schema.rfgfCompeticiones.horariosEn,
-      nombre: schema.competiciones.nombre,
-      categoria: schema.competiciones.categoria,
-      formato: schema.competiciones.formato,
-    })
-    .from(schema.rfgfCompeticiones)
-    .innerJoin(
-      schema.competiciones,
-      eq(schema.competiciones.id, schema.rfgfCompeticiones.competicionId),
-    )
-    .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
-  const grupo = fila ? grupoDeEnlace(fila.enlace) : null;
+  const fila = primeraCarga ? await exigirVinculo(db, primeraCarga) : await leerVinculo(db, competicionId);
+  const grupo = fila && grupoDeEnlace(fila.enlace);
   if (!fila || !grupo) return null;
+  try {
+    return await conVinculo(db, fila, descargador, (red) =>
+      sincronizarEnlazada(db, fila, grupo, red, ahora, completa, !!primeraCarga),
+    );
+  } catch (error) {
+    const errores = [error instanceof Error ? error.message : "Fallo al comprobar la competición."];
+    await guardarSalud(db, "fallo", { fecha: ahora.toISOString(), competicionId, errores });
+    if (primeraCarga) throw error;
+    return { competicionId, competicion: fila.nombre, resultados: 0, actas: 0, horarios: [], revisar: [], errores };
+  }
+}
 
+async function sincronizarEnlazada(
+  db: Db, fila: NonNullable<Awaited<ReturnType<typeof leerVinculo>>>, grupo: GrupoRfgf,
+  descargador: DescargadorRfgf, ahora: Date, completa: boolean, primeraCarga: boolean,
+): Promise<ResumenRfgf> {
+  const { competicionId } = fila;
   const resumen: ResumenRfgf = {
     competicionId,
     competicion: fila.nombre,
@@ -721,9 +717,6 @@ async function sincronizarCompeticionSinCandado(
   };
   let partidos = await partidosDeCompeticion(competicionId);
 
-  const desde = soloRecientes
-    ? horaLocal(new Date(ahora.getTime() - DIAS_RECIENTES * 86_400_000))
-    : undefined;
 
   // Primero el PDF de cada jornada: de una sola descarga salen los marcadores de todos los
   // partidos jugados y los horarios de los que quedan. Los horarios, cada pocas horas.
@@ -731,9 +724,9 @@ async function sincronizarCompeticionSinCandado(
 
   // Una copa se va sorteando: con la cadencia de los horarios se añaden los cruces nuevos. La
   // primera carga, con su repaso de equipos, no se hace nunca sola.
-  if (mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
+  if (!primeraCarga && mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
     try {
-      resumen.crucesNuevos = await actualizarCrucesDeCopa(competicionId, grupo, descargador);
+      resumen.crucesNuevos = await actualizarCrucesDeCopa(fila, grupo, descargador);
       if (resumen.crucesNuevos > 0) partidos = await partidosDeCompeticion(competicionId);
     } catch (error) {
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
@@ -743,7 +736,7 @@ async function sincronizarCompeticionSinCandado(
 
   const yaPudieronAcabar = (p: PartidoConEquipos) => puedeHaberTerminado(p.fecha, ahora);
   const jornadasPdf = new Set([
-    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora), desde),
+    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora)),
     ...(mirarHorarios ? jornadasPorJugar(partidos, horaLocal(ahora)) : []),
     // Con la misma cadencia, el árbitro de lo ya jugado que aún no lo tenga.
     ...(mirarHorarios
@@ -765,6 +758,7 @@ async function sincronizarCompeticionSinCandado(
     mirarHorarios ? jornadasJugadasRecientes(partidos, horaLocal(ahora), DIAS_RECIENTES) : [],
   );
   for (const jornada of corregir) jornadasPdf.add(jornada);
+  const leerPagina = paginasDeJornada(grupo, descargador);
   let cambiosPdf = 0;
   for (const jornada of jornadasPdf) {
     try {
@@ -776,6 +770,8 @@ async function sincronizarCompeticionSinCandado(
         resumen,
         corregir.has(jornada),
         ahora,
+        undefined,
+        leerPagina,
       );
     } catch (error) {
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
@@ -789,7 +785,7 @@ async function sincronizarCompeticionSinCandado(
   // ya jugadas cuyos goles y tarjetas aún no estén en las tablas de la liga.
   const jornadasActas = new Set([
     ...partidos.filter((p) => p.pendiente && jornadasPdf.has(p.jornada)).map((p) => p.jornada),
-    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora), desde),
+    ...jornadasPendientes(partidos.filter(yaPudieronAcabar), horaLocal(ahora)),
     ...(mirarHorarios
       ? jornadasSinEventos(partidos.filter(yaPudieronAcabar), horaLocal(ahora))
       : []),
@@ -804,6 +800,7 @@ async function sincronizarCompeticionSinCandado(
       resumen,
       false,
       ahora,
+      leerPagina,
     );
   }
 
@@ -846,16 +843,22 @@ async function sincronizarCompeticionSinCandado(
     resumen.revisar.length ? `${resumen.revisar.length} por revisar` : "",
     resumen.errores.length ? `${resumen.errores.length} con error` : "",
   ].filter(Boolean);
-  await db
-    .update(schema.rfgfCompeticiones)
-    .set({
-      comprobadoEn: ahora.toISOString(),
-      ...(mirarHorarios ? { horariosEn: ahora.toISOString() } : {}),
-      ...(comparacion ? { clasificacion: comparacion } : {}),
-      // Una pasada sin novedades no borra lo último que pasó.
-      ...(partes.length > 0 ? { resumen: partes.join(" · ") } : {}),
-    })
-    .where(and(eq(schema.rfgfCompeticiones.competicionId, competicionId), eq(schema.rfgfCompeticiones.enlace, fila.enlace)));
+  await escribirConVinculo(db, async (tx) => {
+    const fallo = resumen.errores.length > 0;
+    await guardarSalud(tx, fallo ? "fallo" : "exito", {
+      fecha: ahora.toISOString(),
+      competicionId,
+      ...(fallo ? { errores: resumen.errores } : {}),
+    });
+    await tx.update(schema.rfgfCompeticiones)
+      .set({
+        ...(!fallo ? { comprobadoEn: ahora.toISOString() } : {}),
+        ...(!fallo && mirarHorarios ? { horariosEn: ahora.toISOString() } : {}),
+        ...(comparacion ? { clasificacion: comparacion } : {}),
+        ...(partes.length > 0 ? { resumen: partes.join(" · ") } : {}),
+      })
+      .where(eq(schema.rfgfCompeticiones.competicionId, competicionId));
+  });
   return resumen;
 }
 
@@ -908,12 +911,13 @@ export async function tratarActasJornada(
   /** A mano se reintenta también lo que quedó por revisar o con aviso. */
   reintentarProblemas = false,
   ahora = new Date(),
+  leerPagina = paginasDeJornada(grupo, descargador),
 ) {
   const { db } = await obtenerDb();
   const competicionId = competicion.id;
   let leidas = 0;
   try {
-    const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+    const pagina = await leerPagina(jornada);
     const candidatos = partidos.filter((p) => p.jornada === jornada);
     await registrarEscudosJornada(pagina, candidatos, jornada, resumen);
     const identificados = pagina.map(
@@ -982,10 +986,10 @@ export async function tratarActasJornada(
         );
         leidas += 1;
         // El aviso se pone o se quita según haya ido esta vez.
-        await db
+        await escribirConVinculo(db, (tx) => tx
           .update(schema.rfgfActas)
           .set({ aviso: salida.aviso })
-          .where(eq(schema.rfgfActas.codActa, acta.codActa));
+          .where(eq(schema.rfgfActas.codActa, acta.codActa)));
       } catch (error) {
         const detalle = error instanceof Error ? error.message : "fallo desconocido";
         const cruce = `${acta.local} – ${acta.visitante}`;
@@ -1013,11 +1017,11 @@ export async function sincronizarCompeticion(
   competicionId: string,
   descargador: DescargadorRfgf,
   ahora = new Date(),
-  soloRecientes = false,
   completa = false,
+  primeraCarga?: Vinculo,
 ): Promise<ResumenRfgf | null> {
   return conCandadoRfgf("comprobar competición", competicionId, () =>
-    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, soloRecientes, completa),
+    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, completa, primeraCarga),
     () => null,
   );
 }
@@ -1026,7 +1030,6 @@ export async function sincronizarCompeticion(
 export async function sincronizarTodo(
   descargador: DescargadorRfgf,
   ahora = new Date(),
-  soloRecientes = false,
   completa = false,
 ): Promise<ResumenRfgf[]> {
   return conCandadoRfgf(
@@ -1035,7 +1038,7 @@ export async function sincronizarTodo(
     async () => {
       const { db } = await obtenerDb();
       const enlazadas = await db
-        .select({ id: schema.rfgfCompeticiones.competicionId })
+        .select({ id: schema.rfgfCompeticiones.competicionId, comprobadoEn: schema.rfgfCompeticiones.comprobadoEn })
         .from(schema.rfgfCompeticiones)
         .innerJoin(
           schema.competiciones,
@@ -1044,12 +1047,13 @@ export async function sincronizarTodo(
         .innerJoin(schema.temporadas, eq(schema.temporadas.id, schema.competiciones.temporadaId))
         .where(eq(schema.temporadas.activa, true));
       const resumenes: ResumenRfgf[] = [];
-      for (const { id } of enlazadas) {
+      for (const { id, comprobadoEn } of enlazadas) {
+        const ultima = comprobadoEn ? new Date(comprobadoEn) : null;
+        if (!completa && !tocaPasadaDiaria(ahora, ultima && Number.isFinite(ultima.getTime()) ? ultima : null)) continue;
         const resumen = await sincronizarCompeticionSinCandado(
           id,
           descargador,
           ahora,
-          soloRecientes,
           completa,
         );
         if (resumen) resumenes.push(resumen);
@@ -1058,14 +1062,4 @@ export async function sincronizarTodo(
     },
     () => [],
   );
-}
-
-/** Cuándo se miró la federación por última vez, en cualquier competición. `null` si nunca. */
-export async function ultimaComprobacion(): Promise<Date | null> {
-  const { db } = await obtenerDb();
-  const [fila] = await db
-    .select({ ultima: sql<string | null>`max(${schema.rfgfCompeticiones.comprobadoEn})` })
-    .from(schema.rfgfCompeticiones);
-  const fecha = fila?.ultima ? new Date(fila.ultima) : null;
-  return fecha && !Number.isNaN(fecha.getTime()) ? fecha : null;
 }

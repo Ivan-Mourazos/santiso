@@ -5,9 +5,9 @@ import { asc, eq } from "drizzle-orm";
 import type { CampoDto } from "@/lib/dto";
 import { obtenerDb } from "@/lib/server/db";
 
-export async function listarCampos(): Promise<CampoDto[]> {
-  const { db } = await obtenerDb();
-  return db
+export async function listarCampos(db?: Db | TransaccionDb): Promise<CampoDto[]> {
+  const lectura = db ?? (await obtenerDb()).db;
+  return lectura
     .select({
       id: schema.campos.id,
       nombre: schema.campos.nombre,

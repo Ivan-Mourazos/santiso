@@ -1,4 +1,5 @@
 import "server-only";
+import { escribirConVinculo } from "./vinculo";
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -124,7 +125,7 @@ export async function registrarEscudosObservados(
   escudosPorEquipo: ReadonlyMap<string, string>,
 ) {
   if (!escudosPorEquipo.size) return;
-  await db.transaction(async (tx) => {
+  await escribirConVinculo(db, async (tx) => {
     const filas = await tx
       .select({ id: equipos.id, codigo: equipos.clubCodigo })
       .from(equipos)

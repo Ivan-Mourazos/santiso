@@ -66,10 +66,10 @@ async function preparar() {
 it("enlaza, valida y desenlaza una competición; solo lista la temporada activa", async () => {
   const { acciones, ligaId } = await preparar();
 
-  const inicial = await acciones.cargarEstadoRfgf();
+  const inicial = await acciones.cargarPantallaFederacion("Senior", ligaId);
   expect(inicial).toMatchObject({
     ok: true,
-    datos: [{ competicionId: ligaId, nombre: "Tercera", enlace: "", comprobadoEn: null }],
+    datos: { competiciones: [{ competicionId: ligaId, nombre: "Tercera", enlace: "", comprobadoEn: null }] },
   });
 
   expect(await acciones.guardarEnlaceRfgf(ligaId, "https://ejemplo.com/calendario")).toMatchObject({
@@ -79,14 +79,14 @@ it("enlaza, valida y desenlaza una competición; solo lista la temporada activa"
     ok: true,
     datos: null,
   });
-  expect(await acciones.cargarEstadoRfgf()).toMatchObject({
+  expect(await acciones.cargarPantallaFederacion("Senior", ligaId)).toMatchObject({
     ok: true,
-    datos: [{ competicionId: ligaId, enlace: ENLACE }],
+    datos: { competiciones: [{ competicionId: ligaId, enlace: ENLACE }] },
   });
 
   // Vacío = dejar de sincronizarla.
   expect(await acciones.guardarEnlaceRfgf(ligaId, " ")).toEqual({ ok: true, datos: null });
-  expect(await acciones.cargarEstadoRfgf()).toMatchObject({ ok: true, datos: [{ enlace: "" }] });
+  expect(await acciones.cargarPantallaFederacion("Senior", ligaId)).toMatchObject({ ok: true, datos: { competiciones: [{ enlace: "" }] } });
 });
 
 it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede reintentar", async () => {
@@ -125,9 +125,9 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
     jugo: true,
   });
 
-  expect(await acciones.cargarEstadoRfgf()).toMatchObject({
+  expect(await acciones.cargarPantallaFederacion("Senior", ligaId)).toMatchObject({
     ok: true,
-    datos: [
+    datos: { competiciones: [
       {
         revisar: [
           {
@@ -137,7 +137,7 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
           },
         ],
       },
-    ],
+    ] },
   });
 
   // No toca lo que no está por revisar.
@@ -151,8 +151,8 @@ it("un acta por revisar se enseña hasta que el partido tiene acta, y se puede r
   await db
     .insert(s.partidoParticipaciones)
     .values({ partidoId, jugadorId, titular: true, jugo: true });
-  const final = await acciones.cargarEstadoRfgf();
-  expect(final.ok && final.datos[0]?.revisar).toEqual([]);
+  const final = await acciones.cargarPantallaFederacion("Senior", ligaId);
+  expect(final.ok && final.datos.competiciones[0]?.revisar).toEqual([]);
 });
 
 it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con su explicación", async () => {
@@ -177,9 +177,9 @@ it("enseña también lo que no llegó y lo que se leyó a medias, cada cosa con 
     },
     { codActa: "12", competicionId: ligaId, partidoId, estado: "resultado", detalle: "1–0" },
   ]);
-  const estado = await acciones.cargarEstadoRfgf();
+  const estado = await acciones.cargarPantallaFederacion("Senior", ligaId);
   if (!estado.ok) throw new Error(estado.error);
-  const revisar = estado.datos[0]!.revisar.sort((a, b) => a.codActa.localeCompare(b.codActa));
+  const revisar = estado.datos.competiciones[0]!.revisar.sort((a, b) => a.codActa.localeCompare(b.codActa));
   expect(revisar).toMatchObject([
     {
       codActa: "10",
@@ -264,10 +264,25 @@ it("el alta, la previa, el cambio de enlace y los escudos respetan una operació
     expect(await traerCalendarioRfgf(ligaId)).toEqual(fallo);
     expect(await acciones.guardarEnlaceRfgf(ligaId, "")).toEqual(fallo);
     expect(await acciones.comprobarRfgfAhora()).toEqual(fallo);
-    expect(await acciones.completarCompeticionRfgf(ligaId)).toEqual(fallo);
+    expect(await acciones.completarCompeticionRfgf({ competicionId: ligaId, enlace: ENLACE, temporadaId: "activa" })).toEqual(fallo);
     expect(await acciones.actualizarClasificacionRfgf(ligaId)).toEqual(fallo);
     expect(await descargarEscudos(db, red, "1")).toMatch(/^Ocupada: traer jornada desde /);
     expect(red.html).not.toHaveBeenCalled();
     expect(red.imagen).not.toHaveBeenCalled();
   }, () => { throw new Error("Se esperaba un candado libre"); });
+});
+
+it("dos direcciones del mismo grupo no pueden vincular dos competiciones ni darlo de alta de nuevo", async () => {
+  const { s, acciones, leer, ligaId } = await preparar();
+  const db = await leer();
+  const [liga] = await db.select().from(s.competiciones);
+  const [otra] = await db.insert(s.competiciones).values({ temporadaId: liga!.temporadaId, categoria: "Senior", nombre: "Otra" }).returning();
+  const alternativa = ENLACE.replace("VisCalendario_Vis", "CmpJornada").replace("codgrupo=", "CodGrupo=0") + "&CodJornada=3";
+  expect(await acciones.guardarEnlaceRfgf(ligaId, ENLACE)).toMatchObject({ ok: true });
+  const duplicado = { ok: false, error: expect.stringContaining("ya está enlazado") };
+  expect(await acciones.guardarEnlaceRfgf(otra!.id, alternativa)).toMatchObject(duplicado);
+  const { crearCompeticionDesdeEnlace } = await import("./competiciones");
+  expect(await crearCompeticionDesdeEnlace({ enlace: alternativa, categoria: "Senior", nombre: "Duplicada" })).toMatchObject(duplicado);
+  expect(await db.select().from(s.rfgfCompeticiones)).toHaveLength(1);
+  expect((await db.select().from(s.competiciones)).map((c) => c.nombre)).not.toContain("Duplicada");
 });

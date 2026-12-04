@@ -44,14 +44,11 @@ export const leFaltaAlgo = (partido: PartidoLocal) =>
 export function jornadasPendientes(
   partidos: readonly PartidoLocal[],
   ahora: string,
-  /** Si se da, se ignoran los partidos anteriores a ese momento (comprobación frecuente). */
-  desde?: string,
 ): number[] {
   const jornadas = new Set<number>();
   for (const partido of partidos) {
     if (estaInterrumpido(partido)) continue;
     if (!partido.fecha || partido.fecha > ahora) continue;
-    if (desde && partido.fecha < desde) continue;
     if (leFaltaAlgo(partido)) jornadas.add(partido.jornada);
   }
   return [...jornadas].sort((a, b) => a - b).slice(0, MAXIMO_JORNADAS);

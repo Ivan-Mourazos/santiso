@@ -456,7 +456,7 @@ it("guarda sola el acta del Santiso cuando reconoce a todos, y no la vuelve a pe
   expect(pedidas.pdf).toHaveLength(1);
 });
 
-it("si no reconoce a un jugador guarda el marcador, no el acta, y deja el PDF para revisar", async () => {
+it("si no reconoce a un jugador guarda el marcador, no el acta, y deja la incidencia para revisar", async () => {
   const { s, competicionId, partidoId, sincronizarCompeticion, leer } = await preparar({
     sinJugador: true,
   });
@@ -477,7 +477,7 @@ it("si no reconoce a un jugador guarda el marcador, no el acta, y deja el PDF pa
   expect(await db.select().from(s.rfgfActas)).toMatchObject([
     { codActa: "901", estado: "revisar" },
   ]);
-  expect(existsSync(path.join(process.env.SANTISO_DATA_DIR!, "rfgf", "901.pdf"))).toBe(true);
+  expect(existsSync(path.join(process.env.SANTISO_DATA_DIR!, "rfgf", "901.pdf"))).toBe(false);
 
   // Un acta por revisar no se descarga otra vez en cada pasada.
   await sincronizarCompeticion(competicionId, descargador, AHORA);
@@ -888,7 +888,7 @@ it("apunta a los jugadores del club con su código y trae sus cifras oficiales",
   );
 
   // Pedida a mano: guarda el acta y, con ella, mira quién jugó y lee sus páginas.
-  const resumen = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const resumen = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(resumen?.errores).toEqual([]);
   const db = await leer();
   const jugadores = await db.select().from(s.rfgfJugadores);
@@ -902,7 +902,7 @@ it("apunta a los jugadores del club con su código y trae sus cifras oficiales",
   expect(pedidas.jugadores.filter((url) => url.includes("NFG_CmpPartido"))).toHaveLength(1);
 
   // Otra pasada con el mismo último partido no vuelve a pedir su página.
-  await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(pedidas.jugadores.filter((url) => url.includes("NFG_CmpPartido"))).toHaveLength(1);
 });
 
@@ -911,7 +911,7 @@ it("repasa una temporada pasada poco a poco y apunta el año en el historial del
   const jornada = paginaJornada("EQUIPO LOCAL", "EQUIPO VISITANTE", "900");
   const { descargador } = descargadorDe(jornada);
   // Primero la pasada normal: deja identificado al jugador 21 del club.
-  await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  await sincronizarCompeticion(competicionId, descargador, AHORA, true);
 
   const competiciones = `<h4>&nbsp;2025-2026</h4><table><tr><td><a href='NFG_VisCompeticiones_Vis?&codcompeticion=30'>LIGA</a></td>
     <td><a href='NFG_VisGrupos_Vis?cod_primaria=1&codgrupo=300'>GRUPO ACTUAL</a></td></tr></table>
@@ -979,7 +979,7 @@ it("un partido recién importado toma día y campo junto con su marcador, y así
     "EQUIPO LOCAL",
     "Campo: Campo Nuevo - Hierba Artificial",
   ]);
-  await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10), false, true);
+  await sincronizarCompeticion(competicionId, descargador, new Date(2025, 8, 22, 10), true);
   const partido = await leerPartido();
   expect(partido).toMatchObject({ golesLocal: 2, golesVisitante: 1, fecha: "2025-09-20T17:00" });
   expect(partido.campoId).not.toBeNull();
@@ -995,11 +995,11 @@ it("en una copa añade los cruces que se van sorteando, con su equipo nuevo", as
   const calendario = `<h4>COPA<br><br>Temporada 2025-2026</h4><table><tr><th colspan=4>Final , 30-05-2026</th></tr>
     <tr>${celda("right", "EQUIPO LOCAL")}<td width="6%"></td>${celda("left", "EQUIPO SORTEADO")}</tr></table>`;
   const { descargador } = descargadorDe(calendario);
-  const primera = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const primera = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(primera?.crucesNuevos).toBe(1);
   const nuevo = (await db.select().from(s.equipos)).find((e) => e.nombre === "Equipo Sorteado");
   expect(nuevo).toBeDefined();
-  const segunda = await sincronizarCompeticion(competicionId, descargador, AHORA, false, true);
+  const segunda = await sincronizarCompeticion(competicionId, descargador, AHORA, true);
   expect(segunda?.crucesNuevos).toBe(0);
 });
 
@@ -1092,7 +1092,10 @@ it.each(["leida", "solo_marcador", "revisar"] as const)(
         .from(s.partidos)
         .innerJoin(s.jornadas, eq(s.jornadas.id, s.partidos.jornadaId)),
     ).toEqual([{ cobertura }]);
-    expect(await db.select().from(s.rfgfActas)).toMatchObject([{ eventos: cobertura === "leida" }]);
+    expect(await db.select().from(s.rfgfActas)).toMatchObject([{
+        eventos: cobertura === "leida",
+        ...(cobertura !== "leida" && { alineacionesEn: AHORA.toISOString() }),
+      }]);
     const { pantallaLiga } = await import("../consultas/liga");
     expect(await pantallaLiga(competicionId)).toMatchObject({
       partidosJugados: 1,
@@ -1139,9 +1142,10 @@ it.each(["normal", "ambiguo", "aplazado"])("reprogramación oficial con cruce %s
             "EQUIPO VISITANTE</a>",
             "EQUIPO VISITANTE</a><span class=icon_text>Aplazado</span>",
           );
-  const { descargador } = descargadorDe(pagina, cruce("28-09-2025", "17:00", "Campo Nuevo"));
+  const { descargador, pedidas } = descargadorDe(pagina, cruce("28-09-2025", "17:00", "Campo Nuevo"));
   const { traerJornada } = await import("./demanda");
   await traerJornada(competicionId, 2, descargador, AHORA);
+  expect(pedidas.html).toHaveLength(1);
   expect((await leerPartido()).estado).toBe(caso === "normal" ? "programado" : "aplazado");
 });
 
@@ -1168,4 +1172,41 @@ it("un fallo al sustituir los eventos de Liga revierte también el acta propia",
   expect(await db.select().from(s.rfgfActas)).toMatchObject([
     { estado: "revisar", eventos: false },
   ]);
+});
+
+it("si falla la escritura de rfgfPartidos revierte también fecha y campo", async () => {
+  const { db, s, leerPartido, competicionId } = await conPartidoPorJugar();
+  const antes = await leerPartido();
+  await db.run("CREATE TRIGGER rechazo BEFORE INSERT ON rfgf_partidos BEGIN SELECT RAISE(ABORT, 'fallo simulado'); END");
+  const { traerJornada } = await import("./demanda");
+  const { descargador } = descargadorDe("", cruce("28-09-2025", "17:00", "Campo Nuevo"));
+  const resumen = await traerJornada(competicionId, 2, descargador, AHORA);
+  expect(resumen.errores).toHaveLength(1);
+  expect(resumen.horarios).toEqual([]);
+  expect(await leerPartido()).toEqual(antes);
+  expect(await db.select().from(s.campos)).toEqual([]);
+});
+
+it("cada competición reintenta sus propios fallos y conserva las fechas de éxito", async () => {
+  const { s, competicionId, leer } = await preparar();
+  const db = await leer();
+  const [liga] = await db.select().from(s.competiciones);
+  const [otra] = await db.insert(s.competiciones).values({ temporadaId: liga!.temporadaId, categoria: "Senior", nombre: "Otra" }).returning();
+  await db.insert(s.rfgfCompeticiones).values({ competicionId: otra!.id, enlace: ENLACE.replace("27576591", "52") });
+  const antes = new Date(AHORA.getTime() - 3 * 86400_000).toISOString();
+  await db.update(s.rfgfCompeticiones).set({ comprobadoEn: antes, horariosEn: antes }).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  const { sincronizarTodo } = await import("./sincronizar");
+  const { descargador } = descargadorDe("");
+  const primera = await sincronizarTodo({ ...descargador, pdf: async () => { throw new Error("Caída de prueba"); } }, AHORA);
+  expect(primera.find(r => r.competicionId === competicionId)?.errores.length).toBeGreaterThan(0);
+  expect(primera.find(r => r.competicionId === otra!.id)?.errores).toEqual([]);
+  const [fallida] = await db.select().from(s.rfgfCompeticiones).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  expect(fallida).toMatchObject({ comprobadoEn: antes, horariosEn: antes });
+  const salud = await db.select().from(s.ajustes);
+  expect(salud).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: "rfgf:salud:fallo", valor: expect.objectContaining({ competicionId, fecha: AHORA.toISOString() }) }),
+    expect.objectContaining({ id: "rfgf:salud:exito", valor: { competicionId: otra!.id, fecha: AHORA.toISOString() } }),
+  ]));
+  expect((await sincronizarTodo(descargador, AHORA)).map(r => r.competicionId)).toEqual([competicionId]);
+  expect(await sincronizarTodo(descargador, AHORA)).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { guardarCorte } from "./salud";
 import { esEscudoCdnRfgf } from "@/lib/rfgf/jornada";
 
 /** Lo que la sincronización necesita de la web de la federación. En las pruebas se sustituye. */
@@ -70,9 +71,11 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
     return resultado;
   }
 
-  function cortar() {
-    transporte.corteHasta = reloj.ahora() + CORTE_MS;
+  async function cortar(motivo: string) {
+    const inicio = reloj.ahora();
+    transporte.corteHasta = inicio + CORTE_MS;
     transporte.fallosPdf = 0;
+    await guardarCorte(inicio, transporte.corteHasta, motivo);
   }
 
   async function pedir(direccion: string, saltos = 0, imagen = false): Promise<Response> {
@@ -121,7 +124,7 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
       return pedir(new URL(destino, url).href, saltos + 1, imagen);
     }
     if (!respuesta.ok) {
-      if (respuesta.status === 429 || respuesta.status === 503) cortar();
+      if (respuesta.status === 429 || respuesta.status === 503) await cortar(`HTTP ${respuesta.status}`);
       await respuesta.body?.cancel();
       throw new Error(`La federación respondió ${respuesta.status}.`);
     }
@@ -188,7 +191,7 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
             return bytes;
           }
           if (++transporte.fallosPdf >= 2) {
-            cortar();
+            await cortar("Dos respuestas consecutivas sin PDF.");
             throw new Error(
               "La federación no devolvió un PDF dos veces seguidas. Descargas en pausa.",
             );
