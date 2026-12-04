@@ -1,24 +1,29 @@
 # Guía de estilo — app del club
 
 Es la *forma* de un estilo, no una pantalla que copiar: la app del club tiene
-sus propias pantallas, su color y su contenido. Estilo «F · C media» (aprobado
-por Iván el 03/12/2026): las piezas de Radix Themes con densidad media.
+sus propias pantallas, su color y su contenido. Estilo «G con las animaciones
+de I» (aprobado por Iván el 04/12/2026): la F (piezas de Radix Themes con
+densidad media) con el acabado de G (inspirado en Linear) y cuatro
+microanimaciones con CSS.
 
 ## La idea en una frase
-Ordenado y tranquilo, con bastante información en poco espacio: fondos lisos,
-paneles blancos (o carbón en oscuro) con una línea fina, esquinas pequeñas,
-un solo color de marca para lo importante y el resto en grises. Nada brilla,
-nada se mueve sin motivo.
+Ordenado y tranquilo, con bastante información en poco espacio: fondo casi
+negro (o gris muy claro) con un degradado muy leve arriba, paneles un punto
+por encima con una línea fina semitransparente, esquinas pequeñas, un solo
+color de marca para lo importante y el resto en grises. Solo brilla el borde
+de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
 
 ## Colores (solo con variables, nunca colores sueltos)
 | Token | Claro | Oscuro |
 |---|---|---|
-| --bg fondo | #f4f4f5 liso | #000 liso |
-| --surface paneles y filas | #ffffff | #18181b |
-| --relleno botones secundarios, chips | #e9e9ec | #2a2a2e |
-| --relleno-encima hover | #dedee3 | #34343a |
-| --linea líneas y contornos | #e1e1e5 | #2c2c31 |
-| --text / --text-muted | #18181b / #52525b | #fafafa / #a1a1aa |
+| --bg fondo | #f7f7f8 | #08090a |
+| --halo-fondo degradado de arriba | verde al 7 % | amarillo al 7 % |
+| --surface paneles y filas (opacos) | #ffffff | #101113 |
+| --relleno botones secundarios, chips | #ececef | #1b1c1f |
+| --relleno-encima hover | #e2e2e6 | #25262a |
+| --linea líneas y contornos | negro al 9 % | blanco al 8 % |
+| --text / --text-muted | #0f1011 / #5c6067 | #f7f8f8 / #959ba5 |
+| --fondo-translucido cabecera y barra | #f7f7f8 al 92 % | #08090a al 92 % |
 | --aviso-fondo / --aviso-texto | #fff8d6 / #7a4f00 | #2b2205 / #f5d24b |
 
 - Color de marca (decisión de Iván, 30/11/2026): verde en el tema claro y
@@ -27,33 +32,43 @@ nada se mueve sin motivo.
 - Otros colores solo si significan algo: estado (verde ok, ámbar pendiente,
   rojo problema), línea del jugador (POR, DEF, MED, DEL), G/E/P. Nunca de adorno.
 - El aviso de tarea pendiente va en ámbar suave en los dos temas.
-- Tema claro y oscuro desde el principio. Contraste AA en los dos.
+- Tema claro y oscuro desde el principio. Contraste AA en los dos: texto a
+  4,5:1 como mínimo (3:1 el grande). Lo translúcido se mide en el peor caso,
+  con blanco y con negro debajo.
 
 ## Superficies
-- Paneles y tarjetas: radio 10 px, sin sombra; contorno de 1 px
-  (`--sombra-panel`, que es una línea, no un difuminado).
+- Paneles y tarjetas: radio 10 px, opacos; contorno de 1 px semitransparente
+  y un reflejo de 1 px en el borde de arriba (`--sombra-panel`).
+- Brillo: al pasar el ratón o tocar, el borde de arriba del panel (o del botón
+  secundario) se ilumina un poco con el color de marca. Lo hace solo quien use
+  `--sombra-panel` / `--ui-panel-shadow`: no hay que añadir nada por pantalla.
+- Cabecera y menú inferior del móvil translúcidos, con lo de debajo
+  desenfocado (`--fondo-translucido` y `backdrop-filter`).
 - Cabecera de panel de 44–48 px con su línea debajo; dentro, relleno de 12–16 px.
 - Nada de cajas dentro de cajas: dentro de un panel, líneas finas o espacio.
-- Sin degradados, texturas, brillos, cristal ni sombras interiores.
+- Ningún degradado ni brillo más que el del fondo y el del borde de arriba.
+  Sin texturas ni sombras difuminadas.
 
 ## Botones, campos y pestañas
 - Botones de 44 px de alto (los pequeños, 40 px), radio 8 px, sin borde. Es
   la medida real: lo que se toca es lo que se ve. Principal macizo en color de
-  marca; secundarios grises. Al pulsar, scale(.97).
+  marca; secundarios grises con su línea de 1 px. Al pulsar, se hunden (ver
+  «Movimiento»).
 - Campos: fondo --surface, radio 8 px; foco con anillo de 2 px del color de
   marca, siempre visible con teclado.
 - Pestañas y filtros: carril gris con radio 10 px y la opción elegida en un
   rectángulo blanco (más claro que el carril en oscuro) de radio 8 px.
-- Menú inferior del móvil: fondo de panel con su línea arriba; la pestaña
-  encendida lleva el icono en una pastilla de marca suave y el texto en color
-  normal; las demás, en gris.
+- Menú inferior del móvil: translúcido con su línea arriba; la pestaña
+  encendida lleva el icono en una pastilla de marca suave (que se desliza al
+  cambiar) y el texto en color normal; las demás, en gris.
 
 ## Letra y datos
 - Fuente Geist (sans) y Geist Mono para cifras, dorsales, horas y códigos.
 - Letra base de 14 px; 12–13 px para lo secundario; títulos de pantalla de 20–24 px.
 - Números con tabular-nums, alineados a la derecha.
-- Jerarquía por peso y tamaño, no por colores: lo principal en semibold, lo
-  secundario más pequeño y en --text-muted.
+- Jerarquía por peso y gris, no por colores: títulos y lo principal en
+  semibold (600, nunca 700–800), el texto normal en 400–500, lo secundario más
+  pequeño y en --text-muted.
 
 ## Listas y tablas
 - Si se lee mejor como tabla, tabla de verdad (Plantilla, clasificación):
@@ -70,9 +85,24 @@ nada se mueve sin motivo.
 - PC: contenido centrado con ancho máximo (~1400–1800 px), container queries.
 
 ## Movimiento
-- Solo el que explica un cambio (pestaña, abrir/cerrar, cambio de pantalla),
-  150–250 ms. Ninguna animación decorativa.
-- Siempre respetar prefers-reduced-motion.
+Solo con CSS (sin librerías) y todo dentro de
+`@media (prefers-reduced-motion: no-preference)`: con «reducir movimiento»
+la app queda quieta y en su estado final. Los cambios de color sí se quedan.
+Además del paso entre pantallas, hay **cuatro animaciones permitidas**; no se
+añaden otras sin hablarlo:
+
+1. **Indicador que se desliza**: la pastilla de la pestaña o del filtro
+   elegido va de la opción vieja a la nueva. Pestañas y filtros, con las
+   transiciones de vista (`indicador-subnav`, ~180 ms); menú inferior, con
+   anclaje CSS (`position-anchor`) y un rebote suave (~420 ms). Sin soporte,
+   salta.
+2. **Marcador que cuenta**: en la ficha de partido, cada cifra sube desde 0
+   (0,9–1,1 s, `@property` y un contador). La cifra real sigue en el texto.
+3. **Paneles que entran**: al aparecer una pantalla o un panel, fundido y
+   8 px de desplazamiento, uno tras otro (40 ms entre ellos, como mucho 5).
+   Con `@starting-style`.
+4. **Respuesta al tocar**: botones al 97 %, filas al 98,5 %, mientras se
+   pulsan. Sin rebote.
 
 ## Cómo trabajar
 - Antes de cada pantalla, plan corto: quién la usa, acción principal, qué dato

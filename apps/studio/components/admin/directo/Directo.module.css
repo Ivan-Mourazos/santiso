@@ -180,7 +180,9 @@
 }
 
 .botonEvento:active {
-  transform: scale(0.98);
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.98);
+  }
 }
 
 .botonEvento[data-tipo="gol"] {

@@ -315,6 +315,39 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/*
+ * Animación 2 · el marcador cuenta de 0 a su cifra al abrir la ficha. La cifra real sigue en el
+ * texto (la leen los lectores de pantalla y las pruebas); lo que se ve contar es un ::after.
+ */
+@property --cuenta {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+@keyframes contar {
+  from {
+    --cuenta: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cuenta {
+    --cuenta: var(--fin);
+    position: relative;
+    color: transparent;
+    animation: contar 900ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+  .cuenta + .cuenta {
+    animation-duration: 1100ms;
+  }
+  .cuenta::after {
+    content: counter(goles) / "";
+    counter-reset: goles var(--cuenta);
+    position: absolute;
+    inset: 0;
+    color: var(--text);
+    text-align: center;
+  }
+}
 .tantosDetalle[data-sin-jugar] {
   color: var(--text-muted);
   font-size: 1.5rem;

@@ -3,7 +3,15 @@
 import FichaEquipo from "../clasificacion/FichaEquipo";
 import { sinConexion } from "@/lib/resultado";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { iniciales } from "@/lib/iniciales";
 import { diaCorto, fechaPartido } from "@/lib/jornada/fecha";
 import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
@@ -309,7 +317,19 @@ function FilaPartido({
             ))}
             <div className={styles.resultadoDetalle}>
               {resultado ? (
-                <strong className={styles.tantosDetalle}>{resultado}</strong>
+                <strong className={styles.tantosDetalle}>
+                  {/* Animación 2: cada cifra cuenta desde 0 al abrir la ficha (solo CSS). */}
+                  <span className={styles.cuenta} style={{ "--fin": p.golesLocal } as CSSProperties}>
+                    {p.golesLocal}
+                  </span>
+                  –
+                  <span
+                    className={styles.cuenta}
+                    style={{ "--fin": p.golesVisitante } as CSSProperties}
+                  >
+                    {p.golesVisitante}
+                  </span>
+                </strong>
               ) : (
                 <strong className={styles.tantosDetalle} data-sin-jugar>
                   {rotulo ? "—" : hora || "—"}
