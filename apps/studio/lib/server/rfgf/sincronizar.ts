@@ -275,11 +275,24 @@ export async function anotar(
 }
 
 /** El campo del catálogo si ya está; si no, se da de alta con las reglas de siempre. */
-async function campoDeFederacion(nombre: string): Promise<string> {
-  const conocido = mejorCampo(nombre, "", await listarCampos());
+async function campoDeFederacion(nombre: string, tx: Transaccion): Promise<string> {
+  const conocido = mejorCampo(nombre, "", await listarCampos(tx));
   if (conocido) return conocido;
-  const campo = await escribirConVinculo((await obtenerDb()).db, (tx) => escribirCampo(tx, nombre, null));
+  const campo = await escribirCampo(tx, nombre, null);
   return campo.id;
+}
+
+/** Comparte la página oficial entre horarios y actas durante una sola operación. */
+export function paginasDeJornada(grupo: GrupoRfgf, red: DescargadorRfgf) {
+  const paginas = new Map<number, Promise<PartidoRfgf[]>>();
+  return (numero: number) => {
+    let pagina = paginas.get(numero);
+    if (!pagina) {
+      pagina = red.html(urlJornada(grupo, numero)).then(partidosDeJornada);
+      paginas.set(numero, pagina);
+    }
+    return pagina;
+  };
 }
 
 /**
@@ -297,6 +310,7 @@ export async function tratarJornada(
   actualizarResultados = false,
   ahora = new Date(),
   peticion?: { partidoId: string; pagina: PartidoRfgf[] },
+  leerPagina = paginasDeJornada(grupo, descargador),
 ): Promise<number> {
   const leida = await parsearJornadaPdf(await descargador.pdf(urlJornadaPdf(grupo, jornada)));
   // Una ronda de copa no va numerada: ahí responde el cruce, que debe ser de esta jornada.
@@ -351,24 +365,24 @@ export async function tratarJornada(
           if (!guardado.ok) throw new Error(guardado.error);
         }
         await acreditarMarcador(tx, partido.id, local, visitante);
+        // Recién importado, un partido ya jugado no tiene ni día ni campo: sin ellos no se buscaría
+        // su acta. Solo se rellena; lo que ya tuviera lo pone al día la pasada de horarios.
+        if (distinto && !partido.fecha) {
+          const fecha = await cambiarFechaPartido(
+            partido.id,
+            fechaDeFederacion(enPdf.fecha, enPdf.hora), tx,
+          );
+          if (!fecha.ok) throw new Error(fecha.error);
+          if (enPdf.campo && !partido.campoId) {
+            const campoId = await campoDeFederacion(enPdf.campo, tx);
+            const campo = await cambiarCampoPartido(partido.id, campoId, tx);
+            if (!campo.ok) throw new Error(campo.error);
+          }
+        }
       });
       if (!distinto) continue;
       resumen.resultados += 1;
       cambios += 1;
-      // Recién importado, un partido ya jugado no tiene ni día ni campo: sin ellos no se buscaría
-      // su acta. Solo se rellena; lo que ya tuviera lo pone al día la pasada de horarios.
-      if (!partido.fecha) {
-        const fecha = await escribirConVinculo(db, (tx) => cambiarFechaPartido(
-          partido.id,
-          fechaDeFederacion(enPdf.fecha, enPdf.hora), tx,
-        ));
-        if (!fecha.ok) throw new Error(fecha.error);
-        if (enPdf.campo && !partido.campoId) {
-          const campoId = await campoDeFederacion(enPdf.campo);
-          const campo = await escribirConVinculo(db, (tx) => cambiarCampoPartido(partido.id, campoId, tx));
-          if (!campo.ok) throw new Error(campo.error);
-        }
-      }
       continue;
     }
     // La ausencia de resultado en el PDF no borra uno que ya estuviera guardado.
@@ -386,53 +400,45 @@ export async function tratarJornada(
         .from(schema.rfgfPartidos)
         .where(eq(schema.rfgfPartidos.partidoId, partido.id));
       if (anterior?.fecha === federacion.fecha) continue;
-      pagina ??= partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+      pagina ??= await leerPagina(jornada);
       const cruces = pagina.filter(
         (c) => partidoDeActa(c.local, c.visitante, candidatos)?.id === partido.id,
       );
       if (cruces.length !== 1 || cruces[0]!.estado || cruces[0]!.codActa) continue;
-      await escribirConVinculo(db, (tx) => tx
-        .update(schema.partidos)
-        .set({ estado: "programado", fecha: federacion.fecha })
-        .where(eq(schema.partidos.id, partido.id)));
     }
-    let aviso: { cambio: string; cambioEn: string } | null = null;
-    // Solo es un cambio del que avisar si pisa algo que ya había; poner fecha a un partido
-    // que no la tenía es rellenar.
-    let pisa = false;
-    {
-      const dicho: string[] = [];
+    const dicho = await escribirConVinculo(db, async (tx) => {
+      if (estaInterrumpido(partido)) {
+        await tx.update(schema.partidos).set({ estado: "programado" }).where(eq(schema.partidos.id, partido.id));
+      }
+      const detalle: string[] = [];
+      let pisa = false;
       if (cambio.fecha) {
-        const fecha = await escribirConVinculo(db, (tx) => cambiarFechaPartido(partido.id, cambio.fecha!, tx));
+        const fecha = await cambiarFechaPartido(partido.id, cambio.fecha, tx);
         if (!fecha.ok) throw new Error(fecha.error);
-        dicho.push(fechaBreve(cambio.fecha));
+        detalle.push(fechaBreve(cambio.fecha));
         if (partido.fecha) pisa = true;
       }
       if (cambio.campo) {
-        const campoId = await campoDeFederacion(cambio.campo);
+        const campoId = await campoDeFederacion(cambio.campo, tx);
         if (campoId !== partido.campoId) {
-          const campo = await escribirConVinculo(db, (tx) => cambiarCampoPartido(partido.id, campoId, tx));
+          const campo = await cambiarCampoPartido(partido.id, campoId, tx);
           if (!campo.ok) throw new Error(campo.error);
-          dicho.push(cambio.campo);
+          detalle.push(cambio.campo);
           if (partido.campoId) pisa = true;
         }
       }
-      if (dicho.length) {
-        const linea = `J${jornada} ${partido.local} – ${partido.visitante}: ${dicho.join(" · ")}`;
-        // Los del Santiso, delante: en el panel solo caben los primeros.
-        if (partido.propio) resumen.horarios.unshift(linea);
-        else resumen.horarios.push(linea);
-        if (pisa) aviso = { cambio: dicho.join(" · "), cambioEn: new Date().toISOString() };
-        cambios += 1;
-      }
+      const aviso = pisa ? { cambio: detalle.join(" · "), cambioEn: ahora.toISOString() } : {};
+      await tx.insert(schema.rfgfPartidos)
+        .values({ partidoId: partido.id, ...federacion, ...aviso })
+        .onConflictDoUpdate({ target: schema.rfgfPartidos.partidoId, set: { ...federacion, ...aviso } });
+      return detalle;
+    });
+    if (dicho.length) {
+      const linea = `J${jornada} ${partido.local} – ${partido.visitante}: ${dicho.join(" · ")}`;
+      if (partido.propio) resumen.horarios.unshift(linea);
+      else resumen.horarios.push(linea);
+      cambios += 1;
     }
-    await escribirConVinculo(db, (tx) => tx
-      .insert(schema.rfgfPartidos)
-      .values({ partidoId: partido.id, ...federacion, ...aviso })
-      .onConflictDoUpdate({
-        target: schema.rfgfPartidos.partidoId,
-        set: { ...federacion, ...aviso },
-      }));
   }
   return cambios;
 }
@@ -769,6 +775,7 @@ async function sincronizarEnlazada(
     mirarHorarios ? jornadasJugadasRecientes(partidos, horaLocal(ahora), DIAS_RECIENTES) : [],
   );
   for (const jornada of corregir) jornadasPdf.add(jornada);
+  const leerPagina = paginasDeJornada(grupo, descargador);
   let cambiosPdf = 0;
   for (const jornada of jornadasPdf) {
     try {
@@ -780,6 +787,8 @@ async function sincronizarEnlazada(
         resumen,
         corregir.has(jornada),
         ahora,
+        undefined,
+        leerPagina,
       );
     } catch (error) {
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
@@ -808,6 +817,7 @@ async function sincronizarEnlazada(
       resumen,
       false,
       ahora,
+      leerPagina,
     );
   }
 
@@ -918,12 +928,13 @@ export async function tratarActasJornada(
   /** A mano se reintenta también lo que quedó por revisar o con aviso. */
   reintentarProblemas = false,
   ahora = new Date(),
+  leerPagina = paginasDeJornada(grupo, descargador),
 ) {
   const { db } = await obtenerDb();
   const competicionId = competicion.id;
   let leidas = 0;
   try {
-    const pagina = partidosDeJornada(await descargador.html(urlJornada(grupo, jornada)));
+    const pagina = await leerPagina(jornada);
     const candidatos = partidos.filter((p) => p.jornada === jornada);
     await registrarEscudosJornada(pagina, candidatos, jornada, resumen);
     const identificados = pagina.map(

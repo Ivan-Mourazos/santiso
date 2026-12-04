@@ -1139,9 +1139,10 @@ it.each(["normal", "ambiguo", "aplazado"])("reprogramación oficial con cruce %s
             "EQUIPO VISITANTE</a>",
             "EQUIPO VISITANTE</a><span class=icon_text>Aplazado</span>",
           );
-  const { descargador } = descargadorDe(pagina, cruce("28-09-2025", "17:00", "Campo Nuevo"));
+  const { descargador, pedidas } = descargadorDe(pagina, cruce("28-09-2025", "17:00", "Campo Nuevo"));
   const { traerJornada } = await import("./demanda");
   await traerJornada(competicionId, 2, descargador, AHORA);
+  expect(pedidas.html).toHaveLength(1);
   expect((await leerPartido()).estado).toBe(caso === "normal" ? "programado" : "aplazado");
 });
 
@@ -1168,4 +1169,41 @@ it("un fallo al sustituir los eventos de Liga revierte también el acta propia",
   expect(await db.select().from(s.rfgfActas)).toMatchObject([
     { estado: "revisar", eventos: false },
   ]);
+});
+
+it("si falla la escritura de rfgfPartidos revierte también fecha y campo", async () => {
+  const { db, s, leerPartido, competicionId } = await conPartidoPorJugar();
+  const antes = await leerPartido();
+  await db.run("CREATE TRIGGER rechazo BEFORE INSERT ON rfgf_partidos BEGIN SELECT RAISE(ABORT, 'fallo simulado'); END");
+  const { traerJornada } = await import("./demanda");
+  const { descargador } = descargadorDe("", cruce("28-09-2025", "17:00", "Campo Nuevo"));
+  const resumen = await traerJornada(competicionId, 2, descargador, AHORA);
+  expect(resumen.errores).toHaveLength(1);
+  expect(resumen.horarios).toEqual([]);
+  expect(await leerPartido()).toEqual(antes);
+  expect(await db.select().from(s.campos)).toEqual([]);
+});
+
+it("cada competición reintenta sus propios fallos y conserva las fechas de éxito", async () => {
+  const { s, competicionId, leer } = await preparar();
+  const db = await leer();
+  const [liga] = await db.select().from(s.competiciones);
+  const [otra] = await db.insert(s.competiciones).values({ temporadaId: liga!.temporadaId, categoria: "Senior", nombre: "Otra" }).returning();
+  await db.insert(s.rfgfCompeticiones).values({ competicionId: otra!.id, enlace: ENLACE.replace("27576591", "52") });
+  const antes = new Date(AHORA.getTime() - 3 * 86400_000).toISOString();
+  await db.update(s.rfgfCompeticiones).set({ comprobadoEn: antes, horariosEn: antes }).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  const { sincronizarTodo } = await import("./sincronizar");
+  const { descargador } = descargadorDe("");
+  const primera = await sincronizarTodo({ ...descargador, pdf: async () => { throw new Error("Caída de prueba"); } }, AHORA);
+  expect(primera.find(r => r.competicionId === competicionId)?.errores.length).toBeGreaterThan(0);
+  expect(primera.find(r => r.competicionId === otra!.id)?.errores).toEqual([]);
+  const [fallida] = await db.select().from(s.rfgfCompeticiones).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  expect(fallida).toMatchObject({ comprobadoEn: antes, horariosEn: antes });
+  const salud = await db.select().from(s.ajustes);
+  expect(salud).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: "rfgf:salud:fallo", valor: expect.objectContaining({ competicionId, fecha: AHORA.toISOString() }) }),
+    expect.objectContaining({ id: "rfgf:salud:exito", valor: { competicionId: otra!.id, fecha: AHORA.toISOString() } }),
+  ]));
+  expect((await sincronizarTodo(descargador, AHORA)).map(r => r.competicionId)).toEqual([competicionId]);
+  expect(await sincronizarTodo(descargador, AHORA)).toEqual([]);
 });

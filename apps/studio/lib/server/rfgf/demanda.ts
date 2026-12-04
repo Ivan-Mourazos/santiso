@@ -18,6 +18,7 @@ import {
   anotar,
   compararConOficial,
   horaLocal,
+  paginasDeJornada,
   partidosDeCompeticion,
   puedeHaberTerminado,
   registrarInterrupcion,
@@ -139,8 +140,9 @@ export async function traerJornada(
     if (!Number.isInteger(numero) || !jornada)
       throw new Error("Esa jornada no pertenece a la competición.");
     const partidos = await partidosDeCompeticion(competicionId);
+    const leerPagina = paginasDeJornada(competicion.grupo, descargador);
     try {
-      await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, true, ahora);
+      await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, true, ahora, undefined, leerPagina);
     } catch (error) {
       resumen.errores.push(`Jornada ${numero} (PDF): ${detalleError(error)}`);
     }
@@ -153,6 +155,7 @@ export async function traerJornada(
       resumen,
       true,
       ahora,
+      leerPagina,
     );
   });
 }
