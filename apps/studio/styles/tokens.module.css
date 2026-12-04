@@ -60,7 +60,7 @@
     --ui-text-2xl: 32px;
     --ui-text-title: var(--ui-text-2xl);
     --ui-glow: none;
-    --ui-halo: none;
+    --ui-halo: var(--halo-fondo);
     --ui-duration: 180ms;
     --ui-duration-md: 180ms;
     --ui-duration-lg: 240ms;
@@ -127,7 +127,38 @@
   }
 }
 
-/* Botones planos: al pulsar se encogen un 3 %. Sin relieve ni bordes discontinuos. */
+/*
+ * Brillo del estilo G: al pasar el ratón o tocar, el borde de arriba de los paneles se ilumina un
+ * poco. Cada elemento calcula su propia sombra de panel con su propio --ui-brillo (registrado sin
+ * herencia), así que solo brilla el panel que se toca, no todo lo que lleva dentro.
+ */
+@property --ui-brillo {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@layer tokens {
+  :where(.theme, .theme *) {
+    --sombra-panel: 0 0 0 1px var(--linea), inset 0 1px 0 var(--resalte),
+      inset 0 1px 0 var(--ui-brillo), 0 -8px 20px -14px var(--ui-brillo);
+    --ui-panel-shadow: var(--sombra-panel);
+    --ui-panel-shadow-brillo: 0 0 0 1px var(--linea), inset 0 1px 0 var(--brillo),
+      0 -8px 20px -14px var(--brillo);
+  }
+}
+@media (hover: hover) {
+  :where(.theme *):hover {
+    --ui-brillo: var(--brillo);
+  }
+}
+:where(.theme *):active {
+  --ui-brillo: var(--brillo);
+}
+
+/*
+ * Animación 4 · respuesta al tocar: botones y filas se hunden un poco (3 % los botones, 1,5 % las
+ * filas). El cambio de fondo de cada pieza sigue aunque se pida menos movimiento; el encogerse, no.
+ */
 :where(.theme) :where(button, [data-file-trigger]) {
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -135,8 +166,16 @@
     background-color var(--ui-duration) var(--ui-ease),
     opacity var(--ui-duration) var(--ui-ease);
 }
-:where(.theme) :where(button, [data-file-trigger]):not(:disabled):active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  :where(.theme) :where(button, [data-file-trigger]):not(:disabled):active {
+    transform: scale(0.97);
+  }
+  :where(.theme) :where(tr, li):has(> a:active, > button:active, > td > a:active) {
+    scale: 0.985;
+  }
+  :where(.theme) :where(tr, li) {
+    transition: scale var(--ui-duration) var(--ui-ease);
+  }
 }
 :where(.theme) :where(button):disabled {
   cursor: not-allowed;
@@ -163,7 +202,7 @@
   /* Sin brillo: el campo lo recortaba en un rectángulo. */
   box-shadow: none;
   color: var(--ui-on-accent);
-  font: 800 var(--ui-text-body) var(--ui-font-body);
+  font: 600 var(--ui-text-body) var(--ui-font-body);
   cursor: pointer;
 }
 /*

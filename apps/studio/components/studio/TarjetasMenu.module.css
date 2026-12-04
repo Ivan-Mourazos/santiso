@@ -9,7 +9,7 @@
   margin: 0 0 var(--ui-space-2);
   padding: 0 var(--ui-space-1);
   color: var(--text-muted);
-  font: 700 var(--ui-text-xs) var(--ui-font-body);
+  font: 600 var(--ui-text-xs) var(--ui-font-body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }

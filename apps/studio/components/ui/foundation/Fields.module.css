@@ -5,7 +5,7 @@
   min-width: 0;
 }
 .label {
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--ui-text-sm);
 }
 .control {
@@ -130,7 +130,7 @@ input.control::-webkit-date-and-time-value {
   border-radius: var(--ui-radius-control);
   background: var(--ui-control);
   color: var(--ui-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* El campo invisible cubre la caja entera, borde incluido: así toda el área de 44 px es pulsable. */
 .fileTrigger input[type="file"] {

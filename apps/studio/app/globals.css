@@ -27,31 +27,41 @@
 
     /* light-dark resuelve ambos modos con el color-scheme elegido en la raíz. */
     color-scheme: light;
-    --bg: light-dark(#f4f4f5, #000000);
-    --surface: light-dark(#ffffff, #18181b);
-    --relleno: light-dark(#e9e9ec, #2a2a2e);
-    --relleno-encima: light-dark(#dedee3, #34343a);
-    --text: light-dark(#18181b, #fafafa);
-    --text-muted: light-dark(#52525b, #a1a1aa);
+    /* Estilo G: casi negro en oscuro y gris muy claro en claro; paneles opacos un punto por encima
+       (así lo fijo y lo que se pega arriba no deja ver lo de debajo). */
+    --bg: light-dark(#f7f7f8, #08090a);
+    --surface: light-dark(#ffffff, #101113);
+    --relleno: light-dark(#ececef, #1b1c1f);
+    --relleno-encima: light-dark(#e2e2e6, #25262a);
+    --text: light-dark(#0f1011, #f7f8f8);
+    /* Gris de segundo nivel: 4,5:1 como mínimo sobre fondo, panel, relleno y relleno encima. */
+    --text-muted: light-dark(#5c6067, #959ba5);
     --marca: light-dark(var(--verde-400), var(--amarillo-400));
     --marca-texto: light-dark(var(--verde-800), var(--amarillo-300));
     --marca-hover: light-dark(var(--verde-300), var(--amarillo-300));
     --sobre-marca: #18181b;
     --marca-suave: color-mix(in srgb, var(--marca) 15%, var(--surface));
-    --pildora: light-dark(#fff, #45454c);
-    /* Estilo F: líneas finas de 1 px en vez de sombras. */
-    --linea: light-dark(#e1e1e5, #2c2c31);
+    --pildora: light-dark(#fff, #34353a);
+    /* Estilo G: líneas de 1 px semitransparentes; toman un poco del color de lo que tienen debajo. */
+    --linea: light-dark(rgb(0 0 0 / 9%), rgb(255 255 255 / 8%));
     --campo-borde: light-dark(#82828a, #71717a);
-    --ok: light-dark(#15803d, #4ade80);
-    --pendiente: light-dark(#b45309, #fbbf24);
+    --ok: light-dark(#166534, #4ade80);
+    --pendiente: light-dark(#92400e, #fbbf24);
     --problema: light-dark(#b91c1c, #f87171);
     --sobre-estado: light-dark(#ffffff, #18181b);
     --linea-por: light-dark(#ca8a04, #f5c518);
     --linea-def: light-dark(#0284c7, #38bdf8);
     --linea-med: light-dark(#15803d, #4ade80);
     --linea-del: light-dark(#c2410c, #fb923c);
-    /* El contorno de los paneles es una línea de 1 px (sombra sin difuminar: no mueve nada). */
-    --sombra-panel: 0 0 0 1px light-dark(#e4e4e7, rgb(255 255 255 / 8%));
+    /* El contorno de los paneles es una línea de 1 px y un reflejo de 1 px en el borde de arriba.
+       Al pasar o tocar, ese borde se ilumina (--ui-brillo, en styles/tokens.module.css). */
+    --resalte: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 5%));
+    --brillo: light-dark(rgb(24 153 71 / 45%), rgb(245 197 24 / 45%));
+    --halo-fondo: radial-gradient(120% 360px at 50% -140px, light-dark(rgb(24 153 71 / 7%), rgb(245 197 24 / 7%)), transparent);
+    --sombra-panel: 0 0 0 1px var(--linea), inset 0 1px 0 var(--resalte);
+    /* Cabecera y barra de abajo translúcidas: 92 % de fondo y el resto, lo de debajo desenfocado.
+       Con lo más claro (u oscuro) debajo, el texto gris sigue por encima de 4,5:1. */
+    --fondo-translucido: light-dark(rgb(247 247 248 / 92%), rgb(8 9 10 / 92%));
     --sombra-campo: 0 1px 2px light-dark(rgb(0 0 0 / 6%), transparent);
     --velo: rgb(0 0 0 / 60%);
     --visor-oscuro: #242427;

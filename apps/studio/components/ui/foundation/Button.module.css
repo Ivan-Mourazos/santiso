@@ -21,6 +21,7 @@
   transition:
     transform var(--ui-duration) var(--ui-ease),
     background-color var(--ui-duration) var(--ui-ease),
+    box-shadow var(--ui-duration-lg) var(--ui-ease),
     opacity var(--ui-duration) var(--ui-ease);
 }
 /* Acciones de fila: más bajas para que quepan más filas por pantalla. */
@@ -34,9 +35,11 @@
   color: var(--ui-on-accent);
   box-shadow: var(--ui-primary-shadow);
 }
+/* Secundario (estilo G): línea de 1 px y el brillo del borde de arriba al pasar o tocar. */
 .secondary {
   background: var(--ui-control);
   color: var(--ui-text);
+  box-shadow: var(--ui-panel-shadow);
 }
 .ghost {
   background: transparent;
@@ -75,7 +78,9 @@
   outline-offset: 2px;
 }
 .button:not(:disabled):active {
-  transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.97);
+  }
 }
 /* Botones de selección (Senior/Veteranos, Diagonal/Enfrentados…): el elegido, en amarillo suave. */
 .button[aria-pressed="true"]:not(:disabled) {
