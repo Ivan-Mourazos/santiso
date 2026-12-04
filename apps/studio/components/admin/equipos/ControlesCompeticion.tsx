@@ -19,7 +19,7 @@ export default function ControlesCompeticion({
   categoria: string;
   onMutado: () => void;
 }) {
-  const { navigate, params, showConfirm, showToast } = useStudio();
+  const { acceso, navigate, params, showConfirm, showToast } = useStudio();
   const [dialogo, setDialogo] = useState<"crear" | "borrar" | null>(null);
   // La competición elegida vive en la URL y tarda un instante en actualizarse. Mientras tanto,
   // `selectedCompetitionId` sigue siendo la anterior: se guarda aquí la pedida para mostrarla ya
@@ -136,7 +136,7 @@ export default function ControlesCompeticion({
             </option>
           ))}
         </Select>
-        <div className={styles.acciones}>
+        {acceso?.rol !== "tecnico" && <div className={styles.acciones}>
           <Button
             variant="secondary"
             onClick={() => setDialogo("crear")}
@@ -155,7 +155,7 @@ export default function ControlesCompeticion({
               Eliminar competición
             </Button>
           )}
-        </div>
+        </div>}
       </div>
       {contexto.historicalSeason && (
         <p className={styles.detalle}>

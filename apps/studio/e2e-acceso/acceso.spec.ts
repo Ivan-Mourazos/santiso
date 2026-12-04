@@ -158,6 +158,8 @@ test("el míster crea, quita e inscribe un rival desde Amistosos", async ({ brow
   await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Copa Vestiario Ficticia" });
   await expect(page.getByText("Competición federada")).toBeVisible();
   await expect(abrir).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Abrir Federación" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Ver partidos en Liga" })).toBeVisible();
   await page.getByLabel("Competición", { exact: true }).selectOption({ label: "Liga 26/27" });
   await abrir.click();
   const hoja = page.getByRole("dialog");

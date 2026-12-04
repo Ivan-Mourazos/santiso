@@ -1,4 +1,5 @@
 "use client";
+import { useStudio } from "@/components/studio/StudioContext";
 import { sinConexion } from "@/lib/resultado";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/foundation/Button";
@@ -17,10 +18,13 @@ export default function PorEnlazar({
   categoria: string;
   showToast: (msg: string, type?: "success" | "error") => void;
 }) {
+  const { acceso } = useStudio();
+  const administrador = acceso?.rol !== "tecnico";
   const [dudosos, setDudosos] = useState<EquipoPorEnlazar[]>([]);
   const [guardando, setGuardando] = useState<string | null>(null);
   const [codigos, setCodigos] = useState<Record<string, string>>({});
   useEffect(() => {
+    if (!administrador) return;
     let vigente = true;
     void cargarEquiposPorEnlazarRfgf()
       .catch(sinConexion)
@@ -30,9 +34,9 @@ export default function PorEnlazar({
     return () => {
       vigente = false;
     };
-  }, []);
+  }, [administrador]);
   const deLaCategoria = dudosos.filter((d) => d.categoria === categoria);
-  if (deLaCategoria.length === 0) return null;
+  if (!administrador || deLaCategoria.length === 0) return null;
 
   async function elegir(equipo: EquipoPorEnlazar, codigo: string | null) {
     setGuardando(`${equipo.equipoId}:${codigo ?? "ninguno"}`);
