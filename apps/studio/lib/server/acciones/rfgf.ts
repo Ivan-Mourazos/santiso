@@ -24,7 +24,6 @@ import {
   traerCifrasDeJugador,
   traerCifrasDeJugadorSinCandado,
   traerCifrasJugadores,
-  traerHorarios,
   traerJornada,
   type ResumenPeticionRfgf,
   type ResultadoClasificacionRfgf,
@@ -366,16 +365,6 @@ export async function traerActaRfgf(
   if (sinPermiso) return sinPermiso;
   return capturar("No se pudo traer el acta de la federación.", () =>
     traerActa(competicionId, partidoId, crearDescargador()),
-  );
-}
-
-export async function traerHorariosRfgf(
-  competicionId: string,
-): Promise<Resultado<ResumenPeticionRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudieron traer los horarios de la federación.", () =>
-    traerHorarios(competicionId, crearDescargador()),
   );
 }
 

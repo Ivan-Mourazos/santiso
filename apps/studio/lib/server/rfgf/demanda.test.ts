@@ -35,7 +35,7 @@ const oficial = (equipo: string, puntos: number, golesFavor: number, golesContra
   golesContra,
   sancion: 0,
 });
-const simulacion = vi.hoisted(() => ({ oficial: [] as import("@santiso/actas").FilaOficial[] }));
+const simulacion = vi.hoisted(() => ({ jornada: 1, oficial: [] as import("@santiso/actas").FilaOficial[] }));
 vi.mock("@santiso/actas", async (original) => {
   const real = await original<typeof import("@santiso/actas")>();
   return {
@@ -44,7 +44,7 @@ vi.mock("@santiso/actas", async (original) => {
       real.parsearJornada(new TextDecoder().decode(bytes)),
     parsearClasificacionPdf: async () => ({
       competicion: "Tercera",
-      jornada: 1,
+      jornada: simulacion.jornada,
       filas: simulacion.oficial,
     }),
   };
@@ -56,6 +56,7 @@ afterEach(async () => {
   if (anterior === undefined) delete process.env.SANTISO_DATA_DIR;
   else process.env.SANTISO_DATA_DIR = anterior;
   simulacion.oficial = [];
+  simulacion.jornada = 1;
   vi.restoreAllMocks();
 });
 
@@ -350,7 +351,7 @@ it("sin acta publicada devuelve aviso sin error", async () => {
 
 it("candado compartido: una petición, diario e histórico no descargan durante otra operación", async () => {
   const { competicionId, partidos } = await preparar();
-  const { traerActa, traerJornada, traerHorarios } = await import("./demanda");
+  const { traerActa, traerJornada } = await import("./demanda");
   const { sincronizarTodo, sincronizarCompeticion } = await import("./sincronizar");
   const { avanzarHistorico, traerTemporadaHistorica } = await import("./historico");
   const { descargador, urls } = descargadorDe();
@@ -372,9 +373,6 @@ it("candado compartido: una petición, diario e histórico no descargan durante 
   const primera = traerJornada(competicionId, 1, lenta, AHORA);
   await inicio;
   try {
-    expect(await traerHorarios(competicionId, descargador, AHORA)).toMatchObject({
-      avisos: [expect.stringContaining("Ocupada: traer jornada desde")],
-    });
     expect(await traerActa(competicionId, partidos[0]!.id, descargador, AHORA)).toMatchObject({
       avisos: [expect.stringContaining("Ocupada: traer jornada desde")],
       actasTratadas: 0,
@@ -431,16 +429,6 @@ it.each([true, false])("clasificación repara el resultado y reutiliza el PDF so
     mismaJornada ? ["1"] : ["2", "1"],
   );
   expect(urls.filter((u) => u.includes("NFG_CmpJornada"))).toHaveLength(1);
-});
-
-it("horarios trae todas las jornadas por jugar, sin páginas HTML ni cifras", async () => {
-  const { competicionId } = await preparar();
-  const { traerHorarios } = await import("./demanda");
-  const { descargador, urls } = descargadorDe();
-  await traerHorarios(competicionId, descargador, AHORA);
-  expect(urls).toHaveLength(3);
-  expect(urls.map((u) => new URL(u).searchParams.get("CodJornada"))).toEqual(["3", "4", "5"]);
-  expect(urls.every((u) => u.includes("NPcd_Pdf=1"))).toBe(true);
 });
 
 it("histórico: una página de jugador rota no bloquea grupos anteriores ni repite fallo en tanda", async () => {
@@ -800,4 +788,16 @@ it("un cambio de enlace durante la descarga impide anotar el acta, el error y el
   expect(resumen.errores.join(" ")).toContain("Ha cambiado");
   expect(await db.select().from(s.rfgfActas)).toEqual([]);
   expect(await db.select().from(s.rfgfCompeticiones)).toMatchObject([{ resumen: "Grupo nuevo" }]);
+});
+
+it("la comparación recupera como máximo dos jornadas pendientes por operación", async () => {
+  const { db, s, competicionId } = await preparar();
+  await db.update(s.partidos).set({ fecha: "2026-10-10T12:00" });
+  simulacion.jornada = 5;
+  simulacion.oficial = [oficial("EQUIPO LOCAL", 3, 8, 2), oficial("EQUIPO VISITANTE", 0, 2, 8)];
+  const { actualizarClasificacion } = await import("./demanda");
+  const { descargador, urls } = descargadorDe();
+  const resultado = await actualizarClasificacion(competicionId, descargador, AHORA);
+  expect(resultado.avisos).toEqual(["Quedan 3 jornadas para otra pasada."]);
+  expect(urls.filter(u => u.includes("NFG_CmpJornada")).map(u => new URL(u).searchParams.get("CodJornada"))).toEqual(["1", "2"]);
 });

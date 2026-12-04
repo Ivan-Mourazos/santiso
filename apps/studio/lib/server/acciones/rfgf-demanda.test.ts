@@ -19,7 +19,6 @@ it("ninguna petición ni consulta histórica de administrador arranca sin permis
   for (const pedir of [
     () => acciones.traerJornadaRfgf("competicion", 1),
     () => acciones.traerActaRfgf("competicion", "partido"),
-    () => acciones.traerHorariosRfgf("competicion"),
     () => acciones.traerCifrasJugadoresRfgf("competicion"),
     () => acciones.actualizarClasificacionRfgf("competicion"),
     () => acciones.traerTemporadaHistoricaRfgf("grupo"),

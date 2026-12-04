@@ -5,9 +5,8 @@ import { parsearFichaPdf, type Ficha, type parsearClasificacionPdf } from "@sant
 import { and, eq } from "drizzle-orm";
 import { parecido } from "@/lib/importar/emparejar";
 import { grupoDeEnlace, urlActaPdf, urlJornada } from "@/lib/rfgf/enlace";
-import { jornadasPorJugar } from "@/lib/rfgf/horarios";
 import { partidosDeJornada } from "@/lib/rfgf/jornada";
-import { estaInterrumpido, partidoDeActa } from "@/lib/rfgf/plan";
+import { JORNADAS_ATRASADAS, estaInterrumpido, partidoDeActa } from "@/lib/rfgf/plan";
 import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 import { conVinculo, escribirConVinculo, leerVinculo } from "./vinculo";
@@ -314,41 +313,6 @@ async function procesarActaPedida(
   }
 }
 
-/** Todos los PDF de jornadas por jugar. La selección por jornada conserva el criterio de fechas existente. */
-export async function traerHorarios(
-  competicionId: string,
-  descargador: DescargadorRfgf,
-  ahora = new Date(),
-): Promise<ResumenPeticionRfgf> {
-  return pedir("traer horarios", competicionId, descargador, async (competicion, resumen, descargador) => {
-    const partidos = await partidosDeCompeticion(competicionId);
-    const numeros = [...new Set(partidos.map((p) => p.jornada))]
-      .filter(
-        (n) =>
-          jornadasPorJugar(
-            partidos.filter((p) => p.jornada === n),
-            horaLocal(ahora),
-          ).length > 0,
-      )
-      .sort((a, b) => a - b);
-    for (const numero of numeros) {
-      try {
-        await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
-      } catch (error) {
-        resumen.errores.push(`Jornada ${numero} (PDF): ${detalleError(error)}`);
-      }
-    }
-    if (!resumen.errores.length) {
-      const { db } = await obtenerDb();
-      await escribirConVinculo(db, (tx) => tx
-        .update(schema.rfgfCompeticiones)
-        .set({ horariosEn: ahora.toISOString() })
-        .where(eq(schema.rfgfCompeticiones.competicionId, competicionId)));
-    }
-  });
-}
-
-/** Una pasada de jugadores: como mucho cuatro fichas, más el partido usado para identificarlos si es nuevo. */
 /** Las cifras oficiales de un jugador concreto, ya. */
 export async function traerCifrasDeJugador(
   competicionId: string,
@@ -455,6 +419,7 @@ export async function actualizarClasificacion(
           return { ...vacio, avisos: ["Todavía no hay jornadas jugadas que comparar."] };
         const jornada = Math.max(...jugados.map((p) => p.jornada));
         const errores: string[] = [];
+        const avisos: string[] = [];
         const leidas = new Map<string, Awaited<ReturnType<typeof parsearClasificacionPdf>>>();
         try {
           let comparacion = await compararConOficial(
@@ -479,7 +444,8 @@ export async function actualizarClasificacion(
               ),
             ].sort((a, b) => a - b);
             const resumen = resumenVacio(competicionId);
-            for (const numero of pendientes) {
+            if (pendientes.length > JORNADAS_ATRASADAS) avisos.push(`Quedan ${pendientes.length - JORNADAS_ATRASADAS} jornadas para otra pasada.`);
+            for (const numero of pendientes.slice(0, JORNADAS_ATRASADAS)) {
               try {
                 await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, false, ahora);
               } catch (error) {
@@ -508,7 +474,7 @@ export async function actualizarClasificacion(
             jornadaOficial: comparacion.jornada,
             diferencias: comparacion.diferencias,
             motivos: await motivosDeComparacion(competicionId, comparacion, ahora),
-            avisos: [],
+            avisos,
             errores,
           };
         } catch (error) {

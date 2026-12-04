@@ -17,8 +17,9 @@ test("federación: jornadas y partidos de cada competición, sin traer nada sin 
   await expect(traer).toBeVisible({ timeout: 30000 });
   const competicionInicial = await page.getByLabel("Competición", { exact: true }).inputValue();
   // Todo a la vista, de lo grande a lo pequeño; para jornada, partido y jugador, su selector.
-  for (const boton of ["Ponerse al día", "Traer horarios", "Comparar", "Traer cifras"])
+  for (const boton of ["Ponerse al día", "Comparar", "Traer cifras"])
     await expect(traer.getByRole("button", { name: boton, exact: true })).toBeVisible();
+  await expect(traer.getByRole("button", { name: "Traer horarios", exact: true })).toHaveCount(0);
   await expect(traer.getByRole("button", { name: "Traer calendario" })).toHaveCount(0);
   await expect(traer.getByRole("button", { name: /^Traer jornada \d+$/ })).toBeVisible();
   await traer.getByLabel("Partido", { exact: true }).selectOption({ index: 1 });
