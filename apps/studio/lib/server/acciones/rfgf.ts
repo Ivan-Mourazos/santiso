@@ -14,8 +14,6 @@ import { sincronizarCompeticion, sincronizarTodo } from "@/lib/server/rfgf/sincr
 import {
   competicionesFederacion,
   detalleFederacion,
-  estadoFederacion,
-  type EstadoFederacion,
 } from "@/lib/server/rfgf/estado";
 import {
   actualizarClasificacion,
@@ -40,9 +38,7 @@ import { pedirPartidosHistoricos } from "@/lib/server/rfgf/historico-partidos";
 import {
   elegirClubDeEquipo,
   equiposPorEnlazar,
-  traerClubes,
   type EquipoPorEnlazar,
-  type ResumenClubesRfgf,
 } from "@/lib/server/rfgf/clubes";
 
 export interface ActaPorRevisar {
@@ -147,20 +143,6 @@ function resumirCompeticiones(
         };
       }),
   }));
-}
-
-export async function cargarEstadoRfgf(): Promise<Resultado<CompeticionRfgf[]>> {
-  return capturar("No se pudo cargar el estado de la federación.", async () => {
-    const { db } = await obtenerDb();
-    const competiciones = await competicionesFederacion(db, eq(schema.temporadas.activa, true));
-    return resumirCompeticiones(
-      competiciones,
-      await leerActasFederacion(
-        db,
-        competiciones.map((c) => c.id),
-      ),
-    );
-  });
 }
 
 export async function cargarPantallaFederacion(categoria: string, competicionId: string | null) {
@@ -337,15 +319,6 @@ export async function reintentarActaRfgf(codActa: string): Promise<Resultado<Res
   );
 }
 
-/** Lectura local: obtenerDb comprueba la sesión, sin exigir rol de administrador. */
-export async function cargarEstadoFederacion(
-  competicionId: string,
-): Promise<Resultado<EstadoFederacion | null>> {
-  return capturar("No se pudo cargar el estado de la federación.", () =>
-    estadoFederacion(competicionId),
-  );
-}
-
 export async function traerJornadaRfgf(
   competicionId: string,
   numero: number,
@@ -450,15 +423,6 @@ export async function pedirPartidosHistoricosRfgf(codGrupo: string): Promise<Res
     await pedirPartidosHistoricos(codGrupo);
     return null;
   });
-}
-
-/** Baja el listado de clubes de la federación (una petición) y enlaza los equipos inequívocos. */
-export async function traerClubesRfgf(): Promise<Resultado<ResumenClubesRfgf>> {
-  const sinPermiso = await soloAdmin();
-  if (sinPermiso) return sinPermiso;
-  return capturar("No se pudo traer el listado de clubes de la federación.", () =>
-    traerClubes(crearDescargador()),
-  );
 }
 
 /** Los equipos sin club con candidatos para elegir. Solo lee, pero es cosa del administrador. */

@@ -212,8 +212,9 @@ it("estado sin red: distingue jornadas completas, incompletas, por jugar y cuent
       leidoEn: "2026-10-16T10:00:00.000Z",
     },
   ]);
-  const { estadoFederacion } = await import("./estado");
-  const estado = await estadoFederacion(competicionId, AHORA);
+  const { competicionesFederacion, detalleFederacion } = await import("./estado");
+  const [liga] = await competicionesFederacion(db, eq(s.competiciones.id, competicionId));
+  const { estado } = await detalleFederacion(db, liga!, await db.select().from(s.rfgfActas), AHORA);
   expect(estado!.jornadas.map((j) => j.estado)).toEqual([
     "incompleta",
     "incompleta",

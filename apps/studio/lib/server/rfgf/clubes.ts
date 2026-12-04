@@ -241,28 +241,6 @@ export async function ultimaLecturaClubes(): Promise<string | null> {
   return fila?.leidoEn ?? null;
 }
 
-/**
- * Baja el listado de clubes de toda Galicia (una sola petición), lo guarda y empareja los
- * equipos. Comparte la reserva con el resto de operaciones con la federación.
- */
-export async function traerClubes(
-  descargador: DescargadorRfgf,
-  ahora = new Date(),
-): Promise<ResumenClubesRfgf> {
-  return conCandadoRfgf(
-    "traer clubes",
-    null,
-    () => descargarListado(descargador, ahora),
-    (aviso) => ({
-      clubes: 0,
-      enlazados: 0,
-      colores: 0,
-      dudosos: [],
-      avisos: [aviso],
-    }),
-  );
-}
-
 async function descargarListado(descargador: DescargadorRfgf, ahora: Date) {
   const clubes = parsearClubesExcel(await descargador.html(urlClubesExcel()));
   if (!clubes.length) throw new Error("El listado de clubes llegó vacío.");
