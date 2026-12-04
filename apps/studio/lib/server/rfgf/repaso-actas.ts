@@ -1,7 +1,7 @@
 import "server-only";
 
 import { parsearFichaPdf } from "@santiso/actas";
-import { schema } from "@santiso/db";
+import { schema, type Db } from "@santiso/db";
 import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { partidoDeActa } from "@/lib/rfgf/plan";
@@ -10,7 +10,11 @@ import { obtenerDb } from "@/lib/server/db";
 import { conCandadoRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { apuntarJugadoresDeActa } from "./jugadores";
-import { guardarAlineacionesDeLiga, partidosDeCompeticion, puedeHaberTerminado } from "./sincronizar";
+import {
+  guardarAlineacionesDeLiga,
+  partidosDeCompeticion,
+  puedeHaberTerminado,
+} from "./sincronizar";
 
 /**
  * Páginas por pasada del repaso. Las mismas que el de temporadas pasadas: tras una ráfaga de
@@ -38,25 +42,28 @@ export interface PendientesRepasoActas {
   alineacionesResto: number;
 }
 
-/** Las actas ya tratadas de la temporada activa, con lo que les falta. Sin peticiones. */
-async function actasDeLaTemporada() {
-  const { db } = await obtenerDb();
-  const local = aliasedTable(schema.equipos, "local");
-  const visitante = aliasedTable(schema.equipos, "visitante");
-  const filas = await db
+const local = aliasedTable(schema.equipos, "local");
+const visitante = aliasedTable(schema.equipos, "visitante");
+const conAlineaciones = sql<number>`exists (select 1 from ${schema.ligaAlineaciones} a where a.partido_id = ${schema.partidos.id})`;
+
+function actasVigentes(db: Db) {
+  return db
     .select({
       codActa: schema.rfgfActas.codActa,
       competicionId: schema.rfgfActas.competicionId,
       categoria: schema.competiciones.categoria,
-      temporadaId: schema.temporadas.id,
+      temporadaId: schema.competiciones.temporadaId,
       enlace: schema.rfgfCompeticiones.enlace,
       partidoId: schema.partidos.id,
       fecha: schema.partidos.fecha,
-      localPropio: local.esPropio,
-      visitantePropio: visitante.esPropio,
+      localPropio: sql<boolean>`${local.esPropio}`.mapWith(local.esPropio).as("local_propio"),
+      visitantePropio: sql<boolean>`${visitante.esPropio}`
+        .mapWith(visitante.esPropio)
+        .as("visitante_propio"),
       jugadoresEn: schema.rfgfActas.jugadoresEn,
       alineacionesEn: schema.rfgfActas.alineacionesEn,
-      conAlineaciones: sql<number>`exists (select 1 from ${schema.ligaAlineaciones} a where a.partido_id = ${schema.partidos.id})`,
+      actualizadoEn: schema.rfgfActas.actualizadoEn,
+      conAlineaciones: conAlineaciones.as("con_alineaciones"),
     })
     .from(schema.rfgfActas)
     .innerJoin(schema.partidos, eq(schema.partidos.id, schema.rfgfActas.partidoId))
@@ -76,8 +83,17 @@ async function actasDeLaTemporada() {
         notInArray(schema.partidos.estado, ["cancelado", "aplazado"]),
       ),
     )
+    .as("actas_vigentes");
+}
+
+async function actasDeLaTemporada() {
+  const { db } = await obtenerDb();
+  const actas = actasVigentes(db);
+  const filas = await db
+    .select()
+    .from(actas)
     // Lo que lleva más sin tocarse, primero: lo que acaba de fallar pasa detrás.
-    .orderBy(asc(schema.rfgfActas.actualizadoEn), desc(schema.partidos.fecha));
+    .orderBy(asc(actas.actualizadoEn), desc(actas.fecha));
   return filas.map((f) => {
     const propio = f.localPropio || f.visitantePropio;
     const sinAlineaciones = !f.alineacionesEn && !Number(f.conAlineaciones);
@@ -91,12 +107,18 @@ async function actasDeLaTemporada() {
 }
 
 export async function pendientesRepasoActas(): Promise<PendientesRepasoActas> {
-  const actas = await actasDeLaTemporada();
-  return {
-    jugadores: actas.filter((a) => a.faltanJugadores).length,
-    alineacionesPropias: actas.filter((a) => a.propio && a.sinAlineaciones).length,
-    alineacionesResto: actas.filter((a) => !a.propio && a.sinAlineaciones).length,
-  };
+  const { db } = await obtenerDb();
+  const actas = actasVigentes(db);
+  const propio = sql`(${actas.localPropio} or ${actas.visitantePropio})`;
+  const faltan = sql`${actas.alineacionesEn} is null and not ${actas.conAlineaciones}`;
+  const [total] = await db
+    .select({
+      jugadores: sql<number>`count(*) filter (where ${propio} and ${actas.jugadoresEn} is null)`,
+      alineacionesPropias: sql<number>`count(*) filter (where ${propio} and ${faltan})`,
+      alineacionesResto: sql<number>`count(*) filter (where not ${propio} and ${faltan})`,
+    })
+    .from(actas);
+  return total!;
 }
 
 /**
@@ -120,7 +142,9 @@ export async function avanzarRepasoActas(
       const { db } = await obtenerDb();
       const vistas = new Set<string>();
       while (resumen.paginas < limite) {
-        const actas = (await actasDeLaTemporada()).filter((a) => puedeHaberTerminado(a.fecha, ahora));
+        const actas = (await actasDeLaTemporada()).filter((a) =>
+          puedeHaberTerminado(a.fecha, ahora),
+        );
         // Por orden: jugadores del club, alineaciones del club, alineaciones del resto.
         const tarea = [
           ...actas
@@ -157,13 +181,17 @@ export async function avanzarRepasoActas(
               const ficha = await parsearFichaPdf(pdf).catch(() => null);
               await escribirConVinculo(db, async (tx) => {
                 const candidatos = ficha
-                  ? (await partidosDeCompeticion(acta.competicionId, tx)).filter((p) => p.jornada === ficha.jornada)
+                  ? (await partidosDeCompeticion(acta.competicionId, tx)).filter(
+                      (p) => p.jornada === ficha.jornada,
+                    )
                   : [];
-                const partido = ficha && partidoDeActa(ficha.local.nombre, ficha.visitante.nombre, candidatos);
+                const partido =
+                  ficha && partidoDeActa(ficha.local.nombre, ficha.visitante.nombre, candidatos);
                 if (ficha && partido?.id !== acta.partidoId)
                   throw new Error("El cruce o la jornada del PDF no corresponde al partido.");
                 if (ficha && partido) await guardarAlineacionesDeLiga(partido, ficha, tx);
-                await tx.update(schema.rfgfActas)
+                await tx
+                  .update(schema.rfgfActas)
                   .set({ alineacionesEn: ahora.toISOString() })
                   .where(eq(schema.rfgfActas.codActa, acta.codActa));
               });

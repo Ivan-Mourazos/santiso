@@ -175,7 +175,7 @@ export async function enlazarEquiposConClubes(): Promise<{
 }
 
 /** Los equipos sin club que tienen candidatos, para elegir a mano. No escribe nada. */
-export async function equiposPorEnlazar(): Promise<EquipoPorEnlazar[]> {
+async function candidatosPorEquipo(categoria?: typeof schema.equipos.$inferSelect.categoria) {
   const { db } = await obtenerDb();
   const equipos = await db
     .select({
@@ -184,13 +184,23 @@ export async function equiposPorEnlazar(): Promise<EquipoPorEnlazar[]> {
       categoria: schema.equipos.categoria,
     })
     .from(schema.equipos)
-    .where(and(isNull(schema.equipos.clubCodigo), eq(schema.equipos.clubManual, false)))
+    .where(and(isNull(schema.equipos.clubCodigo), eq(schema.equipos.clubManual, false), categoria ? eq(schema.equipos.categoria, categoria) : undefined))
     .orderBy(asc(schema.equipos.categoria), asc(schema.equipos.nombre));
-  if (!equipos.length) return [];
+  if (!equipos.length) return { equipos, enlazados: [], dudosos: [] };
   const clubes = await db
     .select({ codigo: schema.rfgfClubes.codigo, nombre: schema.rfgfClubes.nombre })
     .from(schema.rfgfClubes);
   const { enlazados, dudosos } = emparejarClubes(equipos, clubes);
+  return { equipos, enlazados, dudosos };
+}
+
+export async function contarEquiposPorEnlazar(categoria: typeof schema.equipos.$inferSelect.categoria) {
+  const { enlazados, dudosos } = await candidatosPorEquipo(categoria);
+  return enlazados.length + dudosos.length;
+}
+
+export async function equiposPorEnlazar(): Promise<EquipoPorEnlazar[]> {
+  const { equipos, enlazados, dudosos } = await candidatosPorEquipo();
   const salida: EquipoPorEnlazar[] = [];
   // Un inequívoco todavía sin enlazar (el listado llegó antes que el equipo) también se ofrece.
   for (const { equipoId, codigos } of [
