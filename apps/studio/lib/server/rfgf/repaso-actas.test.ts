@@ -57,8 +57,8 @@ async function sembrar() {
         .values({ nombre, clave: nombre.toLowerCase(), categoria: "Senior", esPropio })
         .returning()
     )[0]!;
-  const santiso = await equipo("U.D. Santiso F.C.", true);
-  const rival = await equipo("Atlético Eter");
+  const santiso = await equipo("EQUIPO LOCAL", true);
+  const rival = await equipo("EQUIPO VISITANTE");
   const otroA = await equipo("S.D. Touro");
   const otroB = await equipo("C.D. Berres");
   const partido = async (numero: number, local: string, visitante: string, fecha: string) => {
@@ -183,15 +183,18 @@ describe("repaso de las actas de la temporada", () => {
     expect(new Set(deP1.map((a) => a.equipoId))).toEqual(new Set([santiso.id, rival.id]));
 
     const segunda = await avanzarRepasoActas(red, AHORA);
-    expect(segunda).toMatchObject({ paginas: 1, jugadores: 0, alineaciones: 1 });
+    expect(segunda).toMatchObject({ paginas: 1, jugadores: 0, alineaciones: 0, errores: [expect.stringContaining("cruce o la jornada")] });
     expect(
       (await db.select().from(s.ligaAlineaciones).where(eq(s.ligaAlineaciones.partidoId, p2.id)))
         .length,
-    ).toBeGreaterThan(0);
+    ).toBe(0);
+    // Un PDF ilegible se marca, un PDF de otro cruce sigue pendiente.
+    vi.mocked(red.pdf).mockResolvedValue(new Uint8Array());
+    expect(await avanzarRepasoActas(red, AHORA)).toMatchObject({ paginas: 1, errores: [] });
 
     // Al día: no se vuelve a pedir nada, tampoco lo que ya tenía alineaciones (903).
     expect(await avanzarRepasoActas(red, AHORA)).toMatchObject({ paginas: 0 });
-    expect(red.pedidas).toHaveLength(3);
+    expect(red.pdf).toHaveBeenCalledTimes(3);
     expect(await pendientesRepasoActas()).toEqual({
       jugadores: 0,
       alineacionesPropias: 0,
@@ -213,6 +216,23 @@ describe("repaso de las actas de la temporada", () => {
       .from(s.rfgfActas)
       .where(eq(s.rfgfActas.codActa, "901"));
     expect(acta).toMatchObject({ jugadoresEn: null });
+  });
+
+  it("excluye las actas en error y revisión, y rechaza el PDF de otra jornada", async () => {
+    const { p1 } = await sembrar();
+    const db = conexion.db;
+    await db.update(s.rfgfActas).set({ estado: "error" }).where(eq(s.rfgfActas.codActa, "902"));
+    await db.update(s.rfgfActas).set({ estado: "revisar" }).where(eq(s.rfgfActas.codActa, "903"));
+    await db.update(s.rfgfActas).set({ jugadoresEn: AHORA.toISOString() }).where(eq(s.rfgfActas.codActa, "901"));
+    await db.update(s.jornadas).set({ numero: 8 }).where(eq(s.jornadas.id, p1.jornadaId));
+    const { avanzarRepasoActas } = await import("./repaso-actas");
+    const red = descargador();
+    expect(await avanzarRepasoActas(red, AHORA)).toMatchObject({
+      paginas: 1, alineaciones: 0, errores: [expect.stringContaining("cruce o la jornada")],
+    });
+    const [acta] = await db.select().from(s.rfgfActas).where(eq(s.rfgfActas.codActa, "901"));
+    expect(acta!.alineacionesEn).toBeNull();
+    expect(red.pedidas[0]).toContain("CodActa=901");
   });
 
   it("no pide nada con otra operación con la federación en marcha", async () => {

@@ -1,7 +1,5 @@
 import "server-only";
 
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import {
   marcadorDeFichaPdf,
   parsearClasificacionPdf,
@@ -9,7 +7,7 @@ import {
   parsearJornadaPdf,
   type Ficha,
 } from "@santiso/actas";
-import { DIR_DATOS, schema, type Db } from "@santiso/db";
+import { schema, type Db } from "@santiso/db";
 import { aliasedTable, and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { enlazarActa } from "@/lib/actas/enlazar";
 import { actaDeFicha } from "@/lib/actas/ficha-a-acta";
@@ -106,9 +104,6 @@ export function jornadasJugadasRecientes(
   ].sort((a, b) => b - a);
 }
 
-/** Carpeta donde queda el PDF de un acta que hay que revisar a mano. */
-export const DIR_RFGF = path.join(DIR_DATOS, "rfgf");
-
 /** Hora local de pared con el formato de `partidos.fecha`. */
 export function horaLocal(ahora: Date): string {
   const dos = (n: number) => String(n).padStart(2, "0");
@@ -137,8 +132,8 @@ export type PartidoConEquipos = PartidoLocal & {
   arbitro: string | null;
 };
 
-export async function partidosDeCompeticion(competicionId: string): Promise<PartidoConEquipos[]> {
-  const { db } = await obtenerDb();
+export async function partidosDeCompeticion(competicionId: string, tx?: Transaccion): Promise<PartidoConEquipos[]> {
+  const db = tx ?? (await obtenerDb()).db;
   const local = aliasedTable(schema.equipos, "local");
   const visitante = aliasedTable(schema.equipos, "visitante");
   const filas = await db
@@ -264,8 +259,9 @@ export async function anotar(
   /** Solo una lectura completa acredita los eventos. */
   eventos = false,
   transaccion?: Transaccion,
+  alineacionesEn?: string,
 ) {
-  const valores = { competicionId, partidoId, estado, detalle: detalle.slice(0, 500), eventos };
+  const valores = { competicionId, partidoId, estado, detalle: detalle.slice(0, 500), eventos, ...(alineacionesEn && { alineacionesEn }) };
   const escribir = (conexion: Transaccion) => conexion
     .insert(schema.rfgfActas)
     .values({ codActa, ...valores })
@@ -466,22 +462,15 @@ type Transaccion = Parameters<
 export async function guardarAlineacionesDeLiga(
   partido: { id: string; equipos: { local: string; visitante: string } },
   ficha: Ficha,
-  tx?: Transaccion,
+  tx: Transaccion,
 ) {
   const alineados = alineacionesDeFicha(ficha).map(({ lado, ...alineado }) => ({
     partidoId: partido.id,
     equipoId: partido.equipos[lado],
     ...alineado,
   }));
-  const escribir = async (t: Transaccion) => {
-    await t
-      .delete(schema.ligaAlineaciones)
-      .where(eq(schema.ligaAlineaciones.partidoId, partido.id));
-    if (alineados.length) await t.insert(schema.ligaAlineaciones).values(alineados);
-  };
-  if (tx) return escribir(tx);
-  const { db } = await obtenerDb();
-  await db.transaction(escribir);
+  await tx.delete(schema.ligaAlineaciones).where(eq(schema.ligaAlineaciones.partidoId, partido.id));
+  if (alineados.length) await tx.insert(schema.ligaAlineaciones).values(alineados);
 }
 
 /**
@@ -531,17 +520,12 @@ export async function tratarActa(
     resumen.revisar.push(motivo);
     return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
   }
+  const alineacionesEn = ficha ? undefined : ahora.toISOString();
   if (!ficha) salida.aviso = `No pude leer sus goles y tarjetas (${tropiezo}).`;
   const leido = ficha?.marcador ?? (await marcadorDeFichaPdf(pdf).catch(() => null));
-  const dejarPdf = async () => {
-    await comprobarVinculoEnCurso((await obtenerDb()).db);
-    await mkdir(DIR_RFGF, { recursive: true });
-    await writeFile(path.join(DIR_RFGF, `${codActa}.pdf`), pdf);
-  };
   if (!leido) {
-    await dejarPdf();
     resumen.revisar.push(`${cruce}: no supe leer el marcador del PDF.`);
-    return anotar(codActa, competicion.id, partido.id, "revisar", "no supe leer el PDF");
+    return anotar(codActa, competicion.id, partido.id, "revisar", "no supe leer el PDF", false, undefined, alineacionesEn);
   }
   const [golesLocal, golesVisitante] = leido;
   const { db } = await obtenerDb();
@@ -576,6 +560,7 @@ export async function tratarActa(
       (completa ? "Acta leída. " : "Solo marcador. ") + `${golesLocal}–${golesVisitante}`,
       completa,
       tx,
+      alineacionesEn,
     );
   };
   if (
@@ -584,12 +569,11 @@ export async function tratarActa(
   ) {
     const motivo = "El marcador del acta no coincide con la corrección de jornada.";
     resumen.revisar.push(motivo);
-    return anotar(codActa, competicion.id, partido.id, "revisar", motivo);
+    return anotar(codActa, competicion.id, partido.id, "revisar", motivo, false, undefined, alineacionesEn);
   }
   if (!ficha && (partido.conActa || partido.conEventos || partido.pendiente || (partido.conMarcador && cambiado))) {
-    await dejarPdf();
     resumen.revisar.push(salida.aviso);
-    return anotar(codActa, competicion.id, partido.id, "revisar", salida.aviso);
+    return anotar(codActa, competicion.id, partido.id, "revisar", salida.aviso, false, undefined, alineacionesEn);
   }
   if (!partido.propio || !ficha) {
     await escribirConVinculo(db, (tx) => guardarPublicacion(tx, ficha !== null));
@@ -613,7 +597,6 @@ export async function tratarActa(
       await escribirConVinculo(db, (tx) => guardarPublicacion(tx, false));
       resumen.resultados += 1;
     }
-    await dejarPdf();
     const motivo = `no reconozco a ${dudas.join(", ")}`;
     resumen.revisar.push(`${cruce}: ${motivo}.`);
     return anotar(codActa, competicion.id, partido.id, "revisar", motivo);

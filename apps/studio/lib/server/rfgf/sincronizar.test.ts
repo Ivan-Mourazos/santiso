@@ -456,7 +456,7 @@ it("guarda sola el acta del Santiso cuando reconoce a todos, y no la vuelve a pe
   expect(pedidas.pdf).toHaveLength(1);
 });
 
-it("si no reconoce a un jugador guarda el marcador, no el acta, y deja el PDF para revisar", async () => {
+it("si no reconoce a un jugador guarda el marcador, no el acta, y deja la incidencia para revisar", async () => {
   const { s, competicionId, partidoId, sincronizarCompeticion, leer } = await preparar({
     sinJugador: true,
   });
@@ -477,7 +477,7 @@ it("si no reconoce a un jugador guarda el marcador, no el acta, y deja el PDF pa
   expect(await db.select().from(s.rfgfActas)).toMatchObject([
     { codActa: "901", estado: "revisar" },
   ]);
-  expect(existsSync(path.join(process.env.SANTISO_DATA_DIR!, "rfgf", "901.pdf"))).toBe(true);
+  expect(existsSync(path.join(process.env.SANTISO_DATA_DIR!, "rfgf", "901.pdf"))).toBe(false);
 
   // Un acta por revisar no se descarga otra vez en cada pasada.
   await sincronizarCompeticion(competicionId, descargador, AHORA);
@@ -1092,7 +1092,10 @@ it.each(["leida", "solo_marcador", "revisar"] as const)(
         .from(s.partidos)
         .innerJoin(s.jornadas, eq(s.jornadas.id, s.partidos.jornadaId)),
     ).toEqual([{ cobertura }]);
-    expect(await db.select().from(s.rfgfActas)).toMatchObject([{ eventos: cobertura === "leida" }]);
+    expect(await db.select().from(s.rfgfActas)).toMatchObject([{
+        eventos: cobertura === "leida",
+        ...(cobertura !== "leida" && { alineacionesEn: AHORA.toISOString() }),
+      }]);
     const { pantallaLiga } = await import("../consultas/liga");
     expect(await pantallaLiga(competicionId)).toMatchObject({
       partidosJugados: 1,
