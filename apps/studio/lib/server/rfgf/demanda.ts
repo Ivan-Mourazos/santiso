@@ -148,6 +148,8 @@ export async function traerJornada(
     try {
       await tratarJornada(numero, competicion.grupo, partidos, descargador, resumen, true, ahora, undefined, leerPagina);
     } catch (error) {
+      // Web caída o en pausa: aviso, y no se insiste con las actas.
+      if (error instanceof PausaFederacion) throw error;
       resumen.errores.push(`Jornada ${numero} (PDF): ${detalleError(error)}`);
     }
     resumen.actasTratadas = await tratarActasJornada(
