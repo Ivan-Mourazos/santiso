@@ -1,0 +1,39 @@
+/* Miniatura del jugador en Multas: foto recortada a 40 px, o su dorsal; la línea de color marca
+   su demarcación. Propia de Multas: la Plantilla ya no la tiene. */
+.escudete {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--relleno);
+  font: 600 var(--ui-text-base) var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.escudete img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.escudete[data-linea]::before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+}
+.escudete[data-linea="POR"]::before {
+  background: var(--linea-por);
+}
+.escudete[data-linea="DEF"]::before {
+  background: var(--linea-def);
+}
+.escudete[data-linea="MED"]::before {
+  background: var(--linea-med);
+}
+.escudete[data-linea="DEL"]::before {
+  background: var(--linea-del);
+}

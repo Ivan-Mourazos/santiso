@@ -1,12 +1,13 @@
 import { lineaDe } from "@/lib/cartel2/tactica";
 import { iniciales } from "@/lib/iniciales";
 import type { PersonaMulta } from "@/lib/multas/modelo";
-import styles from "../plantilla/Plantilla.module.css";
+import styles from "./EscudeteMultas.module.css";
 
 export function EscudeteMultas({ persona, nombre }: { persona?: PersonaMulta; nombre: string }) {
   return (
     <span
       className={styles.escudete}
+      data-escudete
       data-linea={lineaDe(persona?.posicion ?? null) ?? undefined}
       aria-hidden="true"
     >

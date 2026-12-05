@@ -48,6 +48,13 @@ test("poner una multa, cobrarla y gestionar gastos del bote a 360 px", async ({
     .getByRole("listitem");
   await expect(fila).toContainText("Non traer material: Peto, Medias 1ª");
   await expect(fila).toContainText("2,00 €");
+  // La miniatura de cada persona (foto o dorsal) mide 40 px: una foto nunca sale a tamaño real.
+  for (const caja of await multas.locator("[data-escudete]").all()) {
+    const medida = (await caja.boundingBox())!;
+    expect(Math.round(medida.width)).toBe(40);
+    expect(Math.round(medida.height)).toBe(40);
+  }
+  expect(await multas.locator("[data-escudete]").count()).toBeGreaterThan(0);
 
   // Cobrada: sale de «Pendientes» y entra en el bote.
   await fila.getByRole("button", { name: "Cobrar 2,00 €" }).click();
