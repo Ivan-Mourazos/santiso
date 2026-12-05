@@ -247,7 +247,7 @@ export async function comprobarCompeticionRfgf(competicionId: string) {
       true,
     );
     if (!resumen)
-      throw new ErrorDeVinculo(avisoRfgfOcupada() ?? "La competición no tiene un enlace vigente.");
+      throw new ErrorDeVinculo(avisoRfgfOcupada(true) ?? "La competición no tiene un enlace vigente.");
     return resumen;
   });
 }
@@ -269,7 +269,7 @@ export async function completarCompeticionRfgf(vinculo: Vinculo): Promise<Result
       true,
       vinculo,
     );
-    if (!r) throw new ErrorDeVinculo("No se pudo completar la competición con ese enlace.");
+    if (!r) throw new ErrorDeVinculo(avisoRfgfOcupada(true) ?? "No se pudo completar la competición con ese enlace.");
     if (r.errores.length) throw new ErrorDeVinculo(r.errores.join(" · "));
     const partes = [
       r.resultados ? `${r.resultados} resultado${r.resultados > 1 ? "s" : ""}` : "",

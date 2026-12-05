@@ -38,6 +38,7 @@ function frase(r: {
   resultados: number;
   actas: number;
   actasTratadas?: number;
+  pendiente?: boolean;
   crucesNuevos?: number;
   horarios: string[];
   revisar: string[];
@@ -49,6 +50,7 @@ function frase(r: {
     r.actasTratadas && `Actas tratadas: ${r.actasTratadas}`,
     r.actas && `Actas guardadas: ${r.actas}`,
     r.crucesNuevos && `Cruces nuevos: ${r.crucesNuevos}`,
+    r.pendiente && "Comprobación a medias.",
     ...r.horarios,
     ...r.revisar,
     ...(r.avisos ?? []),
@@ -73,7 +75,7 @@ function leerBorradores(): Record<string, string> {
 
 interface Props {
   categoria: string;
-  showToast: (msg: string, type?: "success" | "error") => void;
+  showToast: (msg: string, type?: "success" | "error" | "warning") => void;
 }
 
 export default function AdminFederacion({ categoria, showToast }: Props) {
@@ -146,14 +148,14 @@ export default function AdminFederacion({ categoria, showToast }: Props) {
   if (!pantalla) return <LoadingState title="Cargando Federación…" />;
   const { salud, competiciones, actualId, clubes, porDecidir, repaso } = pantalla;
   const actual = competiciones.find((c) => c.competicionId === actualId);
-  const ocupado = Boolean(tarea || salud.ocupado);
+  const ocupado = Boolean(tarea || (salud.ocupado && !salud.fondo));
   const actas = competiciones.flatMap((c) => c.revisar);
   const tablas = competiciones.filter((c) => c.diferencias.length);
   // Un aviso sin nada guardado no es un éxito: se enseña como problema, con lo parcial delante.
   const informar = (r: Parameters<typeof frase>[0]) => {
     const algoNuevo = r.resultados + r.actas + (r.actasTratadas ?? 0) + (r.crucesNuevos ?? 0) > 0;
     const problema = r.errores.length > 0 || (!algoNuevo && (r.avisos?.length ?? 0) > 0);
-    showToast(frase(r), problema ? "error" : "success");
+    showToast(frase(r), r.pendiente ? "warning" : problema ? "error" : "success");
   };
 
   return (
@@ -170,6 +172,14 @@ export default function AdminFederacion({ categoria, showToast }: Props) {
           <div>
             <dt>Federación</dt>
             <dd>{salud.ocupado ?? (tarea ? "En curso" : "Disponible")}</dd>
+          </div>
+          <div>
+            <dt>En cola</dt>
+            <dd>{salud.enCola}</dd>
+          </div>
+          <div>
+            <dt>Peticiones hoy</dt>
+            <dd>{salud.peticiones} de 1.500</dd>
           </div>
           <div>
             <dt>Último éxito</dt>
