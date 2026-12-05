@@ -110,18 +110,26 @@ export function jornadasSinEventos(partidos: readonly PartidoLocal[], ahora: str
   return [...jornadas].sort((a, b) => b - a).slice(0, JORNADAS_ATRASADAS);
 }
 
-/** Hora del día a la que se hace la comprobación diaria de la federación. */
-export const HORA_PASADA_DIARIA = 21;
+/** Reloj civil de la federación, también cuando el servidor usa otra zona. */
+const relojMadrid = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", hourCycle: "h23",
+});
 
-/**
- * Si toca la comprobación diaria. Se hace una al día, a partir de las 21:00: los martes ya ha
- * cerrado el plazo para cambiar horarios (20:00) y el fin de semana ya han acabado los partidos
- * de la tarde. Si el ordenador estaba apagado a esa hora, se hace en cuanto arranca. `ultima`
- * es la última comprobación de cualquier tipo, también la pedida a mano.
- */
+export function diaMadrid(fecha: Date): string {
+  return relojMadrid.format(fecha).slice(0, 10);
+}
+
+export function turnoMadrid(fecha: Date): string {
+  const dia = diaMadrid(fecha);
+  const hora = Number(relojMadrid.format(fecha).slice(-2));
+  if (hora >= 21) return dia + "T21";
+  if (hora >= 10) return dia + "T10";
+  const ayer = new Date(Date.parse(dia + "T12:00Z") - 86_400_000);
+  return ayer.toISOString().slice(0, 10) + "T21";
+}
+
+/** La última comprobación manual también cubre el turno abierto. */
 export function tocaPasadaDiaria(ahora: Date, ultima: Date | null): boolean {
-  const frontera = new Date(ahora);
-  frontera.setHours(HORA_PASADA_DIARIA, 0, 0, 0);
-  if (ahora < frontera) frontera.setDate(frontera.getDate() - 1);
-  return !ultima || ultima < frontera;
+  return !ultima || turnoMadrid(ultima) < turnoMadrid(ahora);
 }

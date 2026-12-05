@@ -25,7 +25,8 @@ beforeEach(async () => {
       ahora += ms;
     },
   });
-  vi.stubEnv("STUDIO_RFGF_RED", "1");
+  vi.stubEnv("STUDIO_RFGF_RED", "0");
+  vi.stubGlobal("santisoFixtureRfgf", red);
   vi.stubEnv("STUDIO_RFGF_AUTO", "0");
 });
 afterEach(() => {
@@ -44,6 +45,28 @@ it("comparte sesión y pausa incluso entre operaciones simultáneas, sin duplica
   await Promise.all([crearDescargador().html(url), crearDescargador().html(url)]);
   expect(tiempos).toEqual([0, 1500]);
   expect(red.mock.calls[1]?.[1]?.headers).toMatchObject({ cookie: "sesion=prueba" });
+});
+
+it("separa unidades de fondo 20 segundos y deja el botón a 1,5 segundos", async () => {
+  const tiempos: number[] = [];
+  red.mockImplementation(async () => { tiempos.push(ahora); return new Response("club"); });
+  await crearDescargador(1, true).html(url);
+  await crearDescargador(1, true).html(url);
+  await crearDescargador().html(url);
+  expect(tiempos).toEqual([0, 20_000, 21_500]);
+});
+
+it("persiste la cuota y la reinicia en la medianoche de Madrid", async () => {
+  ahora = Date.parse("2026-07-01T21:59:20Z");
+  await conexion.db.insert(schema.ajustes).values({ id: "rfgf:peticiones:2026-07-01", valor: 1499 });
+  red.mockImplementation(async () => new Response("club"));
+  await crearDescargador(1, true).html(url);
+  globalThis.santisoTransporteRfgf = undefined;
+  await expect(crearDescargador(1, true).html(url)).rejects.toThrow("Límite diario");
+  await crearDescargador().html(url);
+  ahora = Date.parse("2026-07-01T22:00:00Z");
+  await crearDescargador(1, true).html(url);
+  expect(red).toHaveBeenCalledTimes(3);
 });
 
 it("descuenta redirecciones y reintentos del presupuesto de la operación", async () => {
@@ -92,9 +115,9 @@ it("un PDF válido interrumpe la racha de fallos", async () => {
   expect(new TextDecoder().decode(await crearDescargador().pdf(url))).toBe("%PDF-2");
 });
 
-it("activar el programador por sí solo no da permiso de red", async () => {
+it("sin simulador se exige permiso de red", async () => {
   vi.stubEnv("STUDIO_RFGF_RED", "0");
-  vi.stubEnv("STUDIO_RFGF_AUTO", "1");
+  vi.stubGlobal("santisoFixtureRfgf", undefined);
   await expect(crearDescargador().html(url)).rejects.toThrow("desactivada");
   expect(red).not.toHaveBeenCalled();
 });

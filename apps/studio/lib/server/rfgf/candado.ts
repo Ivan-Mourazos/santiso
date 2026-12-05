@@ -1,4 +1,8 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const contexto = new AsyncLocalStorage<boolean>();
+export const comoFondo = <T>(tarea: () => Promise<T>) => contexto.run(true, tarea);
 
 export type OperacionRfgf =
   | "alta desde enlace"
@@ -21,6 +25,7 @@ interface ReservaRfgf {
   operacion: OperacionRfgf;
   competicionId: string | null;
   iniciadaEn: string;
+  liberacionFondo?: Promise<void>;
 }
 
 declare global {
@@ -29,7 +34,7 @@ declare global {
 
 export function avisoRfgfOcupada(): string | null {
   const activa = globalThis.santisoRedRfgfEnMarcha;
-  return activa ? `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}` : null;
+  return activa && !activa.liberacionFondo ? `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}` : null;
 }
 
 function horaMadrid(iso: string): string {
@@ -41,23 +46,37 @@ function horaMadrid(iso: string): string {
   }).format(new Date(iso));
 }
 
-/** Prueba y toma la reserva antes del primer await. La segunda operación nunca espera. */
+/** Los botones esperan una unidad de fondo. Dos operaciones manuales no se encolan. */
 export async function conCandadoRfgf<T, U>(
   operacion: OperacionRfgf,
   competicionId: string | null,
   tarea: () => Promise<T>,
   siOcupada: (aviso: string) => U,
 ): Promise<T | U> {
-  const aviso = avisoRfgfOcupada();
-  if (aviso) return siOcupada(aviso);
+  const fondo = contexto.getStore();
+  const activa = globalThis.santisoRedRfgfEnMarcha;
+  if (activa) {
+    const aviso = `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}`;
+    if (fondo || !activa.liberacionFondo) return siOcupada(aviso);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([activa.liberacionFondo, new Promise<void>((fin) => {
+        timer = setTimeout(fin, 90_000);
+      })]);
+    } finally { clearTimeout(timer); }
+    if (globalThis.santisoRedRfgfEnMarcha) return siOcupada(aviso);
+  }
+  let liberar: (() => void) | undefined;
   globalThis.santisoRedRfgfEnMarcha = {
     operacion,
     competicionId,
     iniciadaEn: new Date().toISOString(),
+    liberacionFondo: fondo ? new Promise<void>((fin) => { liberar = fin; }) : undefined,
   };
   try {
     return await tarea();
   } finally {
     globalThis.santisoRedRfgfEnMarcha = undefined;
+    liberar?.();
   }
 }

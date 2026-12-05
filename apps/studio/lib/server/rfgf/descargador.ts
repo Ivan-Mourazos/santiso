@@ -1,5 +1,7 @@
 import "server-only";
 
+import { obtenerDb } from "@/lib/server/db";
+import { PausaFederacion, PresupuestoAgotado, reservarPeticion } from "./cuota";
 import { guardarCorte } from "./salud";
 import { esEscudoCdnRfgf } from "@/lib/rfgf/jornada";
 
@@ -16,6 +18,7 @@ export interface DescargadorEscudos extends Pick<DescargadorRfgf, "html"> {
 /** Se identifica con su nombre: son consultas puntuales de un club, no un navegador. */
 const AGENTE = "UDSantisoStudio/1.0 (uso interno del club; consultas puntuales)";
 /** Pausa entre consultas: no hay prisa y así no se carga la web de la federación. */
+export const PAUSA_FONDO_MS = 20_000;
 const PAUSA_MS = 1500;
 const ESPERA_MS = 25_000;
 const MAXIMO_SALTOS = 6;
@@ -56,7 +59,7 @@ function nuevoTransporte() {
 }
 
 /** Cada operación recibe su contador. Sesión, cadencia y corte pertenecen al proceso. */
-export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & DescargadorEscudos {
+export function crearDescargador(presupuesto = PRESUPUESTO, fondo = false): DescargadorRfgf & DescargadorEscudos {
   const transporte = (globalThis.santisoTransporteRfgf ??= nuevoTransporte());
   const reloj = globalThis.santisoRelojRfgf ?? relojReal;
   let restantes = presupuesto;
@@ -88,11 +91,12 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
     if (!fixture && process.env.STUDIO_RFGF_RED !== "1")
       throw new Error("Red de la federación desactivada.");
     if (reloj.ahora() < transporte.corteHasta)
-      throw new Error("Descargas de la federación en pausa.");
-    if (restantes <= 0) throw new Error("Presupuesto de peticiones a la federación agotado.");
+      throw new PausaFederacion("Descargas de la federación en pausa.");
+    if (restantes <= 0) throw new PresupuestoAgotado("Presupuesto de peticiones a la federación agotado.");
     restantes--;
-    const espera = transporte.ultima + PAUSA_MS - reloj.ahora();
+    const espera = transporte.ultima + (fondo ? PAUSA_FONDO_MS : PAUSA_MS) - reloj.ahora();
     if (espera > 0) await reloj.esperar(espera);
+    if (fondo) await reservarPeticion((await obtenerDb()).db, new Date(reloj.ahora()));
     transporte.ultima = reloj.ahora();
 
     const consultar: (url: URL, init: RequestInit) => Promise<Response> = fixture ?? fetch;
@@ -126,6 +130,7 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
     if (!respuesta.ok) {
       if (respuesta.status === 429 || respuesta.status === 503) await cortar(`HTTP ${respuesta.status}`);
       await respuesta.body?.cancel();
+      if (respuesta.status === 429 || respuesta.status === 503) throw new PausaFederacion(`La federación respondió ${respuesta.status}. Descargas en pausa.`);
       throw new Error(`La federación respondió ${respuesta.status}.`);
     }
     return respuesta;
@@ -192,7 +197,7 @@ export function crearDescargador(presupuesto = PRESUPUESTO): DescargadorRfgf & D
           }
           if (++transporte.fallosPdf >= 2) {
             await cortar("Dos respuestas consecutivas sin PDF.");
-            throw new Error(
+            throw new PausaFederacion(
               "La federación no devolvió un PDF dos veces seguidas. Descargas en pausa.",
             );
           }

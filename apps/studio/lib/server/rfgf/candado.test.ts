@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { avisoRfgfOcupada, conCandadoRfgf, type OperacionRfgf } from "./candado";
+import { comoFondo, avisoRfgfOcupada, conCandadoRfgf, type OperacionRfgf } from "./candado";
 
 afterEach(() => vi.useRealTimers());
 
@@ -43,6 +43,18 @@ it("identifica al titular y rechaza otra operación en cuanto llega", async () =
     await primera;
   }
   expect(avisoRfgfOcupada()).toBeNull();
+});
+
+it("el botón que llega durante una unidad entra al liberarse la reserva", async () => {
+  let liberar!: () => void;
+  const fondo = comoFondo(() => conCandadoRfgf("repaso de actas", null,
+    () => new Promise<void>(fin => { liberar = fin; }), () => "ocupada"));
+  const tarea = vi.fn(async () => "hecho");
+  const boton = conCandadoRfgf("traer acta", null, tarea, () => "ocupada");
+  expect(tarea).not.toHaveBeenCalled();
+  liberar();
+  await fondo;
+  expect(await boton).toBe("hecho");
 });
 
 it("libera la reserva si falla la tarea y permite adquirirla de nuevo", async () => {
