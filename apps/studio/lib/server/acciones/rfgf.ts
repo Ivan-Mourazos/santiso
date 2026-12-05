@@ -24,6 +24,7 @@ import {
   traerActa,
   traerActaPorCodigo,
   traerCifrasDeJugadorSinCandado,
+  traerJornada,
   type ResumenPeticionRfgf,
 } from "@/lib/server/rfgf/demanda";
 import { contarEscudosPropuestos } from "@/lib/server/rfgf/escudos";
@@ -302,6 +303,18 @@ export async function reintentarActaRfgf(codActa: string): Promise<Resultado<Res
     acta.partidoId
       ? traerActa(acta.competicionId, acta.partidoId, crearDescargador())
       : traerActaPorCodigo(acta.competicionId, codActa, crearDescargador()),
+  );
+}
+
+/** Toda la jornada de una vez desde Liga, para ir viendo los partidos según acaban. */
+export async function traerJornadaRfgf(
+  competicionId: string,
+  numero: number,
+): Promise<Resultado<ResumenPeticionRfgf>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
+  return capturar("No se pudo traer la jornada de la federación.", () =>
+    traerJornada(competicionId, numero, crearDescargador()),
   );
 }
 

@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation
 import { agruparPartidosJornada, textoMinuto } from "@/lib/liga/partidos-orden";
 import { cargarPartidosLiga, ubicarPartido } from "@/lib/server/acciones/liga";
 import { TraerPartidoRfgf } from "../federacion/TraerPartidoRfgf";
+import { TraerJornadaRfgf } from "../federacion/TraerJornadaRfgf";
 import type { PartidoDeLiga, PartidosDeLiga } from "@/lib/server/consultas/partidos-liga";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
@@ -231,7 +232,7 @@ function FilaPartido({
   const rotulo = rotuloInterrupcion(p.estado, p.federacion);
   const senior = competicion.categoria === "Senior";
   const puedeAbrirDirecto = propio && senior;
-  const puedeTraer = senior && competicion.enlazada && acceso?.rol !== "tecnico";
+  const puedeTraer = competicion.enlazada && acceso?.rol !== "tecnico";
   const goles = p.eventos.filter((e) => e.tipo === "gol" || e.tipo === "gol_propia");
   const tarjetas = p.eventos.filter((e) => e.tipo !== "gol" && e.tipo !== "gol_propia");
   const resultado = marcadorDe(p);
@@ -481,7 +482,7 @@ function FilaPartido({
  * despliegan en el sitio (una abierta a la vez); el nuestro, el primero.
  */
 export default function AdminPartidos({ categoria }: { categoria: string }) {
-  const { params, setParams } = useStudio();
+  const { params, setParams, acceso } = useStudio();
   const competicionPedida = params.get("competicion");
   const temporadaPedida = params.get("temporada");
   const categoriaPedida = params.get("categoria");
@@ -729,6 +730,18 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
                 <button type="button" className={styles.volver} onClick={() => ir(datos.actual!)}>
                   Ir a la actual
                 </button>
+              </>
+            )}
+            {datos.competicion.enlazada && datos.numero !== null && acceso?.rol !== "tecnico" && (
+              <>
+                {" · "}
+                <TraerJornadaRfgf
+                  key={`${datos.competicion.id}-${datos.numero}`}
+                  className={styles.volver}
+                  competicionId={datos.competicion.id}
+                  numero={datos.numero}
+                  onNovedades={() => cargar(selectedCompetitionId, datos.numero)}
+                />
               </>
             )}
           </span>
