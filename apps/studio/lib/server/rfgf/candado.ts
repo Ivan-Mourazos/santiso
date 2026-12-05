@@ -32,9 +32,11 @@ declare global {
   var santisoRedRfgfEnMarcha: Readonly<ReservaRfgf> | undefined;
 }
 
-export function avisoRfgfOcupada(): string | null {
+export function avisoRfgfOcupada(incluirFondo = false): string | null {
   const activa = globalThis.santisoRedRfgfEnMarcha;
-  return activa && !activa.liberacionFondo ? `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}` : null;
+  return activa && (incluirFondo || !activa.liberacionFondo)
+    ? `Ocupada: ${activa.operacion} desde las ${horaMadrid(activa.iniciadaEn)}`
+    : null;
 }
 
 function horaMadrid(iso: string): string {
@@ -60,18 +62,27 @@ export async function conCandadoRfgf<T, U>(
     if (fondo || !activa.liberacionFondo) return siOcupada(aviso);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([activa.liberacionFondo, new Promise<void>((fin) => {
-        timer = setTimeout(fin, 90_000);
-      })]);
-    } finally { clearTimeout(timer); }
-    if (globalThis.santisoRedRfgfEnMarcha) return siOcupada(aviso);
+      await Promise.race([
+        activa.liberacionFondo,
+        new Promise<void>((fin) => {
+          timer = setTimeout(fin, 90_000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (globalThis.santisoRedRfgfEnMarcha) return siOcupada(avisoRfgfOcupada(true) ?? aviso);
   }
   let liberar: (() => void) | undefined;
   globalThis.santisoRedRfgfEnMarcha = {
     operacion,
     competicionId,
     iniciadaEn: new Date().toISOString(),
-    liberacionFondo: fondo ? new Promise<void>((fin) => { liberar = fin; }) : undefined,
+    liberacionFondo: fondo
+      ? new Promise<void>((fin) => {
+          liberar = fin;
+        })
+      : undefined,
   };
   try {
     return await tarea();

@@ -56,6 +56,14 @@ it("separa unidades de fondo 20 segundos y deja el botón a 1,5 segundos", async
   expect(tiempos).toEqual([0, 20_000, 21_500]);
 });
 
+it("continúa la redirección interrumpida por el presupuesto del tramo", async () => {
+  red.mockResolvedValueOnce(Response.redirect(url + "/destino"));
+  red.mockResolvedValueOnce(new Response("club"));
+  await expect(crearDescargador(1, true).html(url)).rejects.toThrow("Presupuesto");
+  expect(await crearDescargador(1, true).html(url)).toBe("club");
+  expect(red.mock.calls.map(([url]) => String(url))).toEqual([url, url + "/destino"]);
+});
+
 it("persiste la cuota y la reinicia en la medianoche de Madrid", async () => {
   ahora = Date.parse("2026-07-01T21:59:20Z");
   await conexion.db.insert(schema.ajustes).values({ id: "rfgf:peticiones:2026-07-01", valor: 1499 });

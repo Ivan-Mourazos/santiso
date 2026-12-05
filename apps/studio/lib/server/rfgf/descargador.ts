@@ -51,6 +51,7 @@ const relojReal: RelojRfgf = {
 function nuevoTransporte() {
   return {
     galletas: new Map<string, string>(),
+    redireccionesPendientes: new Map<string, { destino: string; saltos: number; fecha: number }>(),
     ultima: -Infinity,
     corteHasta: 0,
     fallosPdf: 0,
@@ -59,7 +60,10 @@ function nuevoTransporte() {
 }
 
 /** Cada operación recibe su contador. Sesión, cadencia y corte pertenecen al proceso. */
-export function crearDescargador(presupuesto = PRESUPUESTO, fondo = false): DescargadorRfgf & DescargadorEscudos {
+export function crearDescargador(
+  presupuesto = PRESUPUESTO,
+  fondo = false,
+): DescargadorRfgf & DescargadorEscudos {
   const transporte = (globalThis.santisoTransporteRfgf ??= nuevoTransporte());
   const reloj = globalThis.santisoRelojRfgf ?? relojReal;
   let restantes = presupuesto;
@@ -81,7 +85,12 @@ export function crearDescargador(presupuesto = PRESUPUESTO, fondo = false): Desc
     await guardarCorte(inicio, transporte.corteHasta, motivo);
   }
 
-  async function pedir(direccion: string, saltos = 0, imagen = false): Promise<Response> {
+  async function pedir(
+    direccion: string,
+    saltos: number,
+    imagen: boolean,
+    origen: string,
+  ): Promise<Response> {
     const url = new URL(direccion);
     const federacion = esDeLaFederacion(url);
     if (!federacion && !(imagen && esEscudoCdnRfgf(url))) {
@@ -92,7 +101,15 @@ export function crearDescargador(presupuesto = PRESUPUESTO, fondo = false): Desc
       throw new Error("Red de la federación desactivada.");
     if (reloj.ahora() < transporte.corteHasta)
       throw new PausaFederacion("Descargas de la federación en pausa.");
-    if (restantes <= 0) throw new PresupuestoAgotado("Presupuesto de peticiones a la federación agotado.");
+    if (restantes <= 0) {
+      if (fondo && saltos)
+        transporte.redireccionesPendientes.set(origen, {
+          destino: direccion,
+          saltos,
+          fecha: reloj.ahora(),
+        });
+      throw new PresupuestoAgotado("Presupuesto de peticiones a la federación agotado.");
+    }
     restantes--;
     const espera = transporte.ultima + (fondo ? PAUSA_FONDO_MS : PAUSA_MS) - reloj.ahora();
     if (espera > 0) await reloj.esperar(espera);
@@ -125,26 +142,39 @@ export function crearDescargador(presupuesto = PRESUPUESTO, fondo = false): Desc
       await respuesta.body?.cancel();
       const destino = respuesta.headers.get("location");
       if (!destino || saltos >= MAXIMO_SALTOS) throw new Error("Redirección sin salida.");
-      return pedir(new URL(destino, url).href, saltos + 1, imagen);
+      return pedir(new URL(destino, url).href, saltos + 1, imagen, origen);
     }
     if (!respuesta.ok) {
-      if (respuesta.status === 429 || respuesta.status === 503) await cortar(`HTTP ${respuesta.status}`);
+      if (respuesta.status === 429 || respuesta.status === 503)
+        await cortar(`HTTP ${respuesta.status}`);
       await respuesta.body?.cancel();
-      if (respuesta.status === 429 || respuesta.status === 503) throw new PausaFederacion(`La federación respondió ${respuesta.status}. Descargas en pausa.`);
+      if (respuesta.status === 429 || respuesta.status === 503)
+        throw new PausaFederacion(
+          `La federación respondió ${respuesta.status}. Descargas en pausa.`,
+        );
       throw new Error(`La federación respondió ${respuesta.status}.`);
     }
     return respuesta;
   }
 
+  function iniciar(url: string, imagen = false) {
+    const clave = (imagen ? "imagen:" : "pagina:") + url;
+    const pendiente = fondo && transporte.redireccionesPendientes.get(clave);
+    if (pendiente) transporte.redireccionesPendientes.delete(clave);
+    if (pendiente && reloj.ahora() - pendiente.fecha < CORTE_MS)
+      return pedir(pendiente.destino, pendiente.saltos, imagen, clave);
+    return pedir(url, 0, imagen, clave);
+  }
+
   async function cuerpo(url: string) {
-    const respuesta = await pedir(url);
+    const respuesta = await iniciar(url);
     const bytes = new Uint8Array(await respuesta.arrayBuffer());
     if (bytes.length > MAXIMO_BYTES) throw new Error("Respuesta demasiado grande.");
     return { bytes, conCookie: respuesta.headers.has("set-cookie") };
   }
 
   async function imagen(url: string) {
-    const respuesta = await pedir(url, 0, true);
+    const respuesta = await iniciar(url, true);
     const maximo = 2 * 1024 * 1024;
     if (!respuesta.headers.get("content-type")?.toLowerCase().startsWith("image/")) {
       await respuesta.body?.cancel();

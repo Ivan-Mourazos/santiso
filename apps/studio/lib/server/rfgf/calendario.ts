@@ -1,4 +1,5 @@
 import "server-only";
+import { PausaFederacion } from "./cuota";
 
 import {
   catalogoDeCalendarioPdf,
@@ -96,6 +97,7 @@ export async function leerCalendarioFederacion(
 ): Promise<Calendario> {
   let falloPdf: unknown = null;
   const pdf = await descargador.pdf(urlCalendarioPdf(grupo)).catch((error: unknown) => {
+    if (error instanceof PausaFederacion) throw error;
     falloPdf = error;
     return null;
   });

@@ -13,6 +13,7 @@ import { exigirSesion } from "@/lib/server/db";
 import { guardarImagen, resolverRutaMedia, type CarpetaMedia } from "@/lib/server/media";
 import { exito, fallo } from "@/lib/resultado";
 import { direccionesEscudo } from "@/lib/rfgf/jornada";
+import { PausaFederacion } from "./cuota";
 import { conCandadoRfgf } from "./candado";
 import type { DescargadorEscudos } from "./descargador";
 import { dibujarEscudoGenerico } from "./escudo-generico";
@@ -364,12 +365,13 @@ export async function descargarEscudos(
   d: DescargadorEscudos,
   codTemporada: string,
   raiz = DIR_MEDIA,
+  maximo = 2,
 ) {
   await exigirSesion();
   return conCandadoRfgf(
     "traer escudos",
     null,
-    () => descargarEscudosSinCandado(db, d, codTemporada, raiz),
+    () => descargarEscudosSinCandado(db, d, codTemporada, raiz, maximo),
     (aviso) => aviso,
   );
 }
@@ -379,10 +381,11 @@ async function descargarEscudosSinCandado(
   d: DescargadorEscudos,
   codTemporada: string,
   raiz: string,
+  maximo: number,
 ) {
   await resolverEscudosHermanos(db);
   await cerrarSustitucionesSinGenerico(db);
-  const pendientes = await clubesSinOriginal(db);
+  const pendientes = (await clubesSinOriginal(db)).slice(0, maximo);
   const urls = await urlsDeJornada(db, pendientes);
   for (const clubCodigo of pendientes) {
     const jornada = urls.get(clubCodigo);
@@ -427,6 +430,7 @@ async function descargarEscudosSinCandado(
       }
       originalUrl = direccion;
     } catch (causa) {
+      if (causa instanceof PausaFederacion) throw causa;
       error = mensaje(causa, "No se pudo descargar o guardar el escudo de la federación.");
     }
     let registrado = false;
@@ -484,6 +488,7 @@ async function descargarEscudosSinCandado(
         await rm(rutaMedia(archivoNuevo, raiz), { force: true });
     }
   }
+  return pendientes.length;
 }
 
 function procesoVivo(pid: number | null) {
@@ -629,6 +634,7 @@ export async function generarSiguienteEscudo(
   } finally {
     if (!guardado && propuesto) await rm(rutaMedia(propuesto, raiz), { force: true });
   }
+  return true;
 }
 
 const mismaVersion = (fila: Pick<Escudo, "clubCodigo" | "actualizadoEn">) =>

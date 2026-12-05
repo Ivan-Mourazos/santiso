@@ -1,4 +1,5 @@
 import "server-only";
+import { PausaFederacion } from "./cuota";
 
 import {
   codigoDeTemporada,
@@ -290,6 +291,7 @@ async function leerPartido(p: Partido, grupo: Grupo, descargador: DescargadorRfg
         .where(filtro);
     }
   } catch (error) {
+    if (error instanceof PausaFederacion) throw error;
     await db
       .update(tabla)
       .set({
@@ -340,6 +342,7 @@ export async function avanzarPartidosHistoricosSinCandado(
         try {
           await descubrirPartidos(grupo, descargador, ahora.toISOString());
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           gruposFallidos.push(grupo.codGrupo);
           await db
             .update(grupos)

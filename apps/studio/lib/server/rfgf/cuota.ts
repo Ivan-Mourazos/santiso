@@ -9,7 +9,10 @@ export class PresupuestoAgotado extends PausaFederacion {}
 const clave = (ahora: Date) => "rfgf:peticiones:" + diaMadrid(ahora);
 
 export async function peticionesHoy(db: Db, ahora: Date) {
-  const [fila] = await db.select().from(schema.ajustes).where(eq(schema.ajustes.id, clave(ahora)));
+  const [fila] = await db
+    .select()
+    .from(schema.ajustes)
+    .where(eq(schema.ajustes.id, clave(ahora)));
   return Number(fila?.valor ?? 0);
 }
 
@@ -21,7 +24,9 @@ export async function reservarPeticion(db: Db, ahora: Date) {
     if (!Number.isSafeInteger(total) || total >= LIMITE_DIARIO)
       throw new PausaFederacion("Límite diario de peticiones de fondo.");
     const valor = total + 1;
-    await tx.insert(schema.ajustes).values({ id, valor })
+    await tx
+      .insert(schema.ajustes)
+      .values({ id, valor })
       .onConflictDoUpdate({ target: schema.ajustes.id, set: { valor } });
   });
 }

@@ -7,6 +7,7 @@ import { grupoDeEnlace, urlActaPdf } from "@/lib/rfgf/enlace";
 import { partidoDeActa } from "@/lib/rfgf/plan";
 import { ErrorDeVinculo, conVinculo, escribirConVinculo } from "./vinculo";
 import { obtenerDb } from "@/lib/server/db";
+import { PausaFederacion } from "./cuota";
 import { conCandadoRfgf } from "./candado";
 import type { DescargadorRfgf } from "./descargador";
 import { apuntarJugadoresDeActa } from "./jugadores";
@@ -199,6 +200,7 @@ export async function avanzarRepasoActas(
             }
           });
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           // Conserva la tarea pendiente y da paso a las demás.
           resumen.errores.push(
             `Acta ${acta.codActa}: ${error instanceof Error ? error.message : "fallo desconocido"}`,

@@ -19,6 +19,7 @@ import {
 import { filasDeHistorial, normalizarTemporada, textoDeHistorial } from "@/lib/plantilla/historial";
 import { obtenerDb } from "@/lib/server/db";
 import type { DescargadorRfgf } from "@/lib/server/rfgf/descargador";
+import { PausaFederacion } from "./cuota";
 import { conCandadoRfgf } from "./candado";
 import {
   avanzarPartidosHistoricosSinCandado,
@@ -197,6 +198,7 @@ async function prepararGrupo(
         )
       : [];
   } catch (error) {
+    if (error instanceof PausaFederacion) throw error;
     opciones.errores.push(
       `${grupo.temporada} ${grupo.competicion}: ${error instanceof Error ? error.message : "fallo desconocido"}`,
     );
@@ -316,6 +318,7 @@ async function leerUno(
       await descargador.html(urlEstadisticasJugador(pendiente.codigo, pendiente.codActa)),
     );
   } catch (error) {
+    if (error instanceof PausaFederacion) throw error;
     // No se inventan cifras ni se da por leído. Pasa detrás de los demás en la próxima tanda.
     opciones.errores.push(
       `${pendiente.temporada}, jugador ${pendiente.codigo}: ${error instanceof Error ? error.message : "fallo desconocido"}`,

@@ -1,4 +1,5 @@
 import "server-only";
+import { PausaFederacion } from "./cuota";
 import { ClasificacionVacia, parsearCalendarioWeb, parsearClasificacionPdf } from "@santiso/actas";
 import { schema as s } from "@santiso/db";
 import { esEquipoPropio, normalizarNombreEquipo } from "@santiso/domain";
@@ -53,6 +54,7 @@ export async function avanzarClasificacionesSinCandado(
       try {
         html = await d.html(urlCalendarioWeb(enlace));
       } catch (e) {
+        if (e instanceof PausaFederacion) throw e;
         await red(e);
         continue;
       }
@@ -97,6 +99,7 @@ export async function avanzarClasificacionesSinCandado(
     } catch (e) {
       if (mensaje(e) === "La federación no devolvió un PDF.")
         await actualizar({ estado: "sin_datos", aviso: mensaje(e) });
+      else if (e instanceof PausaFederacion) throw e;
       else await red(e);
       continue;
     }
