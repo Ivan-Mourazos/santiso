@@ -16,6 +16,8 @@ test("portada: salud, acción por competición y borradores independientes", asy
       await page.reload();
       await expect(comprobar).toBeVisible();
       await expect(page.getByRole("heading", { name: "Salud de la sincronización" })).toBeVisible();
+      await expect(page.getByText("En cola", { exact: true })).toBeVisible();
+      await expect(page.getByText("0 de 1.500", { exact: true })).toBeVisible();
       await expect(page.getByText("Desactivado", { exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,

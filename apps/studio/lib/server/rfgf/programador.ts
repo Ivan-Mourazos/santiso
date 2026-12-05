@@ -1,12 +1,14 @@
+/**
+ * Una unidad por vuelta, con prioridad para las peticiones del usuario entre reservas.
+ * El plan persistente de competiciones y partidos está en cola.ts. El transporte descuenta
+ * también reintentos y redirecciones de la cuota del día civil de Madrid.
+ */
 import "server-only";
-
 import { comoSistema, obtenerDb } from "@/lib/server/db";
 import { temporadaActiva } from "@/lib/server/temporada";
-import { crearDescargador } from "./descargador";
+import { crearDescargador, PAUSA_FONDO_MS } from "./descargador";
 import { traerClubesSiToca } from "./clubes";
-import { avanzarHistorico } from "./historico";
 import { avanzarRepasoActas } from "./repaso-actas";
-import { sincronizarTodo } from "./sincronizar";
 import {
   codigoTemporadaEscudos,
   descargarEscudos,
@@ -14,24 +16,16 @@ import {
   recuperarEscudosHuerfanos,
 } from "./escudos";
 import { generadorCodex } from "./generador-escudos";
+import { comoFondo } from "./candado";
+import { planCola, PRIORIDAD_REPASO, trabajarUnidad } from "./cola";
+import { LIMITE_DIARIO, PausaFederacion, peticionesHoy } from "./cuota";
 
-/** Cada cuánto se mira el reloj para ver si ya toca la comprobación del día. */
-const CADA_MS = 10 * 60_000;
+const REPOSO = 600_000;
 
 declare global {
-  var santisoProgramadorRfgf: ReturnType<typeof setInterval> | undefined;
+  var santisoProgramadorRfgf: ReturnType<typeof setTimeout> | undefined;
 }
 
-/**
- * Comprobación diaria de la federación, a partir de las 21:00 (ver `tocaPasadaDiaria`). Lo
- * que la federación publica no cambia de una hora para otra, y cuantas menos descargas, mejor:
- * quien quiera los datos antes tiene «Comprobar ahora» en el panel de Jornada.
- *
- * En el mismo tic, dos páginas de repaso (lo que falta de las actas de esta temporada y, con
- * eso al día, las temporadas pasadas) y, una vez por semana, el listado de clubes.
- *
- * Necesita tanto automatización como permiso de red en la copia de uso diario.
- */
 export function iniciarProgramadorRfgf() {
   if (
     process.env.STUDIO_RFGF_AUTO !== "1" ||
@@ -39,73 +33,71 @@ export function iniciarProgramadorRfgf() {
     globalThis.santisoProgramadorRfgf
   )
     return;
-  let comprobando = false;
-  const comprobar = async () => {
-    try {
-      // No viene de ninguna petición: se ejecuta como el propio servidor.
-      const resumenes = await comoSistema(() => sincronizarTodo(crearDescargador(), new Date()));
-      for (const r of resumenes) {
-        if (r.actas || r.resultados || r.horarios.length || r.revisar.length || r.errores.length) {
-          console.info(
-            `[rfgf] ${r.competicion}: ${r.actas} actas, ${r.resultados} resultados, ${r.horarios.length} horarios, ${r.revisar.length} por revisar, ${r.errores.length} errores`,
-          );
-        }
-      }
-    } catch (error) {
-      console.error("[rfgf] La comprobación falló.", error);
-    }
-    // Aparte, dos páginas por tic: primero lo que falta de las actas de esta temporada
-    // (jugadores del club y alineaciones); cuando eso está al día, las temporadas pasadas.
-    let repasadas = 0;
-    try {
-      const repaso = await comoSistema(() => avanzarRepasoActas(crearDescargador(), new Date()));
-      repasadas = repaso.paginas;
-      if (repaso.jugadores || repaso.alineaciones || repaso.errores.length) {
-        console.info(
-          `[rfgf] Repaso de actas: ${repaso.jugadores} con jugadores, ${repaso.alineaciones} con alineaciones, ${repaso.errores.length} errores`,
-        );
-      }
-    } catch (error) {
-      console.error("[rfgf] El repaso de actas falló.", error);
-    }
-    if (!repasadas) {
-      try {
-        await comoSistema(() => avanzarHistorico(crearDescargador(), new Date()));
-      } catch (error) {
-        console.error("[rfgf] El repaso de temporadas pasadas falló.", error);
-      }
-    }
-    // Y una vez por semana, el listado de clubes (una sola petición): datos y colores de cada rival.
-    try {
-      const clubes = await comoSistema(() => traerClubesSiToca(crearDescargador(), new Date()));
-      if (clubes?.clubes) {
-        console.info(
-          `[rfgf] Clubes: ${clubes.clubes} leídos, ${clubes.enlazados} equipos enlazados, ${clubes.colores} con colores, ${clubes.dudosos.length} por elegir`,
-        );
-      }
-    } catch (error) {
-      console.error("[rfgf] El listado de clubes falló.", error);
-    }
-
+  const proximas = [0, 0, 0, 0];
+  async function unidad() {
     const { db } = await obtenerDb();
-    await recuperarEscudosHuerfanos(db);
-    const temporada = await temporadaActiva();
-    const codigo = temporada && codigoTemporadaEscudos(temporada.nombre);
-    if (codigo) await descargarEscudos(db, crearDescargador(), codigo);
-    await generarSiguienteEscudo(db, process.env.STUDIO_ESCUDOS_IA === "1" ? generadorCodex : null);
-  };
-  const pasar = async () => {
-    if (comprobando) return;
-    comprobando = true;
-    try {
-      await comoSistema(comprobar);
-    } catch (error) {
-      console.error("[rfgf] Falló el repaso de escudos.", error);
-    } finally {
-      comprobando = false;
+    const ahora = new Date();
+    if (
+      (await peticionesHoy(db, ahora)) >= LIMITE_DIARIO ||
+      (globalThis.santisoTransporteRfgf?.corteHasta ?? 0) > ahora.getTime()
+    )
+      return REPOSO;
+    const [primera] = await planCola(db, ahora);
+    if (primera && primera.prioridad < PRIORIDAD_REPASO) {
+      await trabajarUnidad(db, primera, ahora);
+      return PAUSA_FONDO_MS;
     }
-  };
-  globalThis.santisoProgramadorRfgf = setInterval(() => void pasar(), CADA_MS);
-  // La primera, al minuto de arrancar: que el servidor esté ya atendiendo.
-  setTimeout(() => void pasar(), 60_000);
+    const red = crearDescargador(3, true);
+    const tareas = [
+      async () => {
+        const repaso = await avanzarRepasoActas(red, ahora, 1);
+        if (repaso.paginas && !repaso.errores.length)
+          proximas[0] = ahora.getTime() + PAUSA_FONDO_MS;
+        return repaso.paginas > 0;
+      },
+      async () => !!(await traerClubesSiToca(red, ahora)),
+      async () => {
+        const temporada = await temporadaActiva();
+        const codigo = temporada && codigoTemporadaEscudos(temporada.nombre);
+        if (!codigo) return false;
+        const descargados = await descargarEscudos(db, red, codigo, undefined, 1);
+        return typeof descargados === "number" && descargados > 0;
+      },
+      async () => {
+        await recuperarEscudosHuerfanos(db);
+        return Boolean(
+          await generarSiguienteEscudo(
+            db,
+            process.env.STUDIO_ESCUDOS_IA === "1" ? generadorCodex : null,
+          ),
+        );
+      },
+    ];
+    for (const [i, tarea] of tareas.entries()) {
+      if (proximas[i]! > ahora.getTime()) continue;
+      proximas[i] = ahora.getTime() + REPOSO;
+      if (await tarea()) {
+        // Un original o una generación por unidad mientras aún queden escudos.
+        if (i === 2 || i === 3) proximas[i] = ahora.getTime() + PAUSA_FONDO_MS;
+        return PAUSA_FONDO_MS;
+      }
+    }
+    if (primera) {
+      await trabajarUnidad(db, primera, ahora);
+      return PAUSA_FONDO_MS;
+    }
+    return REPOSO;
+  }
+  async function pasar() {
+    let espera = REPOSO;
+    try {
+      espera = await comoSistema(() => comoFondo(unidad));
+    } catch (error) {
+      if (!(error instanceof PausaFederacion))
+        console.error("[rfgf] Falló una unidad de la cola.", error);
+    } finally {
+      globalThis.santisoProgramadorRfgf = setTimeout(() => void pasar(), espera);
+    }
+  }
+  globalThis.santisoProgramadorRfgf = setTimeout(() => void pasar(), 60_000);
 }

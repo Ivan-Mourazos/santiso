@@ -112,12 +112,13 @@ describe("horarios de la federación", () => {
     expect(jornadasSinEventos(partidos, "2026-10-12T22:00", true)).toEqual([6, 4]);
   });
 
-  it("la comprobación diaria se hace una vez, a partir de las 21:00", () => {
-    const el = (dia: number, hora: number, minuto = 0) => new Date(2026, 9, dia, hora, minuto);
+  it("la comprobación diaria se hace a las 10:00 y 21:00 de Madrid", () => {
+    const el = (dia: number, hora: number, minuto = 0) => new Date(Date.UTC(2026, 9, dia, hora - 2, minuto));
     // Nunca se miró: toca.
     expect(tocaPasadaDiaria(el(13, 10), null)).toBe(true);
-    // Hecha ayer a las 21:05: hoy no toca hasta las 21:00.
-    expect(tocaPasadaDiaria(el(13, 20, 59), el(12, 21, 5))).toBe(false);
+    expect(tocaPasadaDiaria(el(13, 9, 59), el(12, 21, 5))).toBe(false);
+    expect(tocaPasadaDiaria(el(13, 10), el(12, 21, 5))).toBe(true);
+    expect(tocaPasadaDiaria(el(13, 20, 59), el(13, 10))).toBe(false);
     expect(tocaPasadaDiaria(el(13, 21, 0), el(12, 21, 5))).toBe(true);
     // Ya hecha hoy después de las 21:00: no se repite.
     expect(tocaPasadaDiaria(el(13, 23), el(13, 21, 10))).toBe(false);

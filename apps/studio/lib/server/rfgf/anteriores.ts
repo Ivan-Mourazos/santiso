@@ -1,3 +1,4 @@
+import { PausaFederacion } from "./cuota";
 import {
   codigoDeTemporada,
   gruposDeEquipoHtml,
@@ -250,6 +251,7 @@ export async function avanzarAnterioresSinCandado(d: DescargadorRfgf, ahora: Dat
             })
             .where(eq(s.rfgfAnterioresEquipo.codigo, codigo));
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           await db
             .update(s.rfgfAnterioresEquipo)
             .set(fallo(equipo!.intentos, error))
@@ -328,6 +330,7 @@ export async function avanzarAnterioresSinCandado(d: DescargadorRfgf, ahora: Dat
             })
             .where(eq(s.rfgfAnterioresClub.id, id));
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           await db
             .update(s.rfgfAnterioresClub)
             .set(fallo(club!.intentos, error))
@@ -396,6 +399,7 @@ export async function avanzarAnterioresSinCandado(d: DescargadorRfgf, ahora: Dat
             })
             .where(eq(s.rfgfAnterioresGrupo.codGrupo, g.codGrupo));
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           await db
             .update(s.rfgfAnterioresGrupo)
             .set(fallo(grupo!.intentos, error))
@@ -470,6 +474,7 @@ export async function avanzarAnterioresSinCandado(d: DescargadorRfgf, ahora: Dat
             })
             .where(eq(s.rfgfAnterioresCifras.id, c!.id));
         } catch (error) {
+          if (error instanceof PausaFederacion) throw error;
           await db
             .update(s.rfgfAnterioresCifras)
             .set(fallo(c!.intentos, error))

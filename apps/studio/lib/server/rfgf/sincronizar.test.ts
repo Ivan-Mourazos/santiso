@@ -191,6 +191,85 @@ async function preparar({ santiso = true, sinJugador = false } = {}) {
 
 const AHORA = new Date(2025, 8, 15, 10);
 
+it("una pasada a medias cede turno y continúa sin repetir el PDF ni registrar fallo", async () => {
+  const { s, leer, competicionId } = await preparar();
+  const db = await leer();
+  const { planCola, trabajarUnidad } = await import("./cola");
+  const { PresupuestoAgotado } = await import("./cuota");
+  const [liga] = await db.select().from(s.competiciones);
+  await db.insert(s.competiciones).values({ id: "zz-segunda", nombre: "Segunda", temporadaId: liga!.temporadaId, categoria: "Senior" });
+  await db.insert(s.rfgfCompeticiones).values({ competicionId: "zz-segunda", enlace: ENLACE + "&prueba=2" });
+  const { descargador, pedidas } = descargadorDe("");
+  const primera = (await planCola(db, AHORA)).find(u => u.id === competicionId && u.tipo === "pasada")!;
+  await trabajarUnidad(db, primera, AHORA, { pdf: descargador.pdf, html: async () => { throw new PresupuestoAgotado(); } });
+  const [fila] = await db.select().from(s.rfgfCompeticiones).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  expect(fila!.comprobadoEn).toBeNull();
+  expect(await db.select().from(s.ajustes).where(eq(s.ajustes.id, "rfgf:salud:fallo"))).toHaveLength(0);
+  const siguiente = new Date(+AHORA + 20_000);
+  const unidades = await planCola(db, siguiente);
+  expect(unidades[0]?.id).toBe("zz-segunda");
+  expect(unidades.some(u => u.id === "zz-segunda" && u.tipo === "calendario")).toBe(true);
+  await trabajarUnidad(db, unidades[0]!, siguiente, descargador);
+  await trabajarUnidad(db, (await planCola(db, siguiente))[0]!, siguiente, descargador);
+  expect(pedidas.jornadas).toEqual([1]);
+  const [terminada] = await db.select().from(s.rfgfCompeticiones).where(eq(s.rfgfCompeticiones.competicionId, competicionId));
+  expect(terminada?.comprobadoEn).toBe(siguiente.toISOString());
+  const [exito] = await db.select().from(s.ajustes).where(eq(s.ajustes.id, "rfgf:salud:exito"));
+  expect(exito?.valor).toMatchObject({ competicionId });
+});
+
+it("vuelve a comprobar jornadas y actas al vencer sus respectivos plazos", async () => {
+  const { s, leer, competicionId, partidoId } = await preparar({ santiso: false });
+  const db = await leer();
+  const { planCola } = await import("./cola");
+  const { acreditarMarcador } = await import("./estado-partido");
+  await db.update(s.partidos).set({ golesLocal: 2, golesVisitante: 1 });
+  await db.transaction(tx => acreditarMarcador(tx, partidoId, 2, 1, "leida"));
+  const [liga] = await db.select().from(s.rfgfCompeticiones);
+  const base = "rfgf:cola:" + competicionId + ":" + liga!.enlace + ":";
+  await db.insert(s.ajustes).values([
+    { id: base + "acta:" + partidoId, valor: { ultima: +AHORA } },
+    { id: base + "jornada:1", valor: { ultima: +AHORA } },
+  ]);
+  const tipos = async (ms: number) => (await planCola(db, new Date(+AHORA + ms))).map(u => u.tipo);
+  expect(await tipos(86_399_999)).not.toContain("acta");
+  expect(await tipos(86_400_000)).toEqual(expect.arrayContaining(["jornada","acta"]));
+  await db.update(s.partidos).set({ fecha: "2025-01-01T10:00" });
+  expect(await tipos(6 * 86_400_000)).not.toContain("jornada");
+  expect(await tipos(7 * 86_400_000)).toContain("jornada");
+  expect(await tipos(27 * 86_400_000)).not.toContain("acta");
+  expect(await tipos(28 * 86_400_000)).toContain("acta");
+});
+
+it("la cola vuelve a leer un acta antigua con eventos y acredita su cobertura", async () => {
+  const { s, leer, competicionId, partidoId } = await preparar({ santiso: false });
+  const db = await leer();
+  await db.update(s.partidos).set({ estado: "finalizado", golesLocal: 2, golesVisitante: 1 });
+  const [partido] = await db.select().from(s.partidos).where(eq(s.partidos.id, partidoId));
+  const evento = { partidoId, equipoId: partido!.equipoLocalId, persona: "Jugador antiguo", personaClave: "jugador antiguo" };
+  await db.insert(s.ligaEventos).values([{ ...evento, tipo: "gol" }, { ...evento, tipo: "amarilla" }]);
+  await db.insert(s.rfgfActas).values({ codActa: "900", competicionId, partidoId, estado: "resultado", eventos: true, detalle: "Goles y tarjetas apuntados." });
+  const { planCola, trabajarUnidad } = await import("./cola");
+  const acta = (await planCola(db, AHORA)).find(u => u.partido === partidoId)!;
+  await trabajarUnidad(db, acta, AHORA, descargadorDe(paginaJornada("Equipo Local", "Equipo Visitante", "900")).descargador);
+  const [marca] = await db.select().from(s.ajustes).where(eq(s.ajustes.id, "rfgf:marcador:" + partidoId));
+  expect(marca?.valor).toMatchObject({ cobertura: "leida" });
+  expect((await planCola(db, AHORA)).some(u => u.partido === partidoId)).toBe(false);
+});
+
+it("aplaza 24 horas el acta provisional sin publicar", async () => {
+  const { s, leer, partidoId } = await preparar();
+  const db = await leer();
+  await db.update(s.partidos).set({ golesLocal: 2, golesVisitante: 1 });
+  const { planCola, trabajarUnidad } = await import("./cola");
+  const pendiente = async (fecha: Date) => (await planCola(db, fecha)).find(u => u.partido === partidoId);
+  const acta = await pendiente(AHORA);
+  expect(acta?.prioridad).toBe(1);
+  await trabajarUnidad(db, acta!, AHORA, descargadorDe(paginaJornada("Equipo Local", "Equipo Visitante", null)).descargador);
+  expect(await pendiente(new Date(+AHORA + 86_399_999))).toBeUndefined();
+  expect(await pendiente(new Date(+AHORA + 86_400_000))).toBeDefined();
+});
+
 const HTML_VETERANOS = new TextDecoder("iso-8859-15").decode(
   readFileSync(new URL("../../rfgf/__muestras__/jornada-veteranos-10.html", import.meta.url)),
 );

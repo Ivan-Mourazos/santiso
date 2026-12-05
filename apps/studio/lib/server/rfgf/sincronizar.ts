@@ -59,6 +59,7 @@ import { listarCampos } from "@/lib/server/consultas/campos";
 import { leerClasificacion } from "@/lib/server/consultas/clasificacion";
 import { listarJugadores } from "@/lib/server/consultas/jugadores";
 import { obtenerDb } from "@/lib/server/db";
+import { PausaFederacion } from "./cuota";
 import type { DescargadorRfgf } from "./descargador";
 import { actualizarCrucesDeCopa } from "./calendario";
 import { sincronizarJugadores } from "./jugadores";
@@ -75,6 +76,7 @@ export interface ResumenRfgf {
   resultados: number;
   /** Actas del Santiso guardadas enteras en esta pasada. */
   actas: number;
+  pendiente?: boolean;
   actasTratadas?: number;
   /** Cruces de copa añadidos tras un sorteo. */
   crucesNuevos?: number;
@@ -133,7 +135,7 @@ export type PartidoConEquipos = PartidoLocal & {
   arbitro: string | null;
 };
 
-export async function partidosDeCompeticion(competicionId: string, tx?: Transaccion): Promise<PartidoConEquipos[]> {
+export async function partidosDeCompeticion(competicionId: string, tx?: Transaccion | Db): Promise<PartidoConEquipos[]> {
   const db = tx ?? (await obtenerDb()).db;
   const local = aliasedTable(schema.equipos, "local");
   const visitante = aliasedTable(schema.equipos, "visitante");
@@ -678,6 +680,13 @@ export async function compararConOficial(
  * que haya nuevo. No lanza: lo que falle queda en `errores` y se reintenta en la siguiente
  * pasada.
  */
+export interface TramoPasada {
+  vinculo: Vinculo;
+  fechaUnidad: Date;
+  pagina(numero: number, leer: () => Promise<PartidoRfgf[]>): Promise<PartidoRfgf[]>;
+  hecho(clave: string): boolean;
+  sellar(clave: string): Promise<void>;
+}
 async function sincronizarCompeticionSinCandado(
   competicionId: string,
   descargador: DescargadorRfgf,
@@ -685,37 +694,32 @@ async function sincronizarCompeticionSinCandado(
   /** Pedida a mano: mira también horarios y jornadas atrasadas aunque se hayan mirado hace poco. */
   completa = false,
   primeraCarga?: Vinculo,
+  tramo?: TramoPasada,
 ): Promise<ResumenRfgf | null> {
   const { db } = await obtenerDb();
-  const fila = primeraCarga ? await exigirVinculo(db, primeraCarga) : await leerVinculo(db, competicionId);
+  const esperado = primeraCarga ?? tramo?.vinculo;
+  const fila = esperado ? await exigirVinculo(db, esperado) : await leerVinculo(db, competicionId);
   const grupo = fila && grupoDeEnlace(fila.enlace);
   if (!fila || !grupo) return null;
+  const resumen: ResumenRfgf = { competicionId, competicion: fila.nombre, resultados: 0, actas: 0, horarios: [], revisar: [], errores: [] };
   try {
     return await conVinculo(db, fila, descargador, (red) =>
-      sincronizarEnlazada(db, fila, grupo, red, ahora, completa, !!primeraCarga),
+      sincronizarEnlazada(db, fila, grupo, red, ahora, completa, !!primeraCarga, resumen, tramo),
     );
   } catch (error) {
-    const errores = [error instanceof Error ? error.message : "Fallo al comprobar la competición."];
-    await guardarSalud(db, "fallo", { fecha: ahora.toISOString(), competicionId, errores });
-    if (primeraCarga) throw error;
-    return { competicionId, competicion: fila.nombre, resultados: 0, actas: 0, horarios: [], revisar: [], errores };
+    if (error instanceof PausaFederacion) resumen.pendiente = true;
+    else resumen.errores.push(error instanceof Error ? error.message : "Fallo al comprobar la competición.");
+    if (resumen.errores.length) await guardarSalud(db, "fallo", { fecha: (tramo?.fechaUnidad ?? ahora).toISOString(), competicionId, errores: resumen.errores });
+    if (primeraCarga && !resumen.pendiente) throw error;
+    return resumen;
   }
 }
 
 async function sincronizarEnlazada(
   db: Db, fila: NonNullable<Awaited<ReturnType<typeof leerVinculo>>>, grupo: GrupoRfgf,
-  descargador: DescargadorRfgf, ahora: Date, completa: boolean, primeraCarga: boolean,
+  descargador: DescargadorRfgf, ahora: Date, completa: boolean, primeraCarga: boolean, resumen: ResumenRfgf, tramo?: TramoPasada,
 ): Promise<ResumenRfgf> {
   const { competicionId } = fila;
-  const resumen: ResumenRfgf = {
-    competicionId,
-    competicion: fila.nombre,
-    resultados: 0,
-    actas: 0,
-    horarios: [],
-    revisar: [],
-    errores: [],
-  };
   let partidos = await partidosDeCompeticion(competicionId);
 
 
@@ -725,11 +729,13 @@ async function sincronizarEnlazada(
 
   // Una copa se va sorteando: con la cadencia de los horarios se añaden los cruces nuevos. La
   // primera carga, con su repaso de equipos, no se hace nunca sola.
-  if (!primeraCarga && mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
+  if (!tramo?.hecho("copa") && !primeraCarga && mirarHorarios && fila.formato === "eliminatoria" && partidos.length > 0) {
     try {
       resumen.crucesNuevos = await actualizarCrucesDeCopa(fila, grupo, descargador);
+      await tramo?.sellar("copa");
       if (resumen.crucesNuevos > 0) partidos = await partidosDeCompeticion(competicionId);
     } catch (error) {
+      if (error instanceof PausaFederacion) throw error;
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
       resumen.errores.push(`Cruces de la copa: ${detalle}`);
     }
@@ -759,9 +765,11 @@ async function sincronizarEnlazada(
     mirarHorarios ? jornadasJugadasRecientes(partidos, horaLocal(ahora), DIAS_RECIENTES) : [],
   );
   for (const jornada of corregir) jornadasPdf.add(jornada);
-  const leerPagina = paginasDeJornada(grupo, descargador);
+  const leerEnRed = paginasDeJornada(grupo, descargador);
+  const leerPagina = (numero: number) => tramo ? tramo.pagina(numero, () => leerEnRed(numero)) : leerEnRed(numero);
   let cambiosPdf = 0;
   for (const jornada of jornadasPdf) {
+    if (tramo?.hecho("pdf:" + jornada)) continue;
     try {
       cambiosPdf += await tratarJornada(
         jornada,
@@ -769,12 +777,14 @@ async function sincronizarEnlazada(
         partidos,
         descargador,
         resumen,
-        corregir.has(jornada),
+        Boolean(tramo) || corregir.has(jornada),
         ahora,
         undefined,
         leerPagina,
       );
+      if (!resumen.errores.length) await tramo?.sellar("pdf:" + jornada);
     } catch (error) {
+      if (error instanceof PausaFederacion) throw error;
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
       resumen.errores.push(`Jornada ${jornada} (PDF): ${detalle}`);
     }
@@ -795,6 +805,7 @@ async function sincronizarEnlazada(
     ...incompletas,
   ]);
   for (const jornada of jornadasActas) {
+    if (tramo?.hecho("actas:" + jornada)) continue;
     const tratadas = await tratarActasJornada(
       jornada,
       grupo,
@@ -806,16 +817,23 @@ async function sincronizarEnlazada(
       ahora,
       leerPagina,
     );
+    if (!resumen.errores.length) await tramo?.sellar("actas:" + jornada);
     resumen.actasTratadas = (resumen.actasTratadas ?? 0) + tratadas;
   }
 
   // Con todo ya guardado, la clasificación del Studio se contrasta con la oficial de la última
   // jornada jugada. Una descarga más, con la cadencia de los horarios.
   let comparacion: Awaited<ReturnType<typeof compararConOficial>> = null;
-  if (mirarHorarios && fila.formato === "liga") {
+  if (!tramo?.hecho("tabla") && mirarHorarios && fila.formato === "liga") {
     try {
       comparacion = await compararConOficial(competicionId, grupo, descargador, ahora);
+      if (tramo && comparacion) {
+        const clasificacion = comparacion;
+        await escribirConVinculo(db, (tx) => tx.update(schema.rfgfCompeticiones).set({ clasificacion }).where(eq(schema.rfgfCompeticiones.competicionId, competicionId)));
+      }
+      await tramo?.sellar("tabla");
     } catch (error) {
+      if (error instanceof PausaFederacion) throw error;
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
       resumen.errores.push(`Clasificación oficial: ${detalle}`);
     }
@@ -824,8 +842,9 @@ async function sincronizarEnlazada(
   // Y las cifras oficiales de unos pocos jugadores del club, para contrastar las del Studio.
   if (mirarHorarios) {
     try {
-      await sincronizarJugadores(competicionId, fila.categoria, grupo, descargador, ahora);
+      await sincronizarJugadores(competicionId, fila.categoria, grupo, descargador, ahora, !!tramo);
     } catch (error) {
+      if (error instanceof PausaFederacion) throw error;
       const detalle = error instanceof Error ? error.message : "fallo desconocido";
       resumen.errores.push(`Estadísticas de jugadores: ${detalle}`);
     }
@@ -850,14 +869,15 @@ async function sincronizarEnlazada(
   ].filter(Boolean);
   await escribirConVinculo(db, async (tx) => {
     const fallo = resumen.errores.length > 0;
+    const fecha = (tramo?.fechaUnidad ?? ahora).toISOString();
     await guardarSalud(tx, fallo ? "fallo" : "exito", {
-      fecha: ahora.toISOString(),
+      fecha,
       competicionId,
       ...(fallo ? { errores: resumen.errores } : {}),
     });
     await tx.update(schema.rfgfCompeticiones)
       .set({
-        ...(!fallo ? { comprobadoEn: ahora.toISOString() } : {}),
+        ...(!fallo ? { comprobadoEn: fecha } : {}),
         ...(!fallo && mirarHorarios ? { horariosEn: ahora.toISOString() } : {}),
         ...(comparacion ? { clasificacion: comparacion } : {}),
         ...(partes.length > 0 ? { resumen: partes.join(" · ") } : {}),
@@ -996,6 +1016,7 @@ export async function tratarActasJornada(
           .set({ aviso: salida.aviso })
           .where(eq(schema.rfgfActas.codActa, acta.codActa)));
       } catch (error) {
+        if (error instanceof PausaFederacion) throw error;
         const detalle = error instanceof Error ? error.message : "fallo desconocido";
         const cruce = `${acta.local} – ${acta.visitante}`;
         resumen.errores.push(`${cruce}: ${detalle}`);
@@ -1011,6 +1032,7 @@ export async function tratarActasJornada(
       }
     }
   } catch (error) {
+    if (error instanceof PausaFederacion) throw error;
     const detalle = error instanceof Error ? error.message : "fallo desconocido";
     resumen.errores.push(`Jornada ${jornada}: ${detalle}`);
   }
@@ -1024,9 +1046,10 @@ export async function sincronizarCompeticion(
   ahora = new Date(),
   completa = false,
   primeraCarga?: Vinculo,
+  tramo?: TramoPasada,
 ): Promise<ResumenRfgf | null> {
   return conCandadoRfgf("comprobar competición", competicionId, () =>
-    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, completa, primeraCarga),
+    sincronizarCompeticionSinCandado(competicionId, descargador, ahora, completa, primeraCarga, tramo),
     () => null,
   );
 }

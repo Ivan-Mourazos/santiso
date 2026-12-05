@@ -11,6 +11,7 @@ import type { ComparacionClasificacion } from "@/lib/rfgf/clasificacion";
 import { obtenerDb } from "@/lib/server/db";
 import { conVinculo, escribirConVinculo, leerVinculo } from "./vinculo";
 import { conCandadoRfgf, type OperacionRfgf } from "./candado";
+import { PausaFederacion } from "./cuota";
 import type { DescargadorRfgf } from "./descargador";
 import { sincronizarJugadores, sincronizarUnJugador } from "./jugadores";
 import {
@@ -87,7 +88,11 @@ async function pedirSinCandado(competicionId: string, descargador: DescargadorRf
     try {
       await operacion(competicion, resumen, red);
     } catch (error) {
-      resumen.errores.push(detalleError(error));
+      if (error instanceof PausaFederacion) {
+        resumen.pendiente = true;
+        resumen.avisos.push(error.message);
+      }
+      else resumen.errores.push(detalleError(error));
     }
     const texto = [
       resumen.actas ? `${resumen.actas} actas guardadas` : "",
@@ -165,6 +170,7 @@ export async function traerActa(
   partidoId: string,
   descargador: DescargadorRfgf,
   ahora = new Date(),
+  paginaDeTramo?: (leer: () => Promise<ReturnType<typeof partidosDeJornada>>, enlace: string) => Promise<ReturnType<typeof partidosDeJornada>>,
 ): Promise<ResumenPeticionRfgf> {
   return pedir("traer acta", competicionId, descargador, async (competicion, resumen, descargador) => {
     const partidos = await partidosDeCompeticion(competicionId);
@@ -179,9 +185,8 @@ export async function traerActa(
       return;
     }
     const candidatos = partidos.filter((p) => p.jornada === partido.jornada);
-    const pagina = partidosDeJornada(
-      await descargador.html(urlJornada(competicion.grupo, partido.jornada)),
-    );
+    const leer = async () => partidosDeJornada(await descargador.html(urlJornada(competicion.grupo, partido.jornada)));
+    const pagina = await (paginaDeTramo ? paginaDeTramo(leer, competicion.enlace) : leer());
     await registrarEscudosJornada(pagina, candidatos, partido.jornada, resumen);
     const cruces = pagina.filter(
       (p) => partidoDeActa(p.local, p.visitante, candidatos)?.id === partidoId,
@@ -308,6 +313,7 @@ async function procesarActaPedida(
       .set({ aviso: salida.aviso, actualizadoEn: ahora.toISOString() })
       .where(eq(schema.rfgfActas.codActa, codActa)));
   } catch (error) {
+    if (error instanceof PausaFederacion) throw error;
     await anotar(codActa, competicionId, partido.id, "error", detalleError(error), false);
     throw error;
   }

@@ -1,6 +1,6 @@
 import { jugadoresDeActaHtml, parsearEstadisticasJugador } from "@santiso/actas";
 import { schema, type Db } from "@santiso/db";
-import { aliasedTable, and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { aliasedTable, and, asc, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { escribirConVinculo } from "./vinculo";
 import { jugadorSeguro } from "@/lib/actas/enlazar";
@@ -126,6 +126,7 @@ export async function sincronizarJugadores(
   grupo: GrupoRfgf,
   descargador: DescargadorRfgf,
   ahora: Date,
+  incremental = false,
 ): Promise<number> {
   const { db } = await obtenerDb();
   const acta = await ultimaActaPropia(competicionId);
@@ -149,12 +150,15 @@ export async function sincronizarJugadores(
     await apuntarJugadoresDeActa(competicionId, categoria, grupo, acta, descargador, ahora);
 
   // Los que nunca se leyeron van primero (en SQLite los nulos ordenan antes).
+  const [previa] = incremental ? await db.select({ n: sql<number>`count(*)` })
+    .from(schema.rfgfJugadores).where(and(eq(schema.rfgfJugadores.competicionId, competicionId), eq(schema.rfgfJugadores.leidoEn, ahora.toISOString()))) : [];
   const pendientes = await db
     .select({ codigo: schema.rfgfJugadores.codigo, codActa: schema.rfgfJugadores.codActa })
     .from(schema.rfgfJugadores)
-    .where(eq(schema.rfgfJugadores.competicionId, competicionId))
-    .orderBy(asc(schema.rfgfJugadores.leidoEn))
-    .limit(JUGADORES_POR_PASADA);
+    .where(and(eq(schema.rfgfJugadores.competicionId, competicionId),
+      incremental ? or(isNull(schema.rfgfJugadores.leidoEn), ne(schema.rfgfJugadores.leidoEn, ahora.toISOString())) : undefined))
+    .orderBy(asc(schema.rfgfJugadores.leidoEn), asc(schema.rfgfJugadores.codigo))
+    .limit(Math.max(0, JUGADORES_POR_PASADA - Number(previa?.n ?? 0)));
   let leidos = 0;
   for (const pendiente of pendientes) {
     await leerCifras(competicionId, pendiente.codigo, pendiente.codActa, descargador, ahora);
