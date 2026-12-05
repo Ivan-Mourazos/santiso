@@ -115,7 +115,7 @@ export async function planCola(db: Db, ahora: Date): Promise<Unidad[]> {
       agregar("pasada", 0, undefined, 0, 0);
     }
     const partidos = await partidosDeCompeticion(id, db);
-    if (partidos.length) agregar("calendario", 0, undefined, PRIORIDAD_REPASO, 7 * DIA);
+    agregar("calendario", 0, undefined, PRIORIDAD_REPASO, 7 * DIA);
     const recientes = [
       ...new Set(
         partidos.filter((p) => p.conMarcador && p.fecha && p.fecha <= hoy).map((p) => p.jornada),
@@ -266,8 +266,9 @@ export async function trabajarUnidad(
                 await leerCalendarioFederacion(grupo, d),
                 vinculo,
               );
-              if (previa.plan.resumen.crucesNuevos || previa.plan.resumen.jornadasNuevas)
-                await aplicarPlanCalendario(previa);
+              // La primera importación conserva la confirmación de equipos en Federación.
+              const novedades = previa.plan.resumen.crucesNuevos || previa.plan.resumen.jornadasNuevas;
+              if (novedades && (await partidosDeCompeticion(id)).length) await aplicarPlanCalendario(previa);
               return true;
             }
             const resumen = {

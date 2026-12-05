@@ -208,6 +208,7 @@ it("una pasada a medias cede turno y continúa sin repetir el PDF ni registrar f
   const siguiente = new Date(+AHORA + 20_000);
   const unidades = await planCola(db, siguiente);
   expect(unidades[0]?.id).toBe("zz-segunda");
+  expect(unidades.some(u => u.id === "zz-segunda" && u.tipo === "calendario")).toBe(true);
   await trabajarUnidad(db, unidades[0]!, siguiente, descargador);
   await trabajarUnidad(db, (await planCola(db, siguiente))[0]!, siguiente, descargador);
   expect(pedidas.jornadas).toEqual([1]);
