@@ -22,41 +22,6 @@
   box-shadow: var(--sombra-panel);
 }
 
-/* Aviso de la tarea pendiente: una línea, fondo amarillo suave. */
-.avisoTarea {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  min-height: 44px;
-  margin: 0;
-  padding: var(--ui-space-2) var(--ui-space-3);
-  border-radius: var(--ui-radius-lg);
-  background: var(--aviso-fondo);
-  box-shadow: 0 0 0 1px var(--aviso-linea);
-  color: var(--aviso-texto);
-  font-size: var(--ui-text-sm);
-}
-.avisoTarea svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.avisoTarea span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.avisoTarea strong {
-  font-weight: 600;
-}
-
 /* Ficha de un partido: cabecera con su línea, equipos con puesto y puntos, día, hora y campo. */
 .tarjeta {
   position: relative;

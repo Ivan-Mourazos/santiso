@@ -31,7 +31,9 @@ de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
   (claro) y el 300 (oscuro) para texto de marca; `--marca-suave` para fondos.
 - Otros colores solo si significan algo: estado (verde ok, ámbar pendiente,
   rojo problema), línea del jugador (POR, DEF, MED, DEL), G/E/P. Nunca de adorno.
-- El aviso de tarea pendiente va en ámbar suave en los dos temas.
+- Los avisos de algo pendiente van en ámbar suave en los dos temas. En
+  Inicio no hay franja de aviso (decisión de Iván, 05/12/2026): el botón de
+  la ficha ya dice qué falta («Hacer la convocatoria», «Hacer el once inicial»).
 - Tema claro y oscuro desde el principio. Contraste AA en los dos: texto a
   4,5:1 como mínimo (3:1 el grande). Lo translúcido se mide en el peor caso,
   con blanco y con negro debajo.
@@ -106,8 +108,8 @@ añaden otras sin hablarlo:
 
 ## Cómo trabajar
 - Antes de cada pantalla, plan corto: quién la usa, acción principal, qué dato
-  ve primero. Si sobra un dato, fuera (Inicio solo lleva aviso, ficha del
-  próximo partido y último resultado).
+  ve primero. Si sobra un dato, fuera (Inicio solo lleva la ficha del próximo
+  partido con su botón y el último resultado).
 - Bordes, chips, iconos solo si distinguen algo. Nada de adornos.
 - Textos largos a menos de ~80 caracteres por línea.
 - Errores que dicen qué pasó y qué hacer, en lenguaje normal.

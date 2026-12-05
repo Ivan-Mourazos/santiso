@@ -76,9 +76,7 @@ function datosDe(pantalla: PantallaJornada): Datos {
 }
 
 interface Tarea {
-  /** Lo que dice el aviso de arriba. */
-  aviso: string;
-  /** Lo que dice el botón de la ficha. */
+  /** Lo que dice el botón de la ficha: él solo dice qué falta, sin aviso aparte. */
   texto: string;
   href: string;
 }
@@ -90,26 +88,14 @@ interface Tarea {
 function tareaDe(p: PartidoDeLaSemana, categoria: string, momento: string): Tarea | null {
   if (!preparaConvocatoria(categoria) || rotuloInterrupcion(p.estado, p.federacion)) return null;
   const directo = accionInicioSenior(p, categoria, momento);
-  if (directo)
-    return {
-      ...directo,
-      aviso: directo.texto === "Seguir directo" ? "Partido en juego" : "Hoy hay partido",
-    };
+  if (directo) return directo;
   if (trasPartido(p, momento)) return null;
   const contexto = `categoria=${encodeURIComponent(categoria)}&partido=${encodeURIComponent(p.id)}`;
   const { convocatoria, titulares } = p.preparacion;
   if (!convocatoria)
-    return {
-      aviso: "Falta la convocatoria",
-      texto: "Hacer la convocatoria",
-      href: `/admin/convocatoria?${contexto}`,
-    };
+    return { texto: "Hacer la convocatoria", href: `/admin/convocatoria?${contexto}` };
   if (titulares < TITULARES)
-    return {
-      aviso: `Falta el once inicial · ${titulares}/${TITULARES}`,
-      texto: "Hacer el once inicial",
-      href: `/admin/alineacion?${contexto}`,
-    };
+    return { texto: "Hacer el once inicial", href: `/admin/alineacion?${contexto}` };
   return null;
 }
 
@@ -191,17 +177,6 @@ function TarjetasPartidos({ datos }: { datos: Datos }) {
 
   return (
     <div className={styles.partidos}>
-      {tarea && principal?.partido && (
-        <p className={styles.avisoTarea} data-aviso-tarea>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10.3 4 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0zM12 9.5v4M12 17h.01" />
-          </svg>
-          <span>
-            <strong>{tarea.aviso}</strong> · J{principal.partido.jornadaNumero}{" "}
-            {principal.partido.santisoLocal ? "contra" : "en"} {principal.partido.rival.nombre}
-          </span>
-        </p>
-      )}
       {datos.tarjetas.map((tarjeta, indice) => {
         const { categoria, partido: p, descanso, ultimo, interrumpidos } = tarjeta;
         const destacadaEsta = indice === destacada;

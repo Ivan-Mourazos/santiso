@@ -201,10 +201,8 @@ test("Inicio ordena los equipos, prioriza el próximo y anuncia descanso y marca
   const ultimoSenior = page.locator("[data-destacada] [data-secundario-inicio]");
   await expect(ultimoSenior).toHaveAttribute("href", /partido=l4-entre-semana/);
   await expect(ultimoSenior).toContainText("2–1");
-  // Como mucho una tarea (la del Senior), con su aviso de una línea encima.
-  const tareas = await page.locator("[data-accion-principal]").count();
-  expect(tareas).toBeLessThanOrEqual(1);
-  await expect(page.locator("[data-aviso-tarea]")).toHaveCount(tareas);
+  // Como mucho una tarea (la del Senior): el botón de su ficha, sin aviso aparte.
+  expect(await page.locator("[data-accion-principal]").count()).toBeLessThanOrEqual(1);
 
   await irInicio(page, 10, "16:00");
   await expect(page.getByRole("link", { name: /Abrir libreta/ })).toHaveAttribute(

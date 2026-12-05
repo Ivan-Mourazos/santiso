@@ -67,9 +67,8 @@
     --visor-oscuro: #242427;
     --visor-texto: #fafafa;
     --halo-neutro: light-dark(rgb(0 0 0 / 35%), rgb(255 255 255 / 45%));
-    /* Aviso de tarea pendiente: ámbar suave en los dos temas (significa «pendiente»). */
+    /* Avisos de algo pendiente: ámbar suave en los dos temas (significa «pendiente»). */
     --aviso-fondo: light-dark(#fff8d6, #2b2205);
-    --aviso-linea: light-dark(#ffe58a, #3a2d02);
     --aviso-texto: light-dark(#7a4f00, #f5d24b);
     /* Escudo del Santiso sin imagen: negro con la letra amarilla, en los dos temas. */
     --escudo-propio-fondo: #18181b;
