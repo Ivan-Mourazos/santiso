@@ -115,6 +115,13 @@ it("dos respuestas sin firma PDF abren el corte, incluso entre operaciones", asy
   expect(red).toHaveBeenCalledTimes(2);
 });
 
+it("una página en blanco tras abrir sesión es la web caída: pausa, no «sin publicar»", async () => {
+  red.mockImplementation(async () => new Response("", { headers: { "set-cookie": "sesion=1" } }));
+  await expect(crearDescargador().html(url)).rejects.toThrow("página vacía");
+  await expect(crearDescargador().html(url)).rejects.toThrow("en pausa");
+  expect(red).toHaveBeenCalledTimes(2);
+});
+
 it("un PDF válido interrumpe la racha de fallos", async () => {
   for (const cuerpo of ["HTML", "%PDF-1", "HTML", "%PDF-2"]) {
     red.mockResolvedValueOnce(new Response(cuerpo));

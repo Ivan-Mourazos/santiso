@@ -205,14 +205,16 @@ export function crearDescargador(
       descargar(async () => {
         const primera = await cuerpo(url);
         const decodificar = (bytes: Uint8Array) => new TextDecoder("iso-8859-15").decode(bytes);
-        const html = decodificar(primera.bytes);
+        const vacia = (texto: string) => !texto.replace(/<\/?(?:html|head|body)\s*>/gi, "").trim();
+        let html = decodificar(primera.bytes);
         // Solo repetir la apertura de sesión si vino una cookie y una página vacía.
-        if (
-          primera.conCookie &&
-          primera.bytes.length < 2000 &&
-          !html.replace(/<\/?(?:html|head|body)\s*>/gi, "").trim()
-        ) {
-          return decodificar((await cuerpo(url)).bytes);
+        if (primera.conCookie && primera.bytes.length < 2000 && vacia(html)) {
+          html = decodificar((await cuerpo(url)).bytes);
+        }
+        // Una página en blanco es la web caída, no «aún no publicada»: pausa sin dar nada por leído.
+        if (vacia(html)) {
+          await cortar("Página vacía de la federación.");
+          throw new PausaFederacion("La federación devolvió una página vacía. Descargas en pausa.");
         }
         return html;
       }),
