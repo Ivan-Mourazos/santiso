@@ -50,6 +50,21 @@ test("Liga permite traer el partido propio o ajeno desde su ficha", async ({ pag
   await expect(traer).toBeEnabled();
 });
 
+test("Liga trae la jornada entera desde la línea de la fecha", async ({ page }) => {
+  await page.goto("/admin/partidos?partido=vestiario-sin-nada");
+  const traer = page.getByRole("navigation", { name: "Jornada" }).getByRole("button", {
+    name: "Traer la jornada",
+  });
+  await expect(traer).toBeVisible();
+  await comprobarAncho(page);
+  const antes = peticionesRfgf().length;
+  await traer.click();
+  await expect(page.getByRole("status").filter({ hasText: /Jornada \d+|federación|publicad/ }).first()).toBeVisible();
+  await expect(traer).toHaveText("Traer la jornada");
+  expect(peticionesRfgf().length).toBeGreaterThan(antes);
+  await comprobarAncho(page);
+});
+
 test("Amistosos remite una competición federada a Federación", async ({ page }) => {
   await page.goto("/admin/calendario");
   await page.getByRole("button", { name: /^Filtros/ }).click();
@@ -77,13 +92,14 @@ test("Resultado y Cronoloxía muestran el botón cuando el partido está enlazad
   await expect(page.getByRole("button", { name: BOTON })).toHaveCount(0);
 });
 
-test("Veteranos consulta el partido federado y abre el cartel sin importar el acta", async ({ page }) => {
+test("Veteranos trae el partido desde Liga y abre el cartel sin importar el acta", async ({ page }) => {
   const id = "veteranos-federado-e2e";
   await page.goto(`/admin/partidos?partido=${id}`);
   await expect(page.getByRole("button", { name: "Veteranos", exact: true })).toHaveAttribute("aria-pressed", "true");
   const ficha = page.locator(`[data-detalle-partido="${id}"]`);
   await expect(ficha).toBeVisible();
-  await expect(ficha.getByRole("button", { name: BOTON })).toHaveCount(0);
+  await expect(ficha.getByRole("button", { name: BOTON })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Traer la jornada" })).toBeVisible();
   await expect(ficha.getByRole("link", { name: "Directo" })).toHaveCount(0);
 
   await page.goto(`/admin/carteles?plantilla=despues&categoria=Veteranos&partido=${id}`);

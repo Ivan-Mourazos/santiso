@@ -16,6 +16,7 @@ it("ninguna petición ni consulta histórica de administrador arranca sin permis
   const acciones = await import("./rfgf");
   for (const pedir of [
     () => acciones.traerActaRfgf("competicion", "partido"),
+    () => acciones.traerJornadaRfgf("competicion", 1),
     () => acciones.comprobarCompeticionRfgf("competicion"),
     () => acciones.cargarPantallaFederacion("Senior", null),
     () => acciones.reintentarActaRfgf("acta"),
