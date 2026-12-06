@@ -535,12 +535,12 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                         >
                           <span>
                             <strong>{apodo(j)}</strong>{" "}
-                            {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
+                            {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}{" "}
+                            <MarcaBaja marca={f?.baja} corta />
                             <span className={styles.detalleJugador}>
                               <small title={nombrePosicion(j.posicion)}>
                                 {nombreDePuesto(j.posicion)}
                               </small>
-                              <MarcaBaja marca={f?.baja} />
                               {estado && (
                                 <small data-estado={estado.situacion} title={estado.motivo}>
                                   ⚑ {estado.situacion}
