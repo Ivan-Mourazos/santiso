@@ -1070,6 +1070,9 @@ span.foto {
   font-family: var(--ui-font-mono);
   font-size: 11px;
   text-align: right;
+  /* «1 tit.» en una línea: si el nombre lleva una marca (baja, sanción), la columna de cifras
+     se estrecha y la partía en dos, y la fila pasaba de 64 px. */
+  white-space: nowrap;
 }
 .fantasy [data-estado] {
   color: var(--problema);
