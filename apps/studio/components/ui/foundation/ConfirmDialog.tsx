@@ -32,6 +32,9 @@ export function ConfirmDialog({
       description={description}
       pending={pending}
       initialFocusRef={cancelRef}
+      // En el móvil, hoja desde abajo a la medida del texto: una pregunta de dos líneas no
+      // necesita la pantalla entera.
+      mobilePresentation="sheet"
       footer={
         <>
           <Button

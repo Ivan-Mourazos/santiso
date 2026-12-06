@@ -775,3 +775,157 @@
   gap: var(--ui-space-2);
   margin-top: var(--ui-space-2);
 }
+
+/* Bajas: panel con cabecera de 44 px, la baja activa en datos alineados y el historial en filas. */
+.bajas {
+  display: grid;
+  padding: 0 var(--ui-space-4) var(--ui-space-4);
+  border-radius: var(--ui-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+}
+.bajasCabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  min-height: 48px;
+  border-bottom: 1px solid var(--linea);
+}
+.bajasCabecera h3 {
+  margin: 0;
+  font: 600 var(--ui-text-body) var(--ui-font-body);
+}
+.bajasMensaje,
+.bajasVacio {
+  margin: var(--ui-space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+}
+.bajasMensaje {
+  color: var(--aviso-texto);
+}
+.bajaActual {
+  display: grid;
+  gap: var(--ui-space-3);
+  padding-top: var(--ui-space-3);
+}
+.bajaTitulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+}
+.bajaTitulo > span:first-child {
+  margin: 0;
+}
+.bajaCifra {
+  font: 600 var(--ui-text-body) var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.bajaDetalle {
+  margin: 0;
+  font-weight: 600;
+}
+.bajaDatos {
+  margin: 0;
+}
+.bajaDatos > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-height: 40px;
+  border-top: 1px solid var(--linea);
+}
+.bajaDatos dt {
+  color: var(--text-muted);
+  font-size: var(--ui-text-sm);
+}
+.bajaDatos dd {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  margin: 0;
+  font: var(--ui-text-sm) var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.bajaSuperada {
+  color: var(--aviso-texto);
+  font-family: var(--ui-font-body);
+}
+/* Dos acciones del mismo ancho; si solo queda una, ocupa la fila. */
+.bajaAcciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--ui-space-2);
+}
+.bajaEditar {
+  justify-self: center;
+}
+.bajaFormulario {
+  padding-top: var(--ui-space-3);
+}
+.bajaFormulario legend {
+  padding: 0;
+  margin-bottom: var(--ui-space-1);
+  font-weight: 600;
+}
+.bajaTipos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+.bajaFechas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-3);
+}
+.bajasSub {
+  margin: var(--ui-space-4) 0 var(--ui-space-1);
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+}
+.bajasHistorial {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bajasHistorial li + li {
+  border-top: 1px solid var(--linea);
+}
+.bajasHistorial button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--ui-space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bajasHistorial button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bajasHistorial strong {
+  font-weight: 600;
+}
+.bajasHistorial small {
+  color: var(--text-muted);
+  font-size: var(--ui-text-xs);
+}
+.bajaRango {
+  font: var(--ui-text-sm) var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

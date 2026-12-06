@@ -1096,3 +1096,6 @@ span.foto {
     padding-inline-end: var(--ui-space-3);
   }
 }
+.bajasActuales a > .notaBaja {
+  font-size: var(--ui-text-sm);
+}

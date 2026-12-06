@@ -16,7 +16,7 @@ import {
   marcaBaja,
   tipos,
   zonas,
-  inicioTemporada,
+  dias,
   resumenTemporadas,
 } from "@/lib/bajas/modelo";
 import { hoyLocal } from "@/lib/jornada/semana";
@@ -72,91 +72,109 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
           () =>
             void ejecutar(async () => {
               const res = await justificarFaltas(r.datos.id);
-              setMensaje(
-                res.ok
-                  ? [res.datos.total + " faltas justificadas.", ...res.datos.avisos].join(" ")
-                  : res.error,
-              );
+              if (!res.ok) {
+                setMensaje(res.error);
+                return;
+              }
+              const { total, avisos } = res.datos;
+              const hecho =
+                total === 0
+                  ? "No había faltas sin justificar en esos días."
+                  : total === 1
+                    ? "1 falta justificada."
+                    : `${total} faltas justificadas.`;
+              // Las multas pagadas que no se tocan se quedan a la vista; lo demás, aviso breve.
+              setMensaje(avisos.join(" "));
+              showToast(hecho, "success");
             }),
         );
     });
   }
+  function eliminar(id: string) {
+    showConfirm("¿Eliminar esta baja del historial?", () =>
+      ejecutar(async () => {
+        await eliminarBaja(id);
+        setForm(null);
+      }),
+    );
+  }
+
+  const actual = datos?.bajas.find((b) => activa(b, hoy));
+  const resto = datos?.bajas.filter((b) => b !== actual) ?? [];
+  const resumen = datos ? resumenTemporadas(datos.bajas, datos.faltas, hoy) : [];
+  const editando = form?.id;
+
   return (
-    <section aria-label="Bajas" className={styles.cabeceraJugador}>
-      <h3>Bajas</h3>
-      {mensaje && <p role="status">{mensaje}</p>}
-      {datos?.bajas.map((b) => (
-        <div key={b.id}>
-          <h4>
-            {activa(b, hoy) ? "Baja activa" : b.desde > hoy ? "Baja programada" : "Historial"} ·{" "}
-            {inicioTemporada(b.desde)}/{String(inicioTemporada(b.desde) + 1).slice(-2)}
-          </h4>
-          <p>
-            {activa(b, hoy) ? <MarcaBaja marca={marcaBaja(b)} /> : <strong>{etiqueta(b)}</strong>} ·
-            Desde {diaCorto(b.desde, "fecha")}
-            {b.hasta && (
-              <>
-                {" "}
-                · {b.tipo === "lesion" ? "Vuelta prevista" : "Hasta"} {diaCorto(b.hasta, "fecha")}
-              </>
-            )}{" "}
-            {b.altaEn && <> · Alta {diaCorto(b.altaEn, "fecha")}</>}
-            {activa(b, hoy) &&
-              b.tipo === "lesion" &&
-              b.hasta &&
-              b.hasta < hoy &&
-              " · Vuelta prevista superada"}{" "}
-            {b.nota && <> · {b.nota}</>}
-          </p>
-          <div className={styles.acciones}>
-            {activa(b, hoy) && (
-              <>
-                {b.tipo === "lesion" && b.estado === "baja" && (
-                  <Button
-                    variant="secondary"
-                    disabled={ocupado}
-                    onClick={() => guardar({ ...b, estado: "recuperacion" })}
-                  >
-                    Pasar a recuperación
-                  </Button>
+    <section aria-label="Bajas" className={styles.bajas}>
+      <header className={styles.bajasCabecera}>
+        <h3>Bajas</h3>
+        {datos && !actual && !form && (
+          <Button size="sm" disabled={ocupado} onClick={() => setForm(nuevaBaja(jugadorId, hoy))}>
+            Poner baja
+          </Button>
+        )}
+      </header>
+      {mensaje && (
+        <p role="status" className={styles.bajasMensaje}>
+          {mensaje}
+        </p>
+      )}
+
+      {actual && editando !== actual.id && (
+        <div className={styles.bajaActual}>
+          <div className={styles.bajaTitulo}>
+            <MarcaBaja marca={marcaBaja(actual)} />
+            <span className={styles.bajaCifra}>{diasTexto(dias(actual.desde, hoy))}</span>
+          </div>
+          {actual.nota && <p className={styles.bajaDetalle}>{actual.nota}</p>}
+          <dl className={styles.bajaDatos}>
+            <div>
+              <dt>Desde</dt>
+              <dd>{diaCorto(actual.desde, "fecha")}</dd>
+            </div>
+            <div>
+              <dt>{actual.tipo === "lesion" ? "Vuelta prevista" : "Hasta"}</dt>
+              <dd>
+                {actual.hasta ? diaCorto(actual.hasta, "fecha") : "—"}
+                {actual.tipo === "lesion" && actual.hasta && actual.hasta < hoy && (
+                  <small className={styles.bajaSuperada}>superada</small>
                 )}
-                <Button disabled={ocupado} onClick={() => guardar({ ...b, altaEn: hoy })}>
-                  Dar el alta
-                </Button>
-              </>
+              </dd>
+            </div>
+            <div>
+              <dt>Entrenos perdidos</dt>
+              <dd>{faltasEn(datos!.faltas, actual.desde, hoy)}</dd>
+            </div>
+          </dl>
+          <div className={styles.bajaAcciones}>
+            {actual.tipo === "lesion" && actual.estado === "baja" && (
+              <Button
+                variant="secondary"
+                disabled={ocupado}
+                onClick={() => guardar({ ...actual, estado: "recuperacion" })}
+              >
+                En recuperación
+              </Button>
             )}
-            <Button variant="secondary" disabled={ocupado} onClick={() => setForm(b)}>
-              Editar baja
-            </Button>
-            <Button
-              variant="danger"
-              disabled={ocupado}
-              onClick={() =>
-                showConfirm(
-                  "¿Eliminar esta baja del historial?",
-                  () =>
-                    void ejecutar(async () => {
-                      await eliminarBaja(b.id);
-                      setForm(null);
-                    }),
-                )
-              }
-            >
-              Eliminar baja
+            <Button disabled={ocupado} onClick={() => guardar({ ...actual, altaEn: hoy })}>
+              Dar el alta
             </Button>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={styles.bajaEditar}
+            disabled={ocupado}
+            onClick={() => setForm(actual)}
+          >
+            Editar baja
+          </Button>
         </div>
-      ))}
-      {datos &&
-        resumenTemporadas(datos.bajas, datos.faltas, hoy).map((r) => (
-          <p key={r.inicio}>
-            Temporada {r.inicio}/{String(r.inicio + 1).slice(-2)} · {r.dias}{" "}
-            {r.dias === 1 ? "día de baja" : "días de baja"} · {r.faltas}{" "}
-            {r.faltas === 1 ? "entrenamiento perdido" : "entrenamientos perdidos"}
-          </p>
-        ))}
-      {form ? (
+      )}
+
+      {form && (
         <form
+          className={styles.bajaFormulario}
           onSubmit={(e) => {
             e.preventDefault();
             guardar(form);
@@ -164,10 +182,11 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
         >
           <fieldset className={styles.formBaja} disabled={ocupado}>
             <legend>{form.id ? "Editar baja" : "Poner baja"}</legend>
-            <div className={styles.acciones}>
+            <div className={styles.bajaTipos} role="group" aria-label="Tipo de baja">
               {(Object.keys(tipos) as Entrada["tipo"][]).map((tipo) => (
                 <Button
                   type="button"
+                  size="sm"
                   variant={form.tipo === tipo ? "primary" : "secondary"}
                   key={tipo}
                   aria-pressed={form.tipo === tipo}
@@ -200,56 +219,126 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
               </Select>
             )}
             <Field
-              label="Desde"
-              type="date"
-              required
-              value={form.desde}
-              onChange={(e) => setForm({ ...form, desde: e.target.value })}
-            />
-            <Field
-              label={form.tipo === "lesion" ? "Vuelta prevista" : "Hasta"}
-              type="date"
-              min={form.desde}
-              value={form.hasta ?? ""}
-              onChange={(e) => setForm({ ...form, hasta: e.target.value || null })}
-            />
-            <Field
-              label="Nota"
-              hint="No anotar datos médicos"
+              label={form.tipo === "lesion" ? "Qué lesión es (opcional)" : "Nota (opcional)"}
+              placeholder={form.tipo === "lesion" ? "Ej.: ligamento cruzado" : ""}
               maxLength={120}
               value={form.nota ?? ""}
               onChange={(e) => setForm({ ...form, nota: e.target.value })}
             />
-            <div className={styles.acciones}>
-              <Button type="submit">Guardar baja</Button>
+            <div className={styles.bajaFechas}>
+              <Field
+                label="Desde"
+                type="date"
+                required
+                value={form.desde}
+                onChange={(e) => setForm({ ...form, desde: e.target.value })}
+              />
+              <Field
+                label={form.tipo === "lesion" ? "Vuelta prevista" : "Hasta"}
+                type="date"
+                min={form.desde}
+                value={form.hasta ?? ""}
+                onChange={(e) => setForm({ ...form, hasta: e.target.value || null })}
+              />
+            </div>
+            <div className={styles.bajaAcciones}>
               <Button type="button" variant="secondary" onClick={() => setForm(null)}>
                 Cancelar
               </Button>
+              <Button type="submit">Guardar baja</Button>
             </div>
+            {form.id && (
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                className={styles.bajaEditar}
+                onClick={() => eliminar(form.id!)}
+              >
+                Eliminar baja
+              </Button>
+            )}
           </fieldset>
         </form>
-      ) : (
-        datos &&
-        !datos.bajas.some((b) => activa(b, hoy)) && (
-          <Button
-            disabled={ocupado}
-            onClick={() =>
-              setForm({
-                jugadorId,
-                tipo: "lesion",
-                zona: null,
-                estado: "baja",
-                desde: hoy,
-                hasta: null,
-                altaEn: null,
-                nota: null,
-              })
-            }
-          >
-            Poner baja
-          </Button>
-        )
+      )}
+
+      {datos && !actual && !resto.length && !form && (
+        <p className={styles.bajasVacio}>Sin bajas.</p>
+      )}
+
+      {resto.length > 0 && (
+        <>
+          <h4 className={styles.bajasSub}>Historial</h4>
+          <ul className={styles.bajasHistorial}>
+            {resto.map((b) => {
+              const fin = b.altaEn ?? (b.tipo === "lesion" ? null : b.hasta);
+              const programada = b.desde > hoy;
+              return (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    disabled={ocupado || !!form}
+                    onClick={() => setForm(b)}
+                    aria-label={`Editar baja: ${etiqueta(b)}, desde ${diaCorto(b.desde, "fecha")}`}
+                  >
+                    <span>
+                      <strong>{etiqueta(b)}</strong>
+                      {b.nota && <small>{b.nota}</small>}
+                    </span>
+                    <span className={styles.bajaRango}>
+                      {diaCorto(b.desde, "fecha")} – {fin ? diaCorto(fin, "fecha") : "…"}
+                      <small>
+                        {programada
+                          ? "programada"
+                          : fin
+                            ? diasTexto(Math.max(1, dias(b.desde, fin) - (b.altaEn ? 1 : 0)))
+                            : ""}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      {resto.length > 0 && resumen.length > 0 && (
+        <>
+          <h4 className={styles.bajasSub}>Por temporada</h4>
+          <dl className={styles.bajaDatos}>
+            {resumen.map((r) => (
+              <div key={r.inicio}>
+                <dt>
+                  {r.inicio}/{String(r.inicio + 1).slice(-2)}
+                </dt>
+                <dd>
+                  {diasTexto(r.dias)} · {r.faltas} {r.faltas === 1 ? "entreno" : "entrenos"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
       )}
     </section>
   );
+}
+
+function nuevaBaja(jugadorId: string, hoy: string): Entrada {
+  return {
+    jugadorId,
+    tipo: "lesion",
+    zona: null,
+    estado: "baja",
+    desde: hoy,
+    hasta: null,
+    altaEn: null,
+    nota: null,
+  };
+}
+function diasTexto(n: number) {
+  return n === 1 ? "1 día" : `${n} días`;
+}
+function faltasEn(faltas: string[], desde: string, hasta: string) {
+  return faltas.filter((f) => desde <= f && f <= hasta).length;
 }
