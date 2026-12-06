@@ -30,12 +30,15 @@ test("lesión, convocatoria, asistencia justificada y alta", async ({ page }, te
       .update(s.partidos)
       .set({ fecha: hoy + "T17:00" })
       .where(eq(s.partidos.id, partido!.id));
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(ficha);
     await page.getByRole("button", { name: "Poner baja" }).click();
     await page.getByLabel("Zona", { exact: true }).selectOption("rodilla");
     await page.getByRole("button", { name: "Guardar baja" }).click();
     await expect(page.getByRole("button", { name: "Dar el alta" })).toBeVisible();
+    const cerrarAviso = page.getByRole("button", { name: "Cerrar aviso", exact: true });
+    if (await cerrarAviso.isVisible()) await cerrarAviso.click();
     await page.getByRole("region", { name: "Bajas", exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("ficha-390.png") });
     await page.goto("/admin/jugadores");

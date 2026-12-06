@@ -148,8 +148,9 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
       {datos &&
         resumenTemporadas(datos.bajas, datos.faltas, hoy).map((r) => (
           <p key={r.inicio}>
-            Temporada {r.inicio}/{String(r.inicio + 1).slice(-2)} · {r.dias} días de baja ·{" "}
-            {r.faltas} entrenamientos perdidos
+            Temporada {r.inicio}/{String(r.inicio + 1).slice(-2)} · {r.dias}{" "}
+            {r.dias === 1 ? "día de baja" : "días de baja"} · {r.faltas}{" "}
+            {r.faltas === 1 ? "entrenamiento perdido" : "entrenamientos perdidos"}
           </p>
         ))}
       {form ? (
