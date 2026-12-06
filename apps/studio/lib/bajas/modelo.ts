@@ -38,7 +38,12 @@ export function etiqueta(b: Baja) {
     ? `${b.estado === "recuperacion" ? "Recuperación" : "Lesión"} · ${zonas[b.zona]}`
     : `Baja · ${tipos[b.tipo]}`;
 }
-export function marcaBaja(b: Baja) {
+export interface MarcaDisponibilidad {
+  texto: string;
+  duda: boolean;
+}
+export type MarcasDeBajas = Record<string, MarcaDisponibilidad>;
+export function marcaBaja(b: Baja): MarcaDisponibilidad {
   return { texto: etiqueta(b), duda: b.estado === "recuperacion" };
 }
 export function precarga(b: Baja | undefined) {

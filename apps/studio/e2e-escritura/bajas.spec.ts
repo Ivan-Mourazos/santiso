@@ -35,14 +35,23 @@ test("lesión, convocatoria, asistencia justificada y alta", async ({ page }, te
     await page.goto(ficha);
     await page.getByRole("button", { name: "Poner baja" }).click();
     await page.getByLabel("Zona", { exact: true }).selectOption("rodilla");
+    const prevista = new Date();
+    prevista.setDate(prevista.getDate() + 14);
+    await page.getByLabel("Vuelta prevista").fill(hoyLocal(prevista));
     await page.getByRole("button", { name: "Guardar baja" }).click();
     await expect(page.getByRole("button", { name: "Dar el alta" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Poner baja" })).toHaveCount(0);
     const cerrarAviso = page.getByRole("button", { name: "Cerrar aviso", exact: true });
     if (await cerrarAviso.isVisible()) await cerrarAviso.click();
     await page.getByRole("region", { name: "Bajas", exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("ficha-390.png") });
     await page.goto("/admin/jugadores");
     await expect(page.getByRole("heading", { name: "Bajas actuales" })).toBeVisible();
+    const actuales = page.getByRole("region", { name: "Bajas actuales" });
+    await expect(actuales.getByRole("link", { name: /Dous/ })).toHaveAttribute(
+      "href",
+      ficha + "&origen=equipo",
+    );
     await page.screenshot({ path: testInfo.outputPath("jugadores-390.png") });
     await page.goto(convocatoria);
     await expect(
@@ -62,6 +71,8 @@ test("lesión, convocatoria, asistencia justificada y alta", async ({ page }, te
     );
     await fila.getByRole("button", { name: /Dous/ }).click();
     await expect(fila.getByLabel("Motivo (opcional)")).toHaveValue("Lesión · Rodilla");
+    await fila.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("entrenamientos-390.png") });
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect
       .poll(

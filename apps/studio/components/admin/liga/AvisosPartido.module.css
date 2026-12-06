@@ -47,6 +47,11 @@
   color: var(--sobre-estado);
   background: var(--pendiente);
 }
+.marca[data-duda] {
+  display: inline-block;
+  justify-self: start;
+}
+.marca[data-duda="false"],
 .marca[data-situacion="sancionado"],
 .marca[data-situacion="expulsado"] {
   background: var(--problema);

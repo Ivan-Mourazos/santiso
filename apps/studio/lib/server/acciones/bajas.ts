@@ -1,4 +1,5 @@
 "use server";
+import { diaCorto } from "@/lib/jornada/fecha";
 import { schema as s } from "@santiso/db";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { obtenerDb } from "../db";
@@ -106,6 +107,10 @@ export async function justificarFaltas(id: string) {
     let total = 0;
     for (const { a, e, pagada } of filas) {
       if (!activa(b, e.fecha) || e.fecha > hoyLocal()) continue;
+      if (pagada !== null) {
+        avisos.push(diaCorto(e.fecha, "fecha") + " · multa pagada, no se toca");
+        continue;
+      }
       await tx
         .update(s.asistencias)
         .set({ justificado: true, motivo: etiqueta(b) })
@@ -115,8 +120,7 @@ export async function justificarFaltas(id: string) {
         { ...a, personaClave: "jugador:" + b.jugadorId, justificado: true },
         a.multaId ? { pagadaEn: pagada } : undefined,
       );
-      if (cambio === "avisar") avisos.push(e.fecha + " · Multa pagada conservada.");
-      else if (a.multaId && cambio === "quitar")
+      if (a.multaId && cambio === "quitar")
         await tx.delete(s.multas).where(and(eq(s.multas.id, a.multaId), isNull(s.multas.pagadaEn)));
       await tx
         .update(s.entrenamientos)

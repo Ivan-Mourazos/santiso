@@ -406,13 +406,13 @@ export function EditorLista({
             <span className={styles.textoPersona}>
               <span className={styles.lineaNombre}>
                 <strong>{p.nombre}</strong>
-                {baja && <MarcaBaja marca={marcaBaja(baja)} />}
                 {p.adestrador && (
                   <span className={styles.marcaDoble} title="Cuerpo técnico: multa doble">
                     ×2
                   </span>
                 )}
               </span>
+              {baja && <MarcaBaja marca={marcaBaja(baja)} />}
               {!actualesSet.has(p.clave) && <small className={styles.etiquetaBaja}>Baja</small>}
             </span>
           </button>

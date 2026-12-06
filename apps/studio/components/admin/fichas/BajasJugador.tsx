@@ -1,4 +1,5 @@
 "use client";
+import { diaCorto } from "@/lib/jornada/fecha";
 import { useEffect, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
@@ -92,14 +93,14 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
           </h4>
           <p>
             {activa(b, hoy) ? <MarcaBaja marca={marcaBaja(b)} /> : <strong>{etiqueta(b)}</strong>} ·
-            Desde {b.desde}
+            Desde {diaCorto(b.desde, "fecha")}
             {b.hasta && (
               <>
                 {" "}
-                · {b.tipo === "lesion" ? "Vuelta prevista" : "Hasta"} {b.hasta}
+                · {b.tipo === "lesion" ? "Vuelta prevista" : "Hasta"} {diaCorto(b.hasta, "fecha")}
               </>
             )}{" "}
-            {b.altaEn && <> · Alta {b.altaEn}</>}
+            {b.altaEn && <> · Alta {diaCorto(b.altaEn, "fecha")}</>}
             {activa(b, hoy) &&
               b.tipo === "lesion" &&
               b.hasta &&
@@ -112,6 +113,7 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
               <>
                 {b.tipo === "lesion" && b.estado === "baja" && (
                   <Button
+                    variant="secondary"
                     disabled={ocupado}
                     onClick={() => guardar({ ...b, estado: "recuperacion" })}
                   >
@@ -127,7 +129,7 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
               Editar baja
             </Button>
             <Button
-              variant="secondary"
+              variant="danger"
               disabled={ocupado}
               onClick={() =>
                 showConfirm(
@@ -227,23 +229,26 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
           </fieldset>
         </form>
       ) : (
-        <Button
-          disabled={ocupado}
-          onClick={() =>
-            setForm({
-              jugadorId,
-              tipo: "lesion",
-              zona: null,
-              estado: "baja",
-              desde: hoy,
-              hasta: null,
-              altaEn: null,
-              nota: null,
-            })
-          }
-        >
-          Poner baja
-        </Button>
+        datos &&
+        !datos.bajas.some((b) => activa(b, hoy)) && (
+          <Button
+            disabled={ocupado}
+            onClick={() =>
+              setForm({
+                jugadorId,
+                tipo: "lesion",
+                zona: null,
+                estado: "baja",
+                desde: hoy,
+                hasta: null,
+                altaEn: null,
+                nota: null,
+              })
+            }
+          >
+            Poner baja
+          </Button>
+        )
       )}
     </section>
   );

@@ -32,11 +32,27 @@ const diaCortoFormato = new Intl.DateTimeFormat("es-ES", {
   timeZone: "UTC",
 });
 
+const fechaSinSemana = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** Día de un partido para la interfaz, en castellano: «Martes 8 dic». Sin fecha, "". */
-export function diaCorto(fecha: string | null | undefined) {
+export function diaCorto(
+  fecha: string | null | undefined,
+  formato: "partido" | "fecha" = "partido",
+) {
   if (!fecha) return "";
   const dia = new Date(`${fecha.slice(0, 10)}T12:00:00Z`);
   if (Number.isNaN(dia.getTime())) return "";
+  if (formato === "fecha") {
+    const anio = dia.getUTCFullYear();
+    return (
+      fechaSinSemana.format(dia).replaceAll(".", "") +
+      (anio === new Date().getFullYear() ? "" : " " + anio)
+    );
+  }
   const texto = diaCortoFormato.format(dia).replaceAll(".", "").replace(",", "");
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

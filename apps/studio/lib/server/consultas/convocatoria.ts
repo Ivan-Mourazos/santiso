@@ -1,5 +1,5 @@
 import "server-only";
-import {marcasDeBajas} from "./bajas";
+import { marcasDeBajas } from "./bajas";
 import { schema } from "@santiso/db";
 import { normalizarCategoria } from "@santiso/domain";
 import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
@@ -107,18 +107,18 @@ export async function pantallaConvocatoria(
     : { avisos: [], pendiente: false };
   // Sin guardar: se proponen los 16 primeros sin sancionados y la quedada de la anterior. En un
   // partido ya jugado no se propone nada: lo que se ve es lo que se guardó, o nada.
-  const fecha = elegido?.fecha?.slice(0,10);
-  const bajas = await marcasDeBajas([...inscritos],fecha);
+  const fecha = elegido?.fecha?.slice(0, 10);
+  const bajas = await marcasDeBajas([...inscritos], fecha);
   const convocatoria = guardada
     ? { ...guardada, jugadores: guardada.jugadores.filter((id) => inscritos.has(id)) }
     : elegido?.finalizado
       ? convocatoriaInicial([])
       : convocatoriaPropuesta(
-        jugadores.map((j) => j.id),
-        avisos,
-        elegido && disponible ? await convocatoriaAnterior(temporada, categoria, elegido) : null,
-        bajas,
-      );
+          jugadores.map((j) => j.id),
+          avisos,
+          elegido && disponible ? await convocatoriaAnterior(temporada, categoria, elegido) : null,
+          bajas,
+        );
   return {
     partidos,
     bajas,

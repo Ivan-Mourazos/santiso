@@ -5,6 +5,7 @@
 import type { Posicion } from "@santiso/domain";
 import type { FormatoCartel, JugadorOnce, PeticionCartel } from "@/lib/cartel2/modelo";
 import { completar, type Colocacion, type Huecos, type Sistema } from "@/lib/cartel2/tactica";
+import type { MarcasDeBajas } from "@/lib/bajas/modelo";
 import type { AvisoJugador } from "@/lib/liga/avisos";
 
 export const TITULARES = 11;
@@ -45,11 +46,18 @@ export interface Alineacion {
 }
 
 export function versionOnce(a: Alineacion, c: Colocacion | null, convocados: string[] | null) {
-  return JSON.stringify([a.titulares,a.suplentes,a.capitanId,c?.sistema ?? null,c?.huecos ?? null,convocados && [...convocados].sort()]);
+  return JSON.stringify([
+    a.titulares,
+    a.suplentes,
+    a.capitanId,
+    c?.sistema ?? null,
+    c?.huecos ?? null,
+    convocados && [...convocados].sort(),
+  ]);
 }
 
 export interface PantallaAlineacion {
-  bajas?:Record<string,{texto:string;duda:boolean}>;
+  bajas?: MarcasDeBajas;
   version?: string;
   convocados?: string[] | null;
   partidos: PartidoAlineacion[];
@@ -252,7 +260,11 @@ export function peticionDeAlineacion(
  * orden de los huecos); quien sale pasa el primero al banco y deja de ser capitán; quien entra
  * desde el banco (o desde fuera) deja de ser suplente.
  */
-export function aplicarColocacion(alineacion: Alineacion, huecos: Huecos, limiteBanco = MAX_SUPLENTES): Alineacion {
+export function aplicarColocacion(
+  alineacion: Alineacion,
+  huecos: Huecos,
+  limiteBanco = MAX_SUPLENTES,
+): Alineacion {
   const enCampo = [...new Set(huecos.filter((id): id is string => id !== null))];
   const salen = alineacion.titulares.filter((id) => !enCampo.includes(id));
   const suplentes = [...salen, ...alineacion.suplentes.filter((id) => !enCampo.includes(id))];

@@ -1,5 +1,5 @@
 "use client";
-import {MarcaBaja} from "../MarcaBaja";
+import { MarcaBaja } from "../MarcaBaja";
 import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -169,7 +169,7 @@ export default function AdminConvocatoria({
   const bajas = new Set(
     pantalla.avisos.filter((a) => a.situacion !== "apercibido").map((a) => a.jugadorId),
   );
-  for(const [id,b] of Object.entries(pantalla.bajas??{})) if(!b.duda) bajas.add(id);
+  for (const [id, b] of Object.entries(pantalla.bajas ?? {})) if (!b.duda) bajas.add(id);
   const noGuardar = ocupada || bloqueada || pantalla.migracionPendiente || Boolean(invalid);
   const sinGuardar = !bloqueada && (!persistida || sucio);
   const bloqueoCartel =
@@ -179,8 +179,8 @@ export default function AdminConvocatoria({
       : bloqueada && !persistida
         ? "Partido ya jugado sin convocatoria guardada: no hay cartel que compartir."
         : sinGuardar
-        ? "Guarda la convocatoria para compartir el cartel."
-        : null);
+          ? "Guarda la convocatoria para compartir el cartel."
+          : null);
 
   return (
     <div className={s.panel}>
@@ -264,7 +264,8 @@ export default function AdminConvocatoria({
                       <span className={s.identidad}>
                         <span className={s.nombre}>{nombreDeCartel(j)}</span>
                         <small className={s.puesto}>{nombreDePuesto(j.posicion)}</small>
-                        <MarcaAviso aviso={aviso} /><MarcaBaja marca={marca} />
+                        <MarcaAviso aviso={aviso} />
+                        <MarcaBaja marca={marca} />
                       </span>
                       <span className={s.marcaSeleccion} aria-hidden="true">
                         {seleccionado ? "✓" : ""}
@@ -377,12 +378,10 @@ export default function AdminConvocatoria({
                   variant="secondary"
                   aria-label="Copiar texto para Instagram"
                   onClick={() =>
-                    void navigator.clipboard
-                      .writeText(textoInstagramConvocatoria(partido))
-                      .then(
-                        () => showToast("Texto copiado"),
-                        () => showToast("No se pudo copiar el texto.", "error"),
-                      )
+                    void navigator.clipboard.writeText(textoInstagramConvocatoria(partido)).then(
+                      () => showToast("Texto copiado"),
+                      () => showToast("No se pudo copiar el texto.", "error"),
+                    )
                   }
                 >
                   Copiar texto

@@ -9,6 +9,7 @@ import {
 } from "@/lib/alineacion/modelo";
 import { dataLonga } from "@/lib/cartel/instagram";
 import { fechaCorta, type FormatoCartel, type PeticionCartel } from "@/lib/cartel2/modelo";
+import type { MarcasDeBajas } from "@/lib/bajas/modelo";
 import type { AvisoJugador } from "@/lib/liga/avisos";
 
 export interface Convocatoria {
@@ -28,7 +29,7 @@ export interface PantallaConvocatoria {
   disciplinaPendiente: boolean;
   /** Sanciones y apercibidos de la liga para el partido elegido. */
   avisos: AvisoJugador[];
-  bajas?: Record<string,{texto:string;duda:boolean}>;
+  bajas?: MarcasDeBajas;
 }
 export function convocatoriaInicial(ids: string[]): Convocatoria {
   return {
@@ -51,7 +52,7 @@ export function convocatoriaPropuesta(
   ids: string[],
   avisos: readonly Pick<AvisoJugador, "jugadorId" | "situacion">[],
   anterior: Convocatoria | null,
-  bajas: Record<string,{duda:boolean}> = {},
+  bajas: Record<string, { duda: boolean }> = {},
 ): Convocatoria {
   const fuera = new Set(
     avisos.flatMap((a) => (a.jugadorId && NO_PUEDEN_JUGAR.has(a.situacion) ? [a.jugadorId] : [])),
@@ -101,7 +102,10 @@ export function peticionDeConvocatoria(
   jugadores: JugadorAlineacion[],
   c: Convocatoria,
   recursos: RecursosAlineacion,
-  { formato = "publicacion", modo = "vestuario" }: {
+  {
+    formato = "publicacion",
+    modo = "vestuario",
+  }: {
     formato?: FormatoCartel;
     modo?: ModoConvocatoria;
   } = {},
