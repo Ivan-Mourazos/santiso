@@ -1,4 +1,5 @@
 "use client";
+import { MarcaBaja } from "../MarcaBaja";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartelEquipo } from "@/components/admin/cartel/CartelEquipo";
@@ -9,7 +10,8 @@ import { Button } from "@/components/ui/foundation/Button";
 import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import {
-  ALINEACION_VACIA, versionOnce,
+  ALINEACION_VACIA,
+  versionOnce,
   aplicarColocacion,
   avisoTitulares,
   alternarSuplente,
@@ -56,8 +58,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
 
   // La colocación siempre casa con los titulares: lo elegido y, los que falten, por posición.
   const enCampo = useMemo(
-    () =>
-      pantalla ? colocacionDeAlineacion(pantalla.jugadores, alineacion, colocacion) : null,
+    () => (pantalla ? colocacionDeAlineacion(pantalla.jugadores, alineacion, colocacion) : null),
     [pantalla, alineacion, colocacion],
   );
   const sucio =
@@ -127,13 +128,19 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
 
   async function guardar(): Promise<boolean> {
     if (!partido || !enCampo || !pantalla?.version) return false;
-    const r = await guardarAlineacion(partido.id, alineacion,{colocacion:enCampo,version:pantalla.version});
+    const r = await guardarAlineacion(partido.id, alineacion, {
+      colocacion: enCampo,
+      version: pantalla.version,
+    });
     if (!r.ok) {
       showToast(r.error, "error");
       return false;
     }
     setGuardada(alineacion);
-    setPantalla({...pantalla,version:versionOnce(alineacion,enCampo,pantalla.convocados ?? null)});
+    setPantalla({
+      ...pantalla,
+      version: versionOnce(alineacion, enCampo, pantalla.convocados ?? null),
+    });
     setColocacionGuardada(enCampo);
     return true;
   }
@@ -162,7 +169,11 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
       <EmptyState
         title={`${categoria} no tiene partidos por jugar.`}
         detail="Necesitas un partido pendiente para colocar a los titulares. Consulta en Liga la jornada de esta categoría."
-        action={<StateLink href={`/admin/partidos?categoria=${encodeURIComponent(categoria)}`}>Ver jornadas</StateLink>}
+        action={
+          <StateLink href={`/admin/partidos?categoria=${encodeURIComponent(categoria)}`}>
+            Ver jornadas
+          </StateLink>
+        }
       />
     );
   }
@@ -207,11 +218,22 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
         )}
       </header>
 
+      {pantalla.jugadores
+        .filter((j) => pantalla.bajas?.[j.id])
+        .map((j) => (
+          <p key={j.id}>
+            {nombreDeCartel(j)} <MarcaBaja marca={pantalla.bajas?.[j.id]} />
+          </p>
+        ))}
       {pantalla.jugadores.length === 0 ? (
         <EmptyState
           title={`La plantilla de ${categoria} está vacía.`}
           detail="Añade jugadores a la plantilla para poder formar el once."
-          action={<StateLink href={`/admin/jugadores?categoria=${encodeURIComponent(categoria)}`}>Ir a Plantilla</StateLink>}
+          action={
+            <StateLink href={`/admin/jugadores?categoria=${encodeURIComponent(categoria)}`}>
+              Ir a Plantilla
+            </StateLink>
+          }
         />
       ) : (
         <>
@@ -219,7 +241,11 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
             <div className={styles.titulares}>
               <h4 className={styles.tituloGrupo}>
                 Titulares
-                <span className={styles.contador} role="status" data-completo={alineacion.titulares.length === TITULARES}>
+                <span
+                  className={styles.contador}
+                  role="status"
+                  data-completo={alineacion.titulares.length === TITULARES}
+                >
                   {alineacion.titulares.length} / {TITULARES} titulares
                 </span>
               </h4>
@@ -229,13 +255,13 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
                   nombre: nombreDeCartel(j),
                   dorsal: j.dorsal,
                   posicion: j.posicion,
-                  posicionesConocidas:j.posicionesConocidas,
+                  posicionesConocidas: j.posicionesConocidas,
                 }))}
-                onQuitar={(id,c)=>{
+                onQuitar={(id, c) => {
                   setColocacion(c);
-                  setAlineacion(antes=>{
-                    const a = aplicarColocacion(antes,c.huecos,pantalla.convocados?.length);
-                    return {...a,suplentes:a.suplentes.filter(j=>j!==id)};
+                  setAlineacion((antes) => {
+                    const a = aplicarColocacion(antes, c.huecos, pantalla.convocados?.length);
+                    return { ...a, suplentes: a.suplentes.filter((j) => j !== id) };
                   });
                 }}
                 modoOnce
@@ -245,8 +271,8 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
                 onCapitan={(id) => setAlineacion((antes) => conCapitan(antes, id))}
                 onCambio={(c) => {
                   setColocacion(c);
-                  setAlineacion(antes => {
-                    const nueva = aplicarColocacion(antes,c.huecos,pantalla.convocados?.length);
+                  setAlineacion((antes) => {
+                    const nueva = aplicarColocacion(antes, c.huecos, pantalla.convocados?.length);
 
                     return conCapitanDePlantilla(nueva);
                   });
@@ -302,7 +328,9 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
               formato={formato}
               onFormato={setFormato}
               // Se puede salir con diez: el aviso no bloquea. Sin nadie en el campo no hay cartel.
-              aviso={alineacion.titulares.length ? avisoTitulares(alineacion.titulares.length) : null}
+              aviso={
+                alineacion.titulares.length ? avisoTitulares(alineacion.titulares.length) : null
+              }
               bloqueo={
                 alineacion.titulares.length === 0
                   ? "Elige al menos un titular."

@@ -1,9 +1,11 @@
 import "server-only";
+import { marcasDeBajas } from "./bajas";
 import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { normalizarCategoria } from "@santiso/domain";
 import { aliasedTable, and, asc, eq, or, sql } from "drizzle-orm";
 import {
-  ALINEACION_VACIA, versionOnce,
+  ALINEACION_VACIA,
+  versionOnce,
   type Alineacion,
   type JugadorAlineacion,
   type PantallaAlineacion,
@@ -146,7 +148,10 @@ export async function plantilla(
   }));
 }
 
-export async function alineacionDePartido(partidoId: string, lectura?: Db | TransaccionDb): Promise<Alineacion> {
+export async function alineacionDePartido(
+  partidoId: string,
+  lectura?: Db | TransaccionDb,
+): Promise<Alineacion> {
   const db = lectura ?? (await obtenerDb()).db;
   const filas = await db
     .select({
@@ -218,16 +223,20 @@ export async function pantallaAlineacion(
   const { convocatoriaDePartido } = await import("./convocatoria");
   const convocatoria = elegido ? await convocatoriaDePartido(elegido.id) : null;
   const convocados = convocatoria?.jugadores ?? null;
-  const disponibles = convocados ? jugadores.filter(j => convocados.includes(j.id)) : jugadores;
-  const ids = disponibles.map(j=>j.id);
-  const titulares = alineacion.titulares.filter(id=>ids.includes(id));
-  const colocacion = elegido ? await colocacionDePartido(elegido.id,"previa") : null;
+  const disponibles = convocados ? jugadores.filter((j) => convocados.includes(j.id)) : jugadores;
+  const ids = disponibles.map((j) => j.id);
+  const titulares = alineacion.titulares.filter((id) => ids.includes(id));
+  const colocacion = elegido ? await colocacionDePartido(elegido.id, "previa") : null;
   const hayOnce = colocacion || alineacion.titulares.length || alineacion.suplentes.length;
-  const suplentes = convocados && !hayOnce ? ids.filter(id=>!titulares.includes(id)) : alineacion.suplentes.filter(id=>ids.includes(id));
+  const suplentes =
+    convocados && !hayOnce
+      ? ids.filter((id) => !titulares.includes(id))
+      : alineacion.suplentes.filter((id) => ids.includes(id));
   return {
     partidos,
     partidoId: elegido?.id ?? null,
     jugadores: disponibles,
+    bajas: await marcasDeBajas(ids, elegido?.fecha?.slice(0, 10)),
     convocados,
     colocacion,
     alineacion: {

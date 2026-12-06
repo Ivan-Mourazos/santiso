@@ -47,6 +47,32 @@ async function sembrar() {
   };
 }
 
+it("impone zona, estado, fechas y nota en las bajas", async () => {
+  const { jugador } = await sembrar();
+  const { db } = conexion;
+  const b = {
+    jugadorId: jugador.id,
+    tipo: "lesion" as const,
+    zona: "rodilla" as const,
+    desde: "2026-10-10",
+  };
+  await db.insert(s.bajas).values(b);
+  for (const valores of [
+    { zona: null },
+    { tipo: "viaje" as const },
+    { tipo: "viaje" as const, zona: null, estado: "recuperacion" as const },
+    { altaEn: "2026-10-09" },
+    { hasta: "2026-10-09" },
+    { nota: "x".repeat(121) },
+    { tipo: "falso" as never },
+    { estado: "falso" as never },
+    { zona: "falso" as never },
+  ])
+    await rechaza(db.insert(s.bajas).values({ ...b, ...valores }));
+  await db.delete(s.jugadores).where(eq(s.jugadores.id, jugador.id));
+  expect(await db.select().from(s.bajas)).toEqual([]);
+});
+
 describe("escudos federativos", () => {
   it("guarda una fila por club, con estados e intentos válidos", async () => {
     const { db } = conexion;

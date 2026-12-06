@@ -77,6 +77,64 @@ describe("acciones asistencia con base temporal", () => {
     delete process.env.SANTISO_DATA_DIR;
     vi.restoreAllMocks();
   });
+  it("justifica en bloque, conserva la multa pagada y quita la pendiente", async () => {
+    const e = await entorno();
+    await e.alta();
+    const [jugador] = await e.db.select().from(e.s.jugadores);
+    const [pagada] = await e.db
+      .select()
+      .from(e.s.multas)
+      .where(eq(e.s.multas.jugadorId, jugador!.id));
+    await e.db
+      .update(e.s.multas)
+      .set({ pagadaEn: "2026-11-02" })
+      .where(eq(e.s.multas.id, pagada!.id));
+    await e.acciones.guardarAdestramento({
+      categoria: "Senior",
+      fecha: "2026-11-02",
+      marcas: e.marcas,
+    });
+    const { guardarBaja, justificarFaltas } = await import("./bajas");
+    const entrada = {
+      jugadorId: jugador!.id,
+      tipo: "lesion" as const,
+      zona: "rodilla" as const,
+      desde: "2026-11-01",
+      hasta: null,
+      altaEn: null,
+      estado: "baja" as const,
+      nota: null,
+    };
+    const r = await guardarBaja(entrada);
+    if (!r.ok) throw Error(r.error);
+    expect((await guardarBaja(entrada)).ok).toBe(false);
+    const multasJugador = () =>
+      e.db.select().from(e.s.multas).where(eq(e.s.multas.jugadorId, jugador!.id));
+    const asistenciasJugador = () =>
+      e.db.select().from(e.s.asistencias).where(eq(e.s.asistencias.jugadorId, jugador!.id));
+    const multaPagadaAntes = (await multasJugador()).find((m) => m.id === pagada!.id)!;
+    const asistenciaPagadaAntes = (await asistenciasJugador()).find(
+      (a) => a.multaId === pagada!.id,
+    )!;
+    expect(await justificarFaltas(r.datos.id)).toMatchObject({
+      ok: true,
+      datos: {
+        total: 1,
+        avisos: [
+          new Date().getFullYear() === 2026
+            ? "1 nov · multa pagada, no se toca"
+            : "1 nov 2026 · multa pagada, no se toca",
+        ],
+      },
+    });
+    expect(await multasJugador()).toEqual([multaPagadaAntes]);
+    expect(await asistenciasJugador()).toEqual(
+      expect.arrayContaining([
+        asistenciaPagadaAntes,
+        expect.objectContaining({ justificado: true, motivo: "Lesión · Rodilla", multaId: null }),
+      ]),
+    );
+  });
   it("alta, técnico doble desde catálogo, doble guardado y sustitución", async () => {
     const e = await entorno();
     const id = await e.alta();

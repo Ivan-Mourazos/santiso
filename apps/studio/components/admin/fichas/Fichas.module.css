@@ -25,6 +25,14 @@
   height: 72px;
   object-fit: contain;
 }
+.formBaja {
+  display: grid;
+  min-width: 0;
+  gap: var(--ui-space-3);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
 .cabeceraJugador {
   display: grid;
   gap: var(--ui-space-3);

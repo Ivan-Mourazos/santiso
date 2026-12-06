@@ -1,7 +1,17 @@
 "use client";
+import { diaCorto } from "@/lib/jornada/fecha";
+import { MarcaBaja } from "./MarcaBaja";
 
 import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
 import { Field, Select } from "@/components/ui/foundation/Fields";
@@ -189,9 +199,10 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     const fila = id ? document.getElementById(`fila-${id}`) : null;
     if (fila) {
       const main = fila.closest("main");
-      const scroll = main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+      const scroll =
+        main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
       const altura = Number(sessionStorage.getItem("plantilla-altura"));
-      scroll?.scrollBy({top:fila.getBoundingClientRect().top - altura,behavior:"instant"});
+      scroll?.scrollBy({ top: fila.getBoundingClientRect().top - altura, behavior: "instant" });
     }
     sessionStorage.removeItem("plantilla-fila");
     sessionStorage.removeItem("plantilla-altura");
@@ -313,6 +324,38 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   } else {
     contenido = (
       <>
+        {datos?.filas.some((f) => f.baja) && (
+          <section className={styles.bajasActuales} aria-label="Bajas actuales">
+            <h3>Bajas actuales</h3>
+            {datos.filas.map(
+              ({ jugador, baja }) =>
+                baja && (
+                  <Link
+                    key={jugador.id}
+                    href={`/admin/jugador?id=${encodeURIComponent(jugador.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
+                  >
+                    <span>
+                      <strong>{apodo(jugador)}</strong> <MarcaBaja marca={baja} />
+                    </span>
+                    <small>
+                      desde {diaCorto(baja.desde, "fecha")} · {baja.dias}{" "}
+                      {baja.dias === 1 ? "día" : "días"}
+                      {baja.hasta && (
+                        <>
+                          {" "}
+                          · {baja.lesion ? "vuelta prevista" : "hasta"}{" "}
+                          {diaCorto(baja.hasta, "fecha")}
+                        </>
+                      )}
+                    </small>
+                    {baja.superada && (
+                      <small className={styles.previstaSuperada}>Vuelta prevista superada</small>
+                    )}
+                  </Link>
+                ),
+            )}
+          </section>
+        )}
         <div
           className={styles.herramientas}
           role="search"
@@ -492,16 +535,19 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                           <span>
                             <strong>{apodo(j)}</strong>{" "}
                             {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
-                            <small title={nombrePosicion(j.posicion)}>
-                              {nombreDePuesto(j.posicion)}
-                            </small>
-                            {estado && (
-                              <small data-estado={estado.situacion} title={estado.motivo}>
-                                ⚑ {estado.situacion}
-                                {estado.situacion === "apercibido" &&
-                                  ` ${estado.enCiclo}/${estado.ciclo}`}
+                            <span className={styles.detalleJugador}>
+                              <small title={nombrePosicion(j.posicion)}>
+                                {nombreDePuesto(j.posicion)}
                               </small>
-                            )}
+                              <MarcaBaja marca={f?.baja} />
+                              {estado && (
+                                <small data-estado={estado.situacion} title={estado.motivo}>
+                                  ⚑ {estado.situacion}
+                                  {estado.situacion === "apercibido" &&
+                                    ` ${estado.enCiclo}/${estado.ciclo}`}
+                                </small>
+                              )}
+                            </span>
                           </span>
                         </Link>
                       </td>

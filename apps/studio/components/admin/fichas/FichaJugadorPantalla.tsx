@@ -1,4 +1,5 @@
 "use client";
+import { BajasJugador } from "./BajasJugador";
 import EditorJugador from "../plantilla/EditorJugador";
 import { cargarPlantilla, quitarJugadorDeTemporada } from "@/lib/server/acciones/jugadores";
 import OtrosClubes from "./OtrosClubes";
@@ -43,7 +44,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     error: string | null;
   } | null>(null);
   const pestana = params.get("vista") === "carrera" ? "carrera" : "actual";
-  const setPestana = (vista:string) => setParams({vista},true);
+  const setPestana = (vista: string) => setParams({ vista }, true);
   const [editor, setEditor] = useState<{
     jugadorId: string;
     plantilla: Awaited<ReturnType<typeof cargarPlantilla>>;
@@ -136,8 +137,11 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
     const mensaje = [
       leidas ? `Temporadas traídas: ${leidas}.` : "",
       pendientes ? `Pendientes: ${pendientes}.` : "",
-      ...avisos, ...errores,
-    ].filter(Boolean).join(" ");
+      ...avisos,
+      ...errores,
+    ]
+      .filter(Boolean)
+      .join(" ");
     showToast(mensaje || "Sin temporadas nuevas.", errores.length ? "error" : "success");
     await cargar(jugadorId!);
   }
@@ -206,6 +210,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           </div>
         )}
       </header>
+      <BajasJugador key={jugadorId} jugadorId={jugadorId} />
       {!consultaVeteranos && activa && plantilla?.temporada && (
         <EditorJugador
           jugador={activa.jugador}

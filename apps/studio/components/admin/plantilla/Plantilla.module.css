@@ -1006,6 +1006,44 @@ span.foto {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+.bajasActuales {
+  background: var(--surface);
+  box-shadow: var(--sombra-panel);
+  border-radius: var(--ui-radius-lg);
+  padding: 0 var(--ui-space-4);
+  margin-bottom: var(--ui-space-3);
+}
+.bajasActuales h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+}
+.bajasActuales a {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  align-content: center;
+  padding: var(--ui-space-2) 0;
+  border-top: 1px solid var(--linea);
+  color: inherit;
+  text-decoration: none;
+}
+.bajasActuales a > span,
+.detalleJugador {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+.bajasActuales a > small {
+  color: var(--text-muted);
+}
+.bajasActuales a > .previstaSuperada {
+  color: var(--aviso-texto);
+}
 .filaFantasy strong {
   font-size: var(--ui-text-body);
   font-weight: 600;

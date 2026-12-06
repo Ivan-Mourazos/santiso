@@ -1,4 +1,7 @@
 import "server-only";
+import { leerBajasDePlantilla } from "./bajas";
+import { activa, marcaBaja, dias } from "@/lib/bajas/modelo";
+import { obtenerDb } from "../db";
 import type { Db, TransaccionDb } from "@santiso/db";
 import type { Categoria } from "@santiso/domain";
 import { jugadorSeguro } from "@/lib/actas/enlazar";
@@ -41,6 +44,30 @@ export async function pantallaPlantilla(
   );
   const cifras = new Map(estadisticas.filas.map((f) => [f.jugadorId, f]));
 
+  const hoy = hoyLocal();
+  const { db } = await obtenerDb();
+  const bajas = await leerBajasDePlantilla(
+    db,
+    plantilla.map((j) => j.id),
+  );
+  const actuales = new Map(
+    bajas
+      .filter((b) => activa(b, hoy))
+      .map(
+        (b) =>
+          [
+            b.jugadorId,
+            {
+              ...marcaBaja(b),
+              desde: b.desde,
+              dias: dias(b.desde, hoy),
+              hasta: b.hasta,
+              lesion: b.tipo === "lesion",
+              superada: b.tipo === "lesion" && !!b.hasta && b.hasta < hoy,
+            },
+          ] as const,
+      ),
+  );
   const filas = plantilla.map((jugador) => {
     const fila = cifras.get(jugador.id);
     const tarjetas = disciplina.filter((d) => d.jugadorId === jugador.id);
@@ -56,6 +83,7 @@ export async function pantallaPlantilla(
       tarjetas.length;
     return {
       jugador,
+      baja: actuales.get(jugador.id),
       disciplina: tarjetas,
       cifras: hayDatos
         ? {

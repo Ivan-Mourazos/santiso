@@ -1,4 +1,6 @@
 "use client";
+import { activa, marcaBaja, precarga } from "@/lib/bajas/modelo";
+import { MarcaBaja } from "../MarcaBaja";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUnsavedChanges } from "@/components/studio/StudioContext";
@@ -55,6 +57,10 @@ function huellaDe(
   });
 }
 
+function bajaEn(datos: Carga, clave: string, fecha: string) {
+  return datos.bajas.find((b) => clave === "jugador:" + b.jugadorId && activa(b, fecha));
+}
+
 function estadoInicial(datos: Carga, modo: "crear" | "otro" | "editar", entreno?: Entreno) {
   const fecha = entreno ? entreno.fecha : modo === "otro" ? "" : hoyLocal();
   const hora = entreno?.hora ?? "";
@@ -70,9 +76,17 @@ function estadoInicial(datos: Carga, modo: "crear" | "otro" | "editar", entreno?
       a.asistencia,
     ]),
   );
-  const clavesIniciales = entreno ? [...porClave.keys()] : datos.actuales;
+  const apartadas = new Set(
+    datos.previasFuera.filter((a) => a.entrenamientoId === entreno?.id).map((a) => a.personaClave),
+  );
+  const pendientes = datos.actuales.filter(
+    (clave) => !apartadas.has(clave) && bajaEn(datos, clave, fecha)?.estado === "baja",
+  );
+  const clavesIniciales = entreno
+    ? [...new Set([...porClave.keys(), ...pendientes])]
+    : datos.actuales;
   const marcas: Marca[] = clavesIniciales.map((personaClave) => {
-    const ant = porClave.get(personaClave);
+    const ant = porClave.get(personaClave) ?? precarga(bajaEn(datos, personaClave, fecha));
     return {
       personaClave,
       estado: ant?.estado ?? "presente",
@@ -281,7 +295,7 @@ export function EditorLista({
     setMarcas((prev) =>
       prev.some((m) => m.personaClave === clave)
         ? prev
-        : [...prev, { personaClave: clave, estado: "presente", justificado: false, motivo: "" }],
+        : [...prev, { personaClave: clave, ...precarga(bajaEn(datos, clave, fecha)) }],
     );
   }
 
@@ -357,6 +371,7 @@ export function EditorLista({
   }
 
   function renderFila(p: PersonaLista) {
+    const baja = bajaEn(datos, p.clave, fecha);
     const m = marcasPorClave.get(p.clave)!;
     const abierta = expandida === p.clave;
     const norma = m.estado === "tarde" ? normaTarde : m.estado === "ausente" ? normaFalta : null;
@@ -397,6 +412,7 @@ export function EditorLista({
                   </span>
                 )}
               </span>
+              {baja && <MarcaBaja marca={marcaBaja(baja)} />}
               {!actualesSet.has(p.clave) && <small className={styles.etiquetaBaja}>Baja</small>}
             </span>
           </button>
@@ -526,7 +542,21 @@ export function EditorLista({
                 value={fecha}
                 error={errorFecha}
                 onChange={(e) => {
-                  setFecha(e.target.value);
+                  const nueva = e.target.value;
+                  setMarcas((prev) =>
+                    prev.map((m) => {
+                      if (anteriores.some((a) => a.personaClave === m.personaClave)) return m;
+                      const base = precarga(bajaEn(datos, m.personaClave, fecha));
+                      if (
+                        m.estado !== base.estado ||
+                        m.justificado !== base.justificado ||
+                        m.motivo !== base.motivo
+                      )
+                        return m;
+                      return { ...m, ...precarga(bajaEn(datos, m.personaClave, nueva)) };
+                    }),
+                  );
+                  setFecha(nueva);
                   if (errorFecha) setErrorFecha(undefined);
                   if (actual && !idActual && e.target.value !== actual.entrenamiento.fecha)
                     setConflicto(null);
