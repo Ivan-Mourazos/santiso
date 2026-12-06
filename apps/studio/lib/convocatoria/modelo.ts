@@ -28,6 +28,7 @@ export interface PantallaConvocatoria {
   disciplinaPendiente: boolean;
   /** Sanciones y apercibidos de la liga para el partido elegido. */
   avisos: AvisoJugador[];
+  bajas?: Record<string,{texto:string;duda:boolean}>;
 }
 export function convocatoriaInicial(ids: string[]): Convocatoria {
   return {
@@ -50,12 +51,13 @@ export function convocatoriaPropuesta(
   ids: string[],
   avisos: readonly Pick<AvisoJugador, "jugadorId" | "situacion">[],
   anterior: Convocatoria | null,
+  bajas: Record<string,{duda:boolean}> = {},
 ): Convocatoria {
   const fuera = new Set(
     avisos.flatMap((a) => (a.jugadorId && NO_PUEDEN_JUGAR.has(a.situacion) ? [a.jugadorId] : [])),
   );
   return {
-    ...convocatoriaInicial(ids.filter((id) => !fuera.has(id))),
+    ...convocatoriaInicial(ids.filter((id) => !fuera.has(id) && (!bajas[id] || bajas[id].duda))),
     horaQuedada: anterior?.horaQuedada ?? "",
     lugarQuedada: anterior?.lugarQuedada ?? "",
     equipacion: anterior?.equipacion ?? "",

@@ -1,4 +1,5 @@
 "use client";
+import {MarcaBaja} from "./MarcaBaja";
 
 import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
@@ -313,6 +314,19 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   } else {
     contenido = (
       <>
+        {datos?.filas.some(f => f.baja) && (
+          <section aria-label="Bajas actuales">
+            <h3>Bajas actuales</h3>
+            {datos.filas.map(({ jugador, baja }) => baja && (
+              <p key={jugador.id}>
+                <strong>{apodo(jugador)}</strong> <MarcaBaja marca={baja} /> · Desde {baja.desde}
+                {" · "}{baja.dias} {baja.dias === 1 ? "día" : "días"}
+                {baja.hasta && <> · {baja.lesion ? "Vuelta prevista" : "Hasta"} {baja.hasta}</>}
+                {baja.superada && " · Vuelta prevista superada"}
+              </p>
+            ))}
+          </section>
+        )}
         <div
           className={styles.herramientas}
           role="search"
@@ -490,7 +504,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                           transitionTypes={["nav-forward"]}
                         >
                           <span>
-                            <strong>{apodo(j)}</strong>{" "}
+                            <strong>{apodo(j)}</strong><MarcaBaja marca={f?.baja}/>{" "}
                             {j.capitania === 1 && <b aria-label="Capitán">Ⓒ</b>}
                             <small title={nombrePosicion(j.posicion)}>
                               {nombreDePuesto(j.posicion)}

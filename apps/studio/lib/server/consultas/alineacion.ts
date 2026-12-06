@@ -1,4 +1,5 @@
 import "server-only";
+import {marcasDeBajas} from "./bajas";
 import { schema, type Db, type TransaccionDb } from "@santiso/db";
 import { normalizarCategoria } from "@santiso/domain";
 import { aliasedTable, and, asc, eq, or, sql } from "drizzle-orm";
@@ -228,6 +229,7 @@ export async function pantallaAlineacion(
     partidos,
     partidoId: elegido?.id ?? null,
     jugadores: disponibles,
+    bajas:await marcasDeBajas(ids,elegido?.fecha?.slice(0,10)),
     convocados,
     colocacion,
     alineacion: {

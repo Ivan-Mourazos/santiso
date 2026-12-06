@@ -49,6 +49,7 @@ export function versionOnce(a: Alineacion, c: Colocacion | null, convocados: str
 }
 
 export interface PantallaAlineacion {
+  bajas?:Record<string,{texto:string;duda:boolean}>;
   version?: string;
   convocados?: string[] | null;
   partidos: PartidoAlineacion[];

@@ -1,4 +1,5 @@
 "use client";
+import {MarcaBaja} from "../MarcaBaja";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartelEquipo } from "@/components/admin/cartel/CartelEquipo";
@@ -207,6 +208,7 @@ export default function AdminAlineacion({ categoria, partidoInicial, showToast }
         )}
       </header>
 
+      {pantalla.jugadores.filter(j=>pantalla.bajas?.[j.id]).map(j=><p key={j.id}>{nombreDeCartel(j)} <MarcaBaja marca={pantalla.bajas?.[j.id]}/></p>)}
       {pantalla.jugadores.length === 0 ? (
         <EmptyState
           title={`La plantilla de ${categoria} está vacía.`}

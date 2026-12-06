@@ -1,4 +1,5 @@
 "use client";
+import {BajasJugador} from "./BajasJugador";
 import EditorJugador from "../plantilla/EditorJugador";
 import { cargarPlantilla, quitarJugadorDeTemporada } from "@/lib/server/acciones/jugadores";
 import OtrosClubes from "./OtrosClubes";
@@ -206,6 +207,7 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
           </div>
         )}
       </header>
+      <BajasJugador key={jugadorId} jugadorId={jugadorId}/>
       {!consultaVeteranos && activa && plantilla?.temporada && (
         <EditorJugador
           jugador={activa.jugador}

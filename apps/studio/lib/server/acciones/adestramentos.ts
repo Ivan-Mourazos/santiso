@@ -1,4 +1,5 @@
 "use server";
+import { leerBajasDePlantilla } from "../consultas/bajas";
 import { schema as s } from "@santiso/db";
 import { asegurarConceptos } from "../conceptos-asistencia";
 import { nuevaVersion } from "../version-vestuario";
@@ -205,6 +206,10 @@ export async function cargarAdestramentos(categoria: string) {
           temporada,
           entrenamientos,
           marcas,
+          bajas: await leerBajasDePlantilla(
+            db,
+            lista.filter((p) => p.tipo === "jugador").map((p) => p.id),
+          ),
           previasFuera: await previasFuera(
             db,
             entrenamientos.map((e) => e.id),

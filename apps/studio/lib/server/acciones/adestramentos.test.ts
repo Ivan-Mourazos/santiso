@@ -77,6 +77,51 @@ describe("acciones asistencia con base temporal", () => {
     delete process.env.SANTISO_DATA_DIR;
     vi.restoreAllMocks();
   });
+  it("justifica en bloque, conserva la multa pagada y quita la pendiente", async () => {
+    const e = await entorno();
+    await e.alta();
+    const [jugador] = await e.db.select().from(e.s.jugadores);
+    const [pagada] = await e.db
+      .select()
+      .from(e.s.multas)
+      .where(eq(e.s.multas.jugadorId, jugador!.id));
+    await e.db
+      .update(e.s.multas)
+      .set({ pagadaEn: "2026-11-02" })
+      .where(eq(e.s.multas.id, pagada!.id));
+    await e.acciones.guardarAdestramento({
+      categoria: "Senior",
+      fecha: "2026-11-02",
+      marcas: e.marcas,
+    });
+    const { guardarBaja, justificarFaltas } = await import("./bajas");
+    const entrada = {
+      jugadorId: jugador!.id,
+      tipo: "lesion" as const,
+      zona: "rodilla" as const,
+      desde: "2026-11-01",
+      hasta: null,
+      altaEn: null,
+      estado: "baja" as const,
+      nota: null,
+    };
+    const r = await guardarBaja(entrada);
+    if (!r.ok) throw Error(r.error);
+    expect((await guardarBaja(entrada)).ok).toBe(false);
+    expect(await justificarFaltas(r.datos.id)).toMatchObject({
+      ok: true,
+      datos: { total: 2, avisos: ["2026-11-01 · Multa pagada conservada."] },
+    });
+    expect(
+      await e.db.select().from(e.s.multas).where(eq(e.s.multas.jugadorId, jugador!.id)),
+    ).toMatchObject([{ id: pagada!.id, pagadaEn: "2026-11-02" }]);
+    expect(
+      await e.db.select().from(e.s.asistencias).where(eq(e.s.asistencias.jugadorId, jugador!.id)),
+    ).toMatchObject([
+      { justificado: true, motivo: "Lesión · Rodilla" },
+      { justificado: true, motivo: "Lesión · Rodilla" },
+    ]);
+  });
   it("alta, técnico doble desde catálogo, doble guardado y sustitución", async () => {
     const e = await entorno();
     const id = await e.alta();
