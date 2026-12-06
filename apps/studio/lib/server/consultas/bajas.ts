@@ -3,7 +3,7 @@ import { schema, type Db } from "@santiso/db";
 import { inArray } from "drizzle-orm";
 import { obtenerDb } from "../db";
 import { activa, marcaBaja } from "@/lib/bajas/modelo";
-/** Las pantallas de equipo solo necesitan disponibilidad, nunca la nota de la ficha. */
+/** Bajas de la plantilla, con lo que hace falta para disponibilidad y la nota (qué lesión es). */
 export async function leerBajasDePlantilla(db: Pick<Db, "select">, ids: string[]) {
   if (!ids.length) return [];
   const b = schema.bajas;
@@ -16,6 +16,7 @@ export async function leerBajasDePlantilla(db: Pick<Db, "select">, ids: string[]
       desde: b.desde,
       hasta: b.hasta,
       altaEn: b.altaEn,
+      nota: b.nota,
     })
     .from(b)
     .where(inArray(b.jugadorId, ids));

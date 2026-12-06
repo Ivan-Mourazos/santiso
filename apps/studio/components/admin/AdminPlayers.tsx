@@ -337,6 +337,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                     <span>
                       <strong>{apodo(jugador)}</strong> <MarcaBaja marca={baja} />
                     </span>
+                    {baja.nota && <span className={styles.notaBaja}>{baja.nota}</span>}
                     <small>
                       desde {diaCorto(baja.desde, "fecha")} · {baja.dias}{" "}
                       {baja.dias === 1 ? "día" : "días"}

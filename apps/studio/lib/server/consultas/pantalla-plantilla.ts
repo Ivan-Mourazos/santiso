@@ -64,6 +64,7 @@ export async function pantallaPlantilla(
               hasta: b.hasta,
               lesion: b.tipo === "lesion",
               superada: b.tipo === "lesion" && !!b.hasta && b.hasta < hoy,
+              nota: b.nota,
             },
           ] as const,
       ),

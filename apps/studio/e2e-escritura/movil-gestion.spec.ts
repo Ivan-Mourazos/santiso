@@ -131,14 +131,18 @@ async function abrirPasada(page: Page, seccion: string) {
   await page.waitForLoadState("networkidle");
 }
 
-async function comprobarFormulario(page: Page, dialogo: Locator) {
+async function comprobarFormulario(page: Page, dialogo: Locator, { hoja = false } = {}) {
   // El diálogo entra con una transición: se mide cuando ha terminado, no a mitad de camino.
   await dialogo.evaluate((el) =>
     Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
   );
   const rect = (await dialogo.boundingBox())!;
   expect(rect.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 24);
-  expect(rect.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 24);
+  // Los formularios ocupan la pantalla; una confirmación es una hoja abajo a la medida del texto.
+  if (hoja) {
+    expect(rect.height).toBeLessThan(page.viewportSize()!.height / 2);
+    expect(rect.y + rect.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
+  } else expect(rect.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 24);
   expect(rect.x).toBeGreaterThanOrEqual(0);
   expect(rect.y + rect.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (const control of await dialogo
@@ -174,7 +178,7 @@ test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva s
   await expect(alta).toBeHidden();
   const fila = page.getByRole("row").filter({ has: page.getByText(nombre, { exact: true }) });
   await fila.getByRole("link").click();
-  await page.getByRole("button",{name:"Editar",exact:true}).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   const editor = page.getByRole("dialog");
   const archivo = editor.locator('input[type="file"]');
   await expect(archivo).toHaveAttribute("accept", "image/*");
@@ -197,11 +201,14 @@ test("jugador móvil conserva foto/borrador ante fallo, guarda y cancela nueva s
   await editor.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await expect(editor).toBeHidden();
   // La tabla de Plantilla (estilo F) no lleva fotos: la foto guardada se comprueba en la ficha.
-  const foto = page.getByRole("article", { name: `Ficha de ${nombre}` }).locator("img").first();
+  const foto = page
+    .getByRole("article", { name: `Ficha de ${nombre}` })
+    .locator("img")
+    .first();
   await page.reload();
   const src = await foto.getAttribute("src");
   expect(src).toMatch(/^\/media\//);
-  await page.getByRole("button",{name:"Editar",exact:true}).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
   await archivo.setInputFiles({ name: "descartar.png", mimeType: "image/png", buffer: PNG });
   await editor.getByRole("button", { name: "Cancelar", exact: true }).click();
   await page
@@ -259,7 +266,7 @@ test("temporada móvil valida borrador, crea y activa con confirmación", async 
     .getByRole("button", { name: "Usar 2027/28 como temporada activa", exact: true })
     .click();
   const confirmacion = page.getByRole("dialog", { name: "Confirmar acción" });
-  await comprobarFormulario(page, confirmacion);
+  await comprobarFormulario(page, confirmacion, { hoja: true });
   await confirmacion.getByRole("button", { name: "Confirmar", exact: true }).click();
   await expect(nueva.getByText("Activa", { exact: true })).toBeVisible();
   await page.reload();
