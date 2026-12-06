@@ -37,11 +37,12 @@ for (const ancho of [360, 390]) {
       .all()) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
-    // Desde el 16/11/2026 no hay barra flotante: la acción es «Guardar y pasar al once
-    // inicial», en el formulario. Bajando del todo, lo último (los carteles) no queda tapado
-    // por las pestañas.
+    // Desde el 16/11/2026 no hay barra flotante: la acción va en el formulario. Con la
+    // convocatoria ya guardada se llama «Pasar al once inicial»; sin guardar, «Guardar y pasar
+    // al once inicial». Bajando del todo, lo último (los carteles) no queda tapado por las
+    // pestañas.
     await expect(
-      page.getByRole("button", { name: "Guardar y pasar al once inicial" }),
+      page.getByRole("button", { name: /^(Guardar y pasar|Pasar) al once inicial$/ }),
     ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const ultimo = page.getByRole("region", { name: "Convocatoria: cartel" });

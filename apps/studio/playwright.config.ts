@@ -19,6 +19,12 @@ export default defineConfig({
     {
       name: "movil",
       testMatch: "**/movil*.spec.ts",
+      // El WebKit de Playwright en Windows (no el Safari real) tira a veces la página sin
+      // error («Target page… has been closed» o una ficha que se queda cargando). 06/12/2026:
+      // ~1 de cada 6 en Directo y ~1 de cada 8 fuera de las pruebas; igual sin animaciones, sin
+      // anclaje CSS y sin cambiar el tamaño. Reintentos solo aquí: lo que pase al repetir sale
+      // como «flaky» en el informe, no se esconde.
+      retries: 2,
       use: {
         ...devices["iPhone 13"],
         browserName: "webkit",
