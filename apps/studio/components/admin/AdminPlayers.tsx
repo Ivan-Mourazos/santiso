@@ -14,7 +14,7 @@ import {
 } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
-import { Field, Select } from "@/components/ui/foundation/Fields";
+import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import type { JugadorDto } from "@/lib/dto";
 import { cambiarParametros } from "@/lib/navigation/contexto";
@@ -24,7 +24,6 @@ import {
   compararPorDorsal,
   filtrarJugadores,
   nombreDePuesto,
-  POSICIONES,
   type FiltroJugadores,
 } from "@/lib/plantilla/modelo";
 import {
@@ -98,8 +97,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   const [otrasCategorias, setOtrasCategorias] = useState(false);
   const [filtro, setFiltro] = useState<FiltroJugadores>({
     ...FILTRO_VACIO,
-    texto: params.get("buscar") ?? "",
-    posicion: params.get("puesto") ?? "",
     soloSinFoto: params.has("sinfoto"),
   });
   const [masFiltros, setMasFiltros] = useState(false);
@@ -363,39 +360,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
           aria-label="Filtrar la plantilla"
           data-mas={masFiltros}
         >
-          <div className={styles.busquedaFila}>
-            <Field
-              label="Buscar"
-              type="search"
-              placeholder="Nombre, apodo o dorsal"
-              value={filtro.texto}
-              onChange={(e) => setFiltro((f) => ({ ...f, texto: e.target.value }))}
-            />
-            {listo && editable && (
-              <Button
-                size="sm"
-                className={styles.altaMovil}
-                aria-label="Añadir jugador"
-                onClick={() => abrirEditor(null)}
-              >
-                + Jugador
-              </Button>
-            )}
-          </div>
-          <div className={styles.filtroExtra}>
-            <Select
-              label="Posición"
-              value={filtro.posicion}
-              onChange={(e) => setFiltro((f) => ({ ...f, posicion: e.target.value }))}
-            >
-              <option value="">Todas</option>
-              {POSICIONES.map((p) => (
-                <option key={p} value={p}>
-                  {ETIQUETAS_POSICION[p]}
-                </option>
-              ))}
-            </Select>
-          </div>
           {(datos?.competiciones.length ?? 0) > 1 && (
             <div className={styles.filtroExtra}>
               <Select
@@ -466,12 +430,22 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
               >
                 {masFiltros ? "Menos filtros" : "Más filtros"}
               </button>
+              {listo && editable && (
+                <Button
+                  size="sm"
+                  className={styles.altaMovil}
+                  aria-label="Añadir jugador"
+                  onClick={() => abrirEditor(null)}
+                >
+                  +
+                </Button>
+              )}
             </div>
           </div>
         </div>
         {visibles.length === 0 ? (
           <EmptyState
-            title="Ningún jugador coincide con la búsqueda."
+            title="Ningún jugador cumple los filtros."
             action={
               <Button variant="secondary" onClick={() => setFiltro(FILTRO_VACIO)}>
                 Quitar filtros
@@ -518,8 +492,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                           onClick={(event) => {
                             const url = new URL(location.href);
                             url.search = cambiarParametros(url.searchParams, {
-                              buscar: filtro.texto.trim(),
-                              puesto: filtro.posicion,
                               sinfoto: filtro.soloSinFoto ? "1" : null,
                             }).toString();
                             history.replaceState(history.state, "", url);

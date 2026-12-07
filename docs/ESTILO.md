@@ -4,26 +4,33 @@ Es la *forma* de un estilo, no una pantalla que copiar: la app del club tiene
 sus propias pantallas, su color y su contenido. Estilo «G con las animaciones
 de I» (aprobado por Iván el 04/12/2026): la F (piezas de Radix Themes con
 densidad media) con el acabado de G (inspirado en Linear) y cuatro
-microanimaciones con CSS.
+microanimaciones con CSS. Revisión «Compacta» del 07/12/2026 (aprobada por
+Iván tras ver todas las pantallas): campos visibles, jerarquía por contraste
+y no por tamaño, y un único selector en cápsula como los de iOS.
 
 ## La idea en una frase
 Ordenado y tranquilo, con bastante información en poco espacio: fondo casi
 negro (o gris muy claro) con un degradado muy leve arriba, paneles un punto
-por encima con una línea fina semitransparente, esquinas pequeñas, un solo
+por encima con una línea fina semitransparente, esquinas pequeñas (botones y
+selectores en cápsula), un solo
 color de marca para lo importante y el resto en grises. Solo brilla el borde
 de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
 
 ## Colores (solo con variables, nunca colores sueltos)
 | Token | Claro | Oscuro |
 |---|---|---|
-| --bg fondo | #f7f7f8 | #08090a |
+| --bg fondo | #f2f2f4 | #08090a |
 | --halo-fondo degradado de arriba | verde al 7 % | amarillo al 7 % |
-| --surface paneles y filas (opacos) | #ffffff | #101113 |
-| --relleno botones secundarios, chips | #ececef | #1b1c1f |
-| --relleno-encima hover | #e2e2e6 | #25262a |
-| --linea líneas y contornos | negro al 9 % | blanco al 8 % |
+| --surface paneles y filas (opacos) | #ffffff | #131417 |
+| --relleno chips y rellenos | #e9e9ed | #1f2024 |
+| --relleno-encima hover | #dedee3 | #2a2b30 |
+| --linea líneas y contornos | negro al 10 % | blanco al 9 % |
+| --linea-fuerte contorno de botones secundarios | negro al 16 % | blanco al 16 % |
+| --campo-fondo / --campo-contorno campos | #fbfbfc / negro al 16 % | #0b0c0e / blanco al 13 % |
+| --seg-carril carril de los selectores | gris 118 al 12 % | gris 118 al 24 % |
+| --pildora / --pildora-sombra opción elegida | #ffffff | #636366 |
 | --text / --text-muted | #0f1011 / #5c6067 | #f7f8f8 / #959ba5 |
-| --fondo-translucido cabecera y barra | #f7f7f8 al 92 % | #08090a al 92 % |
+| --fondo-translucido cabecera y barra | #f2f2f4 al 92 % | #08090a al 92 % |
 | --aviso-fondo / --aviso-texto | #fff8d6 / #7a4f00 | #2b2205 / #f5d24b |
 
 - Color de marca (decisión de Iván, 30/11/2026): verde en el tema claro y
@@ -48,18 +55,33 @@ de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
   desenfocado (`--fondo-translucido` y `backdrop-filter`).
 - Cabecera de panel de 44–48 px con su línea debajo; dentro, relleno de 12–16 px.
 - Nada de cajas dentro de cajas: dentro de un panel, líneas finas o espacio.
+- En el móvil, las listas y tablas largas (Plantilla, Clasificación,
+  Convocatoria) van sin caja: directas sobre el fondo, con sus líneas finas.
+  Así empieza antes el contenido.
 - Ningún degradado ni brillo más que el del fondo y el del borde de arriba.
   Sin texturas ni sombras difuminadas.
 
 ## Botones, campos y pestañas
-- Botones de 44 px de alto (los pequeños, 40 px), radio 8 px, sin borde. Es
+- Botones de 44 px de alto (los pequeños, 40 px), en cápsula, sin borde. Es
   la medida real: lo que se toca es lo que se ve. Principal macizo en color de
-  marca; secundarios grises con su línea de 1 px. Al pulsar, se hunden (ver
-  «Movimiento»).
-- Campos: fondo --surface, radio 8 px; foco con anillo de 2 px del color de
-  marca, siempre visible con teclado.
-- Pestañas y filtros: carril gris con radio 10 px y la opción elegida en un
-  rectángulo blanco (más claro que el carril en oscuro) de radio 8 px.
+  marca; secundarios sin relleno, solo con su contorno de 1 px
+  (`--linea-fuerte`), para no competir con el principal. Al pulsar, se hunden
+  (ver «Movimiento»).
+- Campos: fondo `--campo-fondo` (un punto más hundido que el panel) con
+  contorno de 1 px visible (`--campo-contorno`), radio 8 px; foco con anillo de
+  2 px del color de marca, siempre visible con teclado. Las pantallas no
+  cambian el aspecto de sus campos: todos son iguales.
+- Etiquetas de campo en gris (`--text-muted`) y peso 500: lo importante es el
+  valor, no la etiqueta.
+- Selectores (decisión de Iván, 07/12/2026): **uno solo para todo** —
+  pestañas de sección, Senior/Veteranos, Multas/Bote/Normas, filtros y orden—,
+  en cápsula como los de iOS: carril `--seg-carril` de 48 px y la opción
+  elegida en una pastilla `--pildora` de 44 px (lo que se toca) con `--pildora-sombra`. Todas
+  las opciones en color de texto normal (peso 500); la elegida, en 600. Si no
+  caben, se desplazan de lado; la elegida queda entera a la vista.
+- Nada de buscadores de personas en las listas (Plantilla, Veteranos, Multas,
+  Técnicos, Directiva): son cortas y se ven enteras. Sí en «Nueva multa» para
+  elegir a quién.
 - Menú inferior del móvil: translúcido con su línea arriba; la pestaña
   encendida lleva el icono en una pastilla de marca suave (que se desliza al
   cambiar) y el texto en color normal; las demás, en gris.
@@ -67,6 +89,11 @@ de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
 ## Letra y datos
 - Fuente Geist (sans) y Geist Mono para cifras, dorsales, horas y códigos.
 - Letra base de 14 px; 12–13 px para lo secundario; títulos de pantalla de 20–24 px.
+- Jerarquía por contraste, no por tamaño (decisión de Iván, 06/12/2026): nada
+  de títulos ni cifras grandes que obliguen a bajar para ver el contenido.
+- Rótulos pequeños de sección («NO DISPONIBLES», «CARTEL», los días en
+  Partidos): 11 px, mayúsculas espaciadas y en gris; así no se confunden con
+  las etiquetas de los campos.
 - Números con tabular-nums, alineados a la derecha.
 - Jerarquía por peso y gris, no por colores: títulos y lo principal en
   semibold (600, nunca 700–800), el texto normal en 400–500, lo secundario más

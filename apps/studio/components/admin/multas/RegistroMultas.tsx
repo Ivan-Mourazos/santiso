@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { claveNombre } from "@santiso/domain";
 import { Button } from "@/components/ui/foundation/Button";
 import { Dialog } from "@/components/ui/foundation/Dialog";
-import { Field } from "@/components/ui/foundation/Fields";
 import {
   ESTADOS_INFORME_MULTAS,
   NOMBRE_ESTADO_INFORME_MULTAS,
@@ -67,7 +65,6 @@ export function RegistroMultas({
       ? "todas"
       : "pendientes",
   );
-  const [busqueda, setBusqueda] = useState("");
   const [desplegada, setDesplegada] = useState(personaEnlazada);
   const [alta, setAlta] = useState<string | null>(null);
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
@@ -96,13 +93,10 @@ export function RegistroMultas({
   const saldos = new Map(resumen.personas.map((p) => [p.personaClave, p]));
   if (personaEnlazada && personas.has(personaEnlazada)) claves.add(personaEnlazada);
   if (revision) claves.add(revision.clave);
-  const consulta = claveNombre(busqueda);
   const filas = [...claves].flatMap((clave) => {
     const persona = personas.get(clave);
     const multas = multasPorPersona.get(clave) ?? [];
     const nombre = persona?.nombre ?? multas[0]?.persona ?? revision?.nombre ?? "—";
-    if (consulta && !claveNombre(nombre).includes(consulta) && String(persona?.dorsal) !== consulta)
-      return [];
     const visibles = multas.filter(
       (m) => filtro === "todas" || (filtro === "pagadas" ? m.pagadaEn : !m.pagadaEn),
     );
@@ -127,7 +121,6 @@ export function RegistroMultas({
     if (!seguir) setAlta(null);
     await recargar();
     setFiltro("pendientes");
-    setBusqueda("");
     setDesplegada(claves.length === 1 ? claves[0]! : null);
     showToast(
       claves.length === 1
@@ -243,12 +236,6 @@ export function RegistroMultas({
           <ExportarMultas estadoInicial={filtro} />
         </div>
         <div className={styles.buscarYAlta}>
-          <Field
-            label="Buscar por apodo o dorsal"
-            type="search"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-          />
           <div className={styles.altaGeneral}>
             <Button aria-haspopup="dialog" onClick={() => setAlta("")}>
               Nueva multa

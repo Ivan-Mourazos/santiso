@@ -225,11 +225,11 @@ export default function AdminConvocatoria({
       )}
       {pantalla.disciplinaPendiente && <DisciplinaPendiente />}
       <AvisosPartido avisos={pantalla.avisos.filter((a) => a.jugadorId === null)} />
-      <strong>
-        {persistida && !sucio ? "Guardada" : sucio ? "Cambios sin guardar" : "Propuesta"}
-      </strong>
+      {/* Estado y cuenta en una sola línea: la lista empieza antes. */}
       <p className={s.contador} role="status">
-        {c.jugadores.length} convocados / {pantalla.jugadores.length}
+        <span>{persistida && !sucio ? "Guardada" : sucio ? "Cambios sin guardar" : "Propuesta"}</span>
+        {" · "}
+        <b>{c.jugadores.length}</b> de {pantalla.jugadores.length} convocados
       </p>
       {[false, true].map((baja) => {
         const grupo = pantalla.jugadores.filter((j) => bajas.has(j.id) === baja);

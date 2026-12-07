@@ -20,8 +20,6 @@
   border: 0;
   border-radius: var(--ui-radius-lg);
   padding: var(--ui-space-5);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 /* ─── Acciones ─── */
@@ -42,8 +40,6 @@
   background: var(--relleno);
   border: 0;
   border-radius: var(--ui-radius);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .instagramCabecera {
@@ -218,8 +214,6 @@
     border: 0;
     box-shadow: none;
     background: none;
-    --ui-field-face: var(--surface);
-    --ui-field-shadow: var(--sombra-campo);
   }
   .formulario :is(summary, button, input, select, textarea) {
     scroll-margin-block: 72px;
@@ -296,8 +290,6 @@
   border-radius: var(--ui-radius-lg);
   background: var(--surface);
   box-shadow: var(--sombra-panel);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .seccionInterior {

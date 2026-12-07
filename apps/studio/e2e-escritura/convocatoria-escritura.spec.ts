@@ -18,7 +18,7 @@ test("guardar convocatoria, su cartel en vivo (vestuario y pública, 4:5 y 9:16)
   const ruta = "/admin/convocatoria?partido=convocatoria-e2e";
   await page.goto(ruta);
   // «Uno» viene de una expulsión: la propuesta lo deja fuera, pero se le puede convocar a mano.
-  await expect(page.getByText("2 convocados / 3")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("2 de 3 convocados")).toBeVisible({ timeout: 30000 });
   const plantilla = page.getByRole("list", { name: "Plantilla Senior" });
   await page
     .getByRole("list", { name: "No disponibles" })
@@ -33,7 +33,7 @@ test("guardar convocatoria, su cartel en vivo (vestuario y pública, 4:5 y 9:16)
   await page.getByRole("button", { name: "Guardar y pasar al once inicial", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/alineacion\?.*partido=convocatoria-e2e/);
   await page.goto(ruta);
-  await expect(page.getByText("2 convocados / 3")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("2 de 3 convocados")).toBeVisible({ timeout: 30000 });
   await expect(page.getByLabel("Hora de quedada", { exact: true })).toHaveValue("16:00");
   await expect(page.getByLabel("Lugar de quedada", { exact: true })).toHaveValue(
     "Campo Calendario",

@@ -20,8 +20,6 @@
   border-radius: var(--ui-radius-lg);
   background: var(--surface);
   box-shadow: var(--sombra-panel);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .marcador {
@@ -109,10 +107,10 @@
 .lados {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  padding: 3px;
+  gap: 0;
+  padding: 2px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
+  background: var(--seg-carril);
 }
 
 .vistas button,
@@ -121,8 +119,8 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -133,7 +131,8 @@
 .lados button[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
-  box-shadow: var(--sombra-campo);
+  box-shadow: var(--pildora-sombra);
+  font-weight: 600;
 }
 
 .botones {

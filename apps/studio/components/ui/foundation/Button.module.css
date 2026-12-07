@@ -1,6 +1,6 @@
 /*
- * Tres niveles: principal (color de marca, uno por pantalla), secundario (gris) y de texto.
- * Esquinas de 8 px; al pulsar se encogen un 3 %. 44 px de alto; los pequeños, 40 px (de verdad:
+ * Tres niveles: principal (color de marca, uno por pantalla), secundario (contorno) y de texto.
+ * En cápsula; al pulsar se encogen un 3 %. 44 px de alto; los pequeños, 40 px (de verdad:
  * es lo que se toca).
  */
 .button {
@@ -13,7 +13,7 @@
   max-width: 100%;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   font: 600 var(--ui-text-body) / 1.2 var(--ui-font-body);
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -35,11 +35,11 @@
   color: var(--ui-on-accent);
   box-shadow: var(--ui-primary-shadow);
 }
-/* Secundario (estilo G): línea de 1 px y el brillo del borde de arriba al pasar o tocar. */
+/* Secundario: solo su contorno de 1 px, sin relleno, para no competir con el principal. */
 .secondary {
-  background: var(--ui-control);
+  background: transparent;
   color: var(--ui-text);
-  box-shadow: var(--ui-panel-shadow);
+  box-shadow: inset 0 0 0 1px var(--linea-fuerte);
 }
 .ghost {
   background: transparent;

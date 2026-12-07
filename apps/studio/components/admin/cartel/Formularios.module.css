@@ -238,8 +238,6 @@ button.partidoElegido:focus-visible {
   min-width: 0;
   padding: 0.75rem;
   border-top: 1px solid var(--linea);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .interruptores {
@@ -347,8 +345,6 @@ button.partidoElegido:focus-visible {
   border: 0;
   border-radius: var(--ui-radius);
   background: var(--relleno);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .tarjetaPartido h5 {
@@ -476,8 +472,6 @@ button.partidoElegido:focus-visible {
   background: var(--relleno);
   padding: var(--ui-space-2);
   border-radius: var(--ui-radius);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .posicionClasificacion {
@@ -553,8 +547,6 @@ button.partidoElegido:focus-visible {
   border: 0;
   border-radius: var(--ui-radius);
   background: var(--relleno);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .grupoEditorial legend {
@@ -761,10 +753,10 @@ button.partidoElegido:focus-visible {
   display: inline-grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 3px;
+  gap: 0;
+  padding: 2px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
+  background: var(--seg-carril);
 }
 
 .categorias > button {
@@ -773,10 +765,10 @@ button.partidoElegido:focus-visible {
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font: inherit;
   font-size: var(--ui-text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -784,7 +776,8 @@ button.partidoElegido:focus-visible {
 .categorias > button[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
-  box-shadow: var(--sombra-campo);
+  box-shadow: var(--pildora-sombra);
+  font-weight: 600;
 }
 
 .categorias > button:focus-visible {

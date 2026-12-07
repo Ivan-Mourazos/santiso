@@ -14,11 +14,11 @@
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -30,6 +30,8 @@
 .opcionFormato[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--pildora-sombra);
 }
 
 .opcionFormato:active {

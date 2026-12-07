@@ -128,11 +128,12 @@
 }
 .equipo {
   font-size: var(--ui-text-body);
-  font-weight: 500;
+  font-weight: 600;
 }
-.puntos {
+.tabla .puntos {
   font-weight: 700;
   color: var(--text);
+  font: 700 var(--ui-text-base) var(--ui-font-body);
 }
 .positiva {
   color: var(--ok);
@@ -164,6 +165,7 @@
 .verDetalle span {
   flex: none;
   color: var(--text-muted);
+  display: none;
 }
 .verDetalle:focus-visible {
   outline: 2px solid var(--marca);
@@ -176,17 +178,15 @@
 }
 
 @media (max-width: 640px) {
-  /* En móvil sobra el marco exterior y el título; la tabla lleva su propia superficie limpia. */
+  /* En móvil sobran el marco exterior y el título. */
   .panel {
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
   }
+  /* La tabla va directa sobre el fondo, con sus líneas: sin caja alrededor. */
   .envoltorio {
-    background: var(--surface);
-    border-radius: var(--ui-radius-lg);
-    box-shadow: var(--sombra-panel);
     padding: 0;
   }
   .cabecera h3 {
@@ -237,11 +237,11 @@
   }
   /* En el móvil, el escudo pequeño: ayuda a encontrar cada equipo sin quitar sitio al nombre. */
   .tabla .escudo {
-    width: 1.65rem;
+    width: 2.1rem;
   }
   .tabla .escudo img {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
   }
   .verDetalle {
     min-height: 44px;
@@ -540,4 +540,8 @@
 }
 .accionZonas {
   flex: none;
+}
+
+.tabla td[data-prioridad]:not(.puntos) {
+  color: var(--text-muted);
 }

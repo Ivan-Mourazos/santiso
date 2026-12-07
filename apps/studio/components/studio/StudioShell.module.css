@@ -172,25 +172,26 @@
   display: inline-grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  padding: 4px;
+  padding: 2px;
   position: relative;
   isolation: isolate;
   border: 0;
-  border-radius: var(--ui-radius-lg);
-  background: var(--relleno);
+  border-radius: var(--ui-radius-pill);
+  background: var(--seg-carril);
 }
 .categories button {
   min-height: 44px;
   border: 0;
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-muted);
-  font-weight: 600;
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text);
+  font-weight: 500;
 }
 .categories button[aria-pressed="true"],
 .categories button[aria-pressed="true"]:not(:disabled) {
   border-color: transparent;
   background: transparent;
   color: var(--text);
+  font-weight: 600;
 }
 .barraSeccion {
   margin-bottom: var(--ui-space-3);
@@ -221,8 +222,8 @@
   position: relative;
   width: fit-content;
   max-width: 100%;
-  border-radius: var(--ui-radius-lg);
-  background: var(--relleno);
+  border-radius: var(--ui-radius-pill);
+  background: var(--seg-carril);
   border-bottom: 0;
 }
 .subnavMarco[data-hay-final]:not([data-hay-inicio]) .subnav {
@@ -236,28 +237,31 @@
 }
 .subnav {
   max-width: 100%;
-  padding: 4px;
-  border-radius: var(--ui-radius-lg);
+  padding: 2px;
+  border-radius: var(--ui-radius-pill);
   display: flex;
-  gap: var(--ui-space-1);
+  gap: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 2px;
 }
 .subnav a {
   isolation: isolate;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--ui-space-3);
-  color: var(--ui-muted);
-  font-weight: 600;
-  font-size: var(--ui-text-body);
+  color: var(--ui-text);
+  font-weight: 500;
+  font-size: var(--ui-text-sm);
   transition:
     color var(--ui-duration) var(--ui-ease),
     transform var(--ui-duration) var(--ui-ease);
+  scroll-snap-align: start;
 }
 .subnav a:active {
   color: var(--ui-text);
@@ -267,6 +271,7 @@
 }
 .subnav a[aria-current="page"] {
   color: var(--ui-text);
+  font-weight: 600;
 }
 .subnavIndicador {
   position: absolute;
@@ -274,6 +279,7 @@
   z-index: -1;
   border-radius: inherit;
   background: var(--pildora);
+  box-shadow: var(--pildora-sombra);
 }
 .subnav a:focus-visible {
   outline: 2px solid var(--marca);
@@ -698,11 +704,12 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / var(--segmentos, 2));
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / var(--segmentos, 2));
   border-radius: inherit;
   background: var(--pildora);
   transition: transform var(--ui-duration-md) var(--ui-ease);
+  box-shadow: var(--pildora-sombra);
 }
 .categories:has(> :nth-child(2)[aria-pressed="true"])::before,
 .categories:has(> :nth-child(2) :checked)::before {
@@ -732,14 +739,15 @@
   min-height: 44px;
   padding-inline: 0.85rem;
   border-radius: inherit;
-  color: var(--ui-muted);
+  color: var(--ui-text);
   font-size: var(--ui-text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: color var(--ui-duration) var(--ui-ease);
 }
 .tema label:has(:checked) {
   color: var(--text);
+  font-weight: 600;
 }
 .tema input {
   position: absolute;

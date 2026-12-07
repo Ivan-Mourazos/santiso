@@ -375,9 +375,8 @@ for (const ancho of [360, 390]) {
       }
       const nombre = (await fila.locator("td:nth-child(2)").boundingBox())!;
       expect(nombre.x - (imagen.x + imagen.width)).toBeLessThanOrEqual(20);
-      const buscar = page.getByLabel("Buscar", { exact: true });
-      await buscar.fill("zzz-sin-coincidencias");
-      await expect(buscar).toBeVisible();
+      // Sin buscador: la lista es corta y se ve entera.
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
       await comprobarAncho(page);
     });
   }

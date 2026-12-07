@@ -18,13 +18,10 @@ test("la plantilla de la temporada activa se lista y se filtra sin tocar nada", 
   await expect(tabla).toBeVisible({ timeout: 20000 });
   expect(await tabla.getByRole("row").count()).toBeGreaterThan(1);
 
-  // El buscador filtra sin tocar nada y el contador lo dice.
-  const contador = page.getByRole("status").filter({ hasText: "jugadores" });
-  const total = await contador.textContent();
-  await page.getByLabel("Buscar", { exact: true }).fill("zzzz-nadie");
-  await expect(page.getByText("Ningún jugador coincide con la búsqueda.")).toBeVisible();
-  await page.getByRole("button", { name: "Quitar filtros" }).click();
-  await expect(contador).toHaveText(total ?? "");
+  // Sin buscador ni filtro de posición (decisión de Iván, 07/12/2026): la plantilla se ve entera.
+  await expect(page.getByRole("status").filter({ hasText: "jugadores" })).toBeVisible();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByLabel("Posición", { exact: true })).toHaveCount(0);
 
   // El club no tiene equipo femenino: la categoría no se ofrece.
   await expect(page.getByRole("button", { name: "Femenino", exact: true })).toHaveCount(0);

@@ -140,10 +140,19 @@ export function StudioShell({
     bordes.observe(ultima);
     return () => bordes.disconnect();
   }, [subnavLiga, subnavEquipo, liga, sinPermiso]);
+  // La pestaña marcada, entera y con la anterior a la vista si cabe: ninguna queda cortada a la
+  // izquierda (a la derecha, el difuminado avisa de que hay más).
   useEffect(() => {
-    subnavRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    const nav = subnavRef.current;
+    const actual = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !actual) return;
+    const caja = nav.getBoundingClientRect();
+    const borde = (el: Element) => el.getBoundingClientRect().left - caja.left + nav.scrollLeft;
+    const inicio = borde(actual);
+    const anterior = actual.previousElementSibling;
+    const conAnterior = anterior ? borde(anterior) : inicio;
+    const cabe = inicio + actual.offsetWidth - conAnterior <= nav.clientWidth;
+    nav.scrollTo({ left: Math.max(0, (cabe ? conAnterior : inicio) - 2), behavior: "instant" });
   }, [section?.id]);
   const plantilla =
     section?.id === "carteles"

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Cabecera translúcida del estilo G: el fondo de cada tema al 92 %.
 const OSCURA = "rgba(8, 9, 10, 0.92)";
-const CLARA = "rgba(247, 247, 248, 0.92)";
+const CLARA = "rgba(242, 242, 244, 0.92)";
 
 for (const width of [390, 1280]) {
   test(`El selector conserva el tema y vuelve a seguir el sistema a ${width}px`, async ({ page }) => {

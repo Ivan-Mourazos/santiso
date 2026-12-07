@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
-import { Field } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import type { StaffDto } from "@/lib/dto";
 import { reservada } from "@/lib/navigation/contexto";
-import { filtrarStaff } from "@/lib/plantilla/modelo";
 import {
   cargarCandidatosStaff,
   cargarStaff,
@@ -57,7 +55,6 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
     null,
   );
   const [incorporando, setIncorporando] = useState(false);
-  const [texto, setTexto] = useState("");
   const [editor, setEditor] = useState<EstadoEditor>(null);
   const generacion = useRef(0);
 
@@ -95,7 +92,6 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
     return () => window.clearTimeout(id);
   }, [fetchStaff]);
 
-  const visibles = useMemo(() => filtrarStaff(staff, texto), [staff, texto]);
   const candidatosDialogo = useMemo(
     () =>
       (candidatos?.miembros ?? []).map((m) => ({
@@ -191,32 +187,13 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
   } else {
     contenido = (
       <>
-        <div className={styles.herramientas} role="search" aria-label={`Filtrar ${plural}`}>
-          <Field
-            label="Buscar"
-            type="search"
-            placeholder="Nombre o cargo"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-          />
+        <div className={styles.herramientas}>
           <p className={styles.contador} role="status">
             {tipo === "Tecnico" && `Temporada ${temporadaNombre} · `}
-            {visibles.length === staff.length
-              ? `${staff.length} ${plural}`
-              : `${visibles.length} de ${staff.length} ${plural}`}
+            {staff.length} {plural}
           </p>
         </div>
-        {visibles.length === 0 ? (
-          <EmptyState
-            title="Nadie coincide con la búsqueda."
-            action={
-              <Button variant="secondary" onClick={() => setTexto("")}>
-                Quitar búsqueda
-              </Button>
-            }
-          />
-        ) : (
-          <div className={styles.tablaSuperficie}>
+        <div className={styles.tablaSuperficie}>
             <table
               className={`${styles.tabla} ${styles.staff}`}
               aria-label={`${titulo} ${temporadaNombre}`}
@@ -230,7 +207,7 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((m) => (
+                {staff.map((m) => (
                   <tr key={m.inscripcion_id}>
                     <td className={styles.celdaFoto}>
                       {m.foto_url ? (
@@ -262,7 +239,6 @@ export default function AdminStaff({ showToast, showConfirm, tipo, categoria }: 
               </tbody>
             </table>
           </div>
-        )}
       </>
     );
   }

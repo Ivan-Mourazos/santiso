@@ -5,8 +5,9 @@
   min-width: 0;
 }
 .label {
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--ui-text-sm);
+  color: var(--ui-muted);
 }
 .control {
   width: 100%;
