@@ -84,7 +84,10 @@
 .theme *::after {
   box-sizing: border-box;
 }
-.theme :focus-visible {
+/* Anillo de foco para quien navega con teclado. Lo que solo recibe el foco por programa
+   (`tabindex="-1"`: títulos de hojas y diálogos, el contenido principal) no lo lleva: Safari lo
+   pintaba al abrir una hoja, como un recuadro verde alrededor del título. */
+.theme :focus-visible:not([tabindex="-1"]) {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
