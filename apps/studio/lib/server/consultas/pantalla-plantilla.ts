@@ -153,5 +153,11 @@ export async function avisosDisciplinaJugador(temporadaId: string, jugadorId: st
   const { disciplina } = await disciplinaDeCompeticiones(competiciones, plantilla);
   return disciplina
     .filter((d) => d.jugadorId === jugadorId && d.situacion)
-    .map(({ competicionId, situacion, motivo }) => ({ competicionId, situacion, motivo }));
+    .map(({ competicionId, situacion, motivo, enCiclo, ciclo }) => ({
+      competicionId,
+      situacion,
+      motivo,
+      enCiclo,
+      ciclo,
+    }));
 }

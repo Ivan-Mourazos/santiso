@@ -109,7 +109,12 @@ export function BajasJugador({ jugadorId }: { jugadorId: string }) {
       <header className={styles.bajasCabecera}>
         <h3>Bajas</h3>
         {datos && !actual && !form && (
-          <Button size="sm" disabled={ocupado} onClick={() => setForm(nuevaBaja(jugadorId, hoy))}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={ocupado}
+            onClick={() => setForm(nuevaBaja(jugadorId, hoy))}
+          >
             Poner baja
           </Button>
         )}

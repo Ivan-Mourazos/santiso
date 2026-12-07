@@ -166,11 +166,14 @@ test("cambiar de sección anima el panel y desliza el indicador de la subbarra",
   const pseudos = () =>
     page.evaluate(() => (window as Window & { pseudosSeccion?: string[][] }).pseudosSeccion ?? []);
   await expect.poll(pseudos).toHaveLength(1);
+  // El panel cambia con la transición de vista; la píldora de la subbarra se desliza aparte, como
+  // transición CSS del ::before del carril (`usePildora`), que Safari también anima.
   expect((await pseudos())[0]).toEqual(
     expect.arrayContaining([
       "::view-transition-old(studio-seccion)",
       "::view-transition-new(studio-seccion)",
-      "::view-transition-group(indicador-subnav-liga)",
+      "::before",
     ]),
   );
+  expect((await pseudos())[0]).not.toContain("::view-transition-group(indicador-subnav-liga)");
 });

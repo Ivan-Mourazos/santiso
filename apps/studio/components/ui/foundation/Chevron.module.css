@@ -1,0 +1,21 @@
+/* Flecha dibujada (no un carácter de texto): queda centrada en su caja en cualquier fuente. */
+.chevron {
+  display: inline-block;
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: middle;
+  background: currentColor;
+  mask: var(--icono-chevron) center / contain no-repeat;
+}
+.chevron[data-dir="izq"] {
+  rotate: 90deg;
+}
+.chevron[data-dir="der"] {
+  rotate: -90deg;
+}
+@media (forced-colors: active) {
+  .chevron {
+    background: CanvasText;
+  }
+}

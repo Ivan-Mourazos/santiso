@@ -12,6 +12,7 @@ import { useStudio } from "@/components/studio/StudioContext";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import DialogoZonas from "./DialogoZonas";
 import FichaEquipo from "./FichaEquipo";
+import SelectorCompeticion from "../SelectorCompeticion";
 import styles from "./Clasificacion.module.css";
 
 interface Props {
@@ -313,18 +314,13 @@ export default function AdminClasificacion({ categoria }: Props) {
           </Select>
         )}
         {competicionesEnCategoria.length > 0 && (
-          <Select
-            label="Competición"
+          <SelectorCompeticion
+            competiciones={competicionesEnCategoria}
             value={selectedCompetitionId}
-            onChange={(e) => setSelectedCompetitionId(e.target.value)}
+            onChange={setSelectedCompetitionId}
+            onFijada={loadCompeticiones}
             disabled={cargando}
-          >
-            {competicionesEnCategoria.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </Select>
+          />
         )}
         {puedeEditarZonas && competicion && (
           <div className={styles.accionZonas}>

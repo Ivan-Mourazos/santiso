@@ -61,10 +61,36 @@ input.control::-webkit-date-and-time-value {
   appearance: none;
   padding-inline-end: 2.25rem;
 }
+/* Un desplegable se elige, no se escribe: cápsula con relleno, como el selector de jornada y los
+   botones, sin el contorno de los campos de texto. */
+.selectMarco[data-flecha] select.control {
+  padding-inline-start: var(--ui-space-4);
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  box-shadow: none;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.selectMarco[data-flecha] select.control[aria-invalid="true"] {
+  box-shadow: 0 0 0 1.5px var(--ui-danger);
+}
+@media (hover: hover) {
+  .selectMarco[data-flecha] select.control:not(:disabled):hover {
+    background: var(--relleno-encima);
+  }
+}
+/* Al tocarlo, el iPhone lo marca como foco de teclado: el aro verde sobraba y abría la lista
+   descolocado. Con el dedo no hace falta; con teclado se mantiene. */
+@media (pointer: coarse) {
+  .selectMarco[data-flecha] select.control:focus-visible {
+    outline: none;
+  }
+}
 .selectMarco[data-flecha]::after {
   content: "";
   position: absolute;
-  inset-inline-end: 0.8rem;
+  inset-inline-end: 0.9rem;
   top: 50%;
   transform: translateY(-50%);
   width: 1rem;

@@ -14,6 +14,7 @@ import type { PantallaLiga } from "@/lib/server/consultas/liga";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import { DisciplinaPendiente } from "./AvisosPartido";
 import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
+import SelectorCompeticion from "../SelectorCompeticion";
 import styles from "./Liga.module.css";
 
 interface Props {
@@ -193,19 +194,12 @@ export default function AdminLiga({ categoria, showToast }: Props) {
               "Competición")
           }
         >
-          <Select
-            label="Competición"
+          <SelectorCompeticion
+            competiciones={competicionesEnCategoria}
             value={selectedCompetitionId}
-            onChange={(e) =>
-              setParams({ competicion: e.target.value, equipo: null, jornada: null })
-            }
-          >
-            {competicionesEnCategoria.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-              </option>
-            ))}
-          </Select>
+            onChange={(id) => setParams({ competicion: id, equipo: null, jornada: null })}
+            onFijada={loadCompeticiones}
+          />
           <Select
             label="Equipo"
             value={soloRival}

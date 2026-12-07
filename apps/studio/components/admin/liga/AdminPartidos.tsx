@@ -18,8 +18,8 @@ import { rotuloInterrupcion } from "@/lib/jornada/interrupcion";
 import { EstadoInterrupcion } from "../EstadoInterrupcion";
 import { useStudio } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
+import { Chevron } from "@/components/ui/foundation/Chevron";
 import { Dialog } from "@/components/ui/foundation/Dialog";
-import { Select } from "@/components/ui/foundation/Fields";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/foundation/States";
 import { agruparPartidosJornada, textoMinuto } from "@/lib/liga/partidos-orden";
 import { cargarPartidosLiga, ubicarPartido } from "@/lib/server/acciones/liga";
@@ -28,6 +28,7 @@ import { TraerJornadaRfgf } from "../federacion/TraerJornadaRfgf";
 import type { PartidoDeLiga, PartidosDeLiga } from "@/lib/server/consultas/partidos-liga";
 import { useCompeticiones } from "@/lib/useCompeticiones";
 import { ICONO, NOMBRE_TIPO } from "../eventos-presentacion";
+import SelectorCompeticion from "../SelectorCompeticion";
 import styles from "./Partidos.module.css";
 
 const EVENTO = {
@@ -691,17 +692,12 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
   return (
     <div className={styles.pantalla}>
       {competicionesEnCategoria.length > 1 && (
-        <Select
-          label="Competición"
+        <SelectorCompeticion
+          competiciones={competicionesEnCategoria}
           value={selectedCompetitionId}
-          onChange={(e) => setSelectedCompetitionId(e.target.value)}
-        >
-          {competicionesEnCategoria.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </Select>
+          onChange={setSelectedCompetitionId}
+          onFijada={loadCompeticiones}
+        />
       )}
       <nav className={styles.jornada} aria-label="Jornada">
         <button
@@ -710,7 +706,7 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
           disabled={posicion <= 0}
           onClick={() => ir(numeros[posicion - 1])}
         >
-          ‹
+          <Chevron dir="izq" />
         </button>
         <div>
           <button
@@ -720,7 +716,8 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
             disabled={numeros.length === 0}
             onClick={() => setSelectorAbierto(true)}
           >
-            Jornada {datos.numero ?? "—"} <span aria-hidden="true">⌄</span>
+            Jornada {datos.numero ?? "—"}
+            <Chevron />
           </button>
           <span>
             {fechaJornada ? fechaPartido(fechaJornada).dia : "Sin fecha"}
@@ -752,7 +749,7 @@ export default function AdminPartidos({ categoria }: { categoria: string }) {
           disabled={posicion < 0 || posicion >= numeros.length - 1}
           onClick={() => ir(numeros[posicion + 1])}
         >
-          ›
+          <Chevron dir="der" />
         </button>
       </nav>
       <Dialog

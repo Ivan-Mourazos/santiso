@@ -46,12 +46,9 @@ test("lesión, convocatoria, asistencia justificada y alta", async ({ page }, te
     await page.getByRole("region", { name: "Bajas", exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("ficha-390.png") });
     await page.goto("/admin/jugadores");
-    await expect(page.getByRole("heading", { name: "Bajas actuales" })).toBeVisible();
-    const actuales = page.getByRole("region", { name: "Bajas actuales" });
-    await expect(actuales.getByRole("link", { name: /Dous/ })).toHaveAttribute(
-      "href",
-      ficha + "&origen=equipo",
-    );
+    // La baja va junto al nombre en la tabla; ya no hay tira de «Bajas actuales» encima.
+    await expect(page.getByRole("region", { name: "Bajas actuales" })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /Dous/ })).toContainText("Rodilla");
     await page.screenshot({ path: testInfo.outputPath("jugadores-390.png") });
     await page.goto(convocatoria);
     await expect(

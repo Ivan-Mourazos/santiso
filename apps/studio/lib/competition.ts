@@ -33,11 +33,9 @@ export function getMainCompetitionId(list: CompetenciaRow[], categoria: string):
 }
 
 /**
- * Competición por defecto en UI pública (Senior: segunda entrada = “copa”; resto primera).
+ * Competición con la que se abre cada pantalla: la primera por `orden`. El administrador la
+ * elige con la estrella junto al selector (`fijarCompeticionPorDefecto`).
  */
 export function pickDefaultCompetitionId(list: CompetenciaRow[], categoria: string): string {
-  const rows = competitionsForCategory(list, categoria);
-  const key = normalizeCategoryKey(categoria);
-  if (key === "Senior" && rows.length > 1) return rows[1]?.id ?? rows[0]?.id ?? "";
-  return rows[0]?.id ?? "";
+  return getMainCompetitionId(list, categoria);
 }
