@@ -11,8 +11,6 @@
   border: 0;
   border-radius: var(--ui-radius-lg);
   padding: 1rem 1.25rem;
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .titulo {
@@ -53,21 +51,21 @@
 /* Carril de píldoras neutro sin bordes. */
 .segmento {
   display: flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 0;
+  padding: 2px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
+  background: var(--seg-carril);
 }
 
 .segmento button {
   flex: 1;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-body);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
@@ -76,7 +74,8 @@
 .segmento button[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
-  box-shadow: var(--sombra-campo);
+  box-shadow: var(--pildora-sombra);
+  font-weight: 600;
 }
 
 .acciones {
@@ -162,8 +161,6 @@
   border: 0;
   border-radius: var(--ui-radius);
   background: var(--relleno);
-  --ui-field-face: var(--surface);
-  --ui-field-shadow: var(--sombra-campo);
 }
 
 .partido[data-cambios="true"] {
@@ -285,8 +282,6 @@
     border: 0;
     background: none;
     box-shadow: none;
-    --ui-field-face: var(--surface);
-    --ui-field-shadow: var(--sombra-campo);
   }
   .titulo {
     margin: 0.5rem 0 0.35rem;
@@ -381,8 +376,6 @@
     background: var(--surface);
     box-shadow: var(--sombra-panel);
     border-radius: var(--ui-radius-lg);
-    --ui-field-face: var(--relleno);
-    --ui-field-shadow: none;
   }
   .partido[data-cambios="true"] {
     box-shadow:

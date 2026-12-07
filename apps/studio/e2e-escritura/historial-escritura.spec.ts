@@ -51,8 +51,6 @@ test.describe("estadísticas de la temporada pasada", () => {
     await expect(goles).toHaveText(["1","0"]);
     await copa.selectOption("");
     await expect(goles).toHaveText(["3","1"]);
-    await page.getByLabel("Buscar",{exact:true}).fill("Iago");
-    await expect(tabla(page).locator("tbody tr")).toHaveCount(1);
     await page.getByRole("link",{name:/Ver ficha de Iago/}).click();
     await expect(page).toHaveURL(/admin\/jugador\?id=/);
   });

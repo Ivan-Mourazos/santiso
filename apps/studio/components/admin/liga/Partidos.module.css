@@ -119,7 +119,9 @@
   margin: 0;
   padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-1);
   color: var(--text-muted);
-  font: 600 var(--ui-text-xs) / 1.2 var(--ui-font-body);
+  font: 600 11px / 1.2 var(--ui-font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 /* Cada partido es una fila-tarjeta que se despliega en el sitio. */
 .item {

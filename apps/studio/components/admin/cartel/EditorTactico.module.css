@@ -194,13 +194,13 @@
 .carrilSistemas {
   display: flex;
   flex-wrap: nowrap;
-  gap: var(--ui-space-1);
+  gap: 0;
   overflow-x: auto;
   scrollbar-width: none;
   max-width: 100%;
-  padding: 4px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--relleno);
+  padding: 2px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--seg-carril);
 }
 .carrilSistemas button {
   position: relative;
@@ -210,10 +210,10 @@
   min-height: 44px;
   padding: 0 var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-mono);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
@@ -224,6 +224,7 @@
 }
 .carrilSistemas button[aria-pressed="true"] {
   color: var(--text);
+  font-weight: 600;
 }
 .sistemaIndicador {
   position: absolute;
@@ -231,6 +232,7 @@
   z-index: 0;
   border-radius: inherit;
   background: var(--pildora);
+  box-shadow: var(--pildora-sombra);
 }
 .carrilSistemas button:focus-visible {
   outline: 2px solid var(--marca);

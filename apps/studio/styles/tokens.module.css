@@ -18,7 +18,7 @@
     --ui-warning: var(--pendiente);
     --ui-control-face: var(--relleno);
     --ui-primary-face: var(--marca);
-    --ui-field-face: var(--surface);
+    --ui-field-face: var(--campo-fondo);
     --ui-panel-face: var(--surface);
     --ui-panel-shadow: var(--sombra-panel);
     --ui-shadow: var(--sombra-panel);
@@ -69,7 +69,7 @@
     --ui-control-shadow: none;
     --ui-control-pressed: none;
     --ui-primary-shadow: none;
-    --ui-field-shadow: var(--sombra-campo);
+    --ui-field-shadow: var(--campo-contorno);
     color: var(--ui-text);
     background: var(--bg);
     font-family: var(--ui-font-body);

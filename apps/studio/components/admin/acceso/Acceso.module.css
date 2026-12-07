@@ -76,8 +76,6 @@
   border-radius: var(--ui-radius-lg);
   background: var(--surface);
   box-shadow: var(--sombra-panel);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .formulario {

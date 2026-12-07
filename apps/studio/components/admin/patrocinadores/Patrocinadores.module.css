@@ -6,8 +6,6 @@
   border: 0;
   border-radius: var(--ui-radius-lg);
   padding: 1.25rem 1.5rem;
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .cabecera {
@@ -245,8 +243,6 @@
     border: 0;
     background: none;
     box-shadow: none;
-    --ui-field-face: var(--surface);
-    --ui-field-shadow: var(--sombra-campo);
   }
   .cabecera {
     margin-bottom: 0.5rem;

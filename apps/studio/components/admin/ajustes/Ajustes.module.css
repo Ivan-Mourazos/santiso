@@ -6,8 +6,6 @@
   border: 0;
   border-radius: var(--ui-radius-lg);
   padding: 1.25rem 1.5rem;
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .cabecera h3 {

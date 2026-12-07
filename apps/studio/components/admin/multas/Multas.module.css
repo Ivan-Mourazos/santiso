@@ -36,8 +36,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .grupoAlta {
@@ -541,9 +539,10 @@
 /* Carril de estados y herramientas del registro. */
 .segmento {
   display: flex;
-  padding: 4px;
+  padding: 2px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
+  background: var(--seg-carril);
+  gap: 0;
 }
 
 .segmento button {
@@ -552,21 +551,22 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
 }
 
 .segmento button[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--pildora-sombra);
 }
 
 .buscarYAlta {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  display: flex;
   gap: var(--ui-space-2);
+  justify-content: flex-end;
 }
 
 @media (max-width: 900px) {

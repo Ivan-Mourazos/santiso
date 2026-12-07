@@ -223,9 +223,5 @@ test("estadísticas móviles muestran métricas principales, detalle, orden y b�
   await fila.getByRole("link").click();
   await expect(page.getByRole("article")).toBeVisible();
   await page.goBack();
-  await page.getByLabel("Buscar", { exact: true }).fill("sin-coincidencias");
-  await expect(
-    page.getByText("Ningún jugador coincide con la búsqueda.", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByLabel("Buscar", { exact: true })).toBeVisible();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
 });

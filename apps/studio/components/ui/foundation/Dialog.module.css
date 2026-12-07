@@ -8,8 +8,6 @@
   overscroll-behavior: contain;
   color: var(--ui-text);
   background: var(--surface);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
   box-shadow: var(--ui-shadow, none);
   border: 0;
   border-radius: var(--ui-radius-lg);

@@ -5,8 +5,6 @@
   box-shadow: var(--sombra-panel);
   border: 0;
   border-radius: var(--ui-radius-lg);
-  --ui-field-face: var(--relleno);
-  --ui-field-shadow: none;
 }
 
 .cabecera,
@@ -56,12 +54,12 @@
 
 /* Carril de píldoras neutro sin bordes. */
 .vistas {
-  gap: 2px;
+  gap: 0;
   width: fit-content;
   margin: 0 0 0.2rem;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--ui-radius-pill);
-  background: var(--relleno);
+  background: var(--seg-carril);
 }
 
 .vistas button {
@@ -70,8 +68,8 @@
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -79,7 +77,8 @@
 .vistas button[aria-pressed="true"] {
   background: var(--pildora);
   color: var(--text);
-  box-shadow: var(--sombra-campo);
+  box-shadow: var(--pildora-sombra);
+  font-weight: 600;
 }
 
 .vistas button:disabled {
@@ -396,8 +395,6 @@
     border: 0;
     background: none;
     box-shadow: none;
-    --ui-field-face: var(--surface);
-    --ui-field-shadow: var(--sombra-campo);
   }
   .cabecera > div:first-child {
     display: none;

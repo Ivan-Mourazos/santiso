@@ -322,9 +322,8 @@ test("enlace a persona, cobro actualizado, edición y retirada de multas", async
     await page.reload();
     await expect(filaPersona).toBeFocused();
     await expect(listado.locator('button[aria-expanded="true"]')).toHaveCount(1);
-    await page.getByRole("searchbox", { name: "Buscar por apodo o dorsal" }).fill("97");
-    await expect(listado.locator("button[aria-expanded]")).toHaveCount(1);
-    await page.getByRole("searchbox").fill("xoan");
+    // Sin buscador (decisión de Iván, 07/12/2026): la persona enlazada sigue desplegada.
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
     await expect(grupo).toHaveCount(1);
 
     const cobrar = page.getByRole("button", { name: "Cobrar las 2 · 3,00 €" });

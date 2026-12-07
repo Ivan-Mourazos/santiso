@@ -406,12 +406,12 @@
 }
 .carrilVista {
   display: flex;
-  gap: var(--ui-space-1);
+  gap: 0;
   width: fit-content;
   max-width: 100%;
-  padding: 4px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--relleno);
+  padding: 2px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--seg-carril);
 }
 .carrilVista button {
   position: relative;
@@ -421,10 +421,10 @@
   min-height: 44px;
   padding: 0 var(--ui-space-4);
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--ui-text-sm) var(--ui-font-body);
+  color: var(--text);
+  font: 500 var(--ui-text-sm) var(--ui-font-body);
   cursor: pointer;
 }
 .carrilVista button > span:last-child {
@@ -433,6 +433,7 @@
 }
 .carrilVista button[aria-pressed="true"] {
   color: var(--text);
+  font-weight: 600;
 }
 .carrilIndicador {
   position: absolute;
@@ -440,6 +441,7 @@
   z-index: 0;
   border-radius: inherit;
   background: var(--pildora);
+  box-shadow: var(--pildora-sombra);
 }
 .carrilVista button:focus-visible {
   outline: 2px solid var(--marca);
