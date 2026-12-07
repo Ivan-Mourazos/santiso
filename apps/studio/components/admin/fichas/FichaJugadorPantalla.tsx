@@ -181,34 +181,40 @@ export default function FichaJugadorPantalla({ jugadorId }: { jugadorId: string 
             ))}
           </div>
         </IdentidadJugador>
+        {senior && !consultaVeteranos && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className={styles.editarFicha}
+            aria-label="Editar"
+            title="Editar"
+            disabled={cargandoEditor}
+            aria-busy={cargandoEditor || undefined}
+            onClick={() => void editar()}
+          >
+            <span aria-hidden="true" />
+          </Button>
+        )}
         {f.avisosDisciplina.map((d) => {
-          const motivo = d.motivo.trim();
-          const redundante =
-            !d.situacion ||
-            motivo.toLocaleLowerCase("es").startsWith(d.situacion.toLocaleLowerCase("es"));
+          // Una línea: la situación como marca y, del apercibido, solo la cuenta; el porqué
+          // completo queda en el texto de ayuda.
+          const situacion = d.situacion
+            ? d.situacion.charAt(0).toLocaleUpperCase("es") + d.situacion.slice(1)
+            : "";
+          const detalle =
+            d.situacion === "apercibido" ? `${d.enCiclo}/${d.ciclo} amarillas` : d.motivo.trim();
           return (
             <p
               key={d.competicionId}
               className={styles.avisoDisciplina}
               data-situacion={d.situacion ?? undefined}
+              title={d.motivo}
             >
-              {redundante ? motivo : `${d.situacion} · ${motivo}`}
+              <strong>⚑ {situacion}</strong>
+              {detalle && <span>{detalle}</span>}
             </p>
           );
         })}
-        {senior && !consultaVeteranos && (
-          <div className={styles.acciones}>
-            <Button
-              variant="secondary"
-              size="sm"
-              pending={cargandoEditor}
-              pendingLabel="Cargando…"
-              onClick={() => void editar()}
-            >
-              Editar
-            </Button>
-          </div>
-        )}
       </header>
       <BajasJugador key={jugadorId} jugadorId={jugadorId} />
       {!consultaVeteranos && activa && plantilla?.temporada && (

@@ -1,5 +1,4 @@
 "use client";
-import { diaCorto } from "@/lib/jornada/fecha";
 import { MarcaBaja } from "./MarcaBaja";
 
 import { DisciplinaPendiente } from "@/components/admin/liga/AvisosPartido";
@@ -8,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
   ViewTransition,
@@ -35,6 +35,7 @@ import {
   quitarJugadorDeTemporada,
 } from "@/lib/server/acciones/jugadores";
 import { useCompeticiones } from "@/lib/useCompeticiones";
+import { usePildora } from "@/lib/usePildora";
 import Link from "next/link";
 import { lineaDe } from "@/lib/cartel2/tactica";
 import type { Posicion } from "@santiso/domain";
@@ -82,6 +83,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   const porId = useMemo(() => new Map(datos?.filas.map((f) => [f.jugador.id, f])), [datos]);
   const competicion = params.get("torneo") || undefined;
   const orden = params.get("orden") || "Línea";
+  // La píldora va al toque; la URL (y el orden de la tabla) llegan detrás.
+  const [ordenVisual, setOrdenVisual] = useOptimistic(orden);
   const editable =
     categoria === "Senior" && temporadas.some((t) => t.id === temporadaId && t.activa);
 
@@ -99,11 +102,11 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
     ...FILTRO_VACIO,
     soloSinFoto: params.has("sinfoto"),
   });
-  const [masFiltros, setMasFiltros] = useState(false);
   const [editor, setEditor] = useState<EstadoEditor>(null);
 
   // Cada carga lleva un número: si llega tarde la respuesta de una carga anterior, se descarta.
   const generacion = useRef(0);
+  const carrilOrden = usePildora('[aria-pressed="true"]');
 
   async function cargarAnterior() {
     if (estadoAnterior?.estado === "cargando") return;
@@ -321,44 +324,10 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   } else {
     contenido = (
       <>
-        {datos?.filas.some((f) => f.baja) && (
-          <section className={styles.bajasActuales} aria-label="Bajas actuales">
-            <h3>Bajas actuales</h3>
-            {datos.filas.map(
-              ({ jugador, baja }) =>
-                baja && (
-                  <Link
-                    key={jugador.id}
-                    href={`/admin/jugador?id=${encodeURIComponent(jugador.id)}&origen=${categoria === "Senior" ? "equipo" : "veteranos"}`}
-                  >
-                    <span>
-                      <strong>{apodo(jugador)}</strong> <MarcaBaja marca={baja} />
-                    </span>
-                    {baja.nota && <span className={styles.notaBaja}>{baja.nota}</span>}
-                    <small>
-                      desde {diaCorto(baja.desde, "fecha")} · {baja.dias}{" "}
-                      {baja.dias === 1 ? "día" : "días"}
-                      {baja.hasta && (
-                        <>
-                          {" "}
-                          · {baja.lesion ? "vuelta prevista" : "hasta"}{" "}
-                          {diaCorto(baja.hasta, "fecha")}
-                        </>
-                      )}
-                    </small>
-                    {baja.superada && (
-                      <small className={styles.previstaSuperada}>Vuelta prevista superada</small>
-                    )}
-                  </Link>
-                ),
-            )}
-          </section>
-        )}
         <div
           className={styles.herramientas}
           role="search"
           aria-label="Filtrar la plantilla"
-          data-mas={masFiltros}
         >
           {(datos?.competiciones.length ?? 0) > 1 && (
             <div className={styles.filtroExtra}>
@@ -386,15 +355,25 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
             Solo sin foto
           </label>
           <div className={styles.barraOrden}>
-            <div className={styles.orden} role="group" aria-label="Orden de plantilla">
+            <div
+              ref={carrilOrden}
+              className={styles.orden}
+              role="group"
+              aria-label="Orden de plantilla"
+            >
               {["Línea", "PJ", "Goles", "Tarjetas", "Dorsal"].map((o) => (
                 <button
                   key={o}
                   type="button"
-                  aria-pressed={orden === o}
-                  onClick={() => startTransition(() => void setParams({ orden: o }, true))}
+                  aria-pressed={ordenVisual === o}
+                  onClick={() =>
+                    startTransition(() => {
+                      setOrdenVisual(o);
+                      void setParams({ orden: o }, true);
+                    })
+                  }
                 >
-                  {orden === o && (
+                  {ordenVisual === o && (
                     <ViewTransition
                       name="indicador-orden-plantilla"
                       share="indicador-subnav"
@@ -403,7 +382,7 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                       <span className={styles.ordenIndicador} aria-hidden="true" />
                     </ViewTransition>
                   )}
-                  <span>{o}</span>
+                  <span data-texto={o}>{o}</span>
                 </button>
               ))}
             </div>
@@ -421,15 +400,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
               >
                 UD Santiso
               </Link>
-              {/* Solo en móvil: temporada, competición y filtros extra se pliegan para empezar antes. */}
-              <button
-                type="button"
-                className={styles.masFiltros}
-                aria-expanded={masFiltros}
-                onClick={() => setMasFiltros((v) => !v)}
-              >
-                {masFiltros ? "Menos filtros" : "Más filtros"}
-              </button>
               {listo && editable && (
                 <Button
                   size="sm"
@@ -515,7 +485,8 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
                               </small>
                               {estado && (
                                 <small data-estado={estado.situacion} title={estado.motivo}>
-                                  ⚑ {estado.situacion}
+                                  ⚑ {estado.situacion?.charAt(0).toUpperCase()}
+                                  {estado.situacion?.slice(1)}
                                   {estado.situacion === "apercibido" &&
                                     ` ${estado.enCiclo}/${estado.ciclo}`}
                                 </small>
@@ -552,7 +523,6 @@ export default function AdminPlayers({ showToast, showConfirm, categoria }: Admi
   return (
     <div
       className={styles.panel}
-      data-mas={masFiltros}
       data-con-jugadores={jugadores.length > 0 || undefined}
     >
       <div className={styles.cabecera}>

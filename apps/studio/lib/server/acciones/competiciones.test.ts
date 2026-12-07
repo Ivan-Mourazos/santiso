@@ -39,8 +39,16 @@ describe("acciones de competiciones", () => {
     const sesion = await import("@/lib/server/acceso/sesion");
     const config = await import("@/lib/acceso/config");
     vi.spyOn(config, "accesoActivo").mockReturnValue(true);
-    vi.spyOn(sesion, "usuarioActual").mockResolvedValue({ id: "usuario", nombre: "Míster", usuario: "mister", rol: "tecnico" });
-    expect(await acciones.guardarReglas("liga", [])).toMatchObject({ ok: false, error: "Solo el administrador puede hacer eso." });
+    vi.spyOn(sesion, "usuarioActual").mockResolvedValue({
+      id: "usuario",
+      nombre: "Míster",
+      usuario: "mister",
+      rol: "tecnico",
+    });
+    expect(await acciones.guardarReglas("liga", [])).toMatchObject({
+      ok: false,
+      error: "Solo el administrador puede hacer eso.",
+    });
   });
 
   it("Veteranos no admite cambios de zonas ni de ciclo de amarillas", async () => {
@@ -199,5 +207,42 @@ describe("acciones de competiciones", () => {
       ok: false,
       error: "No se puede borrar: la competición tiene jornadas.",
     });
+  });
+
+  it("fija la competición por defecto pasándola la primera de su categoría", async () => {
+    const { acciones } = await entorno();
+    const { pickDefaultCompetitionId } = await import("@/lib/competition");
+    const crear = async (nombre: string, categoria: string) => {
+      const r = await acciones.crearCompeticion({ nombre, categoria, formato: "liga" });
+      if (!r.ok) throw new Error(r.error);
+      return r.datos.id;
+    };
+    const liga = await crear("Liga", "Senior");
+    const copa = await crear("Copa", "Senior");
+    const veteranos = await crear("Liga Veteranos", "Veteranos");
+    const leer = async () => {
+      const r = await acciones.cargarCompeticiones();
+      if (!r.ok) throw new Error(r.error);
+      return r.datos;
+    };
+    expect(pickDefaultCompetitionId(await leer(), "Senior")).toBe(liga);
+    expect(await acciones.fijarCompeticionPorDefecto(copa)).toEqual({ ok: true, datos: null });
+    const despues = await leer();
+    expect(pickDefaultCompetitionId(despues, "Senior")).toBe(copa);
+    expect(pickDefaultCompetitionId(despues, "Veteranos")).toBe(veteranos);
+  });
+
+  it("no deja fijar la competición por defecto a un técnico", async () => {
+    const { acciones } = await entorno();
+    const sesion = await import("@/lib/server/acceso/sesion");
+    const config = await import("@/lib/acceso/config");
+    vi.spyOn(config, "accesoActivo").mockReturnValue(true);
+    vi.spyOn(sesion, "usuarioActual").mockResolvedValue({
+      id: "usuario",
+      nombre: "Míster",
+      usuario: "mister",
+      rol: "tecnico",
+    });
+    expect(await acciones.fijarCompeticionPorDefecto("liga")).toMatchObject({ ok: false });
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useId, ViewTransition, type KeyboardEvent, type ReactNode } from "react";
+import { usePildora } from "@/lib/usePildora";
 import styles from "./Tabs.module.css";
 
 export interface TabsProps {
@@ -23,6 +24,7 @@ export function Tabs({
   transicionCompartida = true,
 }: TabsProps) {
   const id = useId();
+  const carril = usePildora('[aria-selected="true"]');
   const indicadorId = "tabs-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
   const enabled = items.filter((item) => !item.disabled);
   const focusValue = enabled.some((item) => item.value === value) ? value : enabled[0]?.value;
@@ -63,6 +65,7 @@ export function Tabs({
   return (
     <div className={styles.root}>
       <div
+        ref={carril}
         role="tablist"
         aria-label={label}
         data-indicador-local={!transicionCompartida || undefined}
@@ -87,7 +90,9 @@ export function Tabs({
                 <span className={styles.indicador} aria-hidden="true" />
               </ViewTransition>
             )}
-            <span className={styles.etiqueta}>{item.label}</span>
+            <span className={styles.etiqueta} data-texto={item.label}>
+              {item.label}
+            </span>
           </button>
         ))}
       </div>

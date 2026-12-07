@@ -626,9 +626,9 @@ async function sembrar() {
     categoria: "Senior",
     formato: "eliminatoria",
     temporadaId: activa.id,
-    // Por delante de la liga: en Senior, con dos competiciones, la pantalla abre la segunda
-    // (`pickDefaultCompetitionId`), y las demás pruebas cuentan con que sea «Liga 26/27».
-    orden: -1,
+    // Detrás de la liga: cada pantalla abre la primera por orden (`pickDefaultCompetitionId`),
+    // y las demás pruebas cuentan con que sea «Liga 26/27».
+    orden: 1000,
   });
   const once = Array.from({ length: 11 }, (_, i) => `vestiario-jugador-${i}`);
   await db

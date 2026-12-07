@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { useStudio, useUnsavedChanges } from "@/components/studio/StudioContext";
 import { Button } from "@/components/ui/foundation/Button";
+import { Chevron } from "@/components/ui/foundation/Chevron";
 import { Select } from "@/components/ui/foundation/Fields";
 import { FiltrosMovil, useEsMovil } from "@/components/ui/foundation/FiltrosMovil";
 import { partidosRecientes } from "@/lib/calendario/partidos-recientes";
 import { EmptyState, ErrorState, LoadingState, StateLink } from "@/components/ui/foundation/States";
 import { borrarJornada } from "@/lib/server/acciones/calendario";
+import SelectorCompeticion from "../SelectorCompeticion";
 import RivalesLocales from "./RivalesLocales";
 import Descansos from "./Descansos";
 import DialogoJornadas from "./DialogoJornadas";
@@ -104,21 +106,18 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
                 ))}
               </Select>
             )}
-            <Select
-              label="Competición"
-              value={c.selectedCompetitionId}
-              onChange={(e) => c.setSelectedCompetitionId(e.target.value)}
-              disabled={c.competicionesEnCategoria.length === 0}
-            >
-              {c.competicionesEnCategoria.length === 0 && (
+            {c.competicionesEnCategoria.length === 0 ? (
+              <Select label="Competición" value="" disabled>
                 <option value="">Sin competiciones</option>
-              )}
-              {c.competicionesEnCategoria.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nombre}
-                </option>
-              ))}
-            </Select>
+              </Select>
+            ) : (
+              <SelectorCompeticion
+                competiciones={c.competicionesEnCategoria}
+                value={c.selectedCompetitionId}
+                onChange={c.setSelectedCompetitionId}
+                onFijada={c.loadCompeticiones}
+              />
+            )}
             {c.vista === "jornada" && (
               <Select
                 label="Jornada"
@@ -144,7 +143,7 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
                 disabled={indiceJornada <= 0}
                 onClick={() => c.setSelectedJornada(c.jornadas[indiceJornada - 1]?.id ?? null)}
               >
-                ‹
+                <Chevron dir="izq" />
               </Button>
               <strong>{nombreJornada(jornada)}</strong>
               <Button
@@ -153,7 +152,7 @@ export default function AdminCalendario({ showToast, showConfirm, categoria }: P
                 disabled={indiceJornada >= c.jornadas.length - 1}
                 onClick={() => c.setSelectedJornada(c.jornadas[indiceJornada + 1]?.id ?? null)}
               >
-                ›
+                <Chevron dir="der" />
               </Button>
             </div>
           )}

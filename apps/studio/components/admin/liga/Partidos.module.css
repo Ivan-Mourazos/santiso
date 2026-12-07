@@ -11,15 +11,22 @@
   gap: var(--ui-space-2);
 }
 .jornada > button {
+  display: grid;
+  place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: var(--relleno);
   color: var(--text);
-  font-size: var(--ui-text-xl);
-  line-height: 1;
+  font-size: var(--ui-text-lg);
   cursor: pointer;
+}
+.jornada > button:disabled {
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: default;
 }
 @media (hover: hover) {
   .jornada > button:not(:disabled):hover {
@@ -36,11 +43,14 @@
   text-align: center;
 }
 .selectorJornada {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
   max-width: 100%;
   min-height: 44px;
-  padding-inline: var(--ui-space-3);
+  padding-inline: var(--ui-space-4) var(--ui-space-3);
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: var(--relleno);
   color: var(--text);
   font: 600 var(--ui-text-body) var(--ui-font-body);

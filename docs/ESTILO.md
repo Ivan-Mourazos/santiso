@@ -71,14 +71,28 @@ de lo que se toca, y solo se mueven las cuatro cosas de «Movimiento».
   contorno de 1 px visible (`--campo-contorno`), radio 8 px; foco con anillo de
   2 px del color de marca, siempre visible con teclado. Las pantallas no
   cambian el aspecto de sus campos: todos son iguales.
+- Desplegables (`Select`): se eligen, no se escriben, así que van como botón en
+  cápsula con relleno `--relleno`, texto en 600 y flecha dibujada (nunca un
+  carácter como «⌄» o «›», que se descuadran). Con el dedo no llevan anillo de
+  foco al tocarlos. La lista que se abre es la del sistema.
+- Competición por defecto: estrella junto al selector de Competición (solo el
+  administrador). Es la primera por orden; la que abre Partidos,
+  Clasificación, Goleadores, Calendario y Carteles.
 - Etiquetas de campo en gris (`--text-muted`) y peso 500: lo importante es el
   valor, no la etiqueta.
 - Selectores (decisión de Iván, 07/12/2026): **uno solo para todo** —
   pestañas de sección, Senior/Veteranos, Multas/Bote/Normas, filtros y orden—,
   en cápsula como los de iOS: carril `--seg-carril` de 48 px y la opción
   elegida en una pastilla `--pildora` de 44 px (lo que se toca) con `--pildora-sombra`. Todas
-  las opciones en color de texto normal (peso 500); la elegida, en 600. Si no
-  caben, se desplazan de lado; la elegida queda entera a la vista.
+  las opciones en color de texto normal (peso 500); la elegida, en 600 (con su
+  ancho reservado, `data-texto`, para que nada se mueva). Si no caben, se
+  desplazan de lado; la elegida queda entera a la vista.
+- Al cambiar, la píldora se desliza por debajo del texto en 340 ms con frenada
+  suave (`usePildora`), y sale al tocar, sin esperar a la pantalla nueva.
+- Avisos de una línea: la marca con mayúscula («⚑ Apercibido 4/5»); la
+  explicación larga, como texto de ayuda. Nada de frases que partan en dos.
+- Acciones de cabecera de tarjeta (Editar, Poner baja): secundarias y
+  pequeñas; Editar, como lápiz redondo en la esquina.
 - Nada de buscadores de personas en las listas (Plantilla, Veteranos, Multas,
   Técnicos, Directiva): son cortas y se ven enteras. Sí en «Nueva multa» para
   elegir a quién.

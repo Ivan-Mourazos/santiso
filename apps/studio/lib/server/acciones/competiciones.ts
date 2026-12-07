@@ -9,7 +9,7 @@ import {
   type ReglaClasificacion,
   reglasClasificacionSchema,
 } from "@santiso/domain";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, max, min } from "drizzle-orm";
 import type { CompeticionDto } from "@/lib/dto";
 import { capturar, exito, fallo, type Resultado } from "@/lib/resultado";
 import { avisoSolape } from "@/lib/clasificacion/zonas";
@@ -165,6 +165,44 @@ export async function crearCompeticionDesdeEnlace(entrada: {
       });
     },
     fallo,
+  );
+}
+
+/**
+ * La que abre Studio al entrar en Partidos, Clasificación, Goleadores, Calendario o Carteles: la
+ * primera por `orden` de su temporada y categoría. Fijarla es pasarla por delante de las demás.
+ */
+export async function fijarCompeticionPorDefecto(id: string): Promise<Resultado<null>> {
+  const sinPermiso = await soloAdmin();
+  if (sinPermiso) return sinPermiso;
+  const { db } = await obtenerDb();
+  return capturar("No se pudo fijar la competición por defecto.", () =>
+    db.transaction(async (tx) => {
+      const [competicion] = await tx
+        .select({
+          temporadaId: schema.competiciones.temporadaId,
+          categoria: schema.competiciones.categoria,
+          orden: schema.competiciones.orden,
+        })
+        .from(schema.competiciones)
+        .where(eq(schema.competiciones.id, id));
+      if (!competicion) throw new Error("La competición no existe.");
+      const [primera] = await tx
+        .select({ orden: min(schema.competiciones.orden) })
+        .from(schema.competiciones)
+        .where(
+          and(
+            eq(schema.competiciones.temporadaId, competicion.temporadaId),
+            eq(schema.competiciones.categoria, competicion.categoria),
+          ),
+        );
+      const menor = primera?.orden ?? competicion.orden;
+      await tx
+        .update(schema.competiciones)
+        .set({ orden: menor - 10 })
+        .where(eq(schema.competiciones.id, id));
+      return null;
+    }),
   );
 }
 

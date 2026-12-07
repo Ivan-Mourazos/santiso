@@ -1,0 +1,58 @@
+/* El selector ocupa lo que haya; la estrella, su cápsula de 44 px al lado, a la altura del campo. */
+.fila {
+  display: flex;
+  align-items: end;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+.fila > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.estrella {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--relleno);
+  color: var(--text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color var(--ui-duration) var(--ui-ease),
+    transform var(--ui-duration) var(--ui-ease);
+}
+.estrella span {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--icono-estrella) center / contain no-repeat;
+}
+.estrella[aria-pressed="true"] {
+  color: var(--marca-texto);
+  cursor: default;
+}
+.estrella[aria-pressed="true"] span {
+  mask-image: var(--icono-estrella-llena);
+}
+.estrella:disabled:not([aria-pressed="true"]) {
+  opacity: 0.5;
+}
+.estrella:not(:disabled, [aria-pressed="true"]):active {
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.94);
+  }
+}
+.estrella:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .estrella span {
+    background: ButtonText;
+  }
+}

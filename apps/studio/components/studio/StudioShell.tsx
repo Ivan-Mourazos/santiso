@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useOptimistic,
   useRef,
@@ -36,6 +37,7 @@ import { Dialog } from "@/components/ui/foundation/Dialog";
 import { useStudio } from "./StudioContext";
 import { SelectorTema } from "./SelectorTema";
 import { TarjetasMenu } from "./TarjetasMenu";
+import { usePildora } from "@/lib/usePildora";
 import styles from "./StudioShell.module.css";
 /** Las pantallas de la competición con la subnavegación de «Liga» encima. */
 const SUBNAV_LIGA = [
@@ -106,6 +108,14 @@ export function StudioShell({
   if (section?.id === "veteranos") contextoLiga.set("categoria", category);
   // A 360 px la pestaña marcada puede quedar fuera: se desplaza hasta verla.
   const subnavRef = useRef<HTMLElement>(null);
+  const pildoraSubnav = usePildora('[aria-current="page"]');
+  const refSubnav = useCallback(
+    (el: HTMLElement | null) => {
+      subnavRef.current = el;
+      return pildoraSubnav(el);
+    },
+    [pildoraSubnav],
+  );
   const navLateralRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = navLateralRef.current;
@@ -462,7 +472,7 @@ export function StudioShell({
                     <nav
                       aria-label={subnavEquipo ? "Equipo" : "Liga"}
                       className={styles.subnav}
-                      ref={subnavRef}
+                      ref={refSubnav}
                     >
                       {enlaces.map((item) => {
                         const destino = rutaSeccion(item.id, contextoLiga);
@@ -481,7 +491,7 @@ export function StudioShell({
                                 );
                             }}
                           >
-                            <span>{item.label}</span>
+                            <span data-texto={item.label}>{item.label}</span>
                             {item.id === section?.id && (
                               <ViewTransition
                                 name={
